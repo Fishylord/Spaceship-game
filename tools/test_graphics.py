@@ -65,12 +65,15 @@ try:
         user32.FindWindowW.restype = ctypes.c_void_p
         window = ctypes.c_void_p(user32.FindWindowW("ssg_window", None))
         time.sleep(1)
+        user32.MonitorFromWindow.restype = ctypes.c_void_p
+        check("the window is on the second monitor, if there is one", user32.GetSystemMetrics(80) < 2 or user32.MonitorFromWindow(window, 2) != user32.MonitorFromWindow(None, 1))
         check("the starting scene, the flight display and the keys are there", value("/ui")["screens"] == ["hud"] and value("/input")["flying"] == "/ships/red_1" and not value("/input")["problems"], value("/input"))
         for i in range(60): user32.PostMessageW(window, 0x101 if i % 2 else 0x100, 0x41, 0x1E0001 | (0xC0000000 if i % 2 else 0)); time.sleep(0.031 + 0.0013 * (i % 13))
         time.sleep(0.6)
         late = value("/render/stats/input_to_picture")
-        check(f"a key shows in the picture after {late['time']['median_ms']:.1f} ms (95%: {late['time']['p95_ms']:.1f} ms)", late["samples"] >= 25 and late["time"]["p95_ms"] < 30, late)
-        for i in range(24): user32.SetWindowPos(window, None, 100, 100, 700 + i * 37, 500 + i * 19, 0x14); time.sleep(0.03)
+        limit = 1000 / 60 + value("/render/stats/frame")["frame"]["median_ms"] + 6  # one tick, one picture at this screen's rate, and some room
+        check(f"a key shows in the picture after {late['time']['median_ms']:.1f} ms (95%: {late['time']['p95_ms']:.1f} ms, limit {limit:.1f})", late["samples"] >= 25 and late["time"]["p95_ms"] < limit, late)
+        for i in range(24): user32.SetWindowPos(window, None, 0, 0, 700 + i * 37, 500 + i * 19, 0x16); time.sleep(0.03)
         time.sleep(0.4)
         size = value("/render/stats/frame")
         check("the window can be resized", size["width"] > 1400, size)

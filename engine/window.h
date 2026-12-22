@@ -17,7 +17,7 @@ struct InputEvent {
 
 class Window {
 public:
-    Window(const wchar_t* title, u32 width, u32 height);
+    Window(const wchar_t* title, u32 width, u32 height, bool main_screen = false);  // on the second monitor if there is one
     ~Window();
     Window(const Window&) = delete;
 

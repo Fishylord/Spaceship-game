@@ -22,7 +22,7 @@ using namespace ssg;
 namespace {
 
 struct Options {
-    bool offscreen{}, paused{}, checks{}, vsync = true, quiet{}, free_mouse{};
+    bool offscreen{}, paused{}, checks{}, vsync = true, quiet{}, free_mouse{}, main_screen{};
     u32 width = 1600, height = 900, workers = 12;
     std::string restore, scene;
     double fail_gpu_after_s = 0;  // tests the crash report
@@ -113,6 +113,7 @@ int main(int argc, char** argv) {
             else if (a == "--quiet") o.quiet = true;
             else if (a == "--restore") o.restore = next();
             else if (a == "--free-mouse") o.free_mouse = true;  // for tests: never catches the mouse
+            else if (a == "--main-screen") o.main_screen = true;  // else the second monitor, if there is one
             else if (a == "--scene") o.scene = next();
             else if (a == "--workers") o.workers = u32(std::stoul(next()));
             else if (a == "--width") o.width = u32(std::stoul(next()));
@@ -125,7 +126,7 @@ int main(int argc, char** argv) {
         install_crash_handler();
         if (o.offscreen) { play(o, nullptr); return 0; }
         if (o.scene.empty()) o.scene = "first_flight";
-        Window window(L"Spaceship Game", o.width, o.height);
+        Window window(L"Spaceship Game", o.width, o.height, o.main_screen);
         std::exception_ptr problem;
         std::thread drawing([&] {
             SetThreadDescription(GetCurrentThread(), L"render");

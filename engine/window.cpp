@@ -70,7 +70,7 @@ LRESULT CALLBACK on_message(HWND h, UINT m, WPARAM w, LPARAM l) {
 
 }  // namespace
 
-Window::Window(const wchar_t* title, u32 width, u32 height) {
+Window::Window(const wchar_t* title, u32 width, u32 height, bool main_screen) {
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     WNDCLASSEXW c{sizeof c};
     c.lpfnWndProc = on_message;
@@ -78,14 +78,25 @@ Window::Window(const wchar_t* title, u32 width, u32 height) {
     c.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     c.lpszClassName = L"ssg_window";
     RegisterClassExW(&c);
-    RECT screen{};
-    SystemParametersInfoW(SPI_GETWORKAREA, 0, &screen, 0);
-    RECT r{0, 0, LONG(width), LONG(height)};
-    AdjustWindowRectExForDpi(&r, WS_OVERLAPPEDWINDOW, FALSE, 0, GetDpiForSystem());
-    const int w = std::min(int(r.right - r.left), int(screen.right - screen.left)), h = std::min(int(r.bottom - r.top), int(screen.bottom - screen.top));
-    handle_ = CreateWindowExW(0, c.lpszClassName, title, WS_OVERLAPPEDWINDOW, screen.left + (screen.right - screen.left - w) / 2, screen.top + (screen.bottom - screen.top - h) / 2, w, h,
-                              nullptr, nullptr, c.hInstance, nullptr);
+    // The second monitor if there is one, so that the main screen stays free; else the only one.
+    struct Search { bool main; RECT area; bool found; } search{main_screen, {}, false};
+    EnumDisplayMonitors(nullptr, nullptr, [](HMONITOR m, HDC, LPRECT, LPARAM to) -> BOOL {
+        auto& s = *reinterpret_cast<Search*>(to);
+        MONITORINFO info{};
+        info.cbSize = sizeof info;
+        if (!GetMonitorInfoW(m, &info) || bool(info.dwFlags & MONITORINFOF_PRIMARY) != s.main) return TRUE;
+        s.area = info.rcWork;
+        s.found = true;
+        return FALSE;
+    }, reinterpret_cast<LPARAM>(&search));
+    if (!search.found) SystemParametersInfoW(SPI_GETWORKAREA, 0, &search.area, 0);
+    const RECT screen = search.area;
+    handle_ = CreateWindowExW(0, c.lpszClassName, title, WS_OVERLAPPEDWINDOW, screen.left, screen.top, 640, 360, nullptr, nullptr, c.hInstance, nullptr);
     if (!handle_) throw std::runtime_error("the window could not be made");
+    RECT r{0, 0, LONG(width), LONG(height)};  // sized once it exists, since monitors can have different scaling
+    AdjustWindowRectExForDpi(&r, WS_OVERLAPPEDWINDOW, FALSE, 0, GetDpiForWindow(handle_));
+    const int w = std::min(int(r.right - r.left), int(screen.right - screen.left)), h = std::min(int(r.bottom - r.top), int(screen.bottom - screen.top));
+    SetWindowPos(handle_, nullptr, screen.left + (screen.right - screen.left - w) / 2, screen.top + (screen.bottom - screen.top - h) / 2, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
     SetWindowLongPtrW(handle_, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(this));
     const BOOL dark = TRUE;
     DwmSetWindowAttribute(handle_, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark, sizeof dark);

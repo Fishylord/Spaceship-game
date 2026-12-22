@@ -29,7 +29,7 @@ You fly one box-shaped X-wing with real mass, four real engines and eight thrust
 | Engine out, assist off | Yaw 1.51 and pitch 1.10 rad/s²: the ship tumbles |
 | Engine out, assist on | 45 instead of 60 m/s²; the nose moves 0.23° and holds |
 | Five-minute replay | 300 s of random flying, 1,716 commands: every state check matches with 1 and with 12 workers |
-| Key to finished picture | 9.2 ms median, 11.1 ms for 95%, at 180 pictures a second. Showing it on the monitor comes on top: up to 5.6 ms plus the monitor's own delay, which was not measured |
+| Key to finished picture | 9.2 ms median, 11.1 ms for 95%, on a 180 Hz screen; 26.5 ms median, 33.3 ms for 95%, on a 60 Hz screen. The monitor's own delay comes on top and was not measured |
 | 1,600 m ship at 300 km and 1 AU | Position noise under 1e-11 m |
 
 Still open: whether it feels good. Only flying it can tell.

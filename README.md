@@ -10,7 +10,7 @@ A private spaceship simulation on its own engine: every engine, gun and turret s
 ```powershell
 tools\bootstrap.ps1            # once on a new PC: fetches the library manager
 tools\dev.ps1                  # builds; the first time also builds the libraries, about 7 minutes
-C:\b\ssg\dev\bin\game.exe      # fly an X-wing; Alt+F4 closes it
+C:\b\ssg\dev\bin\game.exe      # fly an X-wing on the second monitor (--main-screen for the main one); Alt+F4 closes it
 tools\check.ps1                # builds, runs every test and prints one summary, about a minute
 ```
 
