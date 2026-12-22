@@ -28,7 +28,7 @@ struct Track {                      // everything the computer knows
     DQuat target_rot;
     DVec3 target_size;              // width, height, length
     double own_turn_radps{}, track_s{};
-    double area = 1, aim_error_mrad = 0;  // area: how much of the area shots are spread over. aim_error_mrad: of the mount
+    double area = 1, aim_error_mrad = 0, spread = 1;  // area: how much of the area shots are spread over. aim_error_mrad: of the mount. spread: of gun and mount, once the range is found
 };
 double distance_to_box(Vec3 p, Vec3 low, Vec3 high);
 Prediction predict(const Track& track, const WeaponType& weapon, const WeaponRules& rules);
@@ -42,7 +42,7 @@ private:
     struct Body { const Rig* rig; const Move* move; const ShipType* type; DVec3 at0, at1; DQuat rot0, rot1; u64 gone{}; };
     struct Touch { double when{}; Vec3 normal; u32 zone{}; entt::entity turret = entt::null; };
     struct Strike { u32 shot{}, body{}; Touch touch; DVec3 at, along; bool early{}; };
-    struct Blow { DamageType type; float pierce, blast, heat, penetration_mm, depth_m, radius_m, fuse_depth_m, shield, rip; u32 colour; float harm = 1, through = 0; };  // the last two: by the classes of the two ships
+    struct Blow { DamageType type; float pierce, blast, heat, penetration_mm, depth_m, radius_m, fuse_depth_m, shield, rip; u32 colour; float harm = 1, through = 0; u32 layers = 1; };  // harm, through: by the classes of the two ships
 
     std::optional<Touch> touch(const Body& body, DVec3 from, DVec3 to) const;
     void strike(const Strike& hit, std::vector<u8>& gone);
@@ -50,9 +50,9 @@ private:
     Outcome hurt(const Body& body, DVec3 at, DVec3 along, const Touch& touch, Blow blow, u64 cause);
     float through_shield(const Body& body, DVec3 at, DVec3 along, Vec3 normal, const Blow& blow, float amount);
     u32 facing_of(const Body& body, const Shield& shield, DVec3 at) const;
-    NetCell* patch(u64 ship, i32 side, i32 q, i32 r);
-    NetCell* patch_or_new(const Body& body, i32 side, i32 q, i32 r, float cell_m, Vec3 near);
-    i32 net_side(const Body& body, DVec3 at, DVec3 along, Vec3 normal, float cell_m);
+    NetCell* patch(u64 ship, i32 side, i32 q, i32 r, i32 layer);
+    NetCell* patch_or_new(const Body& body, i32 side, i32 q, i32 r, i32 layer, float cell_m, Vec3 near);
+    i32 net_side(const Body& body, i32 layers, DVec3 at, DVec3 along, Vec3 normal, float cell_m);
     void grow_net();
     void burst(const Body* by, DVec3 at, DVec3 velocity, const WeaponType& weapon, const Shot& shot, float scale);
     void wound(const Body& body, entt::entity zone, float amount);
@@ -71,6 +71,9 @@ private:
     void shoot();
     std::pair<float, float> between(u64 shooter, const Body& target) const;
     bool friend_in_line(const Body& me, DVec3 from, DVec3 way, double reach) const;
+    const Body* body_of(u64 id) const { for (const Body& o : bodies_) if (o.rig->id == id) return &o; return nullptr; }
+    float shield_wear(const Body& body, Vec3 at, Vec3 normal) const;
+    void aim_battery(const Body& me, const Body& at, std::vector<entt::entity> guns);
     void run_turrets(const Body& me, FireControl& fc, const Body* target, const Prediction* guess);
 
     World& w_;

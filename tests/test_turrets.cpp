@@ -336,3 +336,86 @@ TEST_CASE("a torn shield grows back from its rim, faster with energy than withou
     CHECK(full < low);
     CHECK(low < 250);
 }
+
+TEST_CASE("layers of a shield: a shot breaks one, a warhead made for it goes through more, and each heals by itself") {
+    auto after = [](u32 layers, u32 breaks, int shots) {
+        Deck d;
+        auto rules = std::make_shared<Catalog>(*d.world.catalog);
+        rules->ships.at("isd_imperial_1").shield.layers = layers;
+        rules->weapons.at("turbolaser_heavy").layers = breaks;
+        d.world.catalog = rules;
+        const u64 s = d.ship("isd_imperial_1", "d", "empire", {});
+        const float hull = d.world.get<Hull>(s)->structure;
+        for (int i = 0; i < shots; ++i) { d.shot("turbolaser_heavy", {200, 600, 100}, {0, -3000, 0}); d.ticks(3); }
+        d.ticks(15);
+        std::array<size_t, 4> holes{};
+        for (const NetCell& c : d.world.net) holes[size_t(c.layer)] += c.ship.id == s && !c.solid;
+        const float lost = hull - d.world.get<Hull>(s)->structure;
+        // Left alone, all of them close, the inner ones too.
+        int n = 0;
+        while (d.holes(s) && n < 60 * 120) { d.ticks(1); ++n; }
+        CHECK(d.holes(s) == 0);
+        return std::pair{holes, lost};
+    };
+    const auto [one, one_lost] = after(3, 1, 1);
+    CHECK(one[0] > 5);
+    CHECK(one[1] == 0);  // however large the hole is, the next layer is whole
+    const auto [two, two_lost] = after(3, 1, 2);
+    CHECK(two[1] > 5);
+    CHECK(two[2] == 0);
+    CHECK(two_lost == 0);
+    const auto [deep, deep_lost] = after(3, 3, 1);  // breaks three with one shot; the last one still holds it
+    MESSAGE("one bolt opens ", one[0], ", ", one[1], ", ", one[2], " patches; two bolts ", two[0], ", ", two[1], ", ", two[2], "; one that goes through three layers ", deep[0], ", ", deep[1], ", ", deep[2]);
+    CHECK(deep[0] > 5);
+    CHECK(deep[1] > 5);
+    CHECK(deep[2] > 5);
+    CHECK(deep_lost == 0);
+    const float thin = after(1, 1, 6).second, thick = after(3, 1, 6).second;
+    MESSAGE("six bolts on one spot: hull lost ", thin, " behind one layer, ", thick, " behind three");
+    CHECK(thin > 1.5f * thick);
+}
+
+TEST_CASE("steady fire finds the range: small guns in seconds, heavy ones slowly, each turret by itself") {
+    Deck d;
+    const u64 s = d.ship("isd_imperial_1", "d", "empire", {}), foe = d.ship("isd_imperial_1", "foe", "rebel", {0, 900, -5000});
+    d.run("weapon.set_self_choose", {{"ship", "/ships/d"}, {"mode", "all"}});
+    auto found = [&](const char* weapon) { float sum = 0; int n = 0; d.each(s, [&](const Turret& t, const auto&, const TurretKind& k, const auto&) { if (k.weapon == weapon && t.target.id == foe && t.state == TurretState::OnTarget) { sum += t.ranged; ++n; } }); return n ? sum / float(n) : 0.f; };
+    std::string said;
+    float small = 0, heavy = 0;
+    for (int sec = 0; sec < 60; sec += 10) {
+        d.ticks(600);
+        said += std::format("{} s: battery {:.2f}, medium {:.2f}, heavy {:.2f}; ", sec + 10, found("turbolaser_battery"), found("turbolaser_medium"), found("turbolaser_heavy"));
+        if (sec == 10) { small = found("turbolaser_battery"); heavy = found("turbolaser_heavy"); }
+    }
+    MESSAGE(said);
+    CHECK(small > 0.8f);
+    CHECK(heavy > 0.05f);
+    CHECK(heavy < 0.7f * small);
+    CHECK(found("turbolaser_heavy") > heavy);
+    d.run("weapon.set_self_choose", {{"ship", "/ships/d"}, {"mode", "off"}});
+    const float before = d.world.get<Turret>(d.world.id_of("/ships/d/turrets/heavy_dual_01"))->ranged;
+    d.ticks(60 * 20);  // and it is forgotten when the guns are silent
+    CHECK(d.world.get<Turret>(d.world.id_of("/ships/d/turrets/heavy_dual_01"))->ranged < 0.45f * std::max(0.01f, before));
+}
+
+TEST_CASE("batteries agree on a section of a great ship, a few sections at a time, and like the ones that are hurt") {
+    Deck d;
+    const u64 s = d.ship("isd_imperial_1", "d", "empire", {}), foe = d.ship("isd_imperial_1", "foe", "rebel", {0, 900, -5000}, {}, 90);
+    d.run("weapon.set_self_choose", {{"ship", "/ships/d"}, {"mode", "all"}});
+    auto sections = [&] { std::map<i32, int> on; d.each(s, [&](const Turret& t, const auto&, const auto&, const auto&) { if (t.target.id == foe && t.section >= 0) ++on[t.section]; }); return on; };
+    d.ticks(60 * 8);
+    const auto on = sections();
+    int all = 0, most = 0;
+    for (const auto& [z, n] : on) { all += n; most = std::max(most, n); }
+    MESSAGE(all, " turrets on ", on.size(), " sections, ", most, " on the busiest");
+    CHECK(all > 60);
+    CHECK(on.size() >= 2);   // not all of them on one spot
+    CHECK(on.size() <= 8);   // and not all over the ship
+    std::map<u32, std::set<i32>> by_battery;
+    std::map<u32, int> size;
+    d.each(s, [&](const Turret& t, const TurretType& u, const auto&, const auto&) { ++size[u.battery]; if (t.target.id == foe && t.section >= 0) by_battery[u.battery].insert(t.section); });
+    int split = 0;
+    for (const auto& [b, z] : by_battery) split += z.size() > 1;
+    for (const auto& [b, n] : size) CHECK(n <= 6);
+    CHECK(split * 4 <= int(by_battery.size()));
+}

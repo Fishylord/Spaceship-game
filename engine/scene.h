@@ -13,7 +13,7 @@ struct SceneEngine {
     u32 glow = 0xff945e;
 };
 struct SceneTurret { u32 index{}; float health_frac = 1, turn_deg{}, raise_deg{}, turn_dps{}, raise_dps{}, loaded = 1, aim_m{}; TurretState state{}; };
-struct SceneNet { u64 ship{}; i32 side{}; Vec3 at, normal; float whole{}, quiet_s{}; u32 torn{}, seed{}; bool solid = true; };  // torn: a bit for each neighbour that is a hole
+struct SceneNet { u64 ship{}; i32 side{}; Vec3 at, normal; float whole{}, quiet_s{}; u32 torn{}, seed{}; bool solid = true; u32 layer{}, under{}; };  // under: how many layers lie below it. torn: a bit for each neighbour that is a hole
 struct SceneScar { u64 ship{}; u32 zone{}, kind{}; Vec3 at, normal; float size_m{}, depth{}, heat{}; double at_s{}; };  // at_s: simulated time of the last hit there
 struct SceneShip {
     u64 id{};

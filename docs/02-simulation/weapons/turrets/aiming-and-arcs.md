@@ -73,9 +73,44 @@ States: `rest`, `turning`, `on_target`, `hull_in_the_way`, `too_far`, `no_target
 
 All barrels of a turret fire together. Reloading runs on while it turns.
 
-**Choosing.** Looks round every 0.5 s: enemies in range that its own arcs reach, nearest first, weighted by the chance to hit, so heavy guns leave fighters to light ones when there is something better. On a great ship it aims at a block of the hull that it can see, not always at the middle. It never chooses its own side, and holds fire while a friend is in the line. Who counts as an enemy depends on the [stance](../../../04-control/ai/battle-pilots.md) of the ship. `Y` goes through `off`, `idle` and `all`; ships without a player at the helm always act as `all`.
+**Choosing.** Looks round every 0.5 s: enemies in range that its own arcs reach, nearest first, weighted by the chance to hit, so heavy guns leave fighters to light ones when there is something better. On a great ship its battery picks the spot, see below. It never chooses its own side, and holds fire while a friend is in the line. Who counts as an enemy depends on the [stance](../../../04-control/ai/battle-pilots.md) of the ship. `Y` goes through `off`, `idle` and `all`; ships without a player at the helm always act as `all`.
 
 **Spread.** A turret is a heavy thing on a bearing, so it shoots less exactly than guns fixed in a fighter. Two errors add up: `aim_error_mrad` once per salvo (the whole turret is a little off) and the weapon's `spread_deg` for each shot. Fighter guns have 0.02 to 0.05 degrees, turrets 0.17 (heavy) to 0.7 (defence guns); flak keeps its cone.
+
+**Finding the range.** Both errors shrink while a turret keeps firing at the same target, as real gunners correct from one salvo to the next. Every turret keeps its own count, `ranged`, from 0 to 1:
+
+```text
+each salvo:   ranged += (1 - ranged) * (1 - exp(-interval / tighten_s))
+spread now  = spread at first * (1 - (1 - tighten_to) * ranged)
+```
+
+`tighten_s` and `tighten_to` belong to the weapon in `data/weapons.json`; a turret kind in a ship's `layout.json` may set its own.
+
+| Weapon | `tighten_s` | `tighten_to` |
+| --- | --- | --- |
+| Quad laser, defence gun, flak | 1.5 to 2 s | 0.45 to 0.6 |
+| Light turbolaser, small batteries | 5 to 8 s | 0.35 |
+| Medium turbolaser, laser battery | 14 to 18 s | 0.3 |
+| Quad turbolaser | 28 s | 0.28 |
+| Heavy turbolaser, heavy ion | 38 to 45 s | 0.25 to 0.3 |
+| Macrocannon, lance | 60 to 75 s | 0.3, 0.4 |
+
+It is lost when the target changes, over `range_forget_s` without fire, by a target that weaves (`range_dodge`: how far it can stray while the shot flies, against its size) and by the ship's own turning (`range_turn`). Aiming at another section of the same target keeps `range_shift_keep`. So a ship that holds still shoots best, and a fighter that jinks never gets a gun's full aim.
+
+**Batteries.** Turrets of one weapon on the same side of the hull and the same deck are sorted from bow to stern into batteries of up to `battery_size`. Every `section_s` a battery that fires at a great ship picks one section of it, and all its turrets aim at one spot there:
+
+```text
+worth = how squarely it can be seen
+      * (1 + section_hurt * hull lost)          (section_gutted if it is empty already)
+      * (1 + section_worn * shield worn there)
+      * 1.2 with a machine inside
+      * (1 + section_join * other batteries on it, up to 3), but 0.3 once section_share of all are there
+      * a preference of its own, 0.8 to 1.2
+      * share of its turrets that can reach it
+      * section_keep if it is there already
+```
+
+So a ship's fire gathers on about three to five sections, moves to where the shield is torn, and moves on when a section is empty. Turrets that cannot reach the spot choose one among themselves.
 
 ### Lead
 
@@ -135,6 +170,11 @@ Weapons with `shot_mass_kg > 0` apply `-shot_mass * s * dir` as an impulse at th
 
 | Name | Starting value | Range | Source |
 | --- | --- | --- | --- |
+| `range_forget_s`, `range_shift_keep` | 20 s, 0.6 | 1 to 300, 0 to 1 | tuned |
+| `range_dodge`, `range_turn` | 0.5, 0.5 | 0 to 5 | tuned |
+| `battery_size`, `section_s` | 6, 2 s | 1 to 30, 0.5 to 30 | tuned |
+| `section_worn`, `section_hurt`, `section_gutted` | 2.5, 1.5, 0.08 | 0 to 10 | tuned |
+| `section_join`, `section_share`, `section_keep` | 0.5, 0.4, 1.6 | 0 to 3, 0 to 1, 1 to 5 | tuned |
 | Fighter gimbal | ±3° | 0 to 10° | tuned |
 | XX-9 and NK-7 batteries, traverse / accel | 45°/s, 90°/s² | 20 to 90 | estimate |
 | Heavy turbolaser turret | 14°/s, 16°/s² | 5 to 30 | estimate |
@@ -193,6 +233,8 @@ Scene R4: 530 servos and lead solves at 60 Hz, under 0.1 ms. Mounts are stored a
 | Own hull | All turrets of four ships aim all round and fire | No hit on the own ship in 12,737 shots |
 | Barrels | The same, looking along each barrel at each step | No barrel inside the hull in 70,980 looks |
 | Led fire | A target crossing at 300 m/s, 6 km away | 12% of shots hit; none without the lead |
+| Finding the range | A Star Destroyer fires steadily at another, 5 km away | `ranged` after 20 s: batteries 0.92, medium 0.72, heavy 0.30 |
+| Batteries | The same, target broadside on | 83 turrets on 3 sections, 32 on the busiest; few batteries split |
 | Own choice | One hostile on each side | Port turrets take port, starboard take starboard, none across |
 
 ## Build steps
@@ -200,9 +242,10 @@ Scene R4: 530 servos and lead solves at 60 Hz, under 0.1 ms. Mounts are stored a
 1. [x] M2: Mount components and servo, tilting barrels, aiming by the pilot or by themselves, firing and reloading.
 2. [x] M3: Muzzle velocity, constant-velocity lead, fighter gimbal and convergence. Built in M2 as [fire adjustment](../fire-adjustment.md).
 3. [x] M4: Tables of free directions and the look along the barrels. Built in M2.
-4. M4: Acceleration correction, aim error, recoil.
+4. M4: Acceleration correction, recoil. [x] Aim error that shrinks with steady fire, and batteries that share a section: built in M2.
 5. M5: New tables after hull zones separate.
 
 ## Sources
 
 - Servo, intercept quadratic and error model are from memory (standard methods).
+- [Naval Ordnance and Gunnery, chapter 18](https://eugeneleeslover.com/USNAVY/CHAPTER-18-C.html) and [Naval Gazing: spotting](https://www.navalgazing.net/Spotting): guns correct salvo by salvo until they straddle the target, then fire fast. Read as search summaries. The formulas and values are our own.

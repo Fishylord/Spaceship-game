@@ -397,8 +397,8 @@ void Renderer::add_effects(const View& view, std::vector<Flame>& flames) {
         if (!under || under->destroyed || under->path == view.hide || c.whole <= 0) continue;
         const bool solid = c.solid;
         const float cell = scene.catalog->rules.net.cell_size(under->type->radius_m), glow = (!solid ? 0.35f : c.torn ? 0.5f : 0.12f + 0.3f * (1 - c.whole)) + 1.1f * std::exp(-c.quiet_s * 0.9f);
-        const Vec3 out = rotate(lies.rot, c.normal), at = to_float(lies.pos - view.pos) + rotate(lies.rot, c.at) + out * (cell * 0.3f);
-        put(kNet, at, cell * 0.5f, out, rotate(lies.rot, net_frame(c.side).u) * glow, float(c.torn + 64 * c.seed + (solid ? 0 : 2048)) + 0.98f * std::min(1.f, solid ? c.whole : c.whole / std::max(0.01f, scene.catalog->rules.net.form_at)));
+        const Vec3 out = rotate(lies.rot, c.normal), at = to_float(lies.pos - view.pos) + rotate(lies.rot, c.at) + out * (cell * (0.3f + 0.9f * float(c.under)));
+        put(kNet, at, cell * 0.5f, out, rotate(lies.rot, net_frame(c.side).u) * glow, float(c.torn + 64 * c.seed + (solid ? 0 : 2048) + 4096 * std::min(c.under, 7u)) + 0.98f * std::min(1.f, solid ? c.whole : c.whole / std::max(0.01f, scene.catalog->rules.net.form_at)));
     }
 
     static constexpr float lives[] = {0.07f, 3.f, 0.4f, 0.45f, 1.3f, 0.35f, 4.f};  // by Flash::Kind, seconds

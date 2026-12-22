@@ -58,9 +58,9 @@ public:
     std::vector<std::string> similar_paths(std::string_view path) const override;
 
     void emit(std::string type, u64 subject, Json data = nullptr, u64 cause = 0);
-    const NetCell* patch(u64 ship, i32 side, i32 q, i32 r) const {
+    const NetCell* patch(u64 ship, i32 side, i32 q, i32 r, i32 layer = 0) const {
         if (net_table_.count() != net.size()) net_table_.rebuild(net);
-        return net_table_.find(net, ship, side, q, r);
+        return net_table_.find(net, ship, side, q, r, layer);
     }
 
     void launch(Shot shot) { shot.id = next_shot_++; shots.push_back(shot); }

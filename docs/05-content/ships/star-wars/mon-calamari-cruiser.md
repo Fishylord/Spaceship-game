@@ -47,45 +47,58 @@ One nozzle of 45 m radius in the centre, two of 34 m beside it, two of 23 m outs
 
 ## Zones
 
-As many zones per length as the Star Destroyer has, so that it breaks into pieces of the same feel. The blocks follow the shape: bulges are zones of their own and can be shot off.
+The blocks follow the shape: bulges are zones of their own and can be shot off. The bow has 23 of the 62 blocks since 2026-12-23. Before, seven large ones made it up, and it came off in one part; now it crumbles in blocks of 60 to 100 m.
 
 <!-- zones:start -->
-42 zones and 116 joints. Generated from [layout.json](../../../../data/ships/mc_cruiser/layout.json); edit it there.
+62 zones and 173 joints. Generated from [layout.json](../../../../data/ships/mc_cruiser/layout.json); edit it there.
 
 | Zone | Count | right_m | up_m | fwd_m | Structure, each | Holds |
 | --- | --- | --- | --- | --- | --- | --- |
-| `bow_tip` | 1 | -84 to 84 | -88 to 28 | 585 to 720 | 20,000 | Forward sensors, navigation deflector |
-| `bow_upper` | 1 | -106 to 106 | -12 to 60 | 420 to 585 | 19,000 | Medium turbolasers, sensors |
-| `bow_lower` | 1 | -106 to 106 | -88 to -12 | 420 to 585 | 20,000 | Torpedo rooms, tractor beams |
-| `fore_core_upper` | 1 | -52 to 52 | -4 to 72 | 215 to 420 | 16,000 | Crew quarters, some of them flooded |
-| `fore_core_lower` | 1 | -52 to 52 | -88 to -4 | 215 to 420 | 16,000 | Stores, fighter lifts |
-| `fore_flank` | 2 | ±52 to ±118 | -84 to 72 | 215 to 420 | 18,000 | Heavy turbolasers, ion cannons |
-| `waist_core_upper` | 1 | -55 to 55 | 0 to 80 | 30 to 215 | 16,000 | Hospital, crew quarters |
-| `waist_core_lower` | 1 | -55 to 55 | -96 to 0 | 30 to 215 | 17,000 | Main hangar, three squadrons |
-| `waist_flank` | 2 | ±55 to ±136 | -84 to 80 | 30 to 215 | 19,000 | Side bulges: life support, water tanks |
-| `mid_core_upper` | 1 | -68 to 68 | 0 to 88 | -160 to 30 | 18,000 | Fire control, power lines |
-| `mid_core_lower` | 1 | -68 to 68 | -88 to 0 | -160 to 30 | 18,000 | Workshops, magazines |
-| `mid_flank` | 2 | ±68 to ±210 | -84 to 88 | -160 to 30 | 28,000 | Heavy turbolasers, side sensors |
-| `aft_core_upper` | 1 | -90 to 90 | 0 to 92 | -380 to -160 | 29,000 | Second reactor |
-| `aft_core_lower` | 1 | -90 to 90 | -86 to 0 | -380 to -160 | 28,000 | Main reactor feeds |
-| `aft_flank_upper` | 2 | ±90 to ±190 | 0 to 92 | -380 to -160 | 17,000 | Heavy batteries |
-| `aft_flank_lower` | 2 | ±90 to ±190 | -80 to 0 | -380 to -160 | 16,000 | Ion cannons, capacitors |
-| `wing` | 2 | ±190 to ±284 | -46 to 46 | -420 to -160 | 18,000 | Fuel, outer batteries |
-| `stern_core_upper` | 1 | -90 to 90 | 0 to 90 | -560 to -380 | 25,000 | Hyperdrive |
-| `stern_core_lower` | 1 | -90 to 90 | -76 to 0 | -560 to -380 | 23,000 | Stern shield projector, engine feeds |
-| `stern_flank` | 2 | ±90 to ±190 | -70 to 84 | -560 to -380 | 20,000 | Inner engine mounts |
-| `stern_wing` | 2 | ±190 to ±284 | -46 to 46 | -560 to -420 | 14,000 | Outer engine mounts |
-| `engine_core` | 1 | -76 to 76 | -72 to 84 | -682 to -560 | 23,000 | Centre main engine |
-| `engine_inner` | 2 | ±76 to ±165 | -66 to 76 | -682 to -560 | 15,000 | Main engine, two small engines |
-| `engine_outer` | 2 | ±165 to ±284 | -44 to 44 | -682 to -560 | 14,000 | Outer engine |
-| `fore_blister` | 2 | ±2 to ±90 | 72 to 90 | 215 to 500 | 9,800 | Shield projector, gunnery |
-| `dorsal_fore` | 1 | -90 to 90 | 92 to 134 | -180 to 60 | 15,000 | Officers' quarters, command rooms |
-| `dorsal_aft` | 1 | -90 to 90 | 92 to 134 | -440 to -180 | 15,000 | Shield projector, sensors |
-| `bridge` | 1 | -18 to 40 | 134 to 156 | -112 to 0 | 7,700 | Command bridge |
-| `chin` | 1 | -64 to 64 | -116 to -88 | 230 to 460 | 11,000 | Shield projector, forward sensors |
-| `belly_fore` | 1 | -94 to 94 | -152 to -96 | -160 to 60 | 19,000 | Landing craft, cargo |
-| `belly_aft` | 1 | -94 to 94 | -152 to -86 | -420 to -160 | 29,000 | Main reactor |
+| `nose` | 1 | -84 to 84 | -88 to 28 | 655 to 720 | 8,700 | Navigation deflector, forward sensors |
+| `cheek_upper` | 2 | ±0 to ±106 | -30 to 28 | 585 to 655 | 6,100 | Sensor rooms, forward gunnery |
+| `cheek_lower` | 2 | ±0 to ±106 | -88 to -30 | 585 to 655 | 6,100 | Tractor beams, docking gear |
+| `bow_upper` | 2 | ±0 to ±106 | -12 to 60 | 500 to 585 | 6,800 | Medium turbolasers |
+| `bow_lower` | 2 | ±0 to ±106 | -88 to -12 | 500 to 585 | 6,900 | Torpedo rooms |
+| `neck_upper` | 2 | ±0 to ±106 | -12 to 60 | 420 to 500 | 6,700 | Power lines to the bow, repair crews |
+| `neck_lower` | 2 | ±0 to ±106 | -88 to -12 | 420 to 500 | 6,800 | Torpedo store, pumps |
+| `fore_core_upper` | 1 | -52 to 52 | -4 to 72 | 215 to 420 | 12,000 | Crew quarters, some of them flooded |
+| `fore_core_lower` | 1 | -52 to 52 | -88 to -4 | 215 to 420 | 13,000 | Stores, fighter lifts |
+| `shoulder_upper` | 2 | ±52 to ±118 | -4 to 72 | 318 to 420 | 6,400 | Heavy turbolasers |
+| `shoulder_lower` | 2 | ±52 to ±118 | -84 to -4 | 318 to 420 | 6,500 | Ion cannons, capacitors |
+| `fore_flank_upper` | 2 | ±52 to ±118 | -4 to 72 | 215 to 318 | 6,400 | Heavy turbolasers |
+| `fore_flank_lower` | 2 | ±52 to ±118 | -84 to -4 | 215 to 318 | 6,500 | Ion cannons, coolant |
+| `waist_core_upper` | 1 | -55 to 55 | 0 to 80 | 30 to 215 | 12,000 | Hospital, crew quarters |
+| `waist_core_lower` | 1 | -55 to 55 | -96 to 0 | 30 to 215 | 14,000 | Main hangar, three squadrons |
+| `waist_flank_upper` | 2 | ±55 to ±136 | 0 to 80 | 30 to 215 | 11,000 | Side bulges: life support |
+| `waist_flank_lower` | 2 | ±55 to ±136 | -84 to 0 | 30 to 215 | 11,000 | Side bulges: water tanks |
+| `mid_core_upper` | 1 | -68 to 68 | 0 to 88 | -160 to 30 | 15,000 | Fire control, power lines |
+| `mid_core_lower` | 1 | -68 to 68 | -88 to 0 | -160 to 30 | 15,000 | Workshops, magazines |
+| `mid_flank_upper` | 2 | ±68 to ±210 | 0 to 88 | -160 to 30 | 15,000 | Heavy turbolasers |
+| `mid_flank_lower` | 2 | ±68 to ±210 | -84 to 0 | -160 to 30 | 15,000 | Side sensors, stores |
+| `aft_core_upper` | 1 | -90 to 90 | 0 to 92 | -380 to -160 | 24,000 | Second reactor |
+| `aft_core_lower` | 1 | -90 to 90 | -86 to 0 | -380 to -160 | 23,000 | Main reactor feeds |
+| `aft_flank_upper` | 2 | ±90 to ±190 | 0 to 92 | -380 to -160 | 14,000 | Heavy batteries |
+| `aft_flank_lower` | 2 | ±90 to ±190 | -80 to 0 | -380 to -160 | 13,000 | Ion cannons, capacitors |
+| `wing` | 2 | ±190 to ±284 | -46 to 46 | -420 to -160 | 15,000 | Fuel, outer batteries |
+| `stern_core_upper` | 1 | -90 to 90 | 0 to 90 | -560 to -380 | 21,000 | Hyperdrive |
+| `stern_core_lower` | 1 | -90 to 90 | -76 to 0 | -560 to -380 | 19,000 | Stern shield projector, engine feeds |
+| `stern_flank` | 2 | ±90 to ±190 | -70 to 84 | -560 to -380 | 17,000 | Inner engine mounts |
+| `stern_wing` | 2 | ±190 to ±284 | -46 to 46 | -560 to -420 | 11,000 | Outer engine mounts |
+| `engine_core` | 1 | -76 to 76 | -72 to 84 | -682 to -560 | 19,000 | Centre main engine |
+| `engine_inner` | 2 | ±76 to ±165 | -66 to 76 | -682 to -560 | 12,000 | Main engine, two small engines |
+| `engine_outer` | 2 | ±165 to ±284 | -44 to 44 | -682 to -560 | 11,000 | Outer engine |
+| `fore_blister` | 2 | ±2 to ±90 | 72 to 90 | 215 to 500 | 7,000 | Shield projector, gunnery |
+| `dorsal_fore` | 1 | -90 to 90 | 92 to 134 | -180 to 60 | 12,000 | Officers' quarters, command rooms |
+| `dorsal_aft` | 1 | -90 to 90 | 92 to 134 | -440 to -180 | 12,000 | Shield projector, sensors |
+| `bridge` | 1 | -18 to 40 | 134 to 156 | -112 to 0 | 5,200 | Command bridge |
+| `chin` | 1 | -64 to 64 | -116 to -88 | 230 to 460 | 8,300 | Shield projector, forward sensors |
+| `belly_fore` | 1 | -94 to 94 | -152 to -96 | -160 to 60 | 15,000 | Landing craft, cargo |
+| `belly_aft` | 1 | -94 to 94 | -152 to -86 | -420 to -160 | 24,000 | Main reactor |
 <!-- zones:end -->
+
+![sections](../../../images/mon-calamari-cruiser/2026-12-23%20sections.png)
+
+*2026-12-23: the 62 zones in the ship viewer.*
 
 ## Shape recipe
 
@@ -102,7 +115,9 @@ As many zones per length as the Star Destroyer has, so that it breaks into piece
 
 ## Combat character
 
-- Shields 380,000 against the Star Destroyer's 300,000, and faster to recover. Hull 460,000 against 550,000, armour 380 mm against 500.
+- Shields of 330,000 a side against the Star Destroyer's 300,000, faster to recover, and in **three layers** that heal apart ([layers](../../../02-simulation/defence-damage/shields/shield-net.md#layers)). Each layer is weaker than a Star Destroyer's single one: 2 a square metre against 2.5. Hull 420,000 against 550,000, armour 340 mm against 500.
+- Its guns stand on its sides, so its captain likes to lie across the line to the foe and shows the other side when one is beaten.
+- Even with a Star Destroyer: in ten duels of six minutes each side was ahead in five.
 - Four shield projectors spread over the ship, so losing one costs little.
 - Many small guns: far better against fighters than a Star Destroyer.
 - Weak points: the belly bulge with the main reactor, and the open hangar in front of it.

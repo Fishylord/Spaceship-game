@@ -77,6 +77,7 @@ ship lost             the weakest zone comes off, and every one below loose_belo
 - Joints have no strength of their own yet. A zone hangs on until it has taken another 40% of its structure.
 - A piece gets its own mass, centre and inertia, keeps the speed and spin of its place, and drifts off at 4 m/s (large ships) up to several times that (fighters). Its turrets, engines, marks and fires go with it.
 - It is named `<id>_wreck_1` and so on. At most 48 are kept.
+- It has the hull points its blocks had left when they came off. Shots wear them down, and at zero it goes up in a cloud (`wreck.shattered`). So a piece that drifts between two ships is no shield for ever, and batteries look for sections with no piece in front.
 - Hits and shadows use only the zones that are left. The edge is torn, and the inside shows.
 
 The bow tip of a Star Destroyer is gutted by 60 heavy bolts and comes off after 73.

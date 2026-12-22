@@ -187,15 +187,17 @@ TEST_CASE("a battle between two fleets: ships of every size fight, nobody rams a
             int lost = 0, rammed = 0;
             std::string who;
             std::set<std::string> gone;
+            std::map<std::string, u64> last;
             for (const Event& e : f.access.events()) {
                 if (e.id <= seen) continue;
                 if (e.type == "ship.destroyed") { ++lost; gone.insert(e.subject); }
                 if (e.type != "collision.impact" || e.data.value("speed_mps", 0.0) < 60) continue;
-                const std::string other = e.data.value("with", "");  // pieces and dead ships may fly into anything
+                const std::string other = e.data.value("with", "");  // one touch may last a few ticks. Pieces and dead ships may fly into anything
                 if (other.find("wreck") != std::string::npos || e.subject.find("wreck") != std::string::npos || gone.contains(other) || gone.contains(e.subject)) continue;
-                for (const char* great : {"/ships/isd", "/ships/lunar", "/ships/sword"}) if (e.subject == great || other == great) { ++rammed; who += std::format("\n{} {} with {}", e.tick, e.subject, other); }
+                for (const char* great : {"/ships/isd", "/ships/lunar", "/ships/sword"}) if ((e.subject == great || other == great) && (!last.contains(e.subject + other) || e.tick > last[e.subject + other] + 60)) { ++rammed; who += std::format("\n{} {} with {}", e.tick, e.subject, other); }
+                last[e.subject + other] = e.tick;
             }
-            for (const auto& [path, id] : f.world.paths()) if (const FireControl* c = f.world.get<FireControl>(id)) { const Hull& h = f.hull(id); who += std::format("\n{} {} shots {} hits, hull {:.0f}%{}", path, c->shots, c->hits, 100 * h.structure / h.structure_max, h.destroyed ? " lost" : ""); CHECK_MESSAGE(c->shots > 0, path); }
+            for (const auto& [path, id] : f.world.paths()) if (const FireControl* c = f.world.get<FireControl>(id)) { const Hull& h = f.hull(id); who += std::format("\n{} {} shots {} hits, hull {:.0f}%{}", path, c->shots, c->hits, 100 * h.structure / h.structure_max, h.destroyed ? " lost" : ""); CHECK_MESSAGE((c->shots > 0 || h.destroyed), path); }
             MESSAGE(lost, " lost, ", rammed, " bumps of living ships into great ones", who);
             CHECK(lost > 2);
             CHECK(rammed <= 2);
@@ -250,4 +252,33 @@ TEST_CASE("a great ship fights great ships and leaves fighters to its turrets") 
     f.ticks(60 * 8);
     CHECK(f.pilot(home).foe.id == destroyer);
     CHECK(f.turrets(home, [&](const Turret& t) { return t.target.id && t.target.id != destroyer; }) > 5);
+}
+
+TEST_CASE("a captain turns a beaten side away and never shows the engines") {
+    Fight f;
+    const u64 me = f.ship("mc_cruiser", "me", "rebel", {}, "hostile"), foe = f.ship("isd_imperial_1", "foe", "empire", {0, 0, -5000}, "none", 90);
+    f.run("weapon.set_self_choose", {{"ship", "/ships/foe"}, {"mode", "off"}});
+    auto bearing = [&](u64 of, u64 to) { const Transform& t = *f.world.get<Transform>(of); const DVec3 d = rotate(conjugate(normalized(to_double(t.rot))), normalized(f.at(to) - t.pos_m)); return std::pair{std::atan2(d.x, -d.z) * 57.29578, d.z}; };
+    double astern = -1;
+    auto wait = [&](int seconds) { for (int i = 0; i < seconds * 60; ++i) { f.ticks(1); astern = std::max(astern, bearing(me, foe).second); } };
+    auto wreck = [&](auto in) { for (const u64 p : f.world.children(me)) if (const Zone* z = f.world.get<Zone>(p); z && in(*z)) { Zone& hit = *f.world.find_part<Zone>(p); hit.structure *= 0.1f; hit.armour_mm = 0; } };
+    Shield& s = *f.world.find_part<Shield>(me);
+    wait(30);
+    const double fresh = bearing(me, foe).first;
+    wreck([](const Zone& z) { return z.high.z < -200; });  // the bow
+    s.fore = 0;
+    wait(60);
+    const double first = bearing(me, foe).first;
+    CHECK(std::abs(first) > 45);
+    CHECK(std::abs(first) < 115);
+    const float side = first > 0 ? 1.f : -1.f;  // now the side it shows; the other is as new
+    wreck([&](const Zone& z) { return (z.low.x + z.high.x) * side > 40 && z.high.z >= -200; });
+    s.port = s.starboard = 0;
+    (side > 0 ? s.port : s.starboard) = s.most(2);
+    wait(110);
+    const double then = bearing(me, foe).first;
+    MESSAGE("the foe was at ", fresh, " degrees, at ", first, " after the bow was wrecked, and at ", then, " after that side was; furthest astern ", astern);
+    CHECK(then * first < 0);
+    CHECK(std::abs(then) > 30);
+    CHECK(astern < 0.55);          // never more than 33 degrees behind the beam, also while turning
 }

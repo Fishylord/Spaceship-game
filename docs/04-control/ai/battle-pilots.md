@@ -49,7 +49,32 @@ Ships with fixed guns point the whole ship. The pilot flies to the point where a
 
 ### Great ships
 
-Ships whose guns are turrets lay themselves. From the arcs of all guns the catalogue works out at which bearing most of them reach (`best_bearing_deg`: about ahead for a wedge, on the beam for a ship with broadsides) and how far they reach (`gun_range_m`). The pilot closes to `fight_share` of that range, holds the foe at that bearing on the nearer side, and keeps moving slowly. The turrets choose and fire for themselves.
+Ships whose guns are turrets lay themselves. From the arcs of all guns the catalogue works out at which bearing most of them reach (`best_bearing_deg`: about ahead for a wedge, on the beam for a ship with broadsides) and how far they reach (`gun_range_m`). The pilot closes to `fight_share` of that range, braking in time, and then its captain decides how to lie. The turrets choose and fire for themselves.
+
+**How to lie.** Every `angle_every_s` the captain weighs 24 or more ways to lie: up to 120° to either side of the line to the foe, and for the best four also 15° up or down and rolled up to 40°.
+
+```text
+score = share of its firepower that would bear
+      - angle * caution * sum over threats of (0.6 * hull worn there + 0.4 * shield missing there)
+      - angle_stern if the engines would show        (from 96 degrees off the bow, full from 120)
+      - angle_small * outline shown
+      + angle_range * (too far: point at the foe, too near: away)
+      - angle_turn * turn needed, going round by the bow
+```
+
+- **Threats** are all great ships of other sides in range, by their firepower and how far off they are. The foe counts always.
+- **Worn** looks at the zones and shield sides that would face the threat: hull and armour lost, energy, and holes in the net. So a beaten bow turns away and a fresh side takes over, and damage spreads over the ship.
+- **Guns lost** no longer count, so a ship whose port guns are gone shows its starboard side.
+- It keeps the way it lies unless another is `angle_keep` better. That stops it from wavering, and lets its guns find the range.
+- From one side to the other it turns past the bow, never past the engines.
+- It also slides towards or away from the foe with its side thrusters, whichever way it points.
+- `caution` in a ship's `layout.json` (1) makes its captains more or less careful.
+
+![cruiser broadside on](../../images/battle-pilots/2026-12-23%20cruiser%20turned%20broadside.png)
+
+*2026-12-23: after its bow was hurt the cruiser shows its fresh side to the Star Destroyer.*
+
+Real warships had the same choice: a full broadside, or a bow that shows less and hides what is hurt. The planned [captain AI](captain-ai.md) scores in the same way with more to choose from.
 
 ### Running away
 
@@ -57,7 +82,7 @@ A passive ship points its engines at whoever hunts it. Fighters drift for `look_
 
 ### Not flying into things
 
-Before any of this reaches the helm, the wanted direction is checked against every body that is larger than a fighter: the hull box plus a margin that grows with speed and turning circle. If the way is blocked, the nearest free direction round the box is taken instead. Wrecks count as bodies.
+Before any of this reaches the helm, the wanted direction is checked against every body that is larger than a fighter: the hull box plus a margin that grows with speed and turning circle. If the way is blocked, the nearest free direction round the box is taken instead. A great ship that lies in a fight looks at where it is really drifting, not where it points. Wrecks count with the box round what is left of them; great ships ignore their own pieces and anything under an eighth of their size.
 
 ### Fighters against great ships
 
@@ -85,6 +110,10 @@ In `pilots` of `data/weapons.json`; a change applies while the game runs.
 | `pass_m` | 220 | 80 to 600 | tuned |
 | `turn_back_m` | 1,700 | 800 to 4,000 | tuned |
 | `look_back_s`, `run_s` | 3, 6 | 1 to 20 | tuned |
+| `angle` | 1; 0 turns the captain off | 0 to 3 | tuned |
+| `angle_every_s`, `angle_keep` | 2, 0.08 | 0.5 to 20, 0 to 0.5 | tuned |
+| `angle_stern` | 3 | 0 to 10 | tuned |
+| `angle_small`, `angle_range`, `angle_turn` | 0.15, 0.6, 0.25 | 0 to 2 | tuned |
 
 ## Data
 
@@ -115,7 +144,7 @@ All pilots run in parallel over a picture of the world taken at the start of the
 
 ## Tests
 
-`tests/test_pilots.cpp`.
+`tests/test_pilots.cpp`. `tests/test_duels.cpp` lets great ships fight for minutes with single rules switched off and prints who wins, how many guns bear and where the hull goes; it is for balancing and runs only when asked: `tests.exe -tc="duels*" -ns`, with `DUEL`, `DUEL_PAIR`, `DUEL_SEED`, `DUEL_S` and `DUEL_TRACE` in the environment.
 
 | Test | Setup | Passes when |
 | --- | --- | --- |
@@ -125,11 +154,12 @@ All pilots run in parallel over a picture of the world taken at the start of the
 | Passive | Hunted by a fighter | Gets farther away and still scores hits |
 | Friends in line | A friend between turret and foe | Friend unharmed |
 | Own weight | Cruiser, Star Destroyer and four near TIEs | The cruiser's foe is the Star Destroyer, turrets shoot at TIEs |
+| Captain | One side of a Mon Calamari cruiser wrecked | It shows the other side, and the engines at no time |
 | Great battle | 50 s of fleet battle | No ship flies into a great one more than twice |
 
 ## Build steps
 
-1. [x] M2: Sides, stances, fighters, great ships, running away, avoidance, classes.
+1. [x] M2: Sides, stances, fighters, great ships, running away, avoidance, classes, captains that choose how to lie.
 2. M3: Replaced for fighters by the manoeuvres of [pilot AI](pilot-ai.md).
 3. M4: Replaced for great ships by [captain AI](captain-ai.md).
 
@@ -139,4 +169,5 @@ All pilots run in parallel over a picture of the world taken at the start of the
 
 ## Sources
 
-- No external source was opened. The behaviour was asked for by the user on 2026-12-22.
+- The behaviour was asked for by the user on 2026-12-22 and 2026-12-23.
+- [Wargaming: gunnery and armour](https://wiki.wargaming.net/en/Ship:Gunnery_%26_Armor_Penetration): bow-on shows less and gives up guns, the trade the score makes. Read as a search summary.

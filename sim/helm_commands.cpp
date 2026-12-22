@@ -316,6 +316,9 @@ std::optional<Json> ship_view(const World& w, u64 id, std::string_view name) {
             const std::array<std::pair<const char*, float>, 6> all{{{"fore", s->fore}, {"aft", s->aft}, {"port", s->port}, {"starboard", s->starboard}, {"dorsal", s->dorsal}, {"ventral", s->ventral}}};
             for (u32 i = 0; i < std::min(6u, s->facings); ++i) j["shield_pct"][all[i].first] = tidy(100 * all[i].second / std::max(1e-6f, s->most(i)));
             j["shield_heat_pct"] = tidy(100 * s->heat);
+            std::vector<std::array<u32, 2>> layers(std::max(1u, s->layers));  // from the outermost: worn patches and holes
+            for (const NetCell& c : w.net) if (c.ship.id == id && c.layer < i32(layers.size())) ++layers[size_t(c.layer)][!c.solid];
+            for (const auto& [worn, open] : layers) j["shield_layers"].push_back({{"worn", worn}, {"holes", open}});
         }
         for (const u64 p : w.children(id)) if (const Zone* z = w.get<Zone>(p)) j["zones"][w.get<Name>(p)->id] = {{"structure_pct", tidy(100 * z->structure / z->structure_max)}, {"armour_mm", tidy(z->armour_mm)}, {"temperature_k", tidy(z->temperature_k)}};
         for (const u64 p : w.children(id)) if (const Module* m = w.get<Module>(p)) j["modules"][w.get<Name>(p)->id] = {{"health_pct", tidy(100 * m->health_frac)}, {"explodes_in_s", tidy(std::max(0.f, m->fuse_s))}};
@@ -356,16 +359,16 @@ std::optional<Json> ship_view(const World& w, u64 id, std::string_view name) {
                 const WeaponType* one = f->chosen.empty() ? nullptr : w.catalog->weapon(f->chosen);
                 j["weapon"] = one ? one->name : "All turrets";
                 j["self_choose"] = f->self_choose == SelfChoose::All ? "All turrets pick their own targets" : f->self_choose == SelfChoose::Idle ? "Turrets you are not using pick their own targets" : "Turrets only follow you";
-                struct Row { int all = 0, ready = 0, on = 0; double load = 0; };
+                struct Row { int all = 0, ready = 0, on = 0; double load = 0, found = 0; };
                 std::map<std::string, Row> rows;
                 for (const u64 p : w.children(id)) if (const Turret* u = w.get<Turret>(p); u && u->health_frac > 0 && u->index < type->second.turrets.size())
                     if (const WeaponType* g = w.catalog->weapon(type->second.turret_kinds[type->second.turrets[u->index].kind].weapon)) {
                         Row& r = rows[g->id];
-                        ++r.all; r.ready += u->wait_s <= 0; r.on += u->state == TurretState::OnTarget; r.load += 1 - std::clamp(u->wait_s / g->interval_s, 0.f, 1.f);
+                        ++r.all; r.ready += u->wait_s <= 0; r.on += u->state == TurretState::OnTarget; r.load += 1 - std::clamp(u->wait_s / g->interval_s, 0.f, 1.f); r.found += u->ranged;
                     }
                 j["guns"] = Json::array();
                 for (const auto& k : type->second.turret_kinds) if (const auto r = rows.find(k.weapon); r != rows.end() && r->second.all) {
-                    j["guns"].push_back({{"name", w.catalog->weapon(k.weapon)->name}, {"all", r->second.all}, {"on", r->second.on}, {"ready", r->second.ready}, {"load_pct", tidy(100 * r->second.load / r->second.all)}, {"chosen", f->chosen.empty() || f->chosen == k.weapon}});
+                    j["guns"].push_back({{"name", w.catalog->weapon(k.weapon)->name}, {"all", r->second.all}, {"on", r->second.on}, {"ready", r->second.ready}, {"load_pct", tidy(100 * r->second.load / r->second.all)}, {"range_found_pct", tidy(100 * r->second.found / r->second.all)}, {"chosen", f->chosen.empty() || f->chosen == k.weapon}});
                     r->second.all = 0;
                 }
             }

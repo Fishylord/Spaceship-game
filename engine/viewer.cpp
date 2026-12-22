@@ -329,7 +329,7 @@ void Viewer::publish() {
     for (const auto& z : t->zones) made_of[catalog_->material(z.material).name] += z.structure;
     const std::string main_material = made_of.empty() ? "" : std::ranges::max_element(made_of, {}, [](const auto& m) { return m.second; })->first;
     j["facts"] = Json::array({row("Size", std::format("{:g} x {:g} x {:g} m", t->length_m, t->width_m, t->height_m)), row("Hull", number(t->hull_structure)), row("Armour", std::format("{:g} mm {}", t->armour_mm, main_material))});
-    if (t->shield.strength > 0) j["facts"].push_back(row("Shield", std::format("{} on {} side{}", number(t->shield.strength), t->shield.facings, t->shield.facings == 1 ? "" : "s")));
+    if (t->shield.strength > 0) j["facts"].push_back(row("Shield", std::format("{} on {} side{}", number(t->shield.strength), t->shield.facings, t->shield.facings == 1 ? "" : "s") + (t->shield.layers > 1 ? std::format(", {} layers", t->shield.layers) : "")));
     std::string sides;
     for (u32 i = 0; i < 6; ++i) if (t->side_power[i] != 1) sides += std::format("{}{} x{:g}", sides.empty() ? "" : ", ", kSides[i], t->side_power[i]);
     if (!sides.empty()) j["facts"].push_back(row("Shield sides", sides));

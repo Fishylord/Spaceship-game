@@ -241,7 +241,17 @@ void Battle::break_up() {
     size_t wrecks = 0;
     for (const Body& b : bodies_) { const Hull* h = w_.reg.try_get<Hull>(b.rig->e); if (!h) continue; wrecks += h->from.id != 0; if (h->loose) loose.push_back(&b); }
     const auto& rules = w_.catalog->rules.hull;
+    std::vector<u64> dust;
     for (const Body* o : loose) {
+        if (const Hull& rest = w_.reg.get<Hull>(o->rig->e); rest.from.id) {
+            if (rest.structure > 0) continue;
+            const Mass* mass = w_.reg.try_get<Mass>(o->rig->e);
+            const DVec3 middle = o->at1 + rotate(o->rot1, mass ? to_double(mass->com_m) : DVec3{});
+            w_.flashes.push_back({Flash::Burst, 0, middle, {0, 1, 0}, to_float(o->move->velocity), std::cbrt(rest.structure_max / std::max(1.f, o->type->hull_structure)) * o->type->radius_m * 0.6f, 2, 0xffa050});
+            w_.emit("wreck.shattered", o->rig->id);
+            dust.push_back(o->rig->id);
+            continue;
+        }
         const ShipType& type = *o->type;
         const u64 ship = o->rig->id;
         const u32 n = u32(type.zones.size());
@@ -320,6 +330,7 @@ void Battle::break_up() {
             Hull rest;
             rest.destroyed = true;
             rest.structure_max = float(pieces[p.at].weight - std::floor(pieces[p.at].weight / 1e9) * 1e9);
+            rest.structure = rest.structure_max;
             rest.gone = ~zones & (n >= 64 ? ~u64(0) : (u64(1) << n) - 1);
             rest.from = {hull.from.id ? hull.from.id : ship};
             w_.reg.emplace_or_replace<Hull>(e, rest);
@@ -330,6 +341,10 @@ void Battle::break_up() {
         }
         std::ranges::stable_sort(w_.scars, {}, [](const Scar& s) { return s.ship.id; });
         if (hull.structure <= 0 && !hull.destroyed) lose(*o);
+    }
+    for (const u64 id : dust) {
+        std::erase_if(w_.scars, [&](const Scar& s) { return s.ship.id == id; });
+        w_.destroy(id);
     }
     if (!w_.scars.empty() && w_.tick % 60 == 0)  // marks of ships that are no more
         std::erase_if(w_.scars, [&](const Scar& s) { return w_.find(s.ship.id) == entt::null; });
@@ -371,6 +386,10 @@ Battle::Outcome Battle::hurt(const Body& body, DVec3 at, DVec3 along, const Touc
     if (hit == entt::null) {  // a wreck
         flash(Flash::Hull, size, 1);
         mark(body.rig->id, touch.zone, u32(b.type), to_float(at), normal, wide, 0.6f, glow);
+        if (Hull& rest = w_.reg.get<Hull>(body.rig->e); rest.from.id && rest.structure > 0) {  // a piece can be shot to dust, so it is no shield for ever
+            rest.structure = std::max(0.f, rest.structure - (b.pierce + b.blast + b.heat) * b.harm * harm);
+            if (rest.structure <= 0) rest.loose = true;
+        }
         return Outcome::Stopped;
     }
     harm *= b.harm;

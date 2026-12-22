@@ -94,7 +94,7 @@ The first ship with crewed turrets, a power network, heat, sensors and internal 
   - [ ] Roles, threat list, assignment against proton torpedoes and fighters.
 - [Turret aiming and arcs](../02-simulation/weapons/turrets/aiming-and-arcs.md)
   - [x] Tables of free directions and the look along the barrels. Built in M2.
-  - [ ] Acceleration correction, aim error, recoil.
+  - [ ] Acceleration correction, recoil. [x] Aim error that shrinks with steady fire, and batteries that share a section: built in M2.
 - [Fire control](../02-simulation/weapons/turrets/fire-control.md)
   - [ ] Scoring, lazy greedy, ledger, friendly check.
   - [ ] Groups, fire modes, gunner skill, player takeover.

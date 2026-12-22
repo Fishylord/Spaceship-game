@@ -10,7 +10,7 @@ status: draft
 
 ## Summary
 
-A shield is a self-healing cloth over the hull, made of six-sided patches. Each patch holds only as much as its area is worth: **strength per square metre**, set per ship. Fire on one spot wears its patch through, and shots then fly through the hole to the armour while the rest of the shield still stands. A broken patch stops nothing until it has grown back to 20%. It grows all the time, also under fire, and faster the more of its neighbours hold. So holes close from the rim, and fire that keeps breaking the rim keeps them open.
+A shield is a self-healing cloth over the hull, made of six-sided patches. Each patch holds only as much as its area is worth: **strength per square metre**, set per ship. Fire on one spot wears its patch through, and shots then fly through the hole to the armour while the rest of the shield still stands. A broken patch stops nothing until it has grown back to 20%. It grows all the time, also under fire, and faster the more of its neighbours hold. So holes close from the rim, and fire that keeps breaking the rim keeps them open. A ship may have several nets one over the other: a shot breaks one of them, and each heals by itself.
 
 ## Design
 
@@ -30,7 +30,7 @@ patch width  = cell_m × ship radius^cell_power
 patch holds  = per_m2 × patch area × (weak_hold + (1 − weak_hold) × energy left of its side)
 ```
 
-`per_m2` is in each ship's `layout.json`, so every ship can be balanced on its own. All ships start at 2.5.
+`per_m2` is in each ship's `layout.json`, so every ship can be balanced on its own.
 
 | Ship | Patch | Area | Holds, full energy |
 | --- | --- | --- | --- |
@@ -55,6 +55,18 @@ drain = damage × share held × shield factor           taken from the energy
 The patch that is hit carries 60% of the load and its six neighbours the rest (`share`). A patch holds only what is left of it, never more: at half strength it stops half of what a whole one does. What it cannot hold goes outwards ring by ring until the load is used up. Where a ring is already open, that part of the shot flies on to the armour. So a small bolt wears one patch down, and one heavy bolt punches a hole whose **area is its load over the strength per area**.
 
 A shot through a hole loads the patches at its rim when it passes close to them: `edge_rip` of its load, falling to nothing at `edge_reach` patch widths from the border. Fire through the middle leaves the hole as it is. Scattered fire widens it slowly.
+
+### Layers
+
+`layers` in the ship file says how many nets lie one over the other. All ships have one, the [Mon Calamari cruiser](../../../05-content/ships/star-wars/mon-calamari-cruiser.md) has three.
+
+- Each layer has its own patches with `per_m2` each. They wear, break and grow back without regard to the others.
+- All layers of a side draw on the same energy. When it is gone, all of them are down.
+- A shot breaks **one** layer. However large the hole it makes, the next layer behind is still whole. Through a hole that is there already, it flies on to the next.
+- `layers` of a weapon is how many it can break with one hit, each with its full load. It is 1 for every gun. Torpedoes and missiles get more: they are few and reload slowly or not at all.
+- Only what the last layer lets through reaches the hull.
+
+So a layered shield does not mind single big hits. It falls to steady fire on one spot, which must be faster than the outer layer heals.
 
 ### Broken, forming, whole
 
@@ -82,7 +94,7 @@ Nothing waits for quiet. A patch at the rim, with three or four neighbours, is f
 
 ### On screen
 
-Worn patches show as blue six-sided cells. Broken ones are empty, and while they form again thin threads creep in from their corners. Rims round a hole are frayed and glow while hot.
+Worn patches show as blue six-sided cells. Broken ones are empty, and while they form again thin threads creep in from their corners. Rims round a hole are frayed and glow while hot. Outer layers lie a little further off the hull and are greener, the innermost is blue.
 
 ![patches growing back](../../../images/shield-net/2026-12-22%20small%20patches%20growing%20back.png)
 
@@ -94,7 +106,8 @@ Per ship, under `shield` in `layout.json`:
 
 | Name | Starting value | Range | Raise it to |
 | --- | --- | --- | --- |
-| `per_m2` | 2.5 on every ship | 0.1 to 100 | make holes harder to open and smaller |
+| `per_m2` | 2.5; Mon Calamari 2 | 0.1 to 100 | make holes harder to open and smaller, in every layer |
+| `layers` | 1; Mon Calamari 3 | 1 to 8 | make big hits stop at the first net |
 | `strength` | per ship | — | make a side last longer against wide fire |
 | `delay_s` | 6 to 10 s | 0 to 60 | keep a side from recharging under fire |
 | `recharge_per_s` | per ship | — | bring energy back sooner |
@@ -122,7 +135,7 @@ All values are tuned by the tests below. Saving either file changes the running 
 | Explosive | 1.0 | 0.6 |
 | Flak | 0.7 | 0.3 |
 
-Weapons multiply these with their own: ion cannons drain 4 times and tear 0.7 times, a lance tears 1.6 times.
+Weapons multiply these with their own `shield` and `rip`, and `layers` (1) says how many nets one hit breaks: ion cannons drain 4 times and tear 0.7 times, a lance tears 1.6 times.
 
 ## Data
 
@@ -130,7 +143,7 @@ Weapons multiply these with their own: ion cannons drain 4 times and tear 0.7 ti
 { "shield": { "facings": 6, "strength": 300000, "recharge_per_s": 2000, "delay_s": 10, "per_m2": 2.5 } }
 ```
 
-A stored patch is `{ship, side, q, r, at, normal, whole, solid}`. Patches are kept in order, saved and compared like everything else, so replays agree.
+A stored patch is `{ship, side, q, r, layer, at, normal, whole, solid}`. Patches are kept in order, saved and compared like everything else, so replays agree.
 
 ## Commands
 
@@ -140,8 +153,8 @@ None of its own. `damage.repair` makes the whole net new.
 
 | Path or event | Returns or carries |
 | --- | --- |
-| `/ships/<id>/damage` | Energy per side |
-| `shield.torn` | Ship, side and place, when a hole opens where there was none |
+| `/ships/<id>/damage` | Energy per side; worn patches and holes in each layer |
+| `shield.torn` | Ship, side, layer and place, when a hole opens where there was none |
 | `shield.down` | Ship and side, when its energy is gone |
 
 ## Performance
@@ -161,6 +174,8 @@ A patch is found through a hash table, and healing runs ten times a second. At m
 | Buffer | A bolt of 350 on a patch that has just formed | Stops 6.5; a whole patch stops 26 |
 | Sides | One side under fire, another drained | Only the quiet side recharges |
 | Saving | Save and load with holes | Same state |
+| Layers | One heavy bolt, two, and one that breaks three layers, on three layers | 66 patches open in the outer net only; in two of them; in all three. Nothing reaches the hull |
+| Six bolts on one spot | One layer, then three | 4,500 hull lost; 2,700 |
 
 ## Build steps
 
@@ -170,7 +185,7 @@ A patch is found through a hash table, and healing runs ten times a second. At m
 
 ## Open questions
 
-- Whether captains should turn a torn side away by themselves. Wait for the captain AI.
+- How many layers a torpedo should break: decide when they fly. Captains turn a torn side away since 2026-12-23 ([battle pilots](../../../04-control/ai/battle-pilots.md)).
 
 ## Sources
 

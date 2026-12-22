@@ -53,12 +53,15 @@ struct TurretKind {
     std::vector<SolidBody> house;  // what ships bump into
     std::string weapon;            // in data/weapons.json; empty: it cannot shoot
     float turn_dps{}, turn_dps2{}, raise_dps{}, lowest_deg{}, highest_deg{};
+    float tighten_s = -1, tighten_to = -1;  // as in WeaponType; below 0 in the file: the weapon's own
+    float spread_at(float ranged) const { return 1 - (1 - tighten_to) * ranged; }
     Vec3 pivot;                    // of the barrels, in the frame of the house
     std::vector<Vec3> muzzles;     // when level
 };
 constexpr int kArcSteps = 72;      // one value every 5 degrees round the turret, from straight behind over the left
 struct TurretType {
     std::string id; u32 kind{}, zone{}; Vec3 pos_m, up; float heading_deg{};
+    u32 battery{};  // turrets of one weapon that stand close together. They fire at the same section of a great target
     // How far the barrels must be raised, in degrees: so that a shot does not hit the own ship, and so that they do not touch it.
     // 99: no way. Worked out when the model is built.
     std::array<i8, kArcSteps> shot_free{}, barrel_free{};
@@ -71,12 +74,14 @@ struct WeaponType {
     std::string id, name;
     u32 code{};  // from the id, so that saved shots survive changes to the list
     DamageType type{};
+    float tighten_s = 10, tighten_to = 0.3f;           // from a turret: seconds of steady fire that take away 63% of the spread it can lose, and the share that always stays
     float speed_mps{}, range_m{}, interval_s{}, spread_deg{}, swing_deg{}, shell_kg{};
     float pierce{}, blast{}, heat{};
     float penetration_mm{}, depth_m{};                 // of the piercing part, once inside
     float blast_radius_m{}, fuse_depth_m{};            // fuse_depth_m: how far inside it bursts
     float proximity_m{};                               // bursts this far in front of a target
     float shield = 1, rip = 1;                         // on top of what its damage type does to shields
+    u32 layers = 1;                                    // of a shield it can break, one after the other
     u32 fragments{};                                   // thrown forward in a cone when it bursts
     float fragment_damage{}, fragment_mm{}, cone_deg{};
     u32 colour{};                                      // 0xRRGGBB
@@ -104,9 +109,14 @@ struct WeaponRules {
         float joint_share = 0.4f, loose_below = 0.35f, separate_mps = 4, separate_small_mps = 20, fuse_s = 3, power_floor = 0.35f, module_share = 0.6f, most_wrecks = 48;
         float mark_m = 0.26f, mark_power = 0.5f, most_marks = 260;
     } hull;
-    struct { float on_target_deg = 0.6f, choose_s = 0.5f, lock_range_factor = 3, aim_error_mrad = 4; } turrets;
+    struct {
+        float on_target_deg = 0.6f, choose_s = 0.5f, lock_range_factor = 3, aim_error_mrad = 4;
+        float range_forget_s = 20, range_shift_keep = 0.6f, range_dodge = 0.5f, range_turn = 0.5f;  // finding the range. See docs/02-simulation/weapons/turrets/aiming-and-arcs.md
+        float battery_size = 6, section_s = 2, section_keep = 1.6f, section_share = 0.4f, section_join = 0.5f, section_worn = 2.5f, section_hurt = 1.5f, section_gutted = 0.5f;
+    } turrets;
     struct {  // ships that fly themselves
         float sight_m = 60000, flee_m = 9000, calm_s = 30, fight_share = 0.4f, pass_m = 220, turn_back_m = 1700, look_back_s = 3, run_s = 6;
+        float angle = 1, angle_every_s = 2, angle_keep = 0.08f, angle_stern = 3, angle_small = 0.15f, angle_range = 0.6f, angle_turn = 0.25f;
     } pilots;
 };
 const std::array<const char*, 5>& damage_type_names();
@@ -115,6 +125,7 @@ struct ShipType {
     std::string id, name, file, ship_class;
     float length_m{}, width_m{}, height_m{};
     float hull_structure{};
+    float caution = 1;             // of its captains: times how much they care about worn sides
     std::vector<ZoneBox> zones;
     double mass_kg{};              // full load; 0 if there is no ship.json
     DVec3 dry_moment;              // sum of mass x position, without fuel
@@ -132,7 +143,8 @@ struct ShipType {
     std::vector<Joint> joints;
     HitShape shape;                // what shots hit: shape.json, or the zone boxes
     std::vector<SolidBody> bodies; // the same as convex bodies, for collisions
-    float best_bearing_deg{}, gun_range_m{};  // where most of its turrets can fire: 0 over the bow, 90 to the side; and how far they reach on average
+    u32 batteries{};
+    float best_bearing_deg{}, gun_range_m{}, fire_power{};  // where most of its turrets can fire: 0 over the bow, 90 to the side; and how far they reach on average. fire_power: damage a second of all of them
     Vec3 low, high;                // the box that holds the hull
     std::vector<Vec3> outermost;   // the points of the hull that stick out furthest, looking from any side
     Json fit;                      // how closely the shape follows the model, as measured when it was built

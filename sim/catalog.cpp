@@ -124,6 +124,7 @@ struct Build {
         }
         t.hull_structure = float(r.number("hull_structure", {}, 1e-6));
         t.armour_mm = float(r.number("armour_mm", 0, 0));
+        t.caution = float(r.number("caution", 1, 0, 10));
         if (r.get("shield")) {
             Reader s = r.inside("shield");
             t.shield.facings = u32(s.number("facings", {}, 1, 6));
@@ -131,6 +132,7 @@ struct Build {
             t.shield.recharge_per_s = float(s.number("recharge_per_s", {}, 0));
             t.shield.delay_s = float(s.number("delay_s", {}, 0));
             t.shield.per_m2 = float(s.number("per_m2", {}, 1e-3));
+            t.shield.layers = u32(s.number("layers", 1, 1, kMostLayers));
             const float alone = float(s.number("without_projectors", 1, 0, 10));
             for (u32 i = 0; i < 6; ++i) t.shield.*Shield::kPower[i] = alone;
             if (s.get("sides")) {  // stronger and weaker sides
@@ -161,6 +163,8 @@ struct Build {
                 one.turn_dps = float(k.number("turn_dps", 20, 0.1, 720));
                 one.turn_dps2 = float(k.number("turn_dps2", 30, 0.1, 5000));
                 one.raise_dps = float(k.number("raise_dps", 15, 0.1, 720));
+                if (k.get("tighten_s")) one.tighten_s = float(k.number("tighten_s", {}, 0.1, 1000));
+                if (k.get("tighten_to")) one.tighten_to = float(k.number("tighten_to", {}, 0, 1));
                 one.lowest_deg = float(k.number("lowest_deg", -5, -30, 30));
                 one.highest_deg = float(k.number("highest_deg", 80, 10, 89));
                 k.finish();
@@ -686,9 +690,15 @@ static void read_weapons(const Json& j, Catalog& to, std::vector<Error>& errors)
     auto& u = to.rules.hull;
     numbers("hull", {{"joint_share", &u.joint_share}, {"loose_below", &u.loose_below}, {"separate_mps", &u.separate_mps}, {"separate_small_mps", &u.separate_small_mps}, {"fuse_s", &u.fuse_s}, {"power_floor", &u.power_floor},
                      {"module_share", &u.module_share}, {"most_wrecks", &u.most_wrecks}, {"mark_m", &u.mark_m}, {"mark_power", &u.mark_power}, {"most_marks", &u.most_marks}});
-    numbers("turrets", {{"on_target_deg", &to.rules.turrets.on_target_deg}, {"choose_s", &to.rules.turrets.choose_s}, {"lock_range_factor", &to.rules.turrets.lock_range_factor}, {"aim_error_mrad", &to.rules.turrets.aim_error_mrad}});
+    numbers("turrets", {{"on_target_deg", &to.rules.turrets.on_target_deg}, {"choose_s", &to.rules.turrets.choose_s}, {"lock_range_factor", &to.rules.turrets.lock_range_factor}, {"aim_error_mrad", &to.rules.turrets.aim_error_mrad},
+                        {"range_forget_s", &to.rules.turrets.range_forget_s}, {"range_shift_keep", &to.rules.turrets.range_shift_keep},
+                        {"range_dodge", &to.rules.turrets.range_dodge}, {"range_turn", &to.rules.turrets.range_turn}, {"battery_size", &to.rules.turrets.battery_size}, {"section_s", &to.rules.turrets.section_s},
+                        {"section_keep", &to.rules.turrets.section_keep}, {"section_share", &to.rules.turrets.section_share}, {"section_join", &to.rules.turrets.section_join}, {"section_worn", &to.rules.turrets.section_worn},
+                        {"section_hurt", &to.rules.turrets.section_hurt}, {"section_gutted", &to.rules.turrets.section_gutted}});
+    if (to.rules.turrets.range_shift_keep > 1) r.report("E002", "turrets.range_shift_keep", "should be from 0 to 1");
     auto& p = to.rules.pilots;
-    numbers("pilots", {{"sight_m", &p.sight_m}, {"flee_m", &p.flee_m}, {"calm_s", &p.calm_s}, {"fight_share", &p.fight_share}, {"pass_m", &p.pass_m}, {"turn_back_m", &p.turn_back_m}, {"look_back_s", &p.look_back_s}, {"run_s", &p.run_s}});
+    numbers("pilots", {{"sight_m", &p.sight_m}, {"flee_m", &p.flee_m}, {"calm_s", &p.calm_s}, {"fight_share", &p.fight_share}, {"pass_m", &p.pass_m}, {"turn_back_m", &p.turn_back_m}, {"look_back_s", &p.look_back_s}, {"run_s", &p.run_s},
+                       {"angle", &p.angle}, {"angle_every_s", &p.angle_every_s}, {"angle_keep", &p.angle_keep}, {"angle_stern", &p.angle_stern}, {"angle_small", &p.angle_small}, {"angle_range", &p.angle_range}, {"angle_turn", &p.angle_turn}});
     {
         Reader c = r.inside("classes");
         for (const auto& [id, v] : c.j->items()) {
@@ -727,8 +737,11 @@ static void read_weapons(const Json& j, Catalog& to, std::vector<Error>& errors)
         for (const auto& [name, f] : std::initializer_list<std::pair<const char*, float*>>{{"spread_deg", &t.spread_deg}, {"swing_deg", &t.swing_deg}, {"cone_deg", &t.cone_deg}}) *f = float(w.number(name, 0, 0, 80));
         for (const auto& [name, f] : std::initializer_list<std::pair<const char*, float*>>{{"shell_kg", &t.shell_kg}, {"pierce", &t.pierce}, {"blast", &t.blast}, {"heat", &t.heat}, {"penetration_mm", &t.penetration_mm}, {"depth_m", &t.depth_m},
                  {"blast_radius_m", &t.blast_radius_m}, {"fuse_depth_m", &t.fuse_depth_m}, {"proximity_m", &t.proximity_m}, {"fragment_damage", &t.fragment_damage}, {"fragment_mm", &t.fragment_mm}}) *f = float(w.number(name, 0, 0, 1e7));
+        t.tighten_s = float(w.number("tighten_s", 10, 0.1, 1000));
+        t.tighten_to = float(w.number("tighten_to", 0.3, 0, 1));
         t.shield = float(w.number("shield", 1, 0, 100));
         t.rip = float(w.number("rip", 1, 0, 100));
+        t.layers = u32(w.number("layers", 1, 1, kMostLayers));
         t.fragments = u32(w.number("fragments", 0, 0, 1000));
         t.length_m = float(w.number("length_m", 5, 0.1, 1000));
         t.width_m = float(w.number("width_m", 0.2, 0.01, 100));
@@ -841,6 +854,23 @@ std::map<std::string, std::string> read_catalog_texts(const fs::path& data_folde
     return texts;
 }
 
+// Sorts the turrets of a ship into batteries: one weapon, the same side of the hull and the same deck, next to each other from bow to stern.
+static void form_batteries(ShipType& t, float most) {
+    std::map<std::tuple<std::string, int, int, int>, std::vector<u32>> rows;
+    auto sign = [](float x, float edge) { return x > edge ? 1 : x < -edge ? -1 : 0; };
+    for (u32 i = 0; i < t.turrets.size(); ++i) {
+        const TurretType& u = t.turrets[i];
+        rows[{t.turret_kinds[u.kind].weapon, sign(u.pos_m.x, 0.02f * t.width_m), sign(u.up.x, 0.7f), sign(u.up.y, 0.3f)}].push_back(i);
+    }
+    t.batteries = 0;
+    for (auto& [key, row] : rows) {
+        std::ranges::stable_sort(row, [&](u32 a, u32 b) { return t.turrets[a].pos_m.z < t.turrets[b].pos_m.z; });
+        const size_t parts = std::max<size_t>(1, size_t(std::ceil(double(row.size()) / std::max(1.f, most))));
+        for (size_t i = 0; i < row.size(); ++i) t.turrets[row[i]].battery = t.batteries + u32(i * parts / row.size());
+        t.batteries += u32(parts);
+    }
+}
+
 // Which way a ship should lie to bring most of its turrets to bear, and how far those reach. Pilots use it.
 static void plan_fight(ShipType& t, const std::map<std::string, WeaponType>& weapons) {
     t.best_bearing_deg = t.gun_range_m = 0;
@@ -862,6 +892,7 @@ static void plan_fight(ShipType& t, const std::map<std::string, WeaponType>& wea
         }
         if (power > best * 1.05f) { best = power; t.best_bearing_deg = float(b); }  // turns away from the bow only if that is worth it
     }
+    t.fire_power = all;
     if (all > 0) t.gun_range_m /= all;
 }
 
@@ -916,6 +947,12 @@ CatalogLoad build_catalog(std::map<std::string, std::string> texts, const Catalo
     }
     for (auto& [id, t] : next->ships) {
         plan_fight(t, next->weapons);
+        for (TurretKind& k : t.turret_kinds)
+            if (const auto w = next->weapons.find(k.weapon); w != next->weapons.end()) {
+                if (k.tighten_s < 0) k.tighten_s = w->second.tighten_s;
+                if (k.tighten_to < 0) k.tighten_to = w->second.tighten_to;
+            }
+        form_batteries(t, next->rules.turrets.battery_size);
         if (!t.ship_class.empty() && !next->rules.classes.empty() && !next->rules.ship_class(t.ship_class)) out.errors.push_back({"E102", std::format("{}: class: {} is not one of the classes in data/weapons.json", t.file, t.ship_class)});
     }
     next->texts = std::move(texts);

@@ -59,8 +59,10 @@ struct Hull {
     bool loose{};          // something has come off: it is taken apart at the end of the tick
     bool mend{};           // takes away every mark at the next tick
 };
+inline constexpr u32 kMostLayers = 8;
 struct Shield {  // energy per facing; ships with two facings use fore and aft, with one only fore
     u32 facings{};
+    u32 layers = 1;   // nets one over the other, each with patches of its own. They draw on the same energy
     float strength{}, recharge_per_s{}, delay_s{}, per_m2 = 2.5f;
     float fore{}, aft{}, port{}, starboard{}, dorsal{}, ventral{};
     float fore_quiet_s{}, aft_quiet_s{}, port_quiet_s{}, starboard_quiet_s{}, dorsal_quiet_s{}, ventral_quiet_s{};  // since the last hit on that side
@@ -114,6 +116,10 @@ struct Turret {  // a gun house that turns on the hull and can be shot off
     TurretState state{};
     EntityRef target;       // its own choice, when the ship lets turrets choose
     float aim_m{};          // how far away the spot is that it aims at; 0 at rest
+    i32 section = -1;       // of a great target: the block its battery fires at, and the spot on it, in the target's frame
+    Vec3 spot;
+    float ranged{};         // 0 to 1: how well it has found the range by firing. Its spread narrows with that
+    EntityRef ranged_on;
 };
 Quat turret_rotation(Vec3 up, float turn_deg);                // of the house, in the ship's frame
 struct TurretAxes { Vec3 ahead, side, up; };                  // turn 0, turn 90 and straight up, in the ship's frame
@@ -140,6 +146,7 @@ struct FireControl {
     float flight_s{}, chance{};
     float area_rr{}, area_ru{}, area_uu{};  // spread across the line of fire, m2, along the ship's right and up
     u32 shots{}, hits{};
+    float ranged{};            // of the turrets that follow the pilot, on average
 };
 struct Shot {  // a bolt or shell in flight. Not an entity: thousands live in one flat list
     u64 id{};
@@ -153,6 +160,7 @@ const TypeDef& shot_type();
 struct NetCell {
     EntityRef ship;
     i32 side{}, q{}, r{};  // which patch: see net_frame and net_index
+    i32 layer{};           // 0: the outermost
     Vec3 at, normal;       // on the hull, in the ship's frame
     float whole = 1;       // 1: as new, 0: gone
     bool solid = true;     // stops shots. A broken patch is a hole until it has grown back far enough
@@ -161,7 +169,7 @@ struct NetCell {
 const TypeDef& net_cell_type();
 class NetTable {  // finds patches in the list, which is in the order they were first worn
 public:
-    const NetCell* find(const std::vector<NetCell>& net, u64 ship, i32 side, i32 q, i32 r) const;
+    const NetCell* find(const std::vector<NetCell>& net, u64 ship, i32 side, i32 q, i32 r, i32 layer) const;
     void add(const std::vector<NetCell>& net, u32 index);
     void rebuild(const std::vector<NetCell>& net);
     size_t count() const { return count_; }
@@ -193,6 +201,8 @@ struct Pilot {
     Vec3 way{0, 0, -1};        // where it goes while breaking off, in system axes
     float timer_s{};           // until it changes its mind
     u32 run{};                 // counts its attacks, so that each goes for another spot
+    // How the captain of a great ship lays it: from the line to the foe, round to the right, up, and rolled over to the right.
+    float lie_deg{}, lie_up_deg{}, lie_roll_deg{};
 };
 
 struct FlightComputer {

@@ -33,7 +33,7 @@
 </div>
 <div class="panel" id="guns_box" data-if="d.mass_kg > 0 && d.guns.size > 0">
   <div class="row" data-for="g : d.guns" data-class-off="!g.chosen">
-    <div class="gun">{{g.name}}</div><div class="bar"><div class="fill" data-style-width="g.load_pct + '%'"></div></div><div>{{g.on}} of {{g.all}} on</div>
+    <div class="gun">{{g.name}}</div><div class="bar"><div class="fill" data-style-width="g.load_pct + '%'"></div></div><div>{{g.on}} of {{g.all}} on, range {{g.range_found_pct | round}}%</div>
   </div>
   <div class="dim" id="self_choose">{{d.self_choose}} (Y)</div>
 </div>

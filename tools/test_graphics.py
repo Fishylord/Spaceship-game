@@ -62,8 +62,21 @@ try:
         start(folder, "--free-mouse", mode="window")  # so that the test never catches the mouse of whoever is working here
         user32 = ctypes.windll.user32
         user32.PostMessageW.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_ssize_t]
-        user32.FindWindowW.restype = ctypes.c_void_p
-        window = ctypes.c_void_p(user32.FindWindowW("ssg_window", None))
+        # Only the window of the game started here: whoever works at this computer may have one of their own open, which must not be touched.
+        user32.GetWindowThreadProcessId.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_ulong)]
+        mine = []
+
+        @ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+        def look(handle, _):
+            owner, name = ctypes.c_ulong(), ctypes.create_unicode_buffer(64)
+            user32.GetWindowThreadProcessId(handle, ctypes.byref(owner))
+            user32.GetClassNameW(ctypes.c_void_p(handle), name, 64)
+            if owner.value == server.games.current.process.pid and name.value == "ssg_window": mine.append(handle)
+            return True
+
+        user32.EnumWindows(look, None)
+        if not mine: sys.exit("FAIL the game started here has no window")
+        window = ctypes.c_void_p(mine[0])
         wait(lambda: run("query.get", {"paths": "/ui"})["ok"], 5)  # the first picture is out
         user32.MonitorFromWindow.restype = ctypes.c_void_p
         check("the window is on the second monitor, if there is one", user32.GetSystemMetrics(80) < 2 or user32.MonitorFromWindow(window, 2) != user32.MonitorFromWindow(None, 1))

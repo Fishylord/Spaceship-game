@@ -109,10 +109,13 @@ void SceneFeed::write() {  // simulation thread
     s.scars.clear();
     for (const Scar& c : w.scars) s.scars.push_back({c.ship.id, c.zone, c.kind, c.at, c.normal, c.size_m, c.depth, c.heat, double(c.tick) * kTickSeconds});
     s.net.clear();
+    const Shield* shield = nullptr;
+    u64 whose = 0;
     for (const NetCell& c : w.net) {
+        if (c.ship.id != whose) { whose = c.ship.id; shield = w.get<Shield>(whose); }
         u32 torn = 0;
-        if (c.solid) for (int i = 0; i < 6; ++i) if (const NetCell* next = w.patch(c.ship.id, c.side, c.q + kNetWays[i][0], c.r + kNetWays[i][1]); next && !next->solid) torn |= 1u << i;
-        s.net.push_back({c.ship.id, c.side, c.at, c.normal, c.whole, c.quiet_s, torn, (u32(c.q) * 7u + u32(c.r) * 13u) & 31u, c.solid});
+        if (c.solid) for (int i = 0; i < 6; ++i) if (const NetCell* next = w.patch(c.ship.id, c.side, c.q + kNetWays[i][0], c.r + kNetWays[i][1], c.layer); next && !next->solid) torn |= 1u << i;
+        s.net.push_back({c.ship.id, c.side, c.at, c.normal, c.whole, c.quiet_s, torn, (u32(c.q) * 7u + u32(c.r) * 13u + u32(c.layer) * 5u) & 31u, c.solid, u32(c.layer), shield && shield->layers > u32(c.layer) ? shield->layers - 1 - u32(c.layer) : 0});
     }
     if (ticked && !w.flashes.empty()) {
         std::scoped_lock lock(mutex_);
@@ -127,7 +130,7 @@ void SceneFeed::write() {  // simulation thread
         else if (e->type == "engine.disabled") text = e->subject.substr(e->subject.rfind('/') + 1) + (e->data.value("cause", "") == "destroyed" ? " destroyed" : " off");
         else if (e->type == "engine.restored") text = e->subject.substr(e->subject.rfind('/') + 1) + " back";
         else if (e->type == "shield.down") text = "Shield down: " + e->data.value("facing", "");
-        else if (e->type == "shield.torn") text = "Shield torn: " + e->data.value("facing", "");
+        else if (e->type == "shield.torn") { text = "Shield torn: " + e->data.value("facing", ""); if (const int n = e->data.value("layers", 1); n > 1) text += std::format(", layer {} of {}", e->data.value("layer", 1), n); }
         else if (e->type == "target.lost") text = "Target lost";
         else if (e->type == "turret.destroyed") {
             text = "Turret destroyed: " + e->data.value("turret", "");

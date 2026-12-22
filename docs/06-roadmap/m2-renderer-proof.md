@@ -110,7 +110,7 @@ A grey, full-size Star Destroyer with 135 turrets, sunlight, ray-traced shadows 
 ### Control
 
 - [Battle pilots](../04-control/ai/battle-pilots.md)
-  - [x] Sides, stances, fighters, great ships, running away, avoidance, classes.
+  - [x] Sides, stances, fighters, great ships, running away, avoidance, classes, captains that choose how to lie.
 - [Battle screen and scenes](../04-control/ui/battle-screen.md)
   - [x] Screen, teams, scenes, start and back, watching, markers in team colours.
 - [HUD](../04-control/ui/hud.md)

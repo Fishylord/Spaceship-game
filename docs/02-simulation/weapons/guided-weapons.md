@@ -77,6 +77,8 @@ Killing one takes 75 point defence hits or 4 light turbolaser hits. Point defenc
 | Concussion missile (Falcon, Fury) | 900 m/s | 300 m/s² | 8 s | 15 | estimate |
 | Capital torpedo | 300 m/s | 15 m/s² | 150 s | 600 | speed baselines, rest estimate |
 
+A warhead can break several [layers of a shield](../defence-damage/shields/shield-net.md) with one hit (`layers` in `data/weapons.json`). That is what makes up for few shots and slow or no reloading; the numbers are set when they fly.
+
 `N` = 4 (range 3 to 5, [JHU/APL](https://www.jhuapl.edu/sites/default/files/2024-09/29-01-Palumbo_Homing.pdf), [Wikipedia](https://en.wikipedia.org/wiki/Proportional_navigation)). Turn radius at full speed is v²/a: 1.8 km for the proton torpedo, 6 km for the capital torpedo, so agile targets can out-turn both.
 
 ## Data

@@ -168,6 +168,7 @@ std::deque<ComponentDef> build() {
     {
         auto& t = add<Shield>(all, "Shield", "Deflector energy per facing.");
         t.field("facings", &Shield::facings).doc("6; or 2: fore and aft; or 1: only fore, for all round");
+        t.field("layers", &Shield::layers).doc("Nets one over the other. Each has patches of its own, which wear and heal by themselves; all draw on the energy of their side");
         t.field("strength", &Shield::strength).doc("Full energy of each facing");
         t.field("recharge_per_s", &Shield::recharge_per_s).doc("Shared by the sides that are not full and have been quiet for delay_s");
         t.field("delay_s", &Shield::delay_s).doc("Quiet time after a hit on a side before that side recharges");
@@ -242,6 +243,10 @@ std::deque<ComponentDef> build() {
         t.field("state", &Turret::state).one_of({"rest", "turning", "on_target", "hull_in_the_way", "too_far", "no_target"});
         t.field("target", &Turret::target).doc("Its own choice, when the ship lets turrets choose");
         t.field("aim_m", &Turret::aim_m).doc("Distance to the spot it aims at; 0 at rest");
+        t.field("section", &Turret::section).doc("The block of a great target that its battery fires at, by its place in that ship's layout; -1: none");
+        t.field("spot", &Turret::spot).in("m").doc("Where on that block, in the target's frame");
+        t.field("ranged", &Turret::ranged).range(0, 1).doc("How well it has found the range. Grows with every salvo at the same target and narrows its spread");
+        t.field("ranged_on", &Turret::ranged_on);
         t.check_complete<Turret>();
     }
     {
@@ -258,6 +263,7 @@ std::deque<ComponentDef> build() {
         t.field("next_gun", &FireControl::next_gun).is_derived();
         t.field("gap_s", &FireControl::gap_s).is_derived();
         t.field("track_s", &FireControl::track_s).doc("How long this target has been followed");
+        t.field("ranged", &FireControl::ranged).range(0, 1).doc("How well the turrets that follow the pilot have found the range, on average");
         t.field("seen_velocity", &FireControl::seen_velocity).in("mps").is_derived();
         t.field("seen_accel", &FireControl::seen_accel).in("mps2").doc("How the target is accelerating, smoothed");
         t.field("solved", &FireControl::solved);
@@ -287,6 +293,9 @@ std::deque<ComponentDef> build() {
         t.field("way", &Pilot::way).is_derived();
         t.field("timer_s", &Pilot::timer_s).is_derived();
         t.field("run", &Pilot::run).is_derived();
+        t.field("lie_deg", &Pilot::lie_deg).doc("How the captain of a great ship lays it: turned to the right from the line to the foe");
+        t.field("lie_up_deg", &Pilot::lie_up_deg).doc("And with the nose this far up");
+        t.field("lie_roll_deg", &Pilot::lie_roll_deg).doc("And rolled over to the right");
         t.check_complete<Pilot>();
     }
     return all;
@@ -319,6 +328,7 @@ const TypeDef& net_cell_type() {
         t.field("side", &NetCell::side);
         t.field("q", &NetCell::q);
         t.field("r", &NetCell::r);
+        t.field("layer", &NetCell::layer).doc("0: the outermost");
         t.field("at", &NetCell::at).in("m");
         t.field("normal", &NetCell::normal);
         t.field("whole", &NetCell::whole).doc("0: gone");
@@ -353,16 +363,16 @@ static size_t net_slot(u64 ship, i32 side, i32 q, i32 r) {
     h = (h ^ h >> 32) * 0xd6e8feb86659fd93ull;
     return size_t(h ^ h >> 32);
 }
-const NetCell* NetTable::find(const std::vector<NetCell>& net, u64 ship, i32 side, i32 q, i32 r) const {
+const NetCell* NetTable::find(const std::vector<NetCell>& net, u64 ship, i32 side, i32 q, i32 r, i32 layer) const {
     if (slots_.empty()) return nullptr;
-    for (size_t i = net_slot(ship, side, q, r) & (slots_.size() - 1); slots_[i]; i = (i + 1) & (slots_.size() - 1))
-        if (const NetCell& c = net[slots_[i] - 1]; c.q == q && c.r == r && c.side == side && c.ship.id == ship) return &c;
+    for (size_t i = net_slot(ship, side + 6 * layer, q, r) & (slots_.size() - 1); slots_[i]; i = (i + 1) & (slots_.size() - 1))
+        if (const NetCell& c = net[slots_[i] - 1]; c.q == q && c.r == r && c.side == side && c.layer == layer && c.ship.id == ship) return &c;
     return nullptr;
 }
 void NetTable::add(const std::vector<NetCell>& net, u32 index) {
     if (net.size() * 2 > slots_.size()) { rebuild(net); return; }
     const NetCell& c = net[index];
-    size_t i = net_slot(c.ship.id, c.side, c.q, c.r) & (slots_.size() - 1);
+    size_t i = net_slot(c.ship.id, c.side + 6 * c.layer, c.q, c.r) & (slots_.size() - 1);
     while (slots_[i]) i = (i + 1) & (slots_.size() - 1);
     slots_[i] = index + 1;
     ++count_;
