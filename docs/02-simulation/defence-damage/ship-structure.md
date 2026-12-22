@@ -50,6 +50,7 @@ A zone is a box in the ship's frame, with a range on each of the three axes. The
 - `apart` lists zones that touch but are not joined. An X-wing's upper and lower wings are the main case.
 - Zones follow what people see: a wing, a tower, a dome, an engine quarter. They need not be equal, and they need not line up in a grid.
 - `strength` scales a zone's structure: 1.6 for a ramming prow, 0.5 for an antenna mast.
+- `material`, `armour`, `damage` and `reinforced` set what it is made of and which sides are stronger: [materials and marks](materials-and-marks.md).
 
 | Ship | Zones | Joints | How it divides |
 | --- | --- | --- | --- |
@@ -97,7 +98,7 @@ Every turret is a part of the ship with its own shape and health. A direct hit t
 | Sword frigate | 54 batteries and defence turrets (4,000 and 600) |
 | CR90 corvette | 2 twin turrets (120), 4 small ones (60) |
 
-All values are estimates. The turrets do not shoot yet.
+All values are estimates.
 
 ### Parts
 
@@ -196,7 +197,7 @@ Scene R4 has about 1,150 zones, 2,300 joints and 11,000 parts, which adds about 
 
 1. [x] M1: Read zones from the layout file; use them for mass, inertia and collision boxes.
 2. [x] M2: Collisions and hits on the solid shape instead of boxes; turrets as parts that can be destroyed.
-3. M3: Fighter zones with structure; gutted zones stop what is inside.
+3. [x] M2: Zones with structure on every ship; gutted zones stop what is inside.
 4. M4: Parts for every component class; zone states on the CR90; power routes across joints.
 5. M5: Capital zones, digging, and the fight-length comparison.
 6. M9: Zones for the three Warhammer ships.

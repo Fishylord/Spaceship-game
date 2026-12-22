@@ -22,13 +22,15 @@ public:
 
 private:
     struct Flame { float place[4], along[4], colour[4]; };  // along[3]: which kind, see shaders/plume.slang
-    struct Instance { float rows[3][4], look[4]; };          // must match shaders/ship.slang
-    struct Draw { const Meshes::Mesh* mesh; u32 part, first, count; };
+    struct Instance { float rows[3][4], look[4]; u32 state[4]; };          // must match shaders/ship.slang
+    struct Draw { const Meshes::Mesh* mesh; u32 part, first, count, first_index, indices; bool cut; };
+    struct Mark { float at[4], normal[4], along[4], look[4], bare[4]; };  // must match shaders/marks.slang
     void handle_input(double dt);
     void draw_frame();
     std::optional<Image> draw_picture(u32 width, u32 height, bool ui, const View& view);
     void add_scene(Graph& graph, Tex target, const View& view, bool viewer, std::vector<Flame>& flames);
     void add_ships(const View& view, const SceneShip* shown, float height_px, float tan_x, float tan_y, std::vector<Draw>& draws);
+    void add_marks(const View& view, float height_px, float tan_x, float tan_y);
     void add_effects(const View& view, std::vector<Flame>& flames);
     void draw_markers();
     void turret_markers(const SceneShip& own, const Pose& pose, const View& view, float s, const std::function<std::optional<std::pair<float, float>>(Vec3)>& on_screen);
@@ -51,8 +53,11 @@ private:
     u32 first_zone_ = 0, first_turret_ = 0;
     nvrhi::BindingLayoutHandle view_layout_;
     nvrhi::BindingSetHandle view_set_;
-    nvrhi::BindingLayoutHandle ship_layout_, down_layout_, post_layout_;
-    nvrhi::BindingSetHandle ship_set_;
+    nvrhi::BindingLayoutHandle ship_layout_, down_layout_, post_layout_, mark_layout_;
+    nvrhi::BufferHandle zone_buffer_, mark_buffer_;          // zones of ships that have lost some; marks on hulls
+    std::vector<PartBox> zone_boxes_;
+    std::vector<Mark> marks_;
+    nvrhi::TextureHandle no_marks_;
     nvrhi::SamplerHandle smooth_;
     nvrhi::rt::AccelStructHandle world_rays_;                // every ship and turret, for shadow rays
     std::vector<Instance> instances_;

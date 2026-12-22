@@ -403,6 +403,7 @@ TEST_CASE("a broken ship file keeps the old values and names the file and line")
     const fs::path dir = fs::temp_directory_path() / "ssg_data_test";
     const fs::path file = dir / "ships" / "tie_ln" / "layout.json";
     write_text(file, *read_text(project_root() / "data" / "ships" / "tie_ln" / "layout.json"));
+    write_text(dir / "materials.json", *read_text(project_root() / "data" / "materials.json"));
     const CatalogLoad first = load_catalog(dir, Catalog{});
     REQUIRE(first.errors.empty());
     REQUIRE(first.changed == std::vector<std::string>{"tie_ln"});

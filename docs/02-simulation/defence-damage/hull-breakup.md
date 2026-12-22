@@ -1,7 +1,7 @@
 ---
 title: Hull break-up
 area: 02-simulation/defence-damage
-milestones: [M3, M4, M5, M9]
+milestones: [M2, M3, M4, M5]
 depends_on: [02-simulation/defence-damage/ship-structure.md, 02-simulation/defence-damage/component-damage.md, 02-simulation/flight/rigid-body-and-inertia.md]
 status: draft
 ---
@@ -63,7 +63,35 @@ When the fragment limit is reached the oldest small-mass fragment is removed. Th
 
 A collision between a new piece and its neighbour is disabled for 1 s to stop the solver throwing them apart from overlap.
 
+### Built so far
+
+M2 has a simpler version. The rest of this document is the plan for M3 to M5.
+
+```text
+zone at 0             gutted: bursts open in up to 6 places, all in it stops working
+more harm to it       hold −= harm / (joint_share × structure of the zone)
+hold at 0             it comes off, with everything that only it tied to the ship
+ship lost             the weakest zone comes off, and every one below loose_below
+```
+
+- Joints have no strength of their own yet. A zone hangs on until it has taken another 40% of its structure.
+- A piece gets its own mass, centre and inertia, keeps the speed and spin of its place, and drifts off at 4 m/s (large ships) up to several times that (fighters). Its turrets, engines, marks and fires go with it.
+- It is named `<id>_wreck_1` and so on. At most 48 are kept.
+- Hits and shadows use only the zones that are left. The edge is torn, and the inside shows.
+
+The bow tip of a Star Destroyer is gutted by 60 heavy bolts and comes off after 73.
+
+![bow and flank torn off](../../images/hull-breakup/2026-12-22%20bow%20and%20flank%20torn%20off.png)
+
+*2026-12-22: a Star Destroyer without its bow tip and one flank block, after its weapons reactor blew up.*
+
+![reactor of a corvette](../../images/hull-breakup/2026-12-22%20reactor%20of%20a%20corvette.png)
+
+*2026-12-22: a CR90 four seconds after its reactor exploded.*
+
 ## Parameters
+
+Built values are under `hull` in `data/weapons.json`: `joint_share` 0.4, `loose_below` 0.35, `separate_mps` 4, `separate_small_mps` 20, `most_wrecks` 48.
 
 | Name | Starting value | Range | Source |
 | --- | --- | --- | --- |
@@ -86,12 +114,13 @@ struct HullSplit { u32 ship; u64 tick; u16 groups; u32 new_body[8]; float mass_k
 | Command | Arguments | Effect |
 | --- | --- | --- |
 | `damage.break_joint` | `ship`, `zone_a`, `zone_b` | Breaks one joint (tests, scenarios) |
-| `damage.detach_zone` | `ship`, `zone` | Breaks every joint of a zone, so it comes off |
+| `damage.detach_zone` | `ship`, `zone` | Breaks every joint of a zone, so it comes off (built) |
 
 ## Queries and events
 
 | Path or event | Returns or carries |
 | --- | --- |
+| `zone.gutted`, `ship.broke` | Ship, zone; name of the piece, its zones and mass (built) |
 | `/ships/<id>/joints` | Zones joined, contact area, strength left |
 | `damage.joint_broken` | Ship, both zones, cause |
 | `damage.hull_split` | Ship, new body ids, masses |
@@ -115,11 +144,11 @@ Scene R4: split work happens once per break, under 2 ms in that tick, within the
 
 ## Build steps
 
-1. M3: Joints, connected groups and splits for fighters: an X-wing can lose one wing.
-2. M4: CR90 break at the neck; loads after a joint is lost.
-3. M5: Splits in any direction on the Star Destroyer; components, mounts and shields follow their piece; mask rebake.
-4. M5: Fragments and budget.
-5. M9: Warhammer ships, and breaks driven by reactor explosions.
+1. [x] M2: Gutted zones burst open and come off on every ship, with what they carry; pieces as bodies.
+2. M3: Joints with their own strength.
+3. M4: Loads after a joint is lost.
+4. M5: Turrets and engines that go on working on a piece; mask rebake.
+5. M5: Fragments and budget.
 
 ## Sources
 

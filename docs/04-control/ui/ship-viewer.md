@@ -31,7 +31,7 @@ Drag with the left mouse button to turn, wheel to zoom, click a part to pick it,
 
 ### Facts shown
 
-The left panel lists all ships in `data/ships` and, for the shown one, its size, hull, armour, shield, mass, top speed, triangles, number of solid bodies, and how closely these follow the model. The right panel gives the values of the picked part: structure and mass of a zone and what it holds, health of a turret and what it stands on, thrust and swing of an engine, the weapon of a gun.
+The left panel lists all ships in `data/ships` and, for the shown one, its size, hull, armour, shield, mass, top speed, triangles, number of solid bodies, and how closely these follow the model. The right panel gives the values of the picked part: structure and mass of a zone and what it holds, health of a turret and what it stands on, thrust and swing of an engine, the weapon of a gun. For a zone it also names the material, what each damage type does to it and which sides are reinforced. **Inside** lists the machines in the hull, such as shield projectors and reactors, with the sides they cover and how hard they explode.
 
 ![the Star Destroyer by component](../../images/ship-viewer/2026-12-22%20components.png)
 

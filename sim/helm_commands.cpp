@@ -314,10 +314,13 @@ std::optional<Json> ship_view(const World& w, u64 id, std::string_view name) {
         Json j = {{"hull_pct", tidy(100 * h->structure / std::max(1.f, h->structure_max))}, {"destroyed", h->destroyed}, {"zones", Json::object()}};
         if (const Shield* s = w.get<Shield>(id)) {
             const std::array<std::pair<const char*, float>, 6> all{{{"fore", s->fore}, {"aft", s->aft}, {"port", s->port}, {"starboard", s->starboard}, {"dorsal", s->dorsal}, {"ventral", s->ventral}}};
-            for (u32 i = 0; i < std::min(6u, s->facings); ++i) j["shield_pct"][all[i].first] = tidy(100 * all[i].second / s->strength);
+            for (u32 i = 0; i < std::min(6u, s->facings); ++i) j["shield_pct"][all[i].first] = tidy(100 * all[i].second / std::max(1e-6f, s->most(i)));
             j["shield_heat_pct"] = tidy(100 * s->heat);
         }
         for (const u64 p : w.children(id)) if (const Zone* z = w.get<Zone>(p)) j["zones"][w.get<Name>(p)->id] = {{"structure_pct", tidy(100 * z->structure / z->structure_max)}, {"armour_mm", tidy(z->armour_mm)}, {"temperature_k", tidy(z->temperature_k)}};
+        for (const u64 p : w.children(id)) if (const Module* m = w.get<Module>(p)) j["modules"][w.get<Name>(p)->id] = {{"health_pct", tidy(100 * m->health_frac)}, {"explodes_in_s", tidy(std::max(0.f, m->fuse_s))}};
+        j["power_pct"] = tidy(100 * h->power);
+        j["blind"] = h->blind;
         j["turrets"] = turret_groups();
         for (const u64 p : w.children(id)) if (const Turret* u = w.get<Turret>(p); u && u->health_frac < 1) j["damaged_turrets"][w.get<Name>(p)->id] = tidy(100 * u->health_frac);
         return j;
@@ -371,7 +374,9 @@ std::optional<Json> ship_view(const World& w, u64 id, std::string_view name) {
         if (const Hull* h = w.get<Hull>(id)) j["hull_pct"] = tidy(100 * h->structure / std::max(1.f, h->structure_max));
         if (const Shield* shield = w.get<Shield>(id); shield && shield->strength > 0) {
             const float all[6] = {shield->fore, shield->aft, shield->port, shield->starboard, shield->dorsal, shield->ventral};
-            j["shield_pct"] = tidy(100 * *std::min_element(all, all + std::clamp(shield->facings, 1u, 6u)) / shield->strength);
+            float least = 1;
+            for (u32 i = 0; i < std::clamp(shield->facings, 1u, 6u); ++i) least = std::min(least, all[i] / std::max(1e-6f, shield->most(i)));
+            j["shield_pct"] = tidy(100 * least);
         }
         j["turn_dps"] = tidy(length(b->turn_rate_radps) * kDeg);
         j["balance"] = helm->assist_rotation;

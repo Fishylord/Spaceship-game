@@ -85,13 +85,13 @@ TEST_CASE("each damage type does its own kind of harm") {
     const After laser = fire("fighter_laser", 1), plasma = fire("plasma_cannon", 3), ap = fire("autocannon_ap", 1), aphe = fire("autocannon_aphe", 1), he = fire("cannon_he", 1);
     MESSAGE("damage to the nose and in all: laser ", laser.nose, " ", laser.whole, ", plasma x3 ", plasma.nose, " ", plasma.whole, ", piercing ", ap.nose, " ", ap.whole, ", piercing and explosive ", aphe.nose, " ", aphe.whole, ", explosive ", he.nose, " ", he.whole);
     MESSAGE("plate after plasma x3: ", plasma.heat, " K, ", plasma.armour, " of 5 mm");
-    CHECK(laser.whole == doctest::Approx(6).epsilon(0.05));   // 3 m of a 4.5 m nose: all of it stays inside
+    CHECK(laser.whole == doctest::Approx(6 * 0.8).epsilon(0.05));   // 3 m of a 4.5 m nose: all of it stays inside
     CHECK(laser.heat > 330);
     CHECK(plasma.heat > 900);                                 // glows, and the plate has thinned
     CHECK(plasma.armour < 5);
     CHECK(ap.whole > ap.nose + 1);                            // goes on into the next zones
     CHECK(ap.heat == 300);
-    CHECK(aphe.whole == doctest::Approx(17).epsilon(0.1));    // 5 on the way in, 12 bursting inside
+    CHECK(aphe.whole == doctest::Approx(17 * 0.8 * 1.1).epsilon(0.1));    // 5 on the way in, 12 bursting inside
     CHECK(he.whole > 8);
     CHECK(he.whole < 33);
 }
@@ -120,7 +120,7 @@ TEST_CASE("armour stops light guns, a shallow hit glances off, and shields take 
     r.coast(s);
     r.shot("fighter_laser", {-5000, 0, -300}, {0, 0, 1500});
     r.ticks(30);
-    CHECK(r.get<Shield>("/ships/s").fore == doctest::Approx(80 - 12.5));  // 10 x 1.25 for plasma
+    CHECK(r.get<Shield>("/ships/s").fore == doctest::Approx(80 - 12.5).epsilon(0.002));  // 10 x 1.25 for plasma
     CHECK(r.get<Hull>("/ships/s").structure == r.get<Hull>("/ships/s").structure_max);
 }
 

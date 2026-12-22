@@ -5,18 +5,24 @@
   "dimensions": { "length_m": 150, "width_m": 48.6, "height_m": 32.6 },
   "hull_structure": 53000,
   "armour_mm": 20,
-  "shield": { "facings": 6, "strength": 8000, "recharge_per_s": 360, "delay_s": 6, "per_m2": 2.5 },
+  "material": "durasteel",
+  "shield": { "facings": 6, "strength": 8000, "recharge_per_s": 360, "delay_s": 6, "per_m2": 2.5, "without_projectors": 0.3, "sides": {"fore": 1.15} },
   "parts": { "engine_hp": 1500, "gun_hp": 800 },
   "turrets": {
     "twin": {"name": "Double turbolaser turret", "hp": 120, "weapon": "turbolaser_light", "turn_dps": 40, "turn_dps2": 80, "raise_dps": 30, "lowest_deg": -6, "highest_deg": 80},
     "small": {"name": "Single turbolaser", "hp": 60, "weapon": "turbolaser_light", "turn_dps": 55, "turn_dps2": 120, "raise_dps": 40, "lowest_deg": -6, "highest_deg": 80}
   },
+  "modules": [
+    {"id": "projector", "name": "Shield projector", "kind": "shield_projector", "zone": "reactor_room", "hp": 1800, "at": {"right_m": 0, "up_m": 6, "fwd_m": -26}, "boost": 0.7},
+    {"id": "reactor", "name": "Reactor", "kind": "reactor", "zone": "reactor_room", "hp": 3500, "explodes": 0.35, "blast_radius_m": 45},
+    {"id": "bridge", "name": "Bridge", "kind": "bridge", "zone": "head_upper", "hp": 900}
+  ],
   "zones": [
-    {"id": "head_upper", "right_m": [-10, 10], "up_m": [1, 10], "fwd_m": [62, 85], "holds": "Bridge"},
-    {"id": "head_lower", "right_m": [-10, 10], "up_m": [-6, 1], "fwd_m": [62, 85], "holds": "Forward thrusters"},
+    {"id": "head_upper", "right_m": [-10, 10], "up_m": [1, 10], "fwd_m": [62, 85], "reinforced": {"faces": ["fwd"], "armour": 1.4, "damage": 0.8}, "holds": "Bridge"},
+    {"id": "head_lower", "right_m": [-10, 10], "up_m": [-6, 1], "fwd_m": [62, 85], "reinforced": {"faces": ["fwd"], "armour": 1.4, "damage": 0.8}, "holds": "Forward thrusters"},
     {"id": "head_aft", "right_m": [-10, 10], "up_m": [-6, 10], "fwd_m": [48, 62], "holds": "Both sensor arrays"},
-    {"id": "mast", "right_m": [-2, 2], "up_m": [10, 20.3], "fwd_m": [52, 62], "strength": 0.5, "holds": "Communications antenna"},
-    {"id": "neck", "right_m": [-9.5, 9.5], "up_m": [-6, 6], "fwd_m": [24, 48], "strength": 0.8, "holds": "Docking collars; the usual break point"},
+    {"id": "mast", "right_m": [-2, 2], "up_m": [10, 20.3], "fwd_m": [52, 62], "strength": 0.5, "armour": 0.3, "holds": "Communications antenna"},
+    {"id": "neck", "right_m": [-9.5, 9.5], "up_m": [-6, 6], "fwd_m": [24, 48], "strength": 0.8, "armour": 0.8, "damage": 1.15, "holds": "Docking collars; the usual break point"},
     {"id": "mid_fwd_upper", "right_m": [-10.5, 10.5], "up_m": [0, 11], "fwd_m": [0, 24], "holds": "Upper twin turret, two armed life ships"},
     {"id": "mid_fwd_lower", "right_m": [-10.5, 10.5], "up_m": [-11, 0], "fwd_m": [0, 24], "holds": "Lower twin turret, escape pods"},
     {"id": "mid_aft_upper", "right_m": [-10.5, 10.5], "up_m": [0, 11], "fwd_m": [-18, 0], "holds": "Two armed life ships"},

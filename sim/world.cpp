@@ -117,7 +117,7 @@ const std::vector<Rig>& World::rigs() {
     rigs_.clear();
     std::unordered_map<u64, size_t> where;
     for (const auto& [id, e] : ordered()) {  // an owner always has a lower id than what belongs to it
-        if (reg.all_of<Transform, RigidBody>(e)) { where[id] = rigs_.size(); rigs_.push_back({id, e, {}, {}, {}, {}}); }
+        if (reg.all_of<Transform, RigidBody>(e)) { where[id] = rigs_.size(); rigs_.push_back({id, e, {}, {}, {}, {}, {}}); }
         else if (const Parent* p = reg.try_get<Parent>(e))
             if (const auto it = where.find(p->owner.id); it != where.end()) {
                 Rig& r = rigs_[it->second];
@@ -125,6 +125,7 @@ const std::vector<Rig>& World::rigs() {
                 else if (reg.all_of<Zone>(e)) r.zones.push_back(e);
                 else if (reg.all_of<Gun>(e)) r.guns.push_back(e);
                 else if (reg.all_of<Turret>(e)) r.turrets.push_back(e);
+                else if (reg.all_of<Module>(e)) r.modules.push_back(e);
             }
     }
     return rigs_;
@@ -192,6 +193,12 @@ StateHash World::hash() const {
         h.sections.emplace_back("net", section.digest());
         total.value(h.sections.back().second);
     }
+    if (!scars.empty()) {
+        Hasher section;
+        for (const Scar& c : scars) hash_fields(scar_type(), &c, section);
+        h.sections.emplace_back("scars", section.digest());
+        total.value(h.sections.back().second);
+    }
     h.total = total.digest();
     return h;
 }
@@ -208,9 +215,10 @@ Json World::save() const {
     }
     Json flying = Json::array();
     for (const Shot& s : shots) flying.push_back(to_json(shot_type(), &s, this, JsonMode::Exact));
-    Json torn = Json::array();
+    Json torn = Json::array(), marks = Json::array();
+    for (const Scar& c : scars) marks.push_back(to_json(scar_type(), &c, this, JsonMode::Exact));
     for (const NetCell& t : net) torn.push_back(to_json(net_cell_type(), &t, this, JsonMode::Exact));
-    return {{"format", kSnapshotFormat}, {"tick", tick}, {"seed", seed}, {"next_id", next_id_}, {"entities", std::move(list)}, {"next_shot", next_shot_}, {"shots", std::move(flying)}, {"net", std::move(torn)}};
+    return {{"format", kSnapshotFormat}, {"tick", tick}, {"seed", seed}, {"next_id", next_id_}, {"entities", std::move(list)}, {"next_shot", next_shot_}, {"shots", std::move(flying)}, {"net", std::move(torn)}, {"scars", std::move(marks)}};
 }
 
 std::optional<Error> World::load(const Json& s) {
@@ -239,6 +247,7 @@ std::optional<Error> World::load(const Json& s) {
         next.next_shot_ = s.value("next_shot", u64(1));
         for (const auto& v : s.value("shots", Json::array())) if (auto e = from_json(shot_type(), v, &next.shots.emplace_back(), nullptr, JsonMode::Exact)) return e;
         for (const auto& v : s.value("net", Json::array())) if (auto e = from_json(net_cell_type(), v, &next.net.emplace_back(), nullptr, JsonMode::Exact)) return e;
+        for (const auto& v : s.value("scars", Json::array())) if (auto e = from_json(scar_type(), v, &next.scars.emplace_back(), nullptr, JsonMode::Exact)) return e;
     } catch (const nlohmann::json::exception& e) {
         return broken(e.what());
     }
@@ -255,6 +264,8 @@ void World::become(World& next) {
     next_shot_ = next.next_shot_;
     shots = std::move(next.shots);
     net = std::move(next.net);
+    net_table_.rebuild(net);
+    scars = std::move(next.scars);
     flashes.clear();
     paths_.clear();
     path_by_id_.clear();
@@ -296,6 +307,9 @@ std::string World::save_bytes() const {
     w.value(u32(net_cell_type().fields.size()));
     w.value(u32(net.size()));
     for (const auto& f : net_cell_type().fields) for (const NetCell& t : net) write_field(f, &t, w);
+    w.value(u32(scar_type().fields.size()));
+    w.value(u32(scars.size()));
+    for (const auto& f : scar_type().fields) for (const Scar& c : scars) write_field(f, &c, w);
     return std::move(w.data);
 }
 
@@ -345,6 +359,10 @@ std::optional<Error> World::load_bytes(std::string_view bytes) {
         if (r.at < r.data.size() && r.value<u32>() == net_cell_type().fields.size()) {
             next.net.resize(r.value<u32>());
             for (const auto& f : net_cell_type().fields) for (NetCell& t : next.net) read_field_bytes(f, &t, r);
+            if (r.at < r.data.size() && r.value<u32>() == scar_type().fields.size()) {
+                next.scars.resize(r.value<u32>());
+                for (const auto& f : scar_type().fields) for (Scar& c : next.scars) read_field_bytes(f, &c, r);
+            }
         }
     } catch (const std::exception& e) {
         return broken(e.what());

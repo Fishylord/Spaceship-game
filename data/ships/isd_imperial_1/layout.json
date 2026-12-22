@@ -5,12 +5,21 @@
   "dimensions": {"length_m": 1600, "width_m": 985, "height_m": 455},
   "hull_structure": 550000,
   "armour_mm": 500,
-  "shield": {"facings": 6, "strength": 300000, "recharge_per_s": 2000, "delay_s": 10, "per_m2": 2.5},
+  "material": "durasteel",
+  "shield": {"facings": 6, "strength": 300000, "recharge_per_s": 2000, "delay_s": 10, "per_m2": 2.5, "without_projectors": 0.4, "sides": {"fore": 1.2, "aft": 0.8}},
   "parts": {"engine_hp": 20000, "gun_hp": 1500},
+  "modules": [
+    {"id": "main_reactor", "name": "Main reactor", "kind": "reactor", "zone": "reactor_bulb", "hp": 60000, "explodes": 0.3, "blast_radius_m": 260},
+    {"id": "weapons_reactor", "name": "Weapons reactor", "kind": "reactor", "zone": "aft_core_upper", "hp": 30000, "explodes": 0.12, "blast_radius_m": 160},
+    {"id": "dome_s", "name": "Starboard shield dome", "kind": "shield_projector", "zone": "dome_s", "hp": 9000, "covers": ["fore", "aft", "port", "starboard", "dorsal", "ventral"], "boost": 0.3},
+    {"id": "dome_p", "name": "Port shield dome", "kind": "shield_projector", "zone": "dome_p", "hp": 9000, "covers": ["fore", "aft", "port", "starboard", "dorsal", "ventral"], "boost": 0.3},
+    {"id": "rear_projector", "name": "Rear shield generator", "kind": "shield_projector", "zone": "stern_core_lower", "hp": 12000, "covers": ["aft", "ventral"], "boost": 0.25},
+    {"id": "bridge", "name": "Command bridge", "kind": "bridge", "zone": "bridge", "hp": 8000}
+  ],
   "zones": [
-    {"id": "bow_tip", "right_m": [-84, 84], "up_m": [-32, 32], "fwd_m": [760, 1000], "holds": "Forward sensors, navigation deflector"},
-    {"id": "bow_upper", "right_m": [-178, 178], "up_m": [0, 52], "fwd_m": [490, 760], "holds": "Auxiliary reactor, first batteries, medium turbolaser"},
-    {"id": "bow_lower", "right_m": [-178, 178], "up_m": [-52, 0], "fwd_m": [490, 760], "holds": "Shuttle bay, medium turbolasers, bow tractor beams"},
+    {"id": "bow_tip", "right_m": [-84, 84], "up_m": [-32, 32], "fwd_m": [760, 1000], "armour": 1.3, "reinforced": {"faces": ["fwd", "up", "down"], "armour": 1.4, "damage": 0.7}, "holds": "Forward sensors, navigation deflector"},
+    {"id": "bow_upper", "right_m": [-178, 178], "up_m": [0, 52], "fwd_m": [490, 760], "reinforced": {"faces": ["fwd", "up"], "armour": 1.25, "damage": 0.85}, "holds": "Auxiliary reactor, first batteries, medium turbolaser"},
+    {"id": "bow_lower", "right_m": [-178, 178], "up_m": [-52, 0], "fwd_m": [490, 760], "reinforced": {"faces": ["fwd", "down"], "armour": 1.25, "damage": 0.85}, "holds": "Shuttle bay, medium turbolasers, bow tractor beams"},
     {"id": "fore_core_upper", "right_m": [-90, 90], "up_m": [0, 72], "fwd_m": [200, 490], "holds": "Triple turbolasers"},
     {"id": "fore_core_lower", "right_m": [-90, 90], "up_m": [-72, 0], "fwd_m": [200, 490], "holds": "TIE hangar, forward shuttle bay"},
     {"id": "fore_flank_upper", "right_m": [90, 280], "up_m": [0, 72], "fwd_m": [200, 490], "mirror": ["right"], "holds": "Turbolaser batteries, ion cannons"},
@@ -29,15 +38,15 @@
     {"id": "stern_core_lower", "right_m": [-140, 140], "up_m": [-127, 0], "fwd_m": [-600, -390], "strength": 1.2, "holds": "Two emergency engines, backup reactor, rear shield generator"},
     {"id": "stern_inner_upper", "right_m": [140, 310], "up_m": [0, 92], "fwd_m": [-560, -390], "mirror": ["right"], "holds": "One main engine, ion cannons, tractor beam"},
     {"id": "stern_inner_lower", "right_m": [140, 310], "up_m": [-92, 0], "fwd_m": [-560, -390], "mirror": ["right"], "holds": "Outer engine mounts, ion cannons"},
-    {"id": "reactor_bulb", "right_m": [-88, 88], "up_m": [-135, -92], "fwd_m": [-258, -82], "strength": 1.5, "holds": "Main reactor"},
+    {"id": "reactor_bulb", "right_m": [-88, 88], "up_m": [-135, -92], "fwd_m": [-258, -82], "strength": 1.5, "armour": 1.4, "holds": "Main reactor"},
     {"id": "terrace_front", "right_m": [-120, 120], "up_m": [92, 128], "fwd_m": [26, 232], "holds": "Lower forward deck, gallery"},
     {"id": "terrace_side", "right_m": [168, 228], "up_m": [92, 118], "fwd_m": [-492, 26], "mirror": ["right"], "holds": "Crew quarters, turret control"},
     {"id": "terrace_fwd", "right_m": [-168, 168], "up_m": [92, 152], "fwd_m": [-250, 26], "holds": "Troop decks, workshops"},
     {"id": "terrace_aft", "right_m": [-168, 168], "up_m": [92, 152], "fwd_m": [-536, -250], "holds": "Crew, workshops, supplies"},
-    {"id": "terrace_top", "right_m": [-125, 125], "up_m": [152, 212], "fwd_m": [-476, -4], "holds": "Officers' decks, power for the tower"},
-    {"id": "tower_neck", "right_m": [-38, 38], "up_m": [212, 240], "fwd_m": [-600, -346], "strength": 0.8, "holds": "Lifts and power lines to the bridge"},
-    {"id": "bridge", "right_m": [-50, 50], "up_m": [240, 330], "fwd_m": [-436, -298], "strength": 0.8, "holds": "Command bridge, scanner"},
-    {"id": "dome", "right_m": [50, 136], "up_m": [240, 328], "fwd_m": [-434, -298], "mirror": ["right"], "strength": 0.8, "holds": "One shield generator dome"}
+    {"id": "terrace_top", "right_m": [-125, 125], "up_m": [152, 212], "fwd_m": [-476, -4], "armour": 0.8, "holds": "Officers' decks, power for the tower"},
+    {"id": "tower_neck", "right_m": [-38, 38], "up_m": [212, 240], "fwd_m": [-600, -346], "strength": 0.8, "armour": 0.7, "holds": "Lifts and power lines to the bridge"},
+    {"id": "bridge", "right_m": [-50, 50], "up_m": [240, 330], "fwd_m": [-436, -298], "strength": 0.8, "armour": 0.6, "damage": 1.25, "holds": "Command bridge, scanner"},
+    {"id": "dome", "right_m": [50, 136], "up_m": [240, 328], "fwd_m": [-434, -298], "mirror": ["right"], "strength": 0.8, "armour": 0.4, "damage": 1.3, "material": "transparisteel", "holds": "One shield generator dome"}
   ],
   "outline": {
     "top": [

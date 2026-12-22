@@ -32,7 +32,7 @@ void HitShape::split(u32 at, u32 begin, u32 end) {
     split(children + 1, middle, end);
 }
 
-std::optional<ShapeHit> HitShape::first(DVec3 from, DVec3 to) const {
+std::optional<ShapeHit> HitShape::first(DVec3 from, DVec3 to, u64 gone) const {
     std::optional<ShapeHit> best;
     if (nodes_.empty()) return best;
     const DVec3 d = to - from;
@@ -66,6 +66,7 @@ std::optional<ShapeHit> HitShape::first(DVec3 from, DVec3 to) const {
         }
         for (u32 i = n.first; i < n.first + n.count; ++i) {
             const Triangle& t = triangles_[i];
+            if (gone >> t.zone & 1) continue;
             const DVec3 a = to_double(t.a), e1 = to_double(t.b) - a, e2 = to_double(t.c) - a, p = cross(d, e2);
             const double det = dot(e1, p);
             if (std::abs(det) < 1e-12) continue;

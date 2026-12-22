@@ -71,7 +71,7 @@ The full Imperial Star Destroyer: 135 guns, 7 engines, shield domes, hangars and
 - [Component damage](../02-simulation/defence-damage/component-damage.md)
   - [ ] Box trees, reactor explosions, capital-ship scale.
 - [Hull break-up](../02-simulation/defence-damage/hull-breakup.md)
-  - [ ] Splits in any direction on the Star Destroyer; components, mounts and shields follow their piece; mask rebake.
+  - [ ] Turrets and engines that go on working on a piece; mask rebake.
   - [ ] Fragments and budget.
 - [Deflector shields](../02-simulation/defence-damage/shields/deflector.md)
   - [ ] Capital surface, pass-through craft.

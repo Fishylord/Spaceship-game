@@ -33,7 +33,8 @@ public:
     std::shared_ptr<const Catalog> catalog = std::make_shared<Catalog>();
     std::vector<Event> events;  // since they were last collected
     std::vector<Shot> shots;    // in the order they were fired
-    std::vector<NetCell> net;   // worn and broken patches of shields, ordered by ship, side, r and q
+    std::vector<NetCell> net;   // worn and broken patches of shields, in the order they were first worn
+    std::vector<Scar> scars;    // what hits have left on hulls, grouped by ship
     std::vector<Flash> flashes; // what the last tick's hits and bursts look like; not part of the state
 
     // Entities are known outside by a stable id that is never reused.
@@ -57,6 +58,10 @@ public:
     std::vector<std::string> similar_paths(std::string_view path) const override;
 
     void emit(std::string type, u64 subject, Json data = nullptr, u64 cause = 0);
+    const NetCell* patch(u64 ship, i32 side, i32 q, i32 r) const {
+        if (net_table_.count() != net.size()) net_table_.rebuild(net);
+        return net_table_.find(net, ship, side, q, r);
+    }
 
     void launch(Shot shot) { shot.id = next_shot_++; shots.push_back(shot); }
     void step(Jobs& jobs);
@@ -89,6 +94,7 @@ private:
     std::vector<Rig> rigs_;
     bool rigs_stale_ = true;
     std::vector<Move> moves_;
+    mutable NetTable net_table_;
     std::unique_ptr<Contacts> contacts_;  // holds no state between ticks
 };
 

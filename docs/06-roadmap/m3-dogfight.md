@@ -32,7 +32,7 @@ The first real game: X-wings against TIEs, with weapons, shields, damage and sou
 ## Tasks
 
 <!-- steps:start -->
-3 of 47 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+3 of 45 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
 
 ### Engine
 
@@ -62,11 +62,7 @@ The first real game: X-wings against TIEs, with weapons, shields, damage and sou
 - [Component damage](../02-simulation/defence-damage/component-damage.md)
   - [ ] Fighter components, ray, states, events.
 - [Hull break-up](../02-simulation/defence-damage/hull-breakup.md)
-  - [ ] Joints, connected groups and splits for fighters: an X-wing can lose one wing.
-- [Deflector shields](../02-simulation/defence-damage/shields/deflector.md)
-  - [ ] Fighter facings, absorb, recharge, events.
-- [Zones, components and parts](../02-simulation/defence-damage/ship-structure.md)
-  - [ ] Fighter zones with structure; gutted zones stop what is inside.
+  - [ ] Joints with their own strength.
 - [Flight computer](../02-simulation/flight/flight-computer.md)
   - [ ] Match, hold, go to; envelope probing. Face and stop were built in M1, since mouse aiming uses them.
 - [Handling profiles](../02-simulation/flight/handling-profiles.md)

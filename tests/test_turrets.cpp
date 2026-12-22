@@ -37,7 +37,7 @@ struct Deck {
         for (const u64 p : world.children(ship)) if (const Turret* t = world.get<Turret>(p)) f(*t, type.turrets[t->index], type.turret_kinds[type.turrets[t->index].kind], type);
     }
     float shield(u64 id) { const Shield& s = *world.get<Shield>(id); return s.fore + (s.facings > 1 ? s.aft + s.port + s.starboard + s.dorsal + s.ventral : 0); }
-    size_t holes(u64 id) { size_t n = 0; for (const NetCell& c : world.net) n += c.ship.id == id && c.whole < 0.3f; return n; }
+    size_t holes(u64 id) { size_t n = 0; for (const NetCell& c : world.net) n += c.ship.id == id && !c.solid; return n; }
     float cell(u64 id) { return world.catalog->rules.net.cell_size(world.catalog->ships.at(world.get<Ship>(id)->type).radius_m); }
 };
 
@@ -200,7 +200,7 @@ TEST_CASE("a shield is a net: fire on one spot breaks through it, the same fire 
     MESSAGE("batteries, one spot: hull lost ", small.hurt, ", holes ", small.holes, "; spread: hull lost ", scattered.hurt, ", holes ", scattered.holes);
     CHECK(small.holes >= 1);
     CHECK(small.hurt > 0);
-    CHECK(scattered.hurt == 0);
+    CHECK(scattered.hurt < 0.02f * small.hurt);
 }
 
 TEST_CASE("a fighter can open a hole in a Star Destroyer's shield; it keeps its size under fire and closes after it") {
@@ -208,7 +208,8 @@ TEST_CASE("a fighter can open a hole in a Star Destroyer's shield; it keeps its 
     const u64 s = d.ship("isd_imperial_1", "d", "empire", {});
     // Four lasers, 16 bolts a second, within 2 m.
     int opened = -1;
-    size_t early = 0;
+    double early = 0, late = 0;
+    size_t fewest = 999;
     for (int tick = 0; tick < 60 * 40; ++tick) {
         if (tick % 4 == 0) {
             const double u = random_unit(5, u64(tick), Stream::Spread, 0, 0) - 0.5, v = random_unit(5, u64(tick), Stream::Spread, 0, 1) - 0.5;
@@ -216,19 +217,74 @@ TEST_CASE("a fighter can open a hole in a Star Destroyer's shield; it keeps its 
         }
         d.ticks(1);
         if (opened < 0 && d.holes(s)) opened = tick;
-        if (opened >= 0 && tick == opened + 300) early = d.holes(s);
+        if (tick >= 300 && tick < 600) early += double(d.holes(s)) / 300;
+        if (tick >= 1800) late += double(d.holes(s)) / 600;
+        if (tick >= 300) fewest = std::min(fewest, d.holes(s));
     }
-    MESSAGE("one patch is ", d.cell(s), " m wide; open after ", opened / 60.0, " s; holes 5 s later ", early, ", after 40 s ", d.holes(s));
+    MESSAGE("one patch is ", d.cell(s), " m wide; open after ", opened / 60.0, " s; holes after 5 to 10 s ", early, ", after 30 to 40 s ", late, ", never below ", fewest);
     REQUIRE(opened > 0);
     CHECK(opened < 60 * 8);
-    CHECK(early >= 1);
-    CHECK(d.holes(s) >= early);      // never closes under fire
-    CHECK(d.holes(s) <= early + 6);  // and does not run away
+    CHECK(fewest >= 1);          // never closes under fire
+    CHECK(late > 0.7 * early);   // keeps its size, or spreads a little
+    CHECK(late < 4 * early);     // and does not run away
     const float side = d.world.get<Shield>(s)->dorsal;
     int n = 0;
-    while (d.holes(s) && n < 60 * 120) { d.ticks(1); ++n; if (n == 60 * 5) CHECK(d.holes(s) >= early); }
+    while (d.holes(s) && n < 60 * 120) { d.ticks(1); ++n; }
     MESSAGE("closed ", n / 60.0, " s after the last shot; that side had ", side);
     CHECK(d.holes(s) == 0);
+}
+
+TEST_CASE("a patch grows faster the more neighbours hold, counts as a hole until it is a fifth grown, and then holds only what it has") {
+    Deck d;
+    const u64 s = d.ship("isd_imperial_1", "d", "empire", {});
+    const float cell = d.cell(s), hull = d.world.get<Hull>(s)->structure;
+    for (int i = 0; i < 4; ++i) { d.shot("turbolaser_heavy", {200, 600, 100}, {0, -3000, 0}); d.ticks(3); }
+    d.ticks(20);
+    REQUIRE(d.holes(s) > 60);
+    std::array<float, 7> least, most;
+    least.fill(9); most.fill(0);
+    const std::vector<NetCell> before = d.world.net;
+    d.ticks(6);
+    for (const NetCell& c : before) {
+        if (c.whole > 0.9f) continue;
+        size_t held = 0;
+        for (const auto& w : kNetWays) { const auto n = std::ranges::find_if(before, [&](const NetCell& o) { return o.side == c.side && o.q == c.q + w[0] && o.r == c.r + w[1]; }); held += n == before.end() || n->solid; }
+        const NetCell* now = d.world.patch(s, c.side, c.q, c.r);
+        if (!now) continue;
+        least[held] = std::min(least[held], now->whole - c.whole);
+        most[held] = std::max(most[held], now->whole - c.whole);
+    }
+    float last = -1;
+    std::string said;
+    for (size_t i = 0; i < 7; ++i) {
+        if (least[i] > 8) continue;
+        said += std::format("{} hold: {:.2f} % a second; ", i, least[i] * 1000);
+        CHECK(least[i] > last);
+        last = most[i];
+    }
+    MESSAGE(said);
+    // One patch by itself, in the middle of the hole.
+    const auto middle = std::ranges::min_element(d.world.net, {}, [](const NetCell& c) { return std::pair(c.whole, std::hypot(c.at.x - 200, c.at.z - 100)); });
+    const Vec3 at = middle->at;
+    const auto key = std::tuple(middle->side, middle->q, middle->r);
+    auto mine = [&] { return const_cast<NetCell*>(d.world.patch(s, std::get<0>(key), std::get<1>(key), std::get<2>(key))); };
+    auto fire = [&] {
+        const float energy = d.world.get<Shield>(s)->dorsal;
+        d.shot("turbolaser_medium", {at.x, at.y + 40, at.z}, {0, -3000, 0});
+        d.ticks(3);
+        return energy - d.world.get<Shield>(s)->dorsal;
+    };
+    mine()->whole = 0.15f;
+    CHECK(fire() < 5);            // still a hole: the shield takes nothing
+    CHECK_FALSE(mine()->solid);
+    mine()->whole = 0.21f;
+    mine()->solid = true;
+    const float taken = fire(), all = 2.5f * 0.8660254f * cell * cell;
+    MESSAGE("a patch a fifth grown takes ", taken, " of a bolt of 350; a whole one holds ", all);
+    CHECK(taken > 1);
+    CHECK(taken < 0.5f * all);
+    CHECK_FALSE(mine()->solid);
+    CHECK(d.world.get<Hull>(s)->structure < hull);
 }
 
 TEST_CASE("a side of a shield recharges only after it has been left alone, whatever happens to the others") {

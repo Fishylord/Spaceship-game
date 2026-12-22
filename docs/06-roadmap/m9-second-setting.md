@@ -30,7 +30,7 @@ Warhammer 40k ships join: the Lunar cruiser, Sword frigate and Fury interceptor,
 ## Tasks
 
 <!-- steps:start -->
-0 of 27 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+0 of 26 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
 
 ### Engine
 
@@ -43,8 +43,6 @@ Warhammer 40k ships join: the Lunar cruiser, Sword frigate and Fury interceptor,
 
 ### Simulation
 
-- [Hull break-up](../02-simulation/defence-damage/hull-breakup.md)
-  - [ ] Warhammer ships, and breaks driven by reactor explosions.
 - [The shield as a net](../02-simulation/defence-damage/shields/shield-net.md)
   - [ ] How holes act on stacked void layers.
 - [Void shields](../02-simulation/defence-damage/shields/void.md)

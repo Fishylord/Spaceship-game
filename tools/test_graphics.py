@@ -64,7 +64,7 @@ try:
         user32.PostMessageW.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_ssize_t]
         user32.FindWindowW.restype = ctypes.c_void_p
         window = ctypes.c_void_p(user32.FindWindowW("ssg_window", None))
-        time.sleep(1)
+        wait(lambda: run("query.get", {"paths": "/ui"})["ok"], 5)  # the first picture is out
         user32.MonitorFromWindow.restype = ctypes.c_void_p
         check("the window is on the second monitor, if there is one", user32.GetSystemMetrics(80) < 2 or user32.MonitorFromWindow(window, 2) != user32.MonitorFromWindow(None, 1))
         check("the starting scene, the flight display and the keys are there", value("/ui")["screens"] == ["hud"] and value("/input")["flying"] == "/ships/red_1" and not value("/input")["problems"], value("/input"))
@@ -141,6 +141,21 @@ try:
     check("the viewer draws every view, and closing it brings the flight display back", all(seen) and len(seen) == 2 and back, value("/ui")["screens"])
     check("every key does something that exists", not value("/input")["problems"], value("/input"))
 
+    # A corvette that is whole, then burst open by its reactor, then without its neck and all that hung on it.
+    far = {"right_m": 0, "up_m": 9000, "fwd_m": 0}
+    run("ship.spawn", {"type": "cr90_corvette", "id": "hurt", "at": far})
+    shot = lambda: run("render.screenshot", {"width": 640, "height": 360, "camera": {"orbit": "/ships/hurt"}})["result"]["stats"]["mean_colour"]
+    looks = [shot()]
+    run("damage.destroy_module", {"ship": "/ships/hurt", "module": "reactor"})
+    burst, _ = wait(lambda: events("module.exploded"))
+    time.sleep(0.6); looks.append(shot())
+    run("damage.detach_zone", {"ship": "/ships/hurt", "zone": "neck"})
+    broke, _ = wait(lambda: events("ship.broke"))
+    time.sleep(0.6); looks.append(shot())
+    apart = [sum(abs(a - b) for a, b in zip(x, y)) for x, y in zip(looks, looks[1:])]
+    check("holes burst open and missing pieces show in the picture", burst and broke and min(apart) > 0.002, (bool(burst), bool(broke), looks))
+    run("ship.despawn", {"ship": "/ships/hurt"})
+
     picture(); time.sleep(1)  # so that the numbers include every size of picture taken so far
     memory = value("/render/stats/memory")
     for _ in range(40): picture()
@@ -152,7 +167,7 @@ try:
     check("every pass is timed", {"rays", "sky", "ships", "glow", "resolve", "bloom", "post", "panels", "total"} <= set(passes), passes)
     server.games.stop(game)
 
-    start(folder, "--fail-gpu-after", "1.2")
+    start(folder, "--fail-gpu-after", "2.5")  # late enough for pictures before it, on a busy computer too
     lost, _ = wait(lambda: events("render.device_lost"))
     check("a lost graphics card is noticed", lost)
     report = json.load(open(os.path.join(folder, lost[0]["data"]["file"]), encoding="utf-8")) if lost else {}

@@ -55,15 +55,25 @@ static void fit_battle(Tx& tx, u64 id, const ShipType& type) {
     auto share = [](float now, float most) { return most > 0 ? now / most : 1.f; };
     {
         const Hull old = w.get<Hull>(id) ? *w.get<Hull>(id) : Hull{};
-        tx.edit<Hull>(id) = {type.hull_structure * share(old.structure, old.structure_max), type.hull_structure, old.destroyed};
+        Hull h = old;
+        h.structure = type.hull_structure * share(old.structure, old.structure_max);
+        h.structure_max = type.hull_structure;
+        tx.edit<Hull>(id) = h;
+    }
+    std::array<float, 6> boost{};
+    for (u32 i = 0; i < type.modules.size(); ++i) {
+        const ModuleType& m = type.modules[i];
+        const u64 p = part("modules", m.id);
+        const Module old = w.get<Module>(p) ? *w.get<Module>(p) : Module{};
+        tx.edit<Module>(p) = {m.kind, i, m.pos_m, m.hp, old.health_frac, old.fuse_s};
+        if (m.kind == ModuleKind::ShieldProjector) for (u32 k = 0; k < 6; ++k) if (m.covers >> k & 1) boost[k] += m.boost * old.health_frac;
     }
     if (type.shield.strength > 0) {
         Shield s = type.shield;
+        for (u32 k = 0; k < 6; ++k) s.*Shield::kPower[k] = type.side_power[k] * (type.shield.*Shield::kPower[k] + boost[k]);
         const Shield old = w.get<Shield>(id) ? *w.get<Shield>(id) : Shield{};
         const bool six = s.facings >= 6, two = s.facings == 2;
-        s.fore = s.strength * share(old.fore, old.strength);
-        if (six || two) s.aft = s.strength * share(old.aft, old.strength);
-        if (six) for (auto f : {&Shield::port, &Shield::starboard, &Shield::dorsal, &Shield::ventral}) s.*f = s.strength * share(old.*f, old.strength);
+        for (u32 k = 0; k < 6; ++k) s.*Shield::kEnergy[k] = k == 0 || six || (two && k == 1) ? s.most(k) * share(old.*Shield::kEnergy[k], old.most(k)) : 0;
         for (const auto f : Shield::kQuiet) s.*f = old.strength > 0 ? old.*f : 1e3f;
         s.heat = old.heat;
         s.mend = old.mend;
@@ -72,7 +82,7 @@ static void fit_battle(Tx& tx, u64 id, const ShipType& type) {
     for (const auto& z : type.zones) {
         const u64 p = part("zones", z.id);
         const Zone old = w.get<Zone>(p) ? *w.get<Zone>(p) : Zone{};
-        tx.edit<Zone>(p) = {z.low, z.high, z.structure * share(old.structure, old.structure_max), z.structure, type.armour_mm * share(old.armour_mm, old.armour_max_mm), type.armour_mm, old.temperature_k};
+        tx.edit<Zone>(p) = {z.low, z.high, z.structure * share(old.structure, old.structure_max), z.structure, type.armour_mm * z.armour * share(old.armour_mm, old.armour_max_mm), type.armour_mm * z.armour, old.temperature_k, old.hold};
     }
     for (const auto& g : type.guns) {
         const u64 p = part("guns", g.id);
@@ -87,12 +97,14 @@ static void fit_battle(Tx& tx, u64 id, const ShipType& type) {
         tx.edit<Turret>(p) = {type.turret_kinds[u.kind].id, i, u.pos_m, u.up, u.heading_deg, type.turret_kinds[u.kind].hp, old.health_frac, old.hp_max > 0 ? old.turn_deg : u.heading_deg, old.hp_max > 0 ? old.raise_deg : std::clamp(arc_at(u.barrel_free, u.heading_deg), 0.f, type.turret_kinds[u.kind].highest_deg), 0, 0, old.wait_s, TurretState::Rest, {}, 0};
     }
     if ((!type.guns.empty() || type.armed()) && !w.get<FireControl>(id)) tx.edit<FireControl>(id) = {};
-    for (const u64 p : w.children(id)) if ((w.get<Zone>(p) || w.get<Gun>(p) || w.get<Turret>(p)) && !kept.contains(p)) tx.destroy(p);
+    for (const u64 p : w.children(id)) if ((w.get<Zone>(p) || w.get<Gun>(p) || w.get<Turret>(p) || w.get<Module>(p)) && !kept.contains(p)) tx.destroy(p);
 }
 
 void fit_out(Tx& tx, u64 id, const ShipType& type) {
     World& w = tx.world;
+    if (const Hull* h = w.get<Hull>(id); h && h->from.id) return;  // a wreck has nothing to fit
     fit_battle(tx, id, type);
+    const u64 gone = w.get<Hull>(id)->gone;
     if (type.mass_kg > 0) {
         double fuel = type.fuel_kg;
         if (type.fuel_kg > 0) {
@@ -102,7 +114,7 @@ void fit_out(Tx& tx, u64 id, const ShipType& type) {
             for (const auto& e : type.engines) if (!e.thruster) installed += e.force_max_n;
             tx.edit<Fuel>(id) = {fuel, type.fuel_kg, installed > 0 ? type.fuel_kg / type.endurance_s : 0, fuel};
         }
-        tx.edit<Mass>(id) = type.mass_with(fuel);
+        tx.edit<Mass>(id) = type.mass_with(fuel, gone);
     }
     if (!type.handling || type.engines.empty()) return;
     tx.edit<Handling>(id) = *type.handling;
@@ -191,7 +203,7 @@ void register_ship_commands(CommandRegistry& r) {
             Mass& m = x.tx->edit<Mass>(a.ship.id);
             const double before = m.mass_kg;
             const auto& ships = x.world.catalog->ships;
-            if (const auto type = ships.find(x.world.get<Ship>(a.ship.id)->type); type != ships.end()) m = type->second.mass_with(f.mass_kg);
+            if (const auto type = ships.find(x.world.get<Ship>(a.ship.id)->type); type != ships.end()) m = type->second.mass_with(f.mass_kg, x.world.get<Hull>(a.ship.id) ? x.world.get<Hull>(a.ship.id)->gone : 0);
             x.world.emit("ship.mass_changed", a.ship.id, {{"before_kg", before}, {"after_kg", m.mass_kg}, {"cause", "fuel"}});
             return ok({{"mass_kg", m.mass_kg}});
         });

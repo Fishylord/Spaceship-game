@@ -9,10 +9,28 @@ namespace ssg {
 
 struct ZoneBox {  // one 3D block of the hull, in engine axes
     std::string id, holds;
+    std::vector<std::string> apart;             // touches these, without mirror endings, but is not joined to them
     Vec3 low, high;
     double mass_kg{};
     float strength = 1, structure{};
+    std::string material;                       // in data/materials.json
+    float armour = 1, damage = 1;               // times the ship's armour; times the harm done
+    u32 faces{};                                // reinforced sides, a bit each: fwd, aft, left, right, up, down
+    float face_armour = 1, face_damage = 1;     // for hits on those, on top
 };
+struct Material { std::string id, name; std::array<float, 5> takes{1, 1, 1, 1, 1}; float warms = 1, melts = 1, chars = 1; u32 bare = 0x8b9096; };
+extern const std::array<std::pair<const char*, Vec3>, 6> kFaces;  // the order of ZoneBox::faces
+struct ModuleType {  // a machine inside a zone
+    std::string id, name;
+    ModuleKind kind{};
+    u32 zone{};
+    Vec3 pos_m;
+    float hp{}, size_m{};
+    u32 covers{};                               // shield projector: which sides, a bit each as in Shield::kEnergy
+    float boost{};                              // what it adds to them
+    float explodes{}, blast_radius_m{};         // share of the whole hull's structure that its explosion does as damage
+};
+struct Joint { u32 a{}, b{}; };                 // two zones that touch
 struct EngineType {
     std::string id;
     Vec3 pos_m, axis;
@@ -64,7 +82,7 @@ struct WeaponType {
     float length_m{}, width_m{};
 };
 struct WeaponRules {
-    struct Type { float shield = 1; bool ricochets = false; float rip = 1; };
+    struct Type { float shield = 1; bool ricochets = false; float rip = 1, mark = 1; };
     std::array<Type, 5> types;
     struct { float kelvin_per_heat = 625, soften_k = 800, melt_k = 1800, melt_whole_plate_k = 1500, soft_share = 0.7f, patch_m = 20, cool_s = 4, shield_heat = 0.5f, shield_cool_s = 6; } heat;
     struct {
@@ -72,9 +90,13 @@ struct WeaponRules {
               speed_error = 0.01f, own_turn_error = 0.02f, accel_smooth_s = 0.2f, silhouette_fill = 0.23f;
     } aim;
     struct {  // how a shield breaks where it is hit, and grows back. See docs/02-simulation/defence-damage/shields/shield-net.md
-        float cell_m = 0.35f, cell_power = 0.5f, weak_hold = 0.35f, share = 0.4f, thin = 0.3f, edge_rip = 0.35f, edge_reach = 0.35f, section_cells = 3, heal_per_s = 0.08f, heal_wait_s = 6, heal_cost = 0.3f;
+        float cell_m = 0.11f, cell_power = 0.5f, weak_hold = 0.35f, share = 0.4f, edge_rip = 0.35f, edge_reach = 0.35f, form_at = 0.2f, heal_per_s = 0.1f, heal_join = 1.5f, heal_cost = 0.3f;
         float cell_size(float ship_radius_m) const { return cell_m * std::pow(ship_radius_m, cell_power); }
     } net;
+    struct {  // what happens to a hull. See docs/02-simulation/defence-damage/hull-breakup.md
+        float joint_share = 0.4f, loose_below = 0.35f, separate_mps = 4, separate_small_mps = 20, fuse_s = 3, power_floor = 0.35f, module_share = 0.6f, most_wrecks = 48;
+        float mark_m = 0.26f, mark_power = 0.5f, most_marks = 260;
+    } hull;
     struct { float on_target_deg = 0.6f, choose_s = 0.5f, lock_range_factor = 3; } turrets;
 };
 const std::array<const char*, 5>& damage_type_names();
@@ -94,7 +116,10 @@ struct ShipType {
     Torquers torquers;
     std::vector<GunType> guns;
     float armour_mm{}, engine_hp{}, gun_hp{};
-    Shield shield;                 // strength 0: none
+    Shield shield;                 // strength 0: none. Its powers are those with every projector lost
+    std::array<float, 6> side_power{1, 1, 1, 1, 1, 1};  // stronger and weaker sides
+    std::vector<ModuleType> modules;
+    std::vector<Joint> joints;
     HitShape shape;                // what shots hit: shape.json, or the zone boxes
     std::vector<SolidBody> bodies; // the same as convex bodies, for collisions
     Vec3 low, high;                // the box that holds the hull
@@ -108,12 +133,15 @@ struct ShipType {
     u64 content_hash{};
     Json json() const;
 
-    Mass mass_with(double fuel_kg_now) const;
+    Mass mass_with(double fuel_kg_now, u64 gone = 0) const;
+    Mass without(Mass whole, u64 gone) const;  // of the same ship with those zones missing
 };
 
 struct Catalog {
     std::map<std::string, ShipType> ships;
     std::map<std::string, WeaponType> weapons;
+    std::map<std::string, Material> materials;
+    const Material& material(const std::string& id) const;  // plain steel if there is no such
     WeaponRules rules;
     const WeaponType* weapon(const std::string& id) const { const auto it = weapons.find(id); return it == weapons.end() ? nullptr : &it->second; }
     const WeaponType* weapon(u32 code) const { for (const auto& [id, w] : weapons) if (w.code == code) return &w; return nullptr; }

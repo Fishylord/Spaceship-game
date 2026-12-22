@@ -73,6 +73,9 @@ struct Reader {
 
 const std::map<std::string, Vec3> kDirections{{"up", {0, 1, 0}}, {"down", {0, -1, 0}}, {"right", {1, 0, 0}}, {"left", {-1, 0, 0}}, {"fwd", {0, 0, -1}}, {"aft", {0, 0, 1}}};
 
+constexpr const char* kSideNames[6]{"fore", "aft", "port", "starboard", "dorsal", "ventral"};
+constexpr const char* kModuleKinds[4]{"shield_projector", "reactor", "magazine", "bridge"};
+
 // A part and its mirror images, with stable names: _s and _p for starboard and port, then _d and _v for dorsal and ventral.
 struct Copy { std::string suffix; Vec3 flip; };
 std::vector<Copy> copies(Reader& r, Vec3 at) {
@@ -94,6 +97,7 @@ struct Build {
     ShipType t;
     std::vector<Error> errors;
     const std::map<std::string, WeaponType>* weapons{};
+    const std::map<std::string, Material>* materials{};
 
     std::optional<Json> parse(const std::string& file, const std::string& text) {
         try {
@@ -127,6 +131,13 @@ struct Build {
             t.shield.recharge_per_s = float(s.number("recharge_per_s", {}, 0));
             t.shield.delay_s = float(s.number("delay_s", {}, 0));
             t.shield.per_m2 = float(s.number("per_m2", {}, 1e-3));
+            const float alone = float(s.number("without_projectors", 1, 0, 10));
+            for (u32 i = 0; i < 6; ++i) t.shield.*Shield::kPower[i] = alone;
+            if (s.get("sides")) {  // stronger and weaker sides
+                Reader sides = s.inside("sides");
+                for (u32 i = 0; i < 6; ++i) t.side_power[i] = float(sides.number(kSideNames[i], 1, 0.01, 100));
+                sides.finish();
+            }
             s.finish();
         }
         if (r.get("parts")) {
@@ -156,6 +167,7 @@ struct Build {
                 t.turret_kinds.push_back(std::move(one));
             }
         }
+        const std::string material = r.get("material") ? r.text("material") : "";
         const Json* zones = r.get("zones", true);
         if (!zones || !zones->is_array() || zones->empty()) { r.report("E002", "zones", "should be a list with at least one zone"); return; }
         for (size_t i = 0; i < zones->size(); ++i) {
@@ -164,6 +176,7 @@ struct Build {
             b.id = z.text("id");
             if (const Json* h = z.get("holds"); h && h->is_string()) b.holds = h->get<std::string>();
             z.path = "zones." + b.id;
+            b.apart = z.texts("apart");
             auto span = [&](const char* key, float& low, float& high) {
                 const Json* v = z.get(key, true);
                 if (!v) return;
@@ -178,21 +191,91 @@ struct Build {
             b.low.z = -to;
             b.high.z = -from;
             b.strength = float(z.number("strength", 1, 0.01, 100));
+            b.material = z.get("material") ? z.text("material") : material;
+            if (!b.material.empty() && materials && !materials->contains(b.material)) z.report("E102", "material", std::format("is {}, which is not in data/materials.json", b.material));
+            b.armour = float(z.number("armour", 1, 0, 100));
+            b.damage = float(z.number("damage", 1, 0, 100));
+            if (z.get("reinforced")) {
+                Reader f = z.inside("reinforced");
+                for (const auto& name : f.texts("faces")) {
+                    const auto at = std::ranges::find_if(kFaces, [&](const auto& k) { return name == k.first; });
+                    if (at == kFaces.end()) f.report("E002", "faces", "may hold fwd, aft, left, right, up and down", name); else b.faces |= 1u << (at - kFaces.begin());
+                }
+                b.face_armour = float(f.number("armour", 1, 0, 100));
+                b.face_damage = float(f.number("damage", 1, 0, 100));
+                f.finish();
+            }
             const Vec3 mid = (b.low + b.high) * 0.5f;
             for (const auto& c : copies(z, mid)) {
                 ZoneBox m = b;
                 m.id = b.id + c.suffix;
-                if (c.flip.x < 0) { m.low.x = -b.high.x; m.high.x = -b.low.x; }
-                if (c.flip.y < 0) { m.low.y = -b.high.y; m.high.y = -b.low.y; }
+                if (c.flip.x < 0) { m.low.x = -b.high.x; m.high.x = -b.low.x; m.faces = (b.faces & ~12u) | (b.faces & 4) << 1 | (b.faces & 8) >> 1; }
+                if (c.flip.y < 0) { m.low.y = -b.high.y; m.high.y = -b.low.y; m.faces = (m.faces & ~48u) | (m.faces & 16) << 1 | (m.faces & 32) >> 1; }
                 t.zones.push_back(m);
             }
+        }
+        if (t.zones.size() > 64) r.report("E002", "zones", "may be at most 64 with their mirror images");
+        if (const Json* list = r.get("modules")) for (size_t i = 0; list->is_array() && i < list->size(); ++i) {
+            Reader m((*list)[i], file, std::format("modules[{}]", i), errors);
+            ModuleType one;
+            one.id = m.text("id");
+            m.path = "modules." + one.id;
+            one.name = m.text("name");
+            const std::string kind = m.text("kind"), zone = m.text("zone");
+            const auto k = std::ranges::find_if(kModuleKinds, [&](const char* n) { return kind == n; });
+            if (k == std::end(kModuleKinds)) m.report("E002", "kind", "should be shield_projector, reactor, magazine or bridge", kind); else one.kind = ModuleKind(k - kModuleKinds);
+            const auto z = std::ranges::find(t.zones, zone, &ZoneBox::id);
+            if (z == t.zones.end()) { m.report("E102", "zone", std::format("is {}, which is not one of the zones", zone)); continue; }
+            one.zone = u32(z - t.zones.begin());
+            one.pos_m = m.get("at") ? m.point("at") : (z->low + z->high) * 0.5f;
+            one.hp = float(m.number("hp", {}, 0.1));
+            const Vec3 room = z->high - z->low;
+            one.size_m = float(m.number("size_m", 0.5 * std::min({room.x, room.y, room.z}), 0.01));
+            if (one.kind == ModuleKind::ShieldProjector) {
+                one.boost = float(m.number("boost", {}, 0, 100));
+                for (const auto& side : m.texts("covers")) {
+                    const auto at = std::ranges::find_if(kSideNames, [&](const char* n) { return side == n; });
+                    if (at == std::end(kSideNames)) m.report("E002", "covers", "may hold fore, aft, port, starboard, dorsal and ventral", side); else one.covers |= 1u << (at - kSideNames);
+                }
+                if (!one.covers) one.covers = 63;
+            }
+            one.explodes = float(m.number("explodes", 0, 0, 10));
+            one.blast_radius_m = float(m.number("blast_radius_m", t.length_m * 0.15, 0.1));
+            m.finish();
+            t.modules.push_back(std::move(one));
         }
         // The hull number is what loses the ship; the zones together hold more. Half goes by size, half is shared equally.
         double total = 0, weight = 0;
         auto volume = [](const ZoneBox& b) { const Vec3 s = b.high - b.low; return double(s.x) * s.y * s.z; };
         for (const auto& b : t.zones) { total += volume(b) * b.strength; weight += b.strength; }
         for (auto& b : t.zones) b.structure = float(t.hull_structure / 0.6 * (0.5 * volume(b) * b.strength / total + 0.5 * b.strength / weight));
+        join();
         box_skin();
+    }
+
+    // Zones hold on to the ones they touch. Any that would hang in the air is tied to the nearest.
+    void join() {
+        const float slack = t.length_m * 0.006f;
+        auto gap = [&](const ZoneBox& a, const ZoneBox& b) {
+            const Vec3 d{std::max(a.low.x, b.low.x) - std::min(a.high.x, b.high.x), std::max(a.low.y, b.low.y) - std::min(a.high.y, b.high.y), std::max(a.low.z, b.low.z) - std::min(a.high.z, b.high.z)};
+            const Vec3 far{std::max(0.f, d.x), std::max(0.f, d.y), std::max(0.f, d.z)};
+            return std::pair{length(far), int(d.x < -slack) + int(d.y < -slack) + int(d.z < -slack)};  // how far apart, and along how many axes they lie side by side
+        };
+        const u32 n = u32(t.zones.size());
+        std::vector<u32> group(n);
+        for (u32 i = 0; i < n; ++i) group[i] = i;
+        auto root = [&](u32 i) { while (group[i] != i) i = group[i]; return i; };
+        for (u32 i = 0; i < n; ++i) for (u32 j = i + 1; j < n; ++j)
+            if (auto split = [&](const ZoneBox& a, const ZoneBox& b) { return std::ranges::any_of(a.apart, [&](const std::string& s) { return b.id == s || base_name(b.id) == s; }); }; split(t.zones[i], t.zones[j]) || split(t.zones[j], t.zones[i])) continue;
+            else if (const auto [far, along] = gap(t.zones[i], t.zones[j]); far <= slack && along >= 2) { t.joints.push_back({i, j}); group[std::max(root(i), root(j))] = std::min(root(i), root(j)); }
+        for (;;) {
+            Joint best;
+            float nearest = 1e30f;
+            for (u32 i = 0; i < n; ++i) for (u32 j = i + 1; j < n; ++j) if (root(i) != root(j)) if (const float far = gap(t.zones[i], t.zones[j]).first; far < nearest) { nearest = far; best = {i, j}; }
+            if (nearest > 1e29f) break;
+            t.joints.push_back(best);
+            group[std::max(root(best.a), root(best.b))] = std::min(root(best.a), root(best.b));
+        }
     }
 
     void box_skin() {
@@ -571,6 +654,7 @@ static void read_weapons(const Json& j, Catalog& to, std::vector<Error>& errors)
             to.rules.types[i].shield = float(one.number("shield", {}, 0, 100));
             const Json* b = one.get("ricochets");
             to.rules.types[i].rip = float(one.number("rip", {}, 0, 100));
+            to.rules.types[i].mark = float(one.number("mark", {}, 0, 100));
             to.rules.types[i].ricochets = b && b->is_boolean() && b->get<bool>();
             one.finish();
         }
@@ -590,10 +674,13 @@ static void read_weapons(const Json& j, Catalog& to, std::vector<Error>& errors)
                              {"track_error_mrad", &a.track_error_mrad}, {"track_floor", &a.track_floor}, {"track_settle_s", &a.track_settle_s}, {"speed_error", &a.speed_error}, {"own_turn_error", &a.own_turn_error},
                              {"accel_smooth_s", &a.accel_smooth_s}, {"silhouette_fill", &a.silhouette_fill}});
     auto& n = to.rules.net;
-    numbers("shield_net", {{"cell_m", &n.cell_m}, {"cell_power", &n.cell_power}, {"weak_hold", &n.weak_hold}, {"share", &n.share}, {"thin", &n.thin}, {"edge_rip", &n.edge_rip}, {"edge_reach", &n.edge_reach},
-                           {"section_cells", &n.section_cells}, {"heal_per_s", &n.heal_per_s}, {"heal_wait_s", &n.heal_wait_s}, {"heal_cost", &n.heal_cost}});
+    numbers("shield_net", {{"cell_m", &n.cell_m}, {"cell_power", &n.cell_power}, {"weak_hold", &n.weak_hold}, {"share", &n.share}, {"edge_rip", &n.edge_rip}, {"edge_reach", &n.edge_reach},
+                           {"form_at", &n.form_at}, {"heal_per_s", &n.heal_per_s}, {"heal_join", &n.heal_join}, {"heal_cost", &n.heal_cost}});
     if (n.cell_m <= 0) r.report("E002", "shield_net.cell_m", "should be above 0");
-    if (n.share > 1 || n.thin > 1 || n.weak_hold > 1) r.report("E002", "shield_net", "share, thin and weak_hold should be from 0 to 1");
+    if (n.share > 1 || n.form_at > 1 || n.weak_hold > 1) r.report("E002", "shield_net", "share, form_at and weak_hold should be from 0 to 1");
+    auto& u = to.rules.hull;
+    numbers("hull", {{"joint_share", &u.joint_share}, {"loose_below", &u.loose_below}, {"separate_mps", &u.separate_mps}, {"separate_small_mps", &u.separate_small_mps}, {"fuse_s", &u.fuse_s}, {"power_floor", &u.power_floor},
+                     {"module_share", &u.module_share}, {"most_wrecks", &u.most_wrecks}, {"mark_m", &u.mark_m}, {"mark_power", &u.mark_power}, {"most_marks", &u.most_marks}});
     numbers("turrets", {{"on_target_deg", &to.rules.turrets.on_target_deg}, {"choose_s", &to.rules.turrets.choose_s}, {"lock_range_factor", &to.rules.turrets.lock_range_factor}});
     Reader list = r.inside("weapons");
     for (const auto& [id, v] : list.j->items()) {
@@ -638,14 +725,74 @@ float arc_at(const std::array<i8, kArcSteps>& arc, float turn_deg) {
 
 float turn_gain(const Handling& h) { return std::min(8.0f, 1 / h.spool_s); }  // 1/(4 x thruster time), which is a quarter of the main engines'
 
-Mass ShipType::mass_with(double fuel) const {
+Mass ShipType::mass_with(double fuel, u64 gone) const {
     Mass m;
     m.mass_kg = mass_kg - fuel_kg + fuel;
     const DVec3 moment = dry_moment + to_double(fuel_at) * fuel, com = moment * (1 / m.mass_kg);
     const SymMat3 about_origin = dry_inertia + SymMat3::box(fuel, to_double(fuel_size)) + SymMat3::point(fuel, to_double(fuel_at));
     m.com_m = to_float(com);
     m.set_inertia(about_origin - SymMat3::point(m.mass_kg, com));
+    return without(m, gone);
+}
+
+// The boxes say which share of the weight and of the inertia is left, and how far its middle moves. Scaling keeps the result a possible body.
+Mass ShipType::without(Mass m, u64 gone) const {
+    if (!gone) return m;
+    struct Sum { double kg = 0; DVec3 com; SymMat3 inertia{0, 0, 0, 0, 0, 0}; };
+    auto sum = [&](u64 left_out) {
+        Sum s;
+        DVec3 moment;
+        SymMat3 origin{0, 0, 0, 0, 0, 0};
+        for (u32 i = 0; i < zones.size(); ++i) {
+            if (left_out >> i & 1) continue;
+            const ZoneBox& b = zones[i];
+            const Vec3 size = b.high - b.low, mid = (b.high + b.low) * 0.5f;
+            const double kg = b.mass_kg > 0 ? b.mass_kg : double(size.x) * size.y * size.z;
+            s.kg += kg;
+            moment = moment + to_double(mid) * kg;
+            origin = origin + SymMat3::box(kg, to_double(size)) + SymMat3::point(kg, to_double(mid));
+        }
+        s.com = moment * (1 / std::max(1e-9, s.kg));
+        s.inertia = origin - SymMat3::point(s.kg, s.com);
+        return s;
+    };
+    const Sum all = sum(0), left = sum(gone);
+    if (left.kg <= 0 || all.kg <= 0) return m;
+    const SymMat3 was = m.inertia();
+    const double x = left.inertia.xx / all.inertia.xx, y = left.inertia.yy / all.inertia.yy, z = left.inertia.zz / all.inertia.zz;
+    m.mass_kg = m.mass_kg * left.kg / all.kg;
+    m.com_m = m.com_m + to_float(left.com - all.com);
+    m.set_inertia({was.xx * x, was.yy * y, was.zz * z, was.xy * std::sqrt(x * y), was.xz * std::sqrt(x * z), was.yz * std::sqrt(y * z)});
     return m;
+}
+
+const std::array<std::pair<const char*, Vec3>, 6> kFaces{{{"fwd", {0, 0, -1}}, {"aft", {0, 0, 1}}, {"left", {-1, 0, 0}}, {"right", {1, 0, 0}}, {"up", {0, 1, 0}}, {"down", {0, -1, 0}}}};
+
+const Material& Catalog::material(const std::string& id) const {
+    static const Material plain{};
+    const auto it = materials.find(id);
+    return it == materials.end() ? plain : it->second;
+}
+
+static void read_materials(const Json& j, std::map<std::string, Material>& to, std::vector<Error>& errors) {
+    Reader r(j, "data/materials.json", "", errors);
+    for (const auto& [id, v] : j.items()) {
+        if (id == "note") continue;
+        Reader m = r.inside(id);
+        Material one;
+        one.id = id;
+        one.name = m.text("name");
+        Reader takes = m.inside("takes");
+        for (size_t i = 0; i < 5; ++i) one.takes[i] = float(takes.number(damage_type_names()[i], {}, 0, 100));
+        takes.finish();
+        one.warms = float(m.number("warms", {}, 0, 100));
+        one.melts = float(m.number("melts", {}, 0.2, 100));
+        one.chars = float(m.number("chars", {}, 0, 1));
+        const std::string bare = m.text("bare");
+        if (bare.size() != 7 || bare[0] != '#') m.report("E002", "bare", "should look like #8b9096", bare); else one.bare = u32(std::strtoul(bare.c_str() + 1, nullptr, 16));
+        m.finish();
+        to.emplace(id, std::move(one));
+    }
 }
 
 Json ShipType::json() const {
@@ -663,7 +810,7 @@ std::map<std::string, std::string> read_catalog_texts(const fs::path& data_folde
     for (const auto& dir : fs::directory_iterator(data_folder / "ships", ec))
         for (const char* name : {"layout.json", "ship.json", "shape.json"})
             if (auto text = read_text(dir.path() / name)) texts[std::format("ships/{}/{}", dir.path().filename().string(), name)] = std::move(*text);
-    if (auto text = read_text(data_folder / "weapons.json")) texts["weapons.json"] = std::move(*text);
+    for (const char* name : {"weapons.json", "materials.json"}) if (auto text = read_text(data_folder / name)) texts[name] = std::move(*text);
     return texts;
 }
 
@@ -679,10 +826,19 @@ CatalogLoad build_catalog(std::map<std::string, std::string> texts, const Catalo
             next->rules = previous.rules;
         }
     }
+    if (const auto w = texts.find("materials.json"); w != texts.end()) {
+        Build b;
+        if (const auto j = b.parse("data/materials.json", w->second)) read_materials(*j, next->materials, b.errors);
+        if (!b.errors.empty()) {
+            out.errors.insert(out.errors.end(), b.errors.begin(), b.errors.end());
+            next->materials = previous.materials;
+        }
+    }
     for (const auto& [path, text] : texts) {
         if (!path.ends_with("/layout.json")) continue;
         Build b;
         b.weapons = &next->weapons;
+        b.materials = &next->materials;
         b.t.id = path.substr(6, path.size() - 6 - 12);
         const std::string& id = b.t.id;
         const auto extra = texts.find("ships/" + id + "/ship.json");

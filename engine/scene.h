@@ -11,7 +11,8 @@ struct SceneEngine {
     bool thruster{};
 };
 struct SceneTurret { u32 index{}; float health_frac = 1, turn_deg{}, raise_deg{}, turn_dps{}, raise_dps{}, loaded = 1, aim_m{}; TurretState state{}; };
-struct SceneNet { u64 ship{}; i32 side{}; Vec3 at, normal; float whole{}, quiet_s{}; u32 torn{}, seed{}; };  // torn: a bit for each neighbour that is a hole
+struct SceneNet { u64 ship{}; i32 side{}; Vec3 at, normal; float whole{}, quiet_s{}; u32 torn{}, seed{}; bool solid = true; };  // torn: a bit for each neighbour that is a hole
+struct SceneScar { u64 ship{}; u32 zone{}, kind{}; Vec3 at, normal; float size_m{}, depth{}, heat{}; double at_s{}; };  // at_s: simulated time of the last hit there
 struct SceneShip {
     u64 id{};
     std::string path;
@@ -28,6 +29,8 @@ struct SceneShip {
     Helm helm;
     Handling handling;
     bool has_guns{}, destroyed{};
+    u64 gone{};                     // zones that have broken off
+    bool wreck{};                   // a piece of a ship
     FireControl fire;
     float hull_frac = 1, shield_frac = 0;  // shield: of the weakest facing, 0 without one
 };
@@ -44,6 +47,7 @@ struct Scene {
     std::vector<SceneShip> ships;
     std::vector<SceneShot> shots;
     std::vector<SceneNet> net;
+    std::vector<SceneScar> scars;   // grouped by ship
     const SceneShip* find(std::string_view path) const {
         for (const auto& s : ships) if (s.path == path) return &s;
         return nullptr;

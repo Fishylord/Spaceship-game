@@ -18,11 +18,11 @@ if ($LASTEXITCODE) {
 # Everything here is independent, so it runs at the same time. The restart test comes after, since it builds.
 $bin = "C:\b\ssg\$Preset\bin"
 $parts = [ordered]@{
-    unit      = @("$bin\tests.exe", '')
     scenarios = @("$bin\headless.exe", '--run all')
     workers_1 = @("$bin\headless.exe", '--run all --workers 1')
     documents = @('python', '-X utf8 tools/check_docs.py')
 }
+foreach ($file in Get-ChildItem tests\test_*.cpp) { $parts["unit_$($file.BaseName.Substring(5))"] = @("$bin\tests.exe", "-sf=*$($file.Name)") }  # one process for each file of tests
 if ($Preset -eq 'dev') { $parts.graphics = @('python', '-X utf8 tools/test_graphics.py'); $parts.flight_replay = @('python', '-X utf8 tools/test_flight_replay.py') }
 function Start-Part($name, $program, $arguments) {
     $p = @{ FilePath = $program; PassThru = $true; NoNewWindow = $true; RedirectStandardOutput = "$out\$name.txt"; RedirectStandardError = "$out\$name.err.txt" }
@@ -47,6 +47,10 @@ $hashes = foreach ($name in 'scenarios', 'workers_1') { (Get-Content "$out\$name
 $summary.determinism = if ($hashes[0] -and $hashes[0] -eq $hashes[1]) { 'passed' } else { $summary.ok = $false; 'the hashes differ between 12 workers and 1' }
 
 if ($Preset -eq 'dev') { $summary.claude = Read-Part 'claude' (Start-Part 'claude' 'python' '-X utf8 tools/mcp/test_server.py') }
+# So that a renamed folder or file cannot make tests disappear unnoticed.
+$all = [int]((& "$bin\tests.exe" -c | Select-String 'filters: (\d+)').Matches.Groups[1].Value)
+$ran = (Get-Content "$out\unit_*.txt" | Select-String 'test cases:\s+(\d+) \|' | ForEach-Object { [int]$_.Matches.Groups[1].Value } | Measure-Object -Sum).Sum
+$summary.unit_tests = if ($ran -eq $all) { "$ran run" } else { $summary.ok = $false; "only $ran of $all ran" }
 if ($Window) { $summary.window = Read-Part 'window' (Start-Part 'window' 'python' '-X utf8 tools/test_graphics.py --window') }
 $summary.seconds = [math]::Round(((Get-Date) - $began).TotalSeconds, 1)
 $summary | ConvertTo-Json -Depth 5

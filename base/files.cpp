@@ -50,9 +50,15 @@ fs::path runs_dir(std::string_view sub) {
 }
 
 std::optional<std::string> read_text(const fs::path& path) {
-    std::ifstream in(path, std::ios::binary);
+    std::ifstream in(path, std::ios::binary | std::ios::ate);
     if (!in) return std::nullopt;
-    return std::string(std::istreambuf_iterator<char>(in), {});
+    const std::streamoff size = in.tellg();
+    if (size < 0) { in.clear(); return std::string(std::istreambuf_iterator<char>(in), {}); }  // something without a size
+    std::string text(size_t(size), '\0');  // in one go: models are over 100 MB
+    in.seekg(0);
+    in.read(text.data(), size);
+    text.resize(size_t(in.gcount()));
+    return text;
 }
 
 bool write_text(const fs::path& path, std::string_view text) {

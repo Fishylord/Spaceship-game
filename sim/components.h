@@ -48,14 +48,27 @@ struct Helm {  // what whoever flies the ship wants. Nobody at the helm: engines
     bool assist_rotation = true, assist_translation = true, assist_limiter = true, gimbal_lock = false;
     float speed_limit_mps{};  // 0: the ship's own limit
 };
-struct Hull { float structure{}, structure_max{}; bool destroyed{}; };
+struct Hull {
+    float structure{}, structure_max{};
+    bool destroyed{};
+    u64 gone{};            // a bit for every zone that is not part of this body any more, by its place in the ship's layout
+    EntityRef from;        // a wreck: the ship it broke off
+    u32 pieces{};          // that have broken off so far
+    float power = 1;       // what the reactors still give
+    bool blind{};          // the bridge is lost: no fire adjustment
+    bool loose{};          // something has come off: it is taken apart at the end of the tick
+    bool mend{};           // takes away every mark at the next tick
+};
 struct Shield {  // energy per facing; ships with two facings use fore and aft, with one only fore
     u32 facings{};
     float strength{}, recharge_per_s{}, delay_s{}, per_m2 = 2.5f;
     float fore{}, aft{}, port{}, starboard{}, dorsal{}, ventral{};
     float fore_quiet_s{}, aft_quiet_s{}, port_quiet_s{}, starboard_quiet_s{}, dorsal_quiet_s{}, ventral_quiet_s{};  // since the last hit on that side
+    float fore_power = 1, aft_power = 1, port_power = 1, starboard_power = 1, dorsal_power = 1, ventral_power = 1;  // times strength, per_m2 and recharge, on that side
     static constexpr float Shield::*kEnergy[6]{&Shield::fore, &Shield::aft, &Shield::port, &Shield::starboard, &Shield::dorsal, &Shield::ventral};
     static constexpr float Shield::*kQuiet[6]{&Shield::fore_quiet_s, &Shield::aft_quiet_s, &Shield::port_quiet_s, &Shield::starboard_quiet_s, &Shield::dorsal_quiet_s, &Shield::ventral_quiet_s};
+    static constexpr float Shield::*kPower[6]{&Shield::fore_power, &Shield::aft_power, &Shield::port_power, &Shield::starboard_power, &Shield::dorsal_power, &Shield::ventral_power};
+    float most(u32 side) const { return strength * this->*kPower[side]; }
     float heat{};     // 0 to 1, from plasma: a hot shield recharges slower
     bool mend{};      // makes the whole net new at the next tick
 };
@@ -63,7 +76,25 @@ struct Zone {  // one 3D block of the hull with the armour in front of it
     Vec3 low, high;
     float structure{}, structure_max{}, armour_mm{}, armour_max_mm{};
     float temperature_k = 300;
+    float hold = 1;            // how firmly a gutted zone still hangs on its neighbours; at 0 it comes off
 };
+enum class ModuleKind : u8 { ShieldProjector, Reactor, Magazine, Bridge };
+struct Module {  // a machine inside a zone that the ship needs
+    ModuleKind kind{};
+    u32 index{};               // in ShipType::modules
+    Vec3 pos_m;
+    float hp_max{}, health_frac = 1;
+    float fuse_s = -1;         // destroyed and about to blow up; below 0: not
+};
+struct Scar {  // a mark that a hit leaves on the hull
+    EntityRef ship;
+    u32 zone{}, kind{};        // kind: a DamageType, or Scar::kBreach where a zone burst open
+    Vec3 at, normal;           // in the ship's frame
+    float size_m{}, depth{}, heat{};  // depth: 0 on the surface, 1 right through
+    u64 tick{};                // of the last hit there
+    static constexpr u32 kBreach = 5;
+};
+const TypeDef& scar_type();
 struct Gun {
     Vec3 pos_m;
     std::string weapon;  // a name in data/weapons.json
@@ -122,10 +153,22 @@ struct NetCell {
     EntityRef ship;
     i32 side{}, q{}, r{};  // which patch: see net_frame and net_index
     Vec3 at, normal;       // on the hull, in the ship's frame
-    float whole = 1;       // 1: as new, 0: a hole
-    float quiet_s{};       // since the last hit in this section
+    float whole = 1;       // 1: as new, 0: gone
+    bool solid = true;     // stops shots. A broken patch is a hole until it has grown back far enough
+    float quiet_s{};       // since the last hit on it
 };
 const TypeDef& net_cell_type();
+class NetTable {  // finds patches in the list, which is in the order they were first worn
+public:
+    const NetCell* find(const std::vector<NetCell>& net, u64 ship, i32 side, i32 q, i32 r) const;
+    void add(const std::vector<NetCell>& net, u32 index);
+    void rebuild(const std::vector<NetCell>& net);
+    size_t count() const { return count_; }
+
+private:
+    std::vector<u32> slots_;  // index + 1; 0: free
+    size_t count_ = 0;
+};
 struct NetFrame { Vec3 out, u, v; };  // u x v = out
 const NetFrame& net_frame(i32 side);  // as Shield::kEnergy: fore, aft, port, starboard, dorsal, ventral
 inline constexpr i32 kNetWays[6][2]{{1, 0}, {0, 1}, {-1, 1}, {-1, 0}, {0, -1}, {1, -1}};  // neighbours, 60 degrees apart, from u towards v

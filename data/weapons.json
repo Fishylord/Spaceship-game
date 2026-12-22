@@ -1,12 +1,12 @@
 {
   "note": "Every weapon and damage rule. Saving this file changes the game while it runs. Damage: one fighter laser bolt is 10.",
   "damage_types": {
-    "note": "shield: how strongly it drains shields. rip: how much it tears the net where it lands. ricochets: glances off when it hits armour at a shallow angle.",
-    "plasma": {"shield": 1.25, "rip": 1.0, "ricochets": false},
-    "piercing": {"shield": 0.6, "rip": 2.0, "ricochets": true},
-    "piercing_explosive": {"shield": 0.8, "rip": 1.4, "ricochets": true},
-    "explosive": {"shield": 1.0, "rip": 0.6, "ricochets": false},
-    "flak": {"shield": 0.7, "rip": 0.3, "ricochets": false}
+    "note": "shield: how strongly it drains shields. rip: how much it tears the net where it lands. mark: how wide the mark is that it leaves on a hull. ricochets: glances off when it hits armour at a shallow angle.",
+    "plasma": {"shield": 1.25, "rip": 1.0, "ricochets": false, "mark": 1},
+    "piercing": {"shield": 0.6, "rip": 2.0, "ricochets": true, "mark": 0.55},
+    "piercing_explosive": {"shield": 0.8, "rip": 1.4, "ricochets": true, "mark": 0.9},
+    "explosive": {"shield": 1.0, "rip": 0.6, "ricochets": false, "mark": 1.35},
+    "flak": {"shield": 0.7, "rip": 0.3, "ricochets": false, "mark": 0.6}
   },
   "heat": {
     "note": "kelvin_per_heat: warming of one heat unit in a plate 1 mm thick and 1 m wide. Soft plates stop less; past the melting point the plate thins, and then the structure behind it burns.",
@@ -20,9 +20,14 @@
     "speed_error": 0.01, "own_turn_error": 0.02, "accel_smooth_s": 0.2, "silhouette_fill": 0.23
   },
   "shield_net": {
-    "note": "A shield is a honeycomb of patches over the hull. A patch holds per_m2 (in each ship's layout.json) x its area x (weak_hold + (1 - weak_hold) x energy left of its side). A broken patch lets shots through. cell_m x ship radius^cell_power: width of a patch. share: how much of a hit the six neighbours carry. thin: below this much left, a patch already leaks. edge_rip, edge_reach: how much a shot through a hole tears a whole neighbour, and how near its border (in patches). section_cells: patches within this distance of a hit stop healing. heal_wait_s: for how long. heal_per_s: how fast a patch grows back when all its neighbours are whole. heal_cost: energy it takes. See docs/02-simulation/defence-damage/shields/shield-net.md.",
-    "cell_m": 0.35, "cell_power": 0.5, "weak_hold": 0.35, "share": 0.4, "thin": 0.3, "edge_rip": 0.35, "edge_reach": 0.35,
-    "section_cells": 3, "heal_wait_s": 6, "heal_per_s": 0.08, "heal_cost": 0.3
+    "note": "A shield is a honeycomb of patches over the hull. A patch holds per_m2 (in each ship's layout.json) x its area x (weak_hold + (1 - weak_hold) x energy left of its side), times how whole it is. cell_m x ship radius^cell_power: width of a patch. share: how much of a hit the six neighbours carry. edge_rip, edge_reach: how much a shot through a hole wears the patch it passes close to, and how close, in patch widths. form_at: a broken patch lets shots through until it has grown back this far. heal_per_s: with all six neighbours holding; with fewer it is x (neighbours / 6)^heal_join. heal_cost: energy per unit healed.",
+    "cell_m": 0.11, "cell_power": 0.5, "weak_hold": 0.35, "share": 0.4, "edge_rip": 0.35, "edge_reach": 0.35,
+    "form_at": 0.2, "heal_per_s": 0.1, "heal_join": 1.5, "heal_cost": 0.3
+  },
+  "hull": {
+    "note": "How hulls come apart. joint_share: a gutted zone hangs on until it has taken this share of its structure again. loose_below: when a ship is lost, zones with less than this left come off. separate_mps, separate_small_mps: speed of pieces, the second divided by the square root of the ship's radius. fuse_s: from the loss of a reactor or magazine to its explosion. power_floor: what a ship without reactors still has. module_share: how much of a zone's damage its machines take too. mark_m x damage^mark_power: width of the mark a hit leaves. See docs/02-simulation/defence-damage/hull-breakup.md.",
+    "joint_share": 0.4, "loose_below": 0.35, "separate_mps": 4, "separate_small_mps": 20, "fuse_s": 3, "power_floor": 0.35, "module_share": 0.6, "most_wrecks": 48,
+    "mark_m": 0.26, "mark_power": 0.5, "most_marks": 260
   },
   "turrets": {
     "note": "on_target_deg: how close the barrels must point before a turret fires. choose_s: how often one that picks its own targets looks round. lock_range_factor: a locked target is kept up to this many times the gun's range.",

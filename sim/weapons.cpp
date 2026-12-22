@@ -4,27 +4,10 @@ namespace ssg {
 namespace {
 
 constexpr double kDt = kTickSeconds, kPi = 3.14159265358979323846, kRad = kPi / 180;
-constexpr u32 kMostShots = 32768, kOwnerSafeTicks = 6, kLookTicks = 12, kMostPatches = 6000, kHealTicks = 6;
+constexpr u32 kMostShots = 32768, kOwnerSafeTicks = 6, kLookTicks = 12, kMostPatches = 60000, kHealTicks = 6;
+constexpr i32 kMostRings = 40;
 
 DVec3 flat(DVec3 v, DVec3 along) { return v - along * dot(v, along); }
-double distance_to_box(Vec3 p, Vec3 low, Vec3 high) {
-    const double x = std::max({double(low.x - p.x), 0.0, double(p.x - high.x)}), y = std::max({double(low.y - p.y), 0.0, double(p.y - high.y)}), z = std::max({double(low.z - p.z), 0.0, double(p.z - high.z)});
-    return std::sqrt(x * x + y * y + z * z);
-}
-// How much of a line from p along unit d, up to `length`, lies inside a box.
-double inside_box(DVec3 p, DVec3 d, double length, Vec3 low, Vec3 high) {
-    double from = 0, to = length;
-    const double ps[3] = {p.x, p.y, p.z}, ds[3] = {d.x, d.y, d.z}, a[3] = {low.x, low.y, low.z}, b[3] = {high.x, high.y, high.z};
-    for (int i = 0; i < 3; ++i) {
-        if (std::abs(ds[i]) < 1e-12) { if (ps[i] < a[i] || ps[i] > b[i]) return 0; continue; }
-        double t0 = (a[i] - ps[i]) / ds[i], t1 = (b[i] - ps[i]) / ds[i];
-        if (t0 > t1) std::swap(t0, t1);
-        from = std::max(from, t0);
-        to = std::min(to, t1);
-    }
-    return std::max(0.0, to - from);
-}
-
 }  // namespace
 
 // ---- fire adjustment
@@ -97,7 +80,8 @@ void Battle::run() {
         const Move& m = moves[i];
         const Transform& t = w_.reg.get<Transform>(m.e);
         const DQuat rot0 = normalized(m.rot0), rot1 = normalized(to_double(t.rot));
-        bodies_.push_back({&rigs[i], &m, &type->second, m.at0 - rotate(rot0, m.com_m), t.pos_m, rot0, rot1});
+        const Hull* hull = w_.reg.try_get<Hull>(m.e);
+        bodies_.push_back({&rigs[i], &m, &type->second, m.at0 - rotate(rot0, m.com_m), t.pos_m, rot0, rot1, hull ? hull->gone : 0});
     }
 
     if (!w_.shots.empty()) {
@@ -147,12 +131,13 @@ void Battle::run() {
     }
     recover();
     shoot();
+    break_up();
 }
 
 // The first thing the path meets: a turret that still stands, or the hull.
 std::optional<Battle::Touch> Battle::touch(const Body& body, DVec3 from, DVec3 to) const {
     std::optional<Touch> best;
-    if (const auto hull = body.type->shape.first(from, to)) best = Touch{hull->when, hull->normal, hull->zone};
+    if (const auto hull = body.type->shape.first(from, to, body.gone)) best = Touch{hull->when, hull->normal, hull->zone};
     const DVec3 path = to - from;
     const double long2 = std::max(1e-12, dot(path, path));
     for (const auto e : body.rig->turrets) {
@@ -205,30 +190,27 @@ u32 Battle::facing_of(const Body& body, const Shield& s, DVec3 at) const {
     return std::abs(x) >= std::abs(y) ? (x > 0 ? 3 : 2) : y > 0 ? 4 : 5;
 }
 
-// ---- the net: a honeycomb of patches over the hull. Only worn and broken ones are kept, in order, so that finding one is quick.
+// ---- the net: a honeycomb of patches over the hull. Only worn and broken ones are kept.
 
 namespace {
-auto net_key(const NetCell& c) { return std::tuple(c.ship.id, c.side, c.r, c.q); }
 constexpr const char* kSides[6]{"fore", "aft", "port", "starboard", "dorsal", "ventral"};
+constexpr float kHexagon = 0.8660254f;  // area of one that is 1 wide
 }  // namespace
 
-NetCell* Battle::patch(u64 ship, i32 side, i32 q, i32 r) {
-    const auto key = std::tuple(ship, side, r, q);
-    const auto c = std::ranges::lower_bound(w_.net, key, {}, net_key);
-    return c != w_.net.end() && net_key(*c) == key ? &*c : nullptr;
-}
+NetCell* Battle::patch(u64 ship, i32 side, i32 q, i32 r) { return const_cast<NetCell*>(w_.patch(ship, side, q, r)); }
 
 // The patch, stored from now on. Nothing where there is no hull under it: the net ends there. Other pointers into the net are void afterwards.
 NetCell* Battle::patch_or_new(const Body& body, i32 side, i32 q, i32 r, float cell_m, Vec3 near) {
     if (NetCell* c = patch(body.rig->id, side, q, r)) return c;
+    if (w_.net.size() >= kMostPatches) return nullptr;
     const NetFrame& f = net_frame(side);
-    const Vec3 middle = net_middle(side, q, r, cell_m) + f.out * dot(near, f.out), reach = f.out * (cell_m * 3);
-    const auto hull = body.type->shape.first(to_double(middle + reach), to_double(middle - reach));
+    const float deep = std::max(cell_m * 3, body.type->radius_m * 0.035f);
+    const Vec3 middle = net_middle(side, q, r, cell_m) + f.out * dot(near, f.out), reach = f.out * deep;
+    const auto hull = body.type->shape.first(to_double(middle + reach), to_double(middle - reach), body.gone);
     if (!hull) return nullptr;
-    const auto lies = [&](const NetCell& c) { return c.ship.id == body.rig->id; };
-    if (w_.net.size() >= kMostPatches && std::ranges::count_if(w_.net, lies) >= i64(kMostPatches)) return nullptr;
-    const NetCell made{{body.rig->id}, side, q, r, middle + reach * float(1 - 2 * hull->when), hull->normal, 1, 0};
-    return &*w_.net.insert(std::ranges::lower_bound(w_.net, net_key(made), {}, net_key), made);
+    w_.net.push_back({{body.rig->id}, side, q, r, middle + reach * float(1 - 2 * hull->when), hull->normal, 1, true, 0});
+    w_.net_table_.add(w_.net, u32(w_.net.size() - 1));
+    return &w_.net.back();
 }
 
 // From which side the net is laid where a shot lands. Close to patches that are worn already it is theirs, so that small gear on
@@ -248,15 +230,16 @@ i32 Battle::net_side(const Body& body, DVec3 at, DVec3 along, Vec3 normal, float
     Vec3 sum = normal;
     for (const auto& [x, y] : {std::pair{1.0, 0.0}, {-1.0, 0.0}, {0.0, 1.0}, {0.0, -1.0}}) {
         const DVec3 a = at + (across * x + up * y) * double(cell_m);
-        if (const auto hull = body.type->shape.first(a - along * (2.0 * cell_m), a + along * (2.0 * cell_m))) sum = sum + hull->normal;
+        if (const auto hull = body.type->shape.first(a - along * (2.0 * cell_m), a + along * (2.0 * cell_m), body.gone)) sum = sum + hull->normal;
     }
     float most = -1e9f;
     for (i32 side = 0; side < 6; ++side) if (const float d = dot(sum, net_frame(side).out); d > most) { most = d; best = side; }
     return best;
 }
 
-// A shield is a net. Its sides have their energy, and every patch holds only so much for its area. A patch that is worn through is a hole:
-// shots fly through it to the armour, however much energy is left. Returns the share that gets through.
+// A shield is a net. Its sides have their energy, and every patch holds only what is left of it: a worn patch breaks sooner, and what it
+// cannot hold goes on to the patches round it, as far as those are there. Where they are not, it flies on to the armour.
+// Returns the share of the hit that gets through.
 float Battle::through_shield(const Body& body, DVec3 at, DVec3 along, Vec3 normal, const Blow& blow, float amount) {
     Shield* s = w_.reg.try_get<Shield>(body.rig->e);
     if (!s || s->strength <= 0 || amount <= 0) return 1;
@@ -266,258 +249,115 @@ float Battle::through_shield(const Body& body, DVec3 at, DVec3 along, Vec3 norma
     if (energy <= 0) return 1;
     const auto& net = w_.catalog->rules.net;
     const u64 ship = body.rig->id;
-    const float cell = net.cell_size(body.type->radius_m), holds = s->per_m2 * 0.8660254f * cell * cell * (net.weak_hold + (1 - net.weak_hold) * energy / s->strength);
+    const float cell = net.cell_size(body.type->radius_m), holds = s->per_m2 * s->*Shield::kPower[facing] * kHexagon * cell * cell * (net.weak_hold + (1 - net.weak_hold) * std::min(1.f, energy / s->most(facing)));
     const Vec3 spot = to_float(at);
     const i32 side = net_side(body, at, along, normal, cell);
     const auto [q0, r0] = net_index(side, spot, cell);
-    const NetCell* here = patch(ship, side, q0, r0);
-    const float left = here ? here->whole : 1, leak = std::clamp(1 - left / std::max(0.01f, net.thin), 0.f, 1.f);
 
-    const bool old_hole = std::ranges::any_of(w_.net, [&](const NetCell& c) { return c.ship.id == ship && c.whole <= 0 && length(c.at - spot) < 12 * cell; });
-
-    // Wears one patch down and returns what it could not hold.
-    bool torn = false;
+    int torn = 0;
+    // Wears one patch down and returns what it could not hold. One that has not grown back far enough yet is no patch.
     auto pull = [&](i32 q, i32 r, float load) {
-        if (load <= 0) return 0.f;
-        NetCell* c = patch_or_new(body, side, q, r, cell, spot);
-        if (!c || c->whole <= 0) return load;
+        NetCell* c = load > 0 ? patch_or_new(body, side, q, r, cell, spot) : nullptr;
+        if (!c || !c->solid) return load;
         c->quiet_s = 0;
         const float taken = std::min(load, c->whole * holds);
         c->whole -= taken / holds;
-        if (c->whole < 0.02f) { c->whole = 0; torn = true; }
+        if (c->whole < 0.01f) { c->whole = 0; c->solid = false; ++torn; }
         return load - taken;
     };
-    float drain = amount * (1 - leak) * blow.shield, taken = std::min(energy, drain);
-    if (leak < 1) {
-        energy -= taken;
-        if (blow.heat > 0) s->heat = std::min(1.f, s->heat + w_.catalog->rules.heat.shield_heat * blow.heat * (1 - leak) * blow.shield / s->strength);
-        // The patch that is hit carries most of it and its neighbours the rest. What breaks passes its load outwards, ring by ring, as far as there is net.
-        const float load = taken * blow.rip;
-        float rest = pull(q0, r0, load * (1 - net.share)) + load * net.share;
-        for (i32 ring = 1; ring <= 16 && rest > 0; ++ring) {
-            std::vector<std::pair<i32, i32>> live;
-            i32 q = q0 + kNetWays[4][0] * ring, r = r0 + kNetWays[4][1] * ring;
-            for (const auto& way : kNetWays) for (i32 i = 0; i < ring; ++i, q += way[0], r += way[1]) if (const NetCell* c = patch_or_new(body, side, q, r, cell, spot); c && c->whole > 0) live.emplace_back(q, r);
-            float on = 0;
-            for (const auto& [a, b] : live) on += pull(a, b, rest / float(live.size()));
-            if (!live.empty()) rest = on;
-            else if (ring == 1 && !torn) { rest = 0; break; }  // a speck of hull: nothing to share it with
-        }
-    }
-    if (leak > 0)  // what flies through close to the rim catches on it
+    // The patches of a ring that still hold, and how many there are in all where there is hull.
+    std::vector<std::pair<i32, i32>> live;
+    auto look = [&](i32 ring) {
+        live.clear();
+        int all = 0;
+        i32 q = q0 + kNetWays[4][0] * ring, r = r0 + kNetWays[4][1] * ring;
+        for (const auto& way : kNetWays) for (i32 i = 0; i < ring; ++i, q += way[0], r += way[1])
+            if (const NetCell* c = patch_or_new(body, side, q, r, cell, spot)) { ++all; if (c->solid) live.emplace_back(q, r); }
+        return all ? float(live.size()) / float(all) : -1.f;
+    };
+
+    const NetCell* here = patch(ship, side, q0, r0);
+    if (here && !here->solid) {  // through a hole. What passes close to the rim catches on it
         for (const auto& way : kNetWays) {
             const Vec3 to = net_middle(side, q0 + way[0], r0 + way[1], cell) - net_middle(side, q0, r0, cell);
             const float border = 0.5f - dot(spot - net_middle(side, q0, r0, cell), to) / (cell * cell);
-            pull(q0 + way[0], r0 + way[1], amount * leak * blow.shield * blow.rip * net.edge_rip * std::clamp(1 - border / std::max(0.01f, net.edge_reach), 0.f, 1.f));
+            pull(q0 + way[0], r0 + way[1], amount * blow.shield * blow.rip * net.edge_rip * std::clamp(1 - border / std::max(0.01f, net.edge_reach), 0.f, 1.f));
         }
-
-    // The whole section waits before it heals. That is what keeps a hole open under steady fire.
-    const i32 wide = std::clamp(i32(net.section_cells), 0, 12);
-    for (i32 r = -wide; r <= wide; ++r) {
-        const i32 from = std::max(-wide, -r - wide), to = std::min(wide, -r + wide);
-        for (auto c = std::ranges::lower_bound(w_.net, std::tuple(ship, side, r0 + r, q0 + from), {}, net_key); c != w_.net.end() && net_key(*c) <= std::tuple(ship, side, r0 + r, q0 + to); ++c) c->quiet_s = 0;
+        return 1;
     }
-    if (torn && !old_hole) w_.emit("shield.torn", ship, {{"facing", kSides[side]}, {"right_m", std::round(spot.x)}, {"up_m", std::round(spot.y)}, {"fwd_m", std::round(-spot.z)}});
+    const float drain = amount * blow.shield, taken = std::min(energy, drain), load = taken * blow.rip;
+    float through = 0;
+    if (load > 0) {
+        float held = look(1);
+        const float share = live.empty() ? 0.f : net.share;
+        float rest = pull(q0, r0, load * (1 - share));
+        if (held < 0) rest = 0;  // a speck of hull with nothing round it
+        for (i32 ring = 1; ring <= kMostRings && (rest > 0 || ring == 1); ++ring) {
+            if (ring > 1) held = look(ring);
+            if (held < 0) break;  // the net ends here
+            through += rest * (1 - held);
+            const float each = (rest * held + (ring == 1 ? load * share : 0)) / float(std::max<size_t>(1, live.size()));
+            rest = 0;
+            for (const auto& [q, r] : live) rest += pull(q, r, each);
+        }
+        through += rest;
+    }
+    const float slip = load > 0 ? std::min(1.f, through / load) : 0;
+    energy -= taken * (1 - slip);
+    if (blow.heat > 0) s->heat = std::min(1.f, s->heat + w_.catalog->rules.heat.shield_heat * blow.heat * (1 - slip) * blow.shield / s->strength);
+    if (torn) {  // told once, when a hole opens where there was none
+        int open = 0;
+        for (i32 q = -6; q <= 6; ++q) for (i32 r = std::max(-6, -q - 6); r <= std::min(6, -q + 6); ++r) if (const NetCell* c = patch(ship, side, q0 + q, r0 + r)) open += !c->solid;
+        if (open <= torn) w_.emit("shield.torn", ship, {{"facing", kSides[side]}, {"right_m", std::round(spot.x)}, {"up_m", std::round(spot.y)}, {"fwd_m", std::round(-spot.z)}});
+    }
     if (energy <= 0) w_.emit("shield.down", ship, {{"facing", kSides[facing]}});
-    return drain > 0 ? leak + (1 - leak) * (1 - taken / drain) : leak;
+    return drain > 0 ? 1 - taken / drain * (1 - slip) : 1;
 }
 
-// Torn cloth grows back from its rim: a patch heals only as far as its neighbours hold it, so wide holes close ring by ring.
+// Torn cloth grows back from its rim, under fire or not: the more of its neighbours hold, the faster a patch heals. A broken one lets
+// shots through until it has grown to `form_at`; so a hole under steady fire is broken open again and again, and never becomes a wall.
 void Battle::grow_net() {
     if (w_.net.empty()) return;
     const auto& net = w_.catalog->rules.net;
     constexpr float dt = float(kDt) * kHealTicks;
-    std::vector<float> healed(w_.net.size());
-    std::vector<u8> gone(w_.net.size());
+    std::unordered_map<u64, const Body*> by_id;
+    for (const Body& b : bodies_) by_id.emplace(b.rig->id, &b);
+    std::array<float, 7> speed;  // by the number of neighbours that hold
+    for (int i = 0; i <= 6; ++i) speed[size_t(i)] = std::max(0.01f, std::pow(float(i) / 6, net.heal_join));
+    std::vector<std::pair<u32, float>> healed;
+    bool gone = false;
     const Body* body = nullptr;
-    for (size_t i = 0; i < w_.net.size(); ++i) {
+    Shield* s = nullptr;
+    u64 last = ~0ull;
+    for (u32 i = 0; i < w_.net.size(); ++i) {
         NetCell& c = w_.net[i];
-        if (!body || body->rig->id != c.ship.id) { const auto o = std::ranges::find_if(bodies_, [&](const Body& b) { return b.rig->id == c.ship.id; }); body = o == bodies_.end() ? nullptr : &*o; }
-        Shield* s = body ? w_.reg.try_get<Shield>(body->rig->e) : nullptr;
-        if (!s || s->strength <= 0 || s->mend) { gone[i] = 1; continue; }
-        if ((w_.tick + c.ship.id) % kHealTicks) continue;
+        if (c.ship.id != last) {
+            last = c.ship.id;
+            const auto o = by_id.find(last);
+            body = o == by_id.end() ? nullptr : o->second;
+            s = body ? w_.reg.try_get<Shield>(body->rig->e) : nullptr;
+        }
+        if (!s || s->strength <= 0 || s->mend) { c.whole = 2; gone = true; continue; }
+        if ((w_.tick + last) % kHealTicks) continue;
         c.quiet_s += dt;
-        float& energy = s->*Shield::kEnergy[facing_of(*body, *s, to_double(c.at))];
-        if (c.quiet_s < net.heal_wait_s || energy <= 0) continue;
-        float held = 0;
-        for (const auto& way : kNetWays) { const NetCell* n = patch(c.ship.id, c.side, c.q + way[0], c.r + way[1]); held += !n || n->whole >= 0.5f; }
-        const float rate = net.heal_per_s * std::max({0.02f, held / 6, c.whole}) * (1 - 0.7f * s->heat) * std::sqrt(energy / s->strength);
-        healed[i] = std::min(1 - c.whole, rate * dt);
-        const float cell = net.cell_size(body->type->radius_m);
-        energy = std::max(0.f, energy - healed[i] * s->per_m2 * 0.8660254f * cell * cell * net.heal_cost);
+        const u32 facing = facing_of(*body, *s, to_double(c.at));
+        float& energy = s->*Shield::kEnergy[facing];
+        if (energy <= 0) continue;
+        size_t held = 0;
+        for (const auto& way : kNetWays) { const NetCell* n = patch(last, c.side, c.q + way[0], c.r + way[1]); held += !n || n->solid; }
+        const float grown = std::min(1 - c.whole, net.heal_per_s * speed[held] * (1 - 0.7f * s->heat) * std::sqrt(std::min(1.f, energy / s->most(facing))) * dt), cell = net.cell_size(body->type->radius_m);
+        healed.emplace_back(i, grown);
+        energy = std::max(0.f, energy - grown * s->per_m2 * s->*Shield::kPower[facing] * kHexagon * cell * cell * net.heal_cost);
     }
-    size_t kept = 0;
-    for (size_t i = 0; i < w_.net.size(); ++i) {
-        w_.net[i].whole += healed[i];
-        if (gone[i] || w_.net[i].whole >= 0.9999f) continue;
-        if (kept != i) w_.net[kept] = w_.net[i];
-        ++kept;
+    for (const auto& [i, grown] : healed) {  // all at once, so that their order does not matter
+        NetCell& c = w_.net[i];
+        c.whole += grown;
+        if (c.whole >= net.form_at) c.solid = true;
+        gone |= c.whole >= 0.9999f;
     }
-    w_.net.resize(kept);
-}
-
-entt::entity Battle::zone_at(const Body& body, Vec3 p) const {
-    entt::entity best = entt::null;
-    double nearest = 1e30;
-    for (const auto z : body.rig->zones) {
-        const Zone& zone = w_.reg.get<Zone>(z);
-        const double d = distance_to_box(p, zone.low, zone.high);
-        if (d < nearest) { nearest = d; best = z; }
-    }
-    return best;
-}
-
-entt::entity Battle::zone_of(const Body& body, u32 index) const {
-    const auto& zones = body.rig->zones;
-    if (index >= body.type->zones.size()) return entt::null;
-    const std::string& id = body.type->zones[index].id;
-    if (index < zones.size() && w_.reg.get<Name>(zones[index]).id == id) return zones[index];
-    for (const auto z : zones) if (w_.reg.get<Name>(z).id == id) return z;
-    return entt::null;
-}
-
-void Battle::hurt_turret(const Body& body, entt::entity turret, float amount) {
-    Turret& t = w_.reg.get<Turret>(turret);
-    if (t.health_frac <= 0 || amount <= 0) return;
-    t.health_frac = std::max(0.f, t.health_frac - amount / std::max(0.1f, t.hp_max));
-    if (t.health_frac > 0) return;
-    t.turn_dps = t.raise_dps = 0;
-    const float size = t.index < body.type->turrets.size() ? body.type->turret_kinds[body.type->turrets[t.index].kind].reach_m : 1;
-    w_.flashes.push_back({Flash::Burst, body.rig->id, to_double(t.pos_m + t.up * (size * 0.3f)), t.up, {}, size * 0.8f, 1, 0xffa050});
-    w_.emit("turret.destroyed", body.rig->id, {{"turret", w_.reg.get<Name>(turret).id}, {"kind", t.kind}});
-}
-
-void Battle::hurt_part(const Body& body, entt::entity part, float amount) {
-    const float hp = std::max(0.1f, body.type->engine_hp);
-    if (Engine* e = w_.reg.try_get<Engine>(part)) {
-        if (e->health_frac <= 0) return;
-        e->health_frac = std::max(0.f, e->health_frac - amount / (e->thruster ? hp * 0.5f : hp));
-        if (e->health_frac <= 0 && !e->thruster) w_.emit("engine.disabled", w_.reg.get<Parent>(part).owner.id ? w_.id_of(w_.path_of(body.rig->id) + "/engines/" + w_.reg.get<Name>(part).id) : 0, {{"cause", "destroyed"}});
-    } else if (Gun* g = w_.reg.try_get<Gun>(part)) g->health_frac = std::max(0.f, g->health_frac - amount / std::max(0.1f, g->hp_max));
-}
-
-void Battle::wound(const Body& body, entt::entity zone, float amount) {
-    if (zone == entt::null || amount <= 0) return;
-    Zone& z = w_.reg.get<Zone>(zone);
-    Hull& hull = w_.reg.get<Hull>(body.rig->e);
-    const float lost = std::min(z.structure, amount);
-    z.structure -= lost;
-    hull.structure = std::max(0.f, hull.structure - lost);
-    if (lost > 0 && z.structure <= 0) {  // gutted: nothing inside it works any more
-        w_.emit("zone.gutted", body.rig->id, {{"zone", w_.reg.get<Name>(zone).id}});
-        for (const auto* list : {&body.rig->engines, &body.rig->guns})
-            for (const auto p : *list) {
-                const Engine* e = w_.reg.try_get<Engine>(p);
-                if (distance_to_box(e ? e->pos_m : w_.reg.get<Gun>(p).pos_m, z.low, z.high) < 0.02 * body.type->length_m && zone_at(body, e ? e->pos_m : w_.reg.get<Gun>(p).pos_m) == zone) hurt_part(body, p, 1e9f);
-            }
-        for (const auto p : body.rig->turrets) {
-            const Turret& t = w_.reg.get<Turret>(p);
-            if (t.index < body.type->turrets.size() && zone_of(body, body.type->turrets[t.index].zone) == zone) hurt_turret(body, p, 1e9f);
-        }
-    }
-    if (hull.structure <= 0 && !hull.destroyed) {
-        hull.destroyed = true;
-        for (const auto* list : {&body.rig->engines, &body.rig->guns}) for (const auto p : *list) {
-            if (Engine* e = w_.reg.try_get<Engine>(p)) e->health_frac = 0;
-            else w_.reg.get<Gun>(p).health_frac = 0;
-        }
-        for (const auto p : body.rig->turrets) { Turret& t = w_.reg.get<Turret>(p); t.health_frac = t.turn_dps = t.raise_dps = 0; }
-        w_.emit("ship.destroyed", body.rig->id);
-        w_.flashes.push_back({Flash::Lost, body.rig->id, {}, {}, {}, body.type->radius_m, 1, 0xffa050});
-    }
-}
-
-// One hit on the hull at a point of the ship's frame. `along` is the direction of flight as the ship sees it.
-Battle::Outcome Battle::hurt(const Body& body, DVec3 at, DVec3 along, const Touch& touch, Blow b, u64 cause) {
-    const Vec3 normal = touch.normal;
-    const WeaponRules& rules = w_.catalog->rules;
-    const float whole = b.pierce + b.blast + b.heat;
-    auto flash = [&](Flash::Kind kind, float size, float heat) { w_.flashes.push_back({kind, body.rig->id, at, normal, {}, size, heat, b.colour}); };
-    const float size = std::cbrt(std::max(0.2f, whole) / 10) * 0.8f;
-    const float share = through_shield(body, at, along, normal, b, whole);
-    if (share < 1) flash(Flash::Shield, size * 2.5f, 0);
-    if (share <= 0.001f) return Outcome::Shielded;
-    b.pierce *= share;
-    b.blast *= share;
-    b.heat *= share;
-
-    if (touch.turret != entt::null) {  // it takes the whole blow: nothing behind it is touched
-        flash(Flash::Hull, size, std::clamp((b.heat * 2 + whole * 0.3f) / 10, 0.2f, 3.f));
-        hurt_turret(body, touch.turret, b.pierce + b.blast + b.heat);
-        w_.emit("weapon.hit", body.rig->id, {{"by", cause ? w_.path_of(cause) : ""}, {"type", damage_type_names()[size_t(b.type)]}, {"zone", body.type->zones[touch.zone].id}, {"turret", w_.reg.get<Name>(touch.turret).id},
-                                             {"health_frac", w_.reg.get<Turret>(touch.turret).health_frac}});
-        return Outcome::Stopped;
-    }
-    const entt::entity hit = zone_of(body, touch.zone);
-    if (hit == entt::null) return Outcome::Stopped;
-    Zone& z = w_.reg.get<Zone>(hit);
-
-    // Plasma warms the plate where it lands. A hot plate is soft; past its melting point it thins.
-    const auto& heat = rules.heat;
-    if (b.heat > 0) {
-        const Vec3 s = z.high - z.low;
-        const float patch = std::clamp(std::sqrt(std::max({s.x * s.y, s.x * s.z, s.y * s.z})), 1.f, heat.patch_m);
-        z.temperature_k += heat.kelvin_per_heat * b.heat / (std::max(0.5f, z.armour_max_mm) * patch);
-        if (z.temperature_k > heat.melt_k) {
-            const float over = z.temperature_k - heat.melt_k;
-            z.temperature_k = heat.melt_k;
-            if (z.armour_mm > 0) z.armour_mm = std::max(0.f, z.armour_mm - z.armour_max_mm * over / heat.melt_whole_plate_k);
-            wound(body, hit, b.heat * (1 - z.armour_mm / std::max(0.5f, z.armour_max_mm)));  // the walls behind burn
-        }
-    }
-
-    const float soft = 1 - heat.soft_share * std::clamp((z.temperature_k - heat.soften_k) / (heat.melt_k - heat.soften_k), 0.f, 1.f);
-    const float plate = z.structure > 0 ? z.armour_mm * soft : 0;  // a gutted zone no longer stops anything
-    const float slant = std::max(0.17f, float(-dot(along, to_double(normal))));
-    const float f = plate <= 0 || b.penetration_mm >= 3 * plate ? 1.f : std::clamp((b.penetration_mm / (plate / slant) - 0.8f) / 0.4f, 0.f, 1.f);
-    if (rules.types[size_t(b.type)].ricochets && slant < 0.342f && b.penetration_mm < 3 * plate) {  // more than 70 degrees off
-        flash(Flash::Ricochet, size, 0);
-        return Outcome::Glanced;
-    }
-    flash(Flash::Hull, size, std::clamp((b.heat * 2 + whole * 0.3f) / 10, 0.2f, 3.f));
-    wound(body, hit, (b.pierce + b.blast) * (1 - f) * 0.1f);  // chips the outside
-
-    const double depth = b.depth_m * f;
-    if (b.pierce > 0 && f > 0 && depth > 0) {
-        for (const auto e : body.rig->zones) {
-            const Zone& one = w_.reg.get<Zone>(e);
-            if (const double in = inside_box(at, along, depth, one.low, one.high); in > 0) wound(body, e, float(b.pierce * f * in / b.depth_m / f));  // what leaves the far side is wasted
-        }
-        const double reach = std::clamp(body.type->length_m * 0.04, 0.4, 40.0);
-        for (const auto* list : {&body.rig->engines, &body.rig->guns})
-            for (const auto p : *list) {
-                const Engine* e = w_.reg.try_get<Engine>(p);
-                const DVec3 to = to_double(e ? e->pos_m : w_.reg.get<Gun>(p).pos_m) - at;
-                if (length(to - along * std::clamp(dot(to, along), 0.0, depth)) < reach) hurt_part(body, p, b.pierce * f);
-            }
-    }
-    if (b.blast > 0) {
-        // Bursts inside if it got through; otherwise on the plate, where most of it is lost.
-        const DVec3 centre = at + along * (b.fuse_depth_m * f);
-        const float power = b.blast * (0.25f + 0.75f * f);
-        std::vector<std::pair<entt::entity, float>> near;
-        float sum = 0;
-        for (const auto e : body.rig->zones) {
-            const Zone& one = w_.reg.get<Zone>(e);
-            const float close = 1 - float(distance_to_box(to_float(centre), one.low, one.high)) / b.radius_m;
-            if (close > 0) { near.emplace_back(e, close); sum += close; }
-        }
-        for (const auto& [e, close] : near) wound(body, e, power * close / sum);
-        for (const auto* list : {&body.rig->engines, &body.rig->guns})
-            for (const auto p : *list) {
-                const Engine* e = w_.reg.try_get<Engine>(p);
-                const float close = 1 - float(length(to_double(e ? e->pos_m : w_.reg.get<Gun>(p).pos_m) - centre)) / b.radius_m;
-                if (close > 0) hurt_part(body, p, power * close * 0.5f);
-            }
-        for (const auto p : body.rig->turrets) {
-            const float close = 1 - float(length(to_double(w_.reg.get<Turret>(p).pos_m) - centre)) / b.radius_m;
-            if (close > 0) hurt_turret(body, p, power * close * 0.5f);
-        }
-        w_.flashes.push_back({Flash::Burst, body.rig->id, at, normal, {}, b.radius_m * 0.6f, 1, b.colour});
-    }
-    w_.emit("weapon.hit", body.rig->id, {{"by", cause ? w_.path_of(cause) : ""}, {"type", damage_type_names()[size_t(b.type)]}, {"zone", w_.reg.get<Name>(hit).id}, {"through", std::round(f * 100) / 100},
-                                         {"hull_frac", w_.reg.get<Hull>(body.rig->e).structure / std::max(1.f, w_.reg.get<Hull>(body.rig->e).structure_max)}});
-    return Outcome::Stopped;
+    if (!gone) return;
+    std::erase_if(w_.net, [](const NetCell& c) { return c.whole >= 0.9999f; });
+    w_.net_table_.rebuild(w_.net);
 }
 
 // A shell that goes off in the open: a blast all round and a cone of fragments forwards, each one followed on its own.
@@ -559,6 +399,8 @@ void Battle::recover() {
     const auto& heat = w_.catalog->rules.heat;
     grow_net();
     for (const Body& o : bodies_) {
+        if (!o.rig->modules.empty()) run_modules(o);
+        if (Hull* h = w_.reg.try_get<Hull>(o.rig->e); h && h->mend) { std::erase_if(w_.scars, [&](const Scar& c) { return c.ship.id == o.rig->id; }); h->mend = false; }
         for (const auto e : o.rig->zones) {
             Zone& z = w_.reg.get<Zone>(e);
             if (z.temperature_k <= 300) continue;
@@ -570,14 +412,16 @@ void Battle::recover() {
         s->heat = std::max(0.f, s->heat - float(kDt) / heat.shield_cool_s);
         s->mend = false;
         const Hull* hull = w_.reg.try_get<Hull>(o.rig->e);
-        std::vector<float*> low;  // only sides that have been left alone for a while
+        std::vector<u32> low;  // only sides that have been left alone for a while
         for (u32 i = 0; i < std::min(6u, s->facings); ++i) {
             float& quiet = s->*Shield::kQuiet[i];
             quiet = std::min(1e3f, quiet + float(kDt));
-            if (quiet >= s->delay_s && s->*Shield::kEnergy[i] < s->strength) low.push_back(&(s->*Shield::kEnergy[i]));
+            float& energy = s->*Shield::kEnergy[i];
+            energy = std::min(energy, s->most(i));  // a lost projector takes its share with it
+            if (quiet >= s->delay_s && energy < s->most(i)) low.push_back(i);
         }
         if (hull && hull->destroyed) continue;
-        for (float* f : low) *f = std::min(s->strength, *f + s->recharge_per_s * (1 - s->heat) * float(kDt) / float(low.size()));
+        for (const u32 i : low) { float& energy = s->*Shield::kEnergy[i]; energy = std::min(s->most(i), energy + s->recharge_per_s * s->*Shield::kPower[i] * (hull ? hull->power : 1.f) * (1 - s->heat) * float(kDt) / float(low.size())); }
     }
 }
 
@@ -602,11 +446,12 @@ void Battle::shoot() {
         if (!fc) continue;
         const bool armed = me.rig->guns.empty() && !me.rig->turrets.empty() && me.type->armed();
         if (me.rig->guns.empty() && !armed) continue;
+        const Hull& whole = w_.reg.get<Hull>(me.rig->e);
         const WeaponType* weapon = nullptr;
         size_t alive = 0;
         for (const auto g : me.rig->guns) {
             Gun& gun = w_.reg.get<Gun>(g);
-            gun.wait_s = std::max(float(-kDt), gun.wait_s - float(kDt));  // a little below zero, so that no time is lost between shots
+            gun.wait_s = std::max(float(-kDt), gun.wait_s - float(kDt) * whole.power);  // a little below zero, so that no time is lost between shots
             if (gun.health_frac > 0) { ++alive; if (!weapon) weapon = w_.catalog->weapon(gun.weapon); }
         }
         if (armed)  // the longest gun that is chosen and still stands does the reckoning
@@ -683,10 +528,11 @@ void Battle::shoot() {
             fc->area_rr = float(guess->rr);
             fc->area_ru = float(guess->ru);
             fc->area_uu = float(guess->uu);
+            if (whole.blind) { fc->solved = false; fc->chance = 0; guess.reset(); }  // nobody left to reckon
         }
 
         if (armed) { run_turrets(me, *fc, target, guess ? &*guess : nullptr); continue; }
-        fc->gap_s = std::max(float(-kDt), fc->gap_s - float(kDt));
+        fc->gap_s = std::max(float(-kDt), fc->gap_s - float(kDt) * whole.power);
         if (!fc->firing) continue;
         for (size_t tries = 0; tries < me.rig->guns.size() && fc->gap_s <= 0; ++tries) {  // the barrels take turns
             const entt::entity e = me.rig->guns[fc->next_gun++ % me.rig->guns.size()];
@@ -774,7 +620,7 @@ void Battle::run_turrets(const Body& me, FireControl& fc, const Body* target, co
         const TurretType& type = me.type->turrets[t.index];
         const TurretKind& kind = me.type->turret_kinds[type.kind];
         const WeaponType* weapon = kind.weapon.empty() ? nullptr : w_.catalog->weapon(kind.weapon);
-        t.wait_s = std::max(float(-kDt), t.wait_s - float(kDt));
+        t.wait_s = std::max(float(-kDt), t.wait_s - float(kDt) * (hull ? hull->power : 1.f));
         const bool led = fc.looking && weapon && (fc.chosen.empty() || fc.chosen == weapon->id), alone = !led && fc.self_choose && weapon;
         const auto axes = turret_axes(t.up);
         const DVec3 foot = to_double(t.pos_m), high = to_double(axes.up);

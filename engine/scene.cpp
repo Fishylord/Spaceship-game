@@ -62,10 +62,20 @@ void SceneFeed::write() {  // simulation thread
             const Hull* hull = w.reg.try_get<Hull>(e);
             o.hull_frac = hull && hull->structure_max > 0 ? hull->structure / hull->structure_max : 1;
             o.destroyed = hull && hull->destroyed;
+            o.gone = hull ? hull->gone : 0;
+            o.wreck = hull && hull->from.id;
+            if (o.wreck) for (u32 k = 0; k < o.type->turrets.size(); ++k) if (!(o.gone >> o.type->turrets[k].zone & 1)) {  // the turrets on a piece went with it
+                SceneTurret lost;
+                lost.index = k;
+                lost.health_frac = 0;
+                lost.turn_deg = o.type->turrets[k].heading_deg;
+                o.turrets.push_back(lost);
+            }
             o.shield_frac = 0;
             if (const Shield* sh = w.reg.try_get<Shield>(e); sh && sh->strength > 0) {
                 const float all[6] = {sh->fore, sh->aft, sh->port, sh->starboard, sh->dorsal, sh->ventral};
-                o.shield_frac = *std::min_element(all, all + std::clamp(sh->facings, 1u, 6u)) / sh->strength;
+                o.shield_frac = 1;
+                for (u32 i = 0; i < std::clamp(sh->facings, 1u, 6u); ++i) o.shield_frac = std::min(o.shield_frac, all[i] / std::max(1e-6f, sh->most(i)));
             }
             if (o.can_fly) { o.helm = *helm; o.handling = w.reg.get<Handling>(e); }
         } else if (const Turret* turret = w.reg.try_get<Turret>(e)) {
@@ -84,18 +94,13 @@ void SceneFeed::write() {  // simulation thread
     s.ships.resize(n);
     s.shots.clear();
     for (const Shot& one : w.shots) if (const WeaponType* t = w.catalog->weapon(one.weapon)) s.shots.push_back({one.pos_m, one.velocity_mps, t->colour, t->length_m, t->width_m, float(one.age * kTickSeconds)});
+    s.scars.clear();
+    for (const Scar& c : w.scars) s.scars.push_back({c.ship.id, c.zone, c.kind, c.at, c.normal, c.size_m, c.depth, c.heat, double(c.tick) * kTickSeconds});
     s.net.clear();
-    auto key = [](const NetCell& c) { return std::tuple(c.ship.id, c.side, c.r, c.q); };
-    const float thin = w.catalog ? w.catalog->rules.net.thin : 0.f;
     for (const NetCell& c : w.net) {
         u32 torn = 0;
-        if (c.whole >= thin)
-            for (int i = 0; i < 6; ++i) {
-                const auto want = std::tuple(c.ship.id, c.side, c.r + kNetWays[i][1], c.q + kNetWays[i][0]);
-                const auto next = std::ranges::lower_bound(w.net, want, {}, key);
-                if (next != w.net.end() && key(*next) == want && next->whole < thin) torn |= 1u << i;
-            }
-        s.net.push_back({c.ship.id, c.side, c.at, c.normal, c.whole, c.quiet_s, torn, (u32(c.q) * 7u + u32(c.r) * 13u) & 31u});
+        if (c.solid) for (int i = 0; i < 6; ++i) if (const NetCell* next = w.patch(c.ship.id, c.side, c.q + kNetWays[i][0], c.r + kNetWays[i][1]); next && !next->solid) torn |= 1u << i;
+        s.net.push_back({c.ship.id, c.side, c.at, c.normal, c.whole, c.quiet_s, torn, (u32(c.q) * 7u + u32(c.r) * 13u) & 31u, c.solid});
     }
     if (ticked && !w.flashes.empty()) {
         std::scoped_lock lock(mutex_);

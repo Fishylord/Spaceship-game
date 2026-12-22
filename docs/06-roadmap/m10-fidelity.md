@@ -29,7 +29,7 @@ Every goal in the [quality bar](../00-foundation/vision.md#quality-bar) is met w
 ## Tasks
 
 <!-- steps:start -->
-0 of 19 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+0 of 20 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
 
 ### Engine
 
@@ -43,6 +43,11 @@ Every goal in the [quality bar](../00-foundation/vision.md#quality-bar) is met w
   - [ ] Tune to the vision goals.
 - [Post and upscaling](../01-engine/rendering/post-and-upscaling.md)
   - [ ] Local exposure, HDR output, frame generation.
+
+### Simulation
+
+- [Hull materials, reinforced sides and marks](../02-simulation/defence-damage/materials-and-marks.md)
+  - [ ] Molten metal that runs and drips, smoke that drifts, sparks from cut cables.
 
 ### World
 

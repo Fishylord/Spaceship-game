@@ -13,7 +13,7 @@ struct GlowConstants { float pixel[2], a, b; };  // must match shaders/down.slan
 static_assert(sizeof(ViewConstants) <= 128);
 enum Kind : int { kFlame, kRound, kBolt, kDisc, kFire, kNet };  // must match shaders/plume.slang
 constexpr float kNear = 0.1f, kDustBox = 160;
-constexpr u32 kDustCount = 1400, kMaxFlames = 32768, kMaxInstances = 16384, kMaxParts = 2048, kSamples = 4, kGlowSteps = 5;
+constexpr u32 kDustCount = 1400, kMaxFlames = 65536, kMaxInstances = 16384, kMaxParts = 2048, kSamples = 4, kGlowSteps = 5, kMaxMarks = 8192, kMaxZoneRows = 4096;
 
 ViewConstants constants_of(const View& v, float width, float height, Vec3 streak) {
     ViewConstants c{};
@@ -67,10 +67,15 @@ Renderer::Renderer(Gpu& gpu, Access& access, SceneFeed& feed, Window* window)
     boxes.initialState = nvrhi::ResourceStates::ShaderResource;
     boxes.keepInitialState = true;
     part_buffer_ = d->createBuffer(boxes);
-    l.bindings = {nvrhi::BindingLayoutItem::PushConstants(0, sizeof(ViewConstants)), nvrhi::BindingLayoutItem::RayTracingAccelStruct(0), nvrhi::BindingLayoutItem::StructuredBuffer_SRV(1)};
+    boxes.byteSize = kMaxZoneRows * sizeof(PartBox);
+    boxes.debugName = "broken_zones";
+    zone_buffer_ = d->createBuffer(boxes);
+    l.bindings = {nvrhi::BindingLayoutItem::PushConstants(0, sizeof(ViewConstants)), nvrhi::BindingLayoutItem::RayTracingAccelStruct(0), nvrhi::BindingLayoutItem::StructuredBuffer_SRV(1),
+                  nvrhi::BindingLayoutItem::Texture_SRV(2), nvrhi::BindingLayoutItem::StructuredBuffer_SRV(3), nvrhi::BindingLayoutItem::Texture_SRV(4), nvrhi::BindingLayoutItem::Texture_SRV(5)};
     ship_layout_ = d->createBindingLayout(l);
-    b.bindings = {nvrhi::BindingSetItem::PushConstants(0, sizeof(ViewConstants)), nvrhi::BindingSetItem::RayTracingAccelStruct(0, world_rays_), nvrhi::BindingSetItem::StructuredBuffer_SRV(1, part_buffer_)};
-    ship_set_ = d->createBindingSet(b, ship_layout_);
+    l.bindings = {nvrhi::BindingLayoutItem::PushConstants(0, sizeof(ViewConstants)), nvrhi::BindingLayoutItem::Texture_SRV(0)};
+    mark_layout_ = d->createBindingLayout(l);
+    no_marks_ = d->createTexture(nvrhi::TextureDesc().setWidth(1).setHeight(1).setFormat(nvrhi::Format::RGBA8_UNORM).setDebugName("no_marks").setInitialState(nvrhi::ResourceStates::ShaderResource).setKeepInitialState(true));
     l.bindings = {nvrhi::BindingLayoutItem::PushConstants(0, sizeof(GlowConstants)), nvrhi::BindingLayoutItem::Texture_SRV(0), nvrhi::BindingLayoutItem::Sampler(0)};
     down_layout_ = d->createBindingLayout(l);
     l.bindings = {nvrhi::BindingLayoutItem::PushConstants(0, sizeof(GlowConstants)), nvrhi::BindingLayoutItem::Sampler(0)};
@@ -94,15 +99,32 @@ Renderer::Renderer(Gpu& gpu, Access& access, SceneFeed& feed, Window* window)
     shaders_.add({"dust", "dust.slang", [glow](nvrhi::GraphicsPipelineDesc& p, nvrhi::IDevice*, nvrhi::IShader*) { glow(p); p.primType = nvrhi::PrimitiveType::TriangleStrip; }});
     const auto attribute = [](const char* name, nvrhi::Format f, size_t offset, size_t stride) { return nvrhi::VertexAttributeDesc().setName(name).setFormat(f).setOffset(u32(offset)).setElementStride(u32(stride)); };
     // Ships are drawn twice: first only their depth, then their light where nothing is in front. Light costs rays, so it pays to work it out once.
-    for (const bool light : {false, true}) shaders_.add({light ? "ship" : "ship_depth", "ship.slang", [this, behind, attribute, light](nvrhi::GraphicsPipelineDesc& p, nvrhi::IDevice* dev, nvrhi::IShader* vs) {
+    // One that has lost zones needs its own first pass, which leaves out what is gone.
+    for (const char* name : {"ship_depth", "ship_depth_cut", "ship"}) shaders_.add({name, std::string_view(name) == "ship_depth_cut" ? "hull_depth.slang" : "ship.slang", [this, behind, attribute, light = std::string_view(name) == "ship", cut = std::string_view(name) == "ship_depth_cut"](nvrhi::GraphicsPipelineDesc& p, nvrhi::IDevice* dev, nvrhi::IShader* vs) {
         behind(p, !light);
         if (light) p.renderState.depthStencilState.depthFunc = nvrhi::ComparisonFunc::GreaterOrEqual;
-        else { p.PS = nullptr; p.renderState.blendState.targets[0].setColorWriteMask(nvrhi::ColorMask(0)); }
+        else { if (!cut) p.PS = nullptr; p.renderState.blendState.targets[0].setColorWriteMask(nvrhi::ColorMask(0)); }
         p.bindingLayouts = {ship_layout_};
         const nvrhi::VertexAttributeDesc a[] = {attribute("POSITION", nvrhi::Format::RGB32_FLOAT, offsetof(MeshVertex, position), sizeof(MeshVertex)), attribute("NORMAL", nvrhi::Format::RGBA8_SNORM, offsetof(MeshVertex, normal), sizeof(MeshVertex)),
                                                 attribute("COLOR", nvrhi::Format::RGBA8_UNORM, offsetof(MeshVertex, colour), sizeof(MeshVertex)).setArraySize(2),
-                                                attribute("TEXCOORD", nvrhi::Format::RGBA32_FLOAT, 0, sizeof(Instance)).setArraySize(4).setBufferIndex(1).setIsInstanced(true)};
-        p.inputLayout = dev->createInputLayout(a, 4, vs);
+                                                attribute("TEXCOORD", nvrhi::Format::RGBA32_FLOAT, 0, sizeof(Instance)).setArraySize(4).setBufferIndex(1).setIsInstanced(true),
+                                                attribute("STATE", nvrhi::Format::RGBA32_UINT, offsetof(Instance, state), sizeof(Instance)).setBufferIndex(1).setIsInstanced(true)};
+        p.inputLayout = dev->createInputLayout(a, 5, vs);
+    }});
+    shaders_.add({"marks", "marks.slang", [this, attribute](nvrhi::GraphicsPipelineDesc& p, nvrhi::IDevice* dev, nvrhi::IShader* vs) {
+        p.bindingLayouts = {mark_layout_};
+        p.renderState.rasterState.setCullMode(nvrhi::RasterCullMode::Front);  // the far side of each box, so that it still works from inside
+        p.renderState.rasterState.frontCounterClockwise = true;
+        p.renderState.rasterState.depthClipEnable = false;
+        p.renderState.depthStencilState.depthTestEnable = p.renderState.depthStencilState.depthWriteEnable = false;
+        for (u32 i = 0; i < 3; ++i) {  // the stronger mark wins; dents and soot add up
+            auto& b = p.renderState.blendState.targets[i].enableBlend().setSrcBlend(nvrhi::BlendFactor::One).setDestBlend(nvrhi::BlendFactor::One).setSrcBlendAlpha(nvrhi::BlendFactor::One).setDestBlendAlpha(nvrhi::BlendFactor::One);
+            b.setBlendOp(i == 1 ? nvrhi::BlendOp::Add : nvrhi::BlendOp::Max).setBlendOpAlpha(i == 2 ? nvrhi::BlendOp::Add : nvrhi::BlendOp::Max);
+        }
+        nvrhi::VertexAttributeDesc a[] = {attribute("POSITION", nvrhi::Format::RGBA32_FLOAT, offsetof(Mark, at), sizeof(Mark)), attribute("NORMAL", nvrhi::Format::RGBA32_FLOAT, offsetof(Mark, normal), sizeof(Mark)), attribute("TANGENT", nvrhi::Format::RGBA32_FLOAT, offsetof(Mark, along), sizeof(Mark)),
+                                          attribute("TEXCOORD", nvrhi::Format::RGBA32_FLOAT, offsetof(Mark, look), sizeof(Mark)), attribute("COLOR", nvrhi::Format::RGBA32_FLOAT, offsetof(Mark, bare), sizeof(Mark))};
+        for (auto& x : a) x.setIsInstanced(true);
+        p.inputLayout = dev->createInputLayout(a, 5, vs);
     }});
     shaders_.add({"down", "down.slang", [this](nvrhi::GraphicsPipelineDesc& p, nvrhi::IDevice*, nvrhi::IShader*) { p.bindingLayouts = {down_layout_}; }});
     shaders_.add({"post", "post.slang", [this](nvrhi::GraphicsPipelineDesc& p, nvrhi::IDevice*, nvrhi::IShader*) { p.bindingLayouts = {post_layout_}; }});
@@ -124,6 +146,9 @@ Renderer::Renderer(Gpu& gpu, Access& access, SceneFeed& feed, Window* window)
     f.byteSize = kMaxInstances * sizeof(Instance);
     f.debugName = "ship_instances";
     instance_buffer_ = d->createBuffer(f);
+    f.byteSize = kMaxMarks * sizeof(Mark);
+    f.debugName = "marks";
+    mark_buffer_ = d->createBuffer(f);
     cmd_ = d->createCommandList();
     panels_.visible = window == nullptr;
     input_.developer_panels = panels_.visible;
@@ -193,20 +218,24 @@ void Renderer::add_ships(const View& view, const SceneShip* shown, float height_
         const float z = dot(at, forward);
         return z > -radius && std::abs(dot(at, right)) < z * tan_x + radius * wide && std::abs(dot(at, up)) < z * tan_y + radius * tall;
     };
-    struct One { const Meshes::Mesh* mesh; u32 part; Instance instance; };
+    struct One { const Meshes::Mesh* mesh; u32 part; Instance instance; u32 first_index, indices; bool cut; };
     std::vector<One> all;
     instances_.clear();
     ray_instances_.clear();
-    auto add = [&](const Meshes::Mesh& mesh, u32 part, Vec3 x, Vec3 y, Vec3 z, Vec3 at, const float (&look)[4], bool visible) {
-        One o{&mesh, part, {{{x.x, y.x, z.x, at.x}, {x.y, y.y, z.y, at.y}, {x.z, y.z, z.z, at.z}}, {look[0], look[1], look[2], look[3]}}};
-        if (ray_instances_.size() < kMaxInstances && !(shown && viewer_.apart() > 0)) {  // a ship pulled apart throws no shadows on itself
+    zone_boxes_.clear();
+    std::map<const ShipType*, u32> rows;  // where the zones of a type begin in that list
+    auto add = [&](const Meshes::Mesh& mesh, u32 part, Vec3 x, Vec3 y, Vec3 z, Vec3 at, const float (&look)[4], bool visible, const Meshes::Cut* cut = nullptr, u32 row = 0, u32 zones = 0, u64 gone = 0) {
+        One o{&mesh, part, {{{x.x, y.x, z.x, at.x}, {x.y, y.y, z.y, at.y}, {x.z, y.z, z.z, at.z}}, {look[0], look[1], look[2], look[3]}, {row, zones, u32(gone), u32(gone >> 32)}}, mesh.parts[part].first_index, mesh.parts[part].indices, cut != nullptr};
+        if (const auto& rays = cut ? cut->rays : mesh.parts[part].rays; rays && ray_instances_.size() < kMaxInstances && !(shown && viewer_.apart() > 0)) {  // a ship pulled apart throws no shadows on itself
             static_assert(sizeof(nvrhi::rt::AffineTransform) == sizeof o.instance.rows);
             nvrhi::rt::InstanceDesc r;
             std::memcpy(&r.transform, o.instance.rows, sizeof o.instance.rows);
-            r.setBLAS(mesh.parts[part].rays).setInstanceMask(0xff).setFlags(nvrhi::rt::InstanceFlags::TriangleCullDisable);
+            r.setBLAS(rays).setInstanceMask(0xff).setFlags(nvrhi::rt::InstanceFlags::TriangleCullDisable);
             ray_instances_.push_back(r);
         }
-        if (visible && all.size() < kMaxInstances) all.push_back(o);
+        if (!visible) return;
+        if (!cut) { if (all.size() < kMaxInstances) all.push_back(o); return; }
+        for (const auto& [first, count] : cut->ranges) if (count && all.size() < kMaxInstances) { o.first_index = first; o.indices = count; all.push_back(o); }
     };
     const double now = feed_.now();
     auto draw = [&](const SceneShip& s, const Pose& p) {
@@ -221,10 +250,15 @@ void Renderer::add_ships(const View& view, const SceneShip* shown, float height_
         if (mesh.parts[0].indices == 0) return;
         // The last number says how to colour it: 0 as painted, 1 by the boxes of its parts, 3 by the zone of each body, 10 and up one box's colour.
         const float reach_m = 0.25f * std::pow(radius, 0.75f);
-        const float look[4] = {s.destroyed ? 0.28f : 1.f, s.destroyed ? 0.f : 1.f, reach_m, !shown ? 0.f : solid ? 3.f : 1.f};
-        add(mesh, 0, x, y, z, at, look, visible);
+        const float look[4] = {s.destroyed ? 0.55f : 1.f, s.destroyed ? 0.f : 1.f, reach_m, !shown ? 0.f : solid ? 3.f : 1.f};
+        if (s.gone && !shown && zone_boxes_.size() + s.type->zones.size() <= kMaxZoneRows) {
+            const auto [row, fresh] = rows.try_emplace(s.type, u32(zone_boxes_.size()) + 1);
+            if (fresh) for (const ZoneBox& b : s.type->zones) zone_boxes_.push_back({{b.low.x, b.low.y, b.low.z, 0}, {b.high.x, b.high.y, b.high.z, 0}, {}});
+            add(mesh, 0, x, y, z, at, look, visible, &meshes_.cut(mesh, s.gone, cmd_), row->second, u32(s.type->zones.size()), s.gone);
+        } else add(mesh, 0, x, y, z, at, look, visible);
         for (const SceneTurret& t : s.turrets) {
             const TurretType& u = s.type->turrets[t.index];
+            if (s.gone >> u.zone & 1) continue;
             const u32 part_index = mesh.of_kind[u.kind];
             const Meshes::Part& part = mesh.parts[part_index];
             const bool dead = t.health_frac <= 0;
@@ -236,7 +270,7 @@ void Renderer::add_ships(const View& view, const SceneShip* shown, float height_
             const float since = shown || dead ? 0 : std::clamp(float(now - double(feed_.scene().tick) * kTickSeconds) - (s.path == input_.ship ? 0.f : float(kTickSeconds)), -1.f / 60, 0.03f);
             Quat turn = turret_rotation(u.up, t.turn_deg + t.turn_dps * since);
             if (dead) turn = normalized(turn * from_yaw_pitch_roll(0, -7.f - float(t.index % 5), float(t.index % 7) - 3));
-            const float own[4] = {dead ? 0.22f : look[0], dead ? 0.f : look[1], look[2], shown ? 10.f + float(first_turret_ + t.index) : 0.f};
+            const float own[4] = {dead ? 0.3f : look[0], dead ? 0.f : look[1], look[2], shown ? 10.f + float(first_turret_ + t.index) : 0.f};
             auto turned = [&](Vec3 v) { return rotate(p.rot, rotate(turn, v)); };
             add(mesh, part_index, turned({1, 0, 0}), turned({0, 1, 0}), turned({0, 0, 1}), place, own, visible && seen(place, reach));
             if (const u32 guns = mesh.guns_of_kind[u.kind]) {  // the barrels tilt about their pivot
@@ -249,11 +283,40 @@ void Renderer::add_ships(const View& view, const SceneShip* shown, float height_
     };
     if (shown) draw(*shown, {});
     else for (const SceneShip& s : feed_.scene().ships) draw(s, feed_.pose(s, s.path == input_.ship));
-    std::ranges::stable_sort(all, [](const One& a, const One& b) { return std::pair{a.mesh, a.part} < std::pair{b.mesh, b.part}; });
+    std::ranges::stable_sort(all, [](const One& a, const One& b) { return std::tuple{a.mesh, a.part, a.cut, a.first_index, a.indices} < std::tuple{b.mesh, b.part, b.cut, b.first_index, b.indices}; });
     for (const One& o : all) {
-        if (draws.empty() || draws.back().mesh != o.mesh || draws.back().part != o.part) draws.push_back({o.mesh, o.part, u32(instances_.size()), 0});
+        if (draws.empty() || draws.back().mesh != o.mesh || draws.back().part != o.part || draws.back().cut != o.cut || draws.back().first_index != o.first_index || draws.back().indices != o.indices) draws.push_back({o.mesh, o.part, u32(instances_.size()), 0, o.first_index, o.indices, o.cut});
         ++draws.back().count;
         instances_.push_back(o.instance);
+    }
+}
+
+// What hits have left on hulls. Fixed to the ship, and glowing until it has cooled.
+void Renderer::add_marks(const View& view, float height_px, float tan_x, float tan_y) {
+    marks_.clear();
+    const Scene& scene = feed_.scene();
+    if (!scene.catalog) return;
+    const Vec3 right = rotate(view.rot, {1, 0, 0}), up = rotate(view.rot, {0, 1, 0}), forward = forward_of(view.rot);
+    const float wide = std::sqrt(1 + tan_x * tan_x), tall = std::sqrt(1 + tan_y * tan_y);
+    const double now = scene.paused ? double(scene.tick) * kTickSeconds : feed_.now();
+    const SceneShip* s = nullptr;
+    Pose p{};
+    u64 last = 0;
+    for (const SceneScar& c : scene.scars) {
+        if (c.ship != last) {
+            last = c.ship;
+            s = nullptr;
+            for (const SceneShip& o : scene.ships) if (o.id == last) { s = &o; p = feed_.pose(o, o.path == input_.ship); break; }
+        }
+        if (!s || s->path == view.hide || c.zone >= s->type->zones.size() || (s->gone >> c.zone & 1) || marks_.size() >= kMaxMarks) continue;
+        const Vec3 at = to_float(p.pos - view.pos) + rotate(p.rot, c.at);
+        const float r = c.size_m, z = dot(at, forward), far = length(at);
+        if (z < -r * 4.f || std::abs(dot(at, right)) > z * tan_x + r * 4.f * wide || std::abs(dot(at, up)) > z * tan_y + r * 4.f * tall || r / std::max(far, 0.1f) * height_px / tan_y < 1.2f) continue;
+        const Material& m = scene.catalog->material(s->type->zones[c.zone].material);
+        const Vec3 n = rotate(p.rot, c.normal), along = rotate(p.rot, std::abs(c.normal.y) < 0.9f ? Vec3{0, 1, 0} : Vec3{1, 0, 0});
+        const float age = float(std::max(0.0, now - c.at_s)), cool = c.kind == Scar::kBreach ? 30.f : 3 + 2 * std::sqrt(r), seed = float((u32(std::abs(c.at.x) * 97) + u32(std::abs(c.at.z) * 31) + u32(std::abs(c.at.y) * 53)) % 61);
+        auto part = [&](int shift) { return float(m.bare >> shift & 255) / 255; };
+        marks_.push_back({{at.x, at.y, at.z, r}, {n.x, n.y, n.z, float(c.kind)}, {along.x, along.y, along.z, seed}, {c.depth, c.heat * std::exp(-age / cool), m.chars, 0}, {part(16), part(8), part(0), 0}});
     }
 }
 
@@ -282,6 +345,7 @@ void Renderer::add_effects(const View& view, std::vector<Flame>& flames) {
         for (const SceneTurret& t : s.turrets) {  // wrecks go on burning
             if (t.health_frac > 0 || s.destroyed) continue;
             const TurretType& u = s.type->turrets[t.index];
+            if (s.gone >> u.zone & 1) continue;
             const float size = s.type->turret_kinds[u.kind].reach_m * 0.35f, beat = float(std::fmod(feed_.now() * 0.55 + t.index * 0.37, 1.0));
             const Vec3 place = at + rotate(p.rot, u.pos_m + u.up * (size * (0.5f + beat)));
             if (size / std::max(1.f, length(place)) < 0.002f) continue;
@@ -306,15 +370,35 @@ void Renderer::add_effects(const View& view, std::vector<Flame>& flames) {
 
     const SceneShip* under = nullptr;
     Pose lies{};
+    for (const SceneScar& c : scene.scars) {  // blocks that burst open burn for a while
+        const float age = float(std::max(0.0, now - c.at_s)), burns = c.kind == Scar::kBreach ? 45.f : 0.f;
+        if (age >= burns) continue;
+        if (!under || under->id != c.ship) {
+            under = nullptr;
+            for (const SceneShip& o : scene.ships) if (o.id == c.ship) { under = &o; lies = feed_.pose(o, &o == own); break; }
+        }
+        if (!under || (under->gone >> c.zone & 1)) continue;
+        const Vec3 out = rotate(lies.rot, c.normal), at = to_float(lies.pos - view.pos) + rotate(lies.rot, c.at);
+        if (c.size_m / std::max(1.f, length(at)) < 0.004f) continue;
+        const float left = 1 - age / burns, seed = std::fmod(std::abs(c.at.x * 7 + c.at.z * 3), 60.f);
+        const Vec3 across = normalized(cross(out, std::abs(out.y) < 0.9f ? Vec3{0, 1, 0} : Vec3{1, 0, 0})), other = cross(out, across);
+        for (int i = 0; i < 4; ++i) {
+            const float beat = float(std::fmod(now * (0.35 + 0.06 * i) + 0.27 * i + double(seed) * 0.13, 1.0)), turn = seed + float(i) * 1.7f, off = c.size_m * 0.32f;
+            put(kFire, at + (across * std::cos(turn) + other * std::sin(turn)) * off + out * (c.size_m * (0.55f * beat - 0.15f)), c.size_m * (0.16f + 0.20f * beat) * (0.4f + 0.6f * left), out, Vec3{1.f, 0.45f, 0.16f} * (1.5f * left), float(int(seed) + i) + std::min(0.99f, 0.12f + 0.88f * beat));
+        }
+        put(kRound, at + out * (c.size_m * 0.05f), c.size_m * 0.75f, {}, Vec3{1.f, 0.30f, 0.07f} * (0.35f * left * (0.8f + 0.2f * std::sin(float(std::fmod(now, 100.0)) * 11 + seed))));
+    }
+    under = nullptr;
     for (const SceneNet& c : scene.net) {  // the shield net: every worn patch, each fixed to its place on the hull. Holes are what is left out
         if (!under || under->id != c.ship) {
             under = nullptr;
             for (const SceneShip& o : scene.ships) if (o.id == c.ship) { under = &o; lies = feed_.pose(o, &o == own); break; }
         }
         if (!under || under->destroyed || under->path == view.hide || c.whole <= 0) continue;
-        const float cell = scene.catalog->rules.net.cell_size(under->type->radius_m), glow = (c.torn ? 0.5f : 0.12f + 0.3f * (1 - c.whole)) + 1.1f * std::exp(-c.quiet_s * 0.9f);
+        const bool solid = c.solid;
+        const float cell = scene.catalog->rules.net.cell_size(under->type->radius_m), glow = (!solid ? 0.35f : c.torn ? 0.5f : 0.12f + 0.3f * (1 - c.whole)) + 1.1f * std::exp(-c.quiet_s * 0.9f);
         const Vec3 out = rotate(lies.rot, c.normal), at = to_float(lies.pos - view.pos) + rotate(lies.rot, c.at) + out * (cell * 0.3f);
-        put(kNet, at, cell * 0.5f, out, rotate(lies.rot, net_frame(c.side).u) * glow, float(c.torn + 64 * c.seed) + 0.98f * c.whole);
+        put(kNet, at, cell * 0.5f, out, rotate(lies.rot, net_frame(c.side).u) * glow, float(c.torn + 64 * c.seed + (solid ? 0 : 2048)) + 0.98f * std::min(1.f, solid ? c.whole : c.whole / std::max(0.01f, scene.catalog->rules.net.form_at)));
     }
 
     static constexpr float lives[] = {0.07f, 3.f, 0.4f, 0.45f, 1.3f, 0.35f, 4.f};  // by Flash::Kind, seconds
@@ -408,10 +492,14 @@ void Renderer::add_scene(Graph& graph, Tex target, const View& view, bool viewer
     }
 
     auto draws = std::make_shared<std::vector<Draw>>();
+    marks_.clear();
+    if (!viewer) add_marks(view, h, v.right[3], v.up[3]);
     if (!viewer || shown) add_ships(view, shown, h, v.right[3], v.up[3], *draws);
     else { instances_.clear(); ray_instances_.clear(); }
     if (!viewer) add_effects(view, flames);
     if (!instances_.empty()) cmd_->writeBuffer(instance_buffer_, instances_.data(), instances_.size() * sizeof(Instance));
+    if (!zone_boxes_.empty()) cmd_->writeBuffer(zone_buffer_, zone_boxes_.data(), zone_boxes_.size() * sizeof(PartBox));
+    if (!marks_.empty()) cmd_->writeBuffer(mark_buffer_, marks_.data(), marks_.size() * sizeof(Mark));
     if (!flames.empty()) cmd_->writeBuffer(flame_buffer_, flames.data(), flames.size() * sizeof(Flame));
 
     const auto start = [=, this, &graph](nvrhi::ICommandList* cmd, const char* shader, bool with_depth, nvrhi::IBuffer* vertices = nullptr) {
@@ -426,23 +514,49 @@ void Renderer::add_scene(Graph& graph, Tex target, const View& view, bool viewer
     };
     graph.add({"rays", {}, {}, [this](nvrhi::ICommandList* cmd) { cmd->buildTopLevelAccelStruct(world_rays_, ray_instances_.data(), ray_instances_.size(), nvrhi::rt::AccelStructBuildFlags::PreferFastTrace); }, true});
     graph.add({"sky", {}, {colour}, [=](nvrhi::ICommandList* cmd) { start(cmd, "sky", false); cmd->setPushConstants(&v, sizeof v); cmd->draw(nvrhi::DrawArguments().setVertexCount(3)); }});
-    graph.add({"ships", {colour}, {colour, depth}, [=, this, &graph](nvrhi::ICommandList* cmd) {
-        cmd->clearDepthStencilTexture(graph.texture(depth), nvrhi::AllSubresources, true, 0, false, 0);
+    const bool marked = !marks_.empty();
+    std::vector<Tex> hurt;
+    if (marked) hurt = {graph.create("marks", desc.width, desc.height, nvrhi::Format::RGBA8_UNORM), graph.create("dents", desc.width, desc.height, nvrhi::Format::RGBA8_SNORM), graph.create("metals", desc.width, desc.height, nvrhi::Format::RGBA8_UNORM)};
+    const auto ships = [=, this, &graph](nvrhi::ICommandList* cmd, bool light) {
         auto* frame = graph.framebuffer(colour, depth);
-        for (const char* pass : {"ship_depth", "ship"}) for (const Draw& i : *draws) {
+        nvrhi::BindingSetDesc b;
+        auto picture = [&](u32 slot, u32 i) { return nvrhi::BindingSetItem::Texture_SRV(slot, light && marked ? graph.texture(hurt[i]) : no_marks_.Get()); };
+        b.bindings = {nvrhi::BindingSetItem::PushConstants(0, sizeof(ViewConstants)), nvrhi::BindingSetItem::RayTracingAccelStruct(0, world_rays_), nvrhi::BindingSetItem::StructuredBuffer_SRV(1, part_buffer_),
+                      picture(2, 0), nvrhi::BindingSetItem::StructuredBuffer_SRV(3, zone_buffer_), picture(4, 1), picture(5, 2)};
+        const nvrhi::BindingSetHandle set = gpu_.device()->createBindingSet(b, ship_layout_);
+        for (const Draw& i : *draws) {
             nvrhi::GraphicsState state;
-            state.pipeline = shaders_.pipeline(pass, frame);
+            state.pipeline = shaders_.pipeline(light ? "ship" : i.cut ? "ship_depth_cut" : "ship_depth", frame);
             state.framebuffer = frame;
-            state.bindings = {ship_set_};
+            state.bindings = {set};
             state.vertexBuffers = {{i.mesh->vertices, 0, 0}, {instance_buffer_, 1, 0}};
             state.indexBuffer = {i.mesh->indices, nvrhi::Format::R32_UINT, 0};
             state.viewport.addViewportAndScissorRect(nvrhi::Viewport(w, h));
             cmd->setGraphicsState(state);
             cmd->setPushConstants(&v, sizeof v);
-            const Meshes::Part& p = i.mesh->parts[i.part];
-            cmd->drawIndexed(nvrhi::DrawArguments().setVertexCount(p.indices).setStartIndexLocation(p.first_index).setStartVertexLocation(p.first_vertex).setInstanceCount(i.count).setStartInstanceLocation(i.first));
+            cmd->drawIndexed(nvrhi::DrawArguments().setVertexCount(i.indices).setStartIndexLocation(i.first_index).setStartVertexLocation(i.mesh->parts[i.part].first_vertex).setInstanceCount(i.count).setStartInstanceLocation(i.first));
         }
+    };
+    graph.add({"ship_depth", {colour}, {colour, depth}, [=, &graph](nvrhi::ICommandList* cmd) { cmd->clearDepthStencilTexture(graph.texture(depth), nvrhi::AllSubresources, true, 0, false, 0); ships(cmd, false); }});
+    if (marked) graph.add({"marks", {depth}, hurt, [=, this, &graph, count = u32(marks_.size())](nvrhi::ICommandList* cmd) {
+        for (const Tex t : hurt) cmd->clearTextureFloat(graph.texture(t), nvrhi::AllSubresources, nvrhi::Color(0));
+        nvrhi::BindingSetDesc b;
+        b.bindings = {nvrhi::BindingSetItem::PushConstants(0, sizeof(ViewConstants)), nvrhi::BindingSetItem::Texture_SRV(0, graph.texture(depth))};
+        const nvrhi::BindingSetHandle set = gpu_.device()->createBindingSet(b, mark_layout_);
+        auto* frame = graph.framebuffer(hurt);
+        nvrhi::GraphicsState state;
+        state.pipeline = shaders_.pipeline("marks", frame);
+        state.framebuffer = frame;
+        state.bindings = {set};
+        state.vertexBuffers = {{mark_buffer_, 0, 0}};
+        state.viewport.addViewportAndScissorRect(nvrhi::Viewport(w, h));
+        cmd->setGraphicsState(state);
+        cmd->setPushConstants(&v, sizeof v);
+        cmd->draw(nvrhi::DrawArguments().setVertexCount(36).setInstanceCount(count));
     }});
+    std::vector<Tex> seen = {colour, depth};
+    seen.insert(seen.end(), hurt.begin(), hurt.end());
+    graph.add({"ships", seen, {colour, depth}, [=](nvrhi::ICommandList* cmd) { ships(cmd, true); }});
     graph.add({"glow", {colour, depth}, {colour}, [=, this, count = u32(flames.size())](nvrhi::ICommandList* cmd) {
         if (viewer) return;
         start(cmd, "grid", true);

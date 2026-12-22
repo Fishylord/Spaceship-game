@@ -8,6 +8,7 @@ void Graph::begin() {
     items_.clear();
     passes_.clear();
     framebuffers_.clear();
+    groups_.clear();
     std::erase_if(pool_, [](const Pooled& p) { return p.idle > 120; });  // two seconds without use
     for (auto& p : pool_) { p.idle = p.used ? 0 : p.idle + 1; p.used = false; }
 }
@@ -28,6 +29,7 @@ Tex Graph::create(std::string name, u32 width, u32 height, nvrhi::Format format,
     if (samples > 1) d.dimension = nvrhi::TextureDimension::Texture2DMS;
     const bool depth = format == nvrhi::Format::D32;
     if (depth) d.setClearValue(nvrhi::Color(0));
+    d.isTypeless = depth;  // so that shaders can read it
     d.initialState = depth ? nvrhi::ResourceStates::DepthWrite : nvrhi::ResourceStates::RenderTarget;
     d.keepInitialState = true;
     items_.push_back({std::move(name), nullptr, false, d});
@@ -43,6 +45,18 @@ nvrhi::IFramebuffer* Graph::framebuffer(Tex colour, std::optional<Tex> depth) {
         nvrhi::FramebufferDesc d;
         d.addColorAttachment(items_[colour].texture);
         if (z) d.setDepthAttachment(z);
+        f = gpu_.device()->createFramebuffer(d);
+    }
+    return f;
+}
+
+nvrhi::IFramebuffer* Graph::framebuffer(std::span<const Tex> colours) {
+    std::vector<nvrhi::ITexture*> key;
+    for (const Tex t : colours) key.push_back(items_[t].texture.Get());
+    auto& f = groups_[key];
+    if (!f) {
+        nvrhi::FramebufferDesc d;
+        for (nvrhi::ITexture* t : key) d.addColorAttachment(t);
         f = gpu_.device()->createFramebuffer(d);
     }
     return f;

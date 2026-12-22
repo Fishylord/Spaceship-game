@@ -1,7 +1,7 @@
 ---
 title: Component damage
 area: 02-simulation/defence-damage
-milestones: [M3, M4, M5]
+milestones: [M2, M3, M4, M5]
 depends_on: [02-simulation/defence-damage/ship-structure.md, 02-simulation/defence-damage/armour-and-penetration.md, 02-simulation/ship-systems/power-and-heat.md]
 status: draft
 ---
@@ -75,6 +75,19 @@ The ship keeps flying its current order. For 10 s no new ship orders are accepte
 
 Each component exposes `health`, `repair_cap` and `state`. Crew systems call one function, `repair(component, amount)`, which fixes essential parts first and cannot raise health above `repair_cap`. Each time a part goes offline its cap falls to 75%. Destroyed parts stay at zero. Who repairs what, and how fast, belongs to [crew and repair](../ship-systems/crew-and-repair.md).
 
+### Built so far
+
+M2 has *modules*: machines inside a zone, listed in `layout.json`. They are hurt with their zone (60% of its share) and by explosions near them.
+
+| Kind | While it works | Lost |
+| --- | --- | --- |
+| Shield projector | Adds `boost` to the strength of the sides it covers | Those sides hold less, at once |
+| Reactor | Full power | Power falls to 35% without any: slower reload and shield recharge. Explodes 3 s later |
+| Magazine | — | Explodes 3 s later |
+| Bridge | Fire adjustment | None: turrets aim without the computer |
+
+An explosion guts its own zone first and shares the rest among those in reach, the nearest taking most. `explodes` is its size as a share of the whole hull: 0.3 for the main reactor of a Star Destroyer, 0.8 for a TIE fighter. Losing the main reactor costs a Star Destroyer a quarter of its hull and the reactor bulb.
+
 ## Parameters
 
 | Name | Starting value | Range | Source |
@@ -102,6 +115,7 @@ struct ComponentHealth { float repair_cap, ion_load; u8 state, flags; u16 zone, 
 
 | Command | Arguments | Effect |
 | --- | --- | --- |
+| `damage.destroy_module` | `ship`, `module` | Destroys a machine (built) |
 | `damage.set_component` | `ship`, `component`, `health_frac` | Sets health (tests, scenarios) |
 | `damage.apply` | `ship`, `component`, `amount` | Deals damage directly |
 | `damage.repair` | `ship`, `component`, `amount` | Repairs within the cap |
@@ -111,6 +125,8 @@ struct ComponentHealth { float repair_cap, ion_load; u8 state, flags; u16 zone, 
 
 | Path or event | Returns or carries |
 | --- | --- |
+| `module.destroyed`, `module.exploded` | Ship, module (built) |
+| `/ships/<id>/damage` | Health and fuse of each module, power, whether it is blind (built) |
 | `/ships/<id>/components` | Health, state, zone, parts, ion load, links |
 | `damage.component_degraded`, `damage.component_offline`, `damage.component_destroyed` | Ship, component, type, cause, attacker |
 | `damage.reactor_exploded`, `damage.magazine_exploded`, `damage.fire_started`, `damage.bridge_lost` | Ship, component |
@@ -134,9 +150,10 @@ Scene R4: under 0.15 ms per tick: per-ship box tree, ships processed in parallel
 
 ## Build steps
 
-1. M3: Fighter components, ray, states, events.
-2. M4: Corvette components, warheads, magazines, fires, bridge, repair hook.
-3. M5: Box trees, reactor explosions, capital-ship scale.
+1. [x] M2: Projectors, reactors, magazines and bridges on all eight ships.
+2. M3: Fighter components, ray, states, events.
+3. M4: Corvette components, warheads, magazines, fires, bridge, repair hook.
+4. M5: Box trees, reactor explosions, capital-ship scale.
 
 ## Sources
 

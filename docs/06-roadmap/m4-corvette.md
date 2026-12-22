@@ -32,7 +32,7 @@ The first ship with crewed turrets, a power network, heat, sensors and internal 
 ## Tasks
 
 <!-- steps:start -->
-1 of 51 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+1 of 52 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
 
 ### Engine
 
@@ -60,11 +60,13 @@ The first ship with crewed turrets, a power network, heat, sensors and internal 
 - [Component damage](../02-simulation/defence-damage/component-damage.md)
   - [ ] Corvette components, warheads, magazines, fires, bridge, repair hook.
 - [Hull break-up](../02-simulation/defence-damage/hull-breakup.md)
-  - [ ] CR90 break at the neck; loads after a joint is lost.
+  - [ ] Loads after a joint is lost.
+- [Hull materials, reinforced sides and marks](../02-simulation/defence-damage/materials-and-marks.md)
+  - [ ] Marks on turrets; the bridge windows of a dead ship go dark.
 - [Deflector shields](../02-simulation/defence-damage/shields/deflector.md)
-  - [ ] Six facings, distribution, shift, ion, generators.
+  - [ ] Distribution, shift.
 - [The shield as a net](../02-simulation/defence-damage/shields/shield-net.md)
-  - [ ] Generators: a lost dome weakens the patches on its sides; crews choose what to mend first.
+  - [ ] Crews choose what to mend first.
 - [Zones, components and parts](../02-simulation/defence-damage/ship-structure.md)
   - [ ] Parts for every component class; zone states on the CR90; power routes across joints.
 - [Handling profiles](../02-simulation/flight/handling-profiles.md)

@@ -5,9 +5,14 @@
   "dimensions": { "length_m": 7.2, "width_m": 6.7, "height_m": 8.8 },
   "hull_structure": 140,
   "armour_mm": 3,
+  "material": "quadanium",
   "parts": { "engine_hp": 30, "gun_hp": 15 },
+  "modules": [
+    {"id": "reactor", "name": "Reactor", "kind": "reactor", "zone": "ball_rear", "hp": 14, "explodes": 0.8, "blast_radius_m": 4.5},
+    {"id": "cockpit", "name": "Cockpit", "kind": "bridge", "zone": "ball_front", "hp": 12}
+  ],
   "zones": [
-    {"id": "ball_front", "right_m": [-1.6, 1.6], "up_m": [-1.6, 1.6], "fwd_m": [0.1, 2.0], "holds": "Pilot, cannons, targeting"},
+    {"id": "ball_front", "right_m": [-1.6, 1.6], "up_m": [-1.6, 1.6], "fwd_m": [0.1, 2.0], "reinforced": {"faces": ["fwd"], "armour": 1.2, "damage": 0.95}, "holds": "Pilot, cannons, targeting"},
     {"id": "ball_rear", "right_m": [-1.6, 1.6], "up_m": [-1.6, 1.6], "fwd_m": [-1.7, 0.1], "holds": "Twin engines, reactor, thrusters"},
     {"id": "pylon", "right_m": [1.6, 3.05], "up_m": [-0.6, 0.6], "fwd_m": [-0.8, 0.8], "mirror": ["right"], "strength": 1.3, "holds": "Power lines from the wing"},
     {"id": "wing", "right_m": [3.05, 3.35], "up_m": [-4.4, 4.4], "fwd_m": [-3.6, 3.6], "mirror": ["right"], "strength": 0.6, "holds": "Solar collector and radiator"}

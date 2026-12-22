@@ -7,6 +7,7 @@ A hit passes through shields, then armour, then the parts inside, and may break 
 | [Shields](shields/README.md) | Deflector facings and void layers |
 | [Zones, components and parts](ship-structure.md) | How a ship is divided in 3D, and what each level is for |
 | [Armour and penetration](armour-and-penetration.md) | Plates, angle, what gets through |
+| [Hull materials, reinforced sides and marks](materials-and-marks.md) | Every multiplier in order, and what hits leave on a hull |
 | [Component damage](component-damage.md) | Part states, internal ray, chain effects |
 | [Hull break-up](hull-breakup.md) | Joints, splits in any direction, debris |
 

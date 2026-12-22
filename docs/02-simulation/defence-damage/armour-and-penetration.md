@@ -10,7 +10,7 @@ status: draft
 
 ## Summary
 
-Hull surfaces carry armour plates with a thickness. Each weapon has a penetration value, and the ratio between penetration and slanted thickness decides how much damage gets inside. The rule is a smooth curve with no dice.
+Hull surfaces carry armour plates with a thickness. Each weapon has a penetration value, and the ratio between penetration and slanted thickness decides how much damage gets inside. The rule is a smooth curve with no dice. What the plate is made of, and stronger sides, come on top: [materials and marks](materials-and-marks.md).
 
 ## Design
 

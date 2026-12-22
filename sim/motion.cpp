@@ -334,7 +334,7 @@ void move_alone(World& world, const Rig& rig, Move& move, std::vector<Event>& ev
         const auto& ships = world.catalog->ships;
         if (const auto type = ships.find(reg.get<Ship>(rig.e).type); type != ships.end()) {
             fuel->weighed_kg = fuel->mass_kg;
-            reg.get<Mass>(rig.e) = type->second.mass_with(fuel->mass_kg);
+            reg.get<Mass>(rig.e) = type->second.mass_with(fuel->mass_kg, reg.all_of<Hull>(rig.e) ? reg.get<Hull>(rig.e).gone : 0);
         }
     }
 }

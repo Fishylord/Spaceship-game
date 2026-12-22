@@ -12,6 +12,8 @@ struct Turn { std::optional<float> az_deg, el_deg, distance; };
 struct Apart { std::optional<float> share; };
 
 constexpr const char* kModes[] = {"real", "components", "solid"};
+constexpr const char* kSides[] = {"fore", "aft", "port", "starboard", "dorsal", "ventral"};  // same order as Shield::kPower and kFaces
+constexpr const char* kTypes[] = {"plasma", "solid shot", "shells that burst inside", "blasts", "flak"};  // as DamageType
 
 // Colours far apart from their neighbours in the list.
 Vec3 hue(u32 i, float light = 1) {
@@ -123,7 +125,7 @@ Viewer::Viewer(Access& access, SceneFeed& feed) : access_(access), feed_(feed) {
     }
     {
         auto c = access.commands.add<Group>("viewer.list", K::Session, "Chooses which components the viewer lists.");
-        c.arg("group", &Group::group).need().one_of({"zones", "engines", "guns", "turrets"});
+        c.arg("group", &Group::group).need().one_of({"zones", "engines", "guns", "turrets", "modules"});
         c.example({{"group", "turrets"}}).on_host();
         c.apply([this](Context&, const Group& a) { group_ = a.group; return ok(); });
     }
@@ -169,6 +171,10 @@ std::vector<Viewer::Part> Viewer::parts(const ShipType& t) const {
     for (const auto& g : t.guns) {  // from the muzzle back along the barrel
         const float r = t.length_m * 0.02f;
         out.push_back({g.id, "guns", words(g.id), g.pos_m - Vec3{r, r, r}, g.pos_m + Vec3{r, r, t.length_m * 0.46f}});
+    }
+    for (const auto& m : t.modules) {
+        const float r = m.size_m * 0.5f;
+        out.push_back({"module_" + m.id, "modules", m.name, m.pos_m - Vec3{r, r, r}, m.pos_m + Vec3{r, r, r}});
     }
     for (const auto& z : t.zones) out.push_back({z.id, "zones", words(z.id), z.low, z.high});
     for (const auto& u : t.turrets) {
@@ -232,6 +238,7 @@ void Viewer::table(std::vector<PartBox>& rows, u32& first_zone, u32& first_turre
     };
     u32 n = 0;
     for (const Part& p : all) if (p.group == "engines" || p.group == "guns") add(p, p.group == "guns" ? Vec3{1.f, 0.25f, 0.2f} : p.id.starts_with("rcs") ? Vec3{0.35f, 0.75f, 1.f} : Vec3{1.f, 0.5f, 0.1f});
+    for (const Part& p : all) if (p.group == "modules" && (group_ == "modules" || p.id == part_)) add(p, {0.75f, 0.45f, 1.f});  // inside the hull: shown on the plates over them
     first_zone = u32(rows.size());
     for (const Part& p : all) if (p.group == "zones") add(p, hue(n++, 0.75f));
     first_turret = u32(rows.size());
@@ -318,8 +325,14 @@ void Viewer::publish() {
     j["ships"] = Json::array();
     for (const auto& [id, s] : catalog_->ships) j["ships"].push_back({{"id", id}, {"name", s.name}, {"on", id == type_}});
     auto row = [](std::string k, std::string v) { return Json{{"k", std::move(k)}, {"v", std::move(v)}}; };
-    j["facts"] = Json::array({row("Size", std::format("{:g} x {:g} x {:g} m", t->length_m, t->width_m, t->height_m)), row("Hull", number(t->hull_structure)), row("Armour", std::format("{:g} mm", t->armour_mm))});
+    std::map<std::string, float> made_of;  // by structure; the most common one names the ship's armour
+    for (const auto& z : t->zones) made_of[catalog_->material(z.material).name] += z.structure;
+    const std::string main_material = made_of.empty() ? "" : std::ranges::max_element(made_of, {}, [](const auto& m) { return m.second; })->first;
+    j["facts"] = Json::array({row("Size", std::format("{:g} x {:g} x {:g} m", t->length_m, t->width_m, t->height_m)), row("Hull", number(t->hull_structure)), row("Armour", std::format("{:g} mm {}", t->armour_mm, main_material))});
     if (t->shield.strength > 0) j["facts"].push_back(row("Shield", std::format("{} on {} side{}", number(t->shield.strength), t->shield.facings, t->shield.facings == 1 ? "" : "s")));
+    std::string sides;
+    for (u32 i = 0; i < 6; ++i) if (t->side_power[i] != 1) sides += std::format("{}{} x{:g}", sides.empty() ? "" : ", ", kSides[i], t->side_power[i]);
+    if (!sides.empty()) j["facts"].push_back(row("Shield sides", sides));
     if (t->mass_kg > 0) j["facts"].push_back(row("Mass", number(t->mass_kg / 1000) + " t"));
     if (t->handling) j["facts"].push_back(row("Top speed", std::format("{:g} m/s", t->handling->speed_limit_mps)));
     else j["facts"].push_back(row("Flying", "no engines in its file yet"));
@@ -331,12 +344,12 @@ void Viewer::publish() {
     std::map<std::string, int> count;
     for (const Part& p : all) ++count[p.group];
     j["groups"] = Json::array();
-    for (const auto& [id, title] : {std::pair{"zones", "Hull"}, {"turrets", "Turrets"}, {"engines", "Engines"}, {"guns", "Guns"}})
+    for (const auto& [id, title] : {std::pair{"zones", "Hull"}, {"turrets", "Turrets"}, {"engines", "Engines"}, {"guns", "Guns"}, {"modules", "Inside"}})
         if (count[id]) j["groups"].push_back({{"id", id}, {"title", std::format("{} {}", title, count[id])}, {"on", group_ == id}});
     j["parts"] = Json::array();
     u32 n = 0;
     for (const Part& p : all) {
-        const Vec3 colour = p.group == "zones" ? hue(n++, 0.95f) : p.group == "turrets" ? Vec3{1.f, 0.3f, 0.3f} : p.group == "guns" ? Vec3{1.f, 0.35f, 0.3f} : p.id.starts_with("rcs") ? Vec3{0.35f, 0.75f, 1.f} : Vec3{1.f, 0.55f, 0.15f};
+        const Vec3 colour = p.group == "zones" ? hue(n++, 0.95f) : p.group == "turrets" ? Vec3{1.f, 0.3f, 0.3f} : p.group == "guns" ? Vec3{1.f, 0.35f, 0.3f} : p.group == "modules" ? Vec3{0.75f, 0.45f, 1.f} : p.id.starts_with("rcs") ? Vec3{0.35f, 0.75f, 1.f} : Vec3{1.f, 0.55f, 0.15f};
         if (p.group == group_) j["parts"].push_back({{"id", p.id}, {"title", p.group == "turrets" ? p.title + " " + p.id.substr(p.id.rfind('_') + 1) : p.title}, {"colour", hex(colour)}, {"on", p.id == part_}});
     }
     j["about"] = Json::array();
@@ -348,7 +361,17 @@ void Viewer::publish() {
         about.push_back(row("Part id", p.id));
         for (const auto& z : t->zones) if (z.id == p.id) {
             about.push_back(row("Structure", number(z.structure)));
-            about.push_back(row("Armour", std::format("{:g} mm", t->armour_mm)));
+            const Material& m = catalog_->material(z.material);
+            about.push_back(row("Armour", std::format("{:g} mm {}", t->armour_mm * z.armour, m.name)));
+            std::string takes;
+            for (u32 i = 0; i < m.takes.size(); ++i) if (m.takes[i] != 1) takes += std::format("{}{} x{:g}", takes.empty() ? "" : ", ", kTypes[i], m.takes[i]);
+            if (!takes.empty()) about.push_back(row("Harm by type", takes));
+            if (z.damage != 1) about.push_back(row("Harm taken", std::format("x{:g}", z.damage)));
+            if (z.faces) {
+                std::string from;
+                for (u32 i = 0; i < 6; ++i) if (z.faces >> i & 1) from += (from.empty() ? "" : ", ") + std::string(kSides[i]);
+                about.push_back(row("Reinforced", std::format("{}: armour x{:g}, harm x{:g}", from, z.face_armour, z.face_damage)));
+            }
             if (z.mass_kg > 0) about.push_back(row("Mass", number(z.mass_kg / 1000) + " t"));
             if (!z.holds.empty()) about.push_back(row("Holds", z.holds));
             int standing = 0;
@@ -356,6 +379,16 @@ void Viewer::publish() {
             if (standing) about.push_back(row("Turrets on it", std::format("{}", standing)));
             const Vec3 s = z.high - z.low;
             about.push_back(row("Block", std::format("{:.3g} x {:.3g} x {:.3g} m", s.z, s.x, s.y)));
+        }
+        for (const auto& m : t->modules) if ("module_" + m.id == p.id) {
+            about.push_back(row("Health", number(m.hp)));
+            about.push_back(row("Inside", words(t->zones[m.zone].id)));
+            if (m.kind == ModuleKind::ShieldProjector) {
+                std::string over;
+                for (u32 i = 0; i < 6; ++i) if (m.covers >> i & 1) over += (over.empty() ? "" : ", ") + std::string(kSides[i]);
+                about.push_back(row("Shield", std::format("+{:g}% on {}", m.boost * 100, m.covers == 63 ? "every side" : over)));
+            }
+            if (m.explodes > 0) about.push_back(row("Explodes", std::format("{:g}% of the hull within {:g} m", m.explodes * 100, m.blast_radius_m)));
         }
         for (const auto& u : t->turrets) if (u.id == p.id) {
             const TurretKind& k = t->turret_kinds[u.kind];

@@ -1,0 +1,9 @@
+{
+  "note": "What hulls are made of. takes: how much of each damage type does harm (1: all of it). warms: how fast plasma heats it. melts: its softening and melting points, as a share of those in weapons.json. chars: how black plasma and explosions leave it. bare: its colour where the paint is gone. A zone in a ship's layout.json names its material; without one it is the ship's.",
+  "durasteel": {"name": "Durasteel", "takes": {"plasma": 1, "piercing": 1, "piercing_explosive": 1, "explosive": 1, "flak": 1}, "warms": 1, "melts": 1, "chars": 0.9, "bare": "#8b9096"},
+  "titanium_alloy": {"name": "Titanium alloy", "takes": {"plasma": 1, "piercing": 1.1, "piercing_explosive": 1.1, "explosive": 1.15, "flak": 1}, "warms": 1.1, "melts": 0.95, "chars": 1, "bare": "#a39c90"},
+  "quadanium": {"name": "Quadanium steel", "takes": {"plasma": 1, "piercing": 1, "piercing_explosive": 1.1, "explosive": 1.3, "flak": 1.2}, "warms": 1, "melts": 1, "chars": 0.9, "bare": "#7d8a99"},
+  "plasteel": {"name": "Plasteel", "takes": {"plasma": 1.1, "piercing": 0.85, "piercing_explosive": 0.9, "explosive": 0.9, "flak": 0.7}, "warms": 1.1, "melts": 1.1, "chars": 1, "bare": "#77736c"},
+  "adamantium": {"name": "Adamantium", "takes": {"plasma": 0.8, "piercing": 0.6, "piercing_explosive": 0.65, "explosive": 0.6, "flak": 0.4}, "warms": 0.6, "melts": 1.5, "chars": 0.6, "bare": "#5f666e"},
+  "transparisteel": {"name": "Transparisteel", "takes": {"plasma": 1.2, "piercing": 1.5, "piercing_explosive": 1.6, "explosive": 1.7, "flak": 1.8}, "warms": 1.3, "melts": 0.8, "chars": 0.7, "bare": "#9fb0b8"}
+}

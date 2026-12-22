@@ -27,6 +27,7 @@ public:
     nvrhi::ITexture* texture(Tex t) const { return items_[t].texture; }
     const nvrhi::TextureDesc& desc(Tex t) const { return items_[t].desc; }
     nvrhi::IFramebuffer* framebuffer(Tex colour, std::optional<Tex> depth = {});
+    nvrhi::IFramebuffer* framebuffer(std::span<const Tex> colours);
 
     void collect_times();                                              // reads timers the card has finished
     Json times() const;                                                // per pass: last, median and 95th percentile
@@ -46,6 +47,7 @@ private:
     std::vector<Pass> passes_;
     std::vector<Pooled> pool_;
     std::map<std::pair<nvrhi::ITexture*, nvrhi::ITexture*>, nvrhi::FramebufferHandle> framebuffers_;
+    std::map<std::vector<nvrhi::ITexture*>, nvrhi::FramebufferHandle> groups_;
     std::vector<Timer> timers_;
     std::map<std::string, std::deque<float>> history_;
     Json last_run_;

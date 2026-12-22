@@ -1,7 +1,7 @@
 ---
 title: Deflector shields
 area: 02-simulation/defence-damage
-milestones: [M3, M4, M5]
+milestones: [M2, M4, M5]
 depends_on: [02-simulation/weapons/projectiles.md, 02-simulation/ship-systems/power-and-heat.md]
 status: draft
 ---
@@ -30,6 +30,25 @@ passed_share = 1 - taken / drain
 ```
 
 **Leaks.** A facing does not leak evenly. It rips where fire lands, more easily when it is drained, and lets shots through there: [the shield as a net](shield-net.md) (D-031). At zero energy everything passes. Ion passes through holes the same way and reaches components.
+
+### Sides and projectors
+
+Built in M2. The strength of a side follows from its place and from the projectors that still work:
+
+```text
+side holds = strength × side × (without_projectors + boost of each working projector that covers it)
+```
+
+| Ship | Sides | Projectors |
+| --- | --- | --- |
+| Star Destroyer | Fore 1.2, aft 0.8 | 0.4 without any; two domes 0.3 each on all sides; one astern 0.25 on aft and ventral |
+| Lunar | — | 0.2; two void generators 0.4 each |
+| Sword | — | 0.2; one void generator 0.8 |
+| CR90 | Fore 1.15 | 0.3; one 0.7 |
+| Falcon | Fore 1.1 | 0.3; one for each half, 0.7 |
+| X-wing | — | 0.3; one 0.7 |
+
+A Star Destroyer's fore side holds 360,000. With one dome shot off every side falls to about 0.7 of that; the domes are glass and hard to miss. Power left by the reactors scales the recharge.
 
 ### Recharge and shifting
 
@@ -114,8 +133,8 @@ Scene R4: absorption is constant time per hit; recharge over about 700 facings a
 
 ## Build steps
 
-1. M3: Fighter facings, absorb, recharge, events.
-2. M4: Six facings, distribution, shift, ion, generators.
+1. [x] M2: Facings, absorb, recharge, stronger and weaker sides, projectors.
+2. M4: Distribution, shift.
 3. M5: Capital surface, pass-through craft.
 
 ## Open questions

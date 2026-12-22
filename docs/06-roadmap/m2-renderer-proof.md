@@ -43,7 +43,7 @@ A grey, full-size Star Destroyer with 135 turrets, sunlight, ray-traced shadows 
 ## Tasks
 
 <!-- steps:start -->
-17 of 32 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+22 of 37 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
 
 ### Engine
 
@@ -80,10 +80,19 @@ A grey, full-size Star Destroyer with 135 turrets, sunlight, ray-traced shadows 
 
 ### Simulation
 
+- [Component damage](../02-simulation/defence-damage/component-damage.md)
+  - [x] Projectors, reactors, magazines and bridges on all eight ships.
+- [Hull break-up](../02-simulation/defence-damage/hull-breakup.md)
+  - [x] Gutted zones burst open and come off on every ship, with what they carry; pieces as bodies.
+- [Hull materials, reinforced sides and marks](../02-simulation/defence-damage/materials-and-marks.md)
+  - [x] Materials, reinforced sides, zone multipliers, marks by weapon, holes with decks behind them.
+- [Deflector shields](../02-simulation/defence-damage/shields/deflector.md)
+  - [x] Facings, absorb, recharge, stronger and weaker sides, projectors.
 - [The shield as a net](../02-simulation/defence-damage/shields/shield-net.md)
-  - [x] Patches by area, holes, healing from the rim, waiting sections and sides, the net on screen.
+  - [x] Patches by area, holes, healing from the rim, the 20% buffer, the net on screen.
 - [Zones, components and parts](../02-simulation/defence-damage/ship-structure.md)
   - [x] Collisions and hits on the solid shape instead of boxes; turrets as parts that can be destroyed.
+  - [x] Zones with structure on every ship; gutted zones stop what is inside.
 - [Fire adjustment](../02-simulation/weapons/fire-adjustment.md)
   - [x] Prediction area, chance, spread of shots, limits, key and markers.
 - [Projectiles](../02-simulation/weapons/projectiles.md)

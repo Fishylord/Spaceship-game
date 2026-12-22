@@ -5,17 +5,26 @@
   "dimensions": { "length_m": 5000, "width_m": 800, "height_m": 1400 },
   "hull_structure": 700000,
   "armour_mm": 700,
-  "shield": { "facings": 1, "strength": 200000, "recharge_per_s": 300, "delay_s": 10, "per_m2": 2.5 },
+  "material": "plasteel",
+  "shield": { "facings": 1, "strength": 200000, "recharge_per_s": 300, "delay_s": 10, "per_m2": 2.5, "without_projectors": 0.2 },
   "parts": { "engine_hp": 20000, "gun_hp": 5000 },
   "turrets": {
     "lance": {"name": "Lance turret", "hp": 25000, "weapon": "lance", "turn_dps": 8, "turn_dps2": 8, "raise_dps": 6, "lowest_deg": -3, "highest_deg": 65},
     "defence": {"name": "Defence turret", "hp": 1200, "weapon": "defence_gun", "turn_dps": 70, "turn_dps2": 200, "raise_dps": 60, "lowest_deg": -5, "highest_deg": 85}
   },
+  "modules": [
+    {"id": "void_generator_1", "name": "First void shield generator", "kind": "shield_projector", "zone": "eng_fwd_spine", "hp": 18000, "at": {"right_m": -90, "up_m": 150, "fwd_m": -1000}, "boost": 0.4},
+    {"id": "void_generator_2", "name": "Second void shield generator", "kind": "shield_projector", "zone": "eng_fwd_spine", "hp": 18000, "at": {"right_m": 90, "up_m": 150, "fwd_m": -1000}, "boost": 0.4},
+    {"id": "plasma_reactor", "name": "Plasma reactor", "kind": "reactor", "zone": "eng_aft_keel", "hp": 80000, "explodes": 0.4, "blast_radius_m": 750},
+    {"id": "torpedo_magazine", "name": "Torpedo magazine", "kind": "magazine", "zone": "prow_upper_s", "hp": 20000, "explodes": 0.12, "blast_radius_m": 500},
+    {"id": "shell_magazine", "name": "Shell magazine", "kind": "magazine", "zone": "gun_mid_keel", "hp": 25000, "explodes": 0.1, "blast_radius_m": 400},
+    {"id": "bridge", "name": "Command bridge", "kind": "bridge", "zone": "spire", "hp": 12000}
+  ],
   "zones": [
-    {"id": "prow_tip_upper", "right_m": [-200, 200], "up_m": [0, 300], "fwd_m": [2250, 2700], "strength": 1.6, "holds": "Three torpedo tubes, augur array"},
-    {"id": "prow_tip_lower", "right_m": [-200, 200], "up_m": [-300, 0], "fwd_m": [2250, 2700], "strength": 1.6, "holds": "Three torpedo tubes"},
-    {"id": "prow_upper", "right_m": [0, 320], "up_m": [0, 300], "fwd_m": [1650, 2250], "mirror": ["right"], "strength": 1.6, "holds": "Torpedo magazine, bow thrusters"},
-    {"id": "prow_lower", "right_m": [0, 320], "up_m": [-300, 0], "fwd_m": [1650, 2250], "mirror": ["right"], "strength": 1.6, "holds": "Torpedo handling"},
+    {"id": "prow_tip_upper", "right_m": [-200, 200], "up_m": [0, 300], "fwd_m": [2250, 2700], "strength": 1.6, "material": "adamantium", "armour": 1.3, "reinforced": {"faces": ["fwd", "left", "right"], "armour": 1.6, "damage": 0.5}, "holds": "Three torpedo tubes, augur array"},
+    {"id": "prow_tip_lower", "right_m": [-200, 200], "up_m": [-300, 0], "fwd_m": [2250, 2700], "strength": 1.6, "material": "adamantium", "armour": 1.3, "reinforced": {"faces": ["fwd", "left", "right"], "armour": 1.6, "damage": 0.5}, "holds": "Three torpedo tubes"},
+    {"id": "prow_upper", "right_m": [0, 320], "up_m": [0, 300], "fwd_m": [1650, 2250], "mirror": ["right"], "strength": 1.6, "material": "adamantium", "armour": 1.3, "reinforced": {"faces": ["fwd", "left", "right"], "armour": 1.6, "damage": 0.5}, "holds": "Torpedo magazine, bow thrusters"},
+    {"id": "prow_lower", "right_m": [0, 320], "up_m": [-300, 0], "fwd_m": [1650, 2250], "mirror": ["right"], "strength": 1.6, "material": "adamantium", "armour": 1.3, "reinforced": {"faces": ["fwd", "left", "right"], "armour": 1.6, "damage": 0.5}, "holds": "Torpedo handling"},
     {"id": "fore_core", "right_m": [-180, 180], "up_m": [-300, 300], "fwd_m": [1000, 1650], "holds": "Crew, stores"},
     {"id": "fore_flank", "right_m": [180, 360], "up_m": [-300, 300], "fwd_m": [1000, 1650], "mirror": ["right"], "holds": "Point defence"},
     {"id": "gun_fwd_spine", "right_m": [-180, 180], "up_m": [0, 300], "fwd_m": [450, 1000], "holds": "Crew, power lines"},
@@ -39,10 +48,10 @@
     {"id": "eng_aft_flank_upper", "right_m": [180, 400], "up_m": [0, 300], "fwd_m": [-1700, -1250], "mirror": ["right"], "holds": "Point defence, radiators"},
     {"id": "eng_aft_flank_lower", "right_m": [180, 400], "up_m": [-300, 0], "fwd_m": [-1700, -1250], "mirror": ["right"], "holds": "Point defence, radiators"},
     {"id": "citadel", "right_m": [-180, 180], "up_m": [300, 600], "fwd_m": [-1600, -900], "holds": "Crew, chapels, lifts"},
-    {"id": "spire", "right_m": [-120, 120], "up_m": [600, 950], "fwd_m": [-1500, -1100], "strength": 0.8, "holds": "Command bridge"},
+    {"id": "spire", "right_m": [-120, 120], "up_m": [600, 950], "fwd_m": [-1500, -1100], "strength": 0.8, "armour": 0.6, "damage": 1.2, "holds": "Command bridge"},
     {"id": "drive_upper", "right_m": [0, 360], "up_m": [0, 300], "fwd_m": [-2300, -1700], "mirror": ["right"], "holds": "One plasma drive, stern thrusters"},
     {"id": "drive_lower", "right_m": [0, 360], "up_m": [-300, 0], "fwd_m": [-2300, -1700], "mirror": ["right"], "holds": "One plasma drive"},
-    {"id": "keel", "right_m": [-80, 80], "up_m": [-450, -300], "fwd_m": [-900, 900], "strength": 0.6, "holds": "Ventral antennas and sensors"}
+    {"id": "keel", "right_m": [-80, 80], "up_m": [-450, -300], "fwd_m": [-900, 900], "strength": 0.6, "armour": 0.5, "holds": "Ventral antennas and sensors"}
   ],
   "outline": {
     "top": [

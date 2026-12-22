@@ -15,7 +15,7 @@ class HitShape {
 public:
     void add(Vec3 a, Vec3 b, Vec3 c, u32 zone) { triangles_.push_back({a, b, c, zone}); }
     void build();       // after the last add
-    std::optional<ShapeHit> first(DVec3 from, DVec3 to) const;  // the first surface a path crosses
+    std::optional<ShapeHit> first(DVec3 from, DVec3 to, u64 gone = 0) const;  // the first surface a path crosses. gone: a bit for each zone to leave out
     bool empty() const { return triangles_.empty(); }
     struct Triangle { Vec3 a, b, c; u32 zone; };
     const std::vector<Triangle>& triangles() const { return triangles_; }

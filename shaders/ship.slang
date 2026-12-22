@@ -1,60 +1,14 @@
-// Ships: one sun with ray-traced soft shadows, shaded corners, and a pattern of fine plates that appears as you get closer.
+// Ships: one sun with ray-traced soft shadows, shaded corners, a pattern of fine plates that appears as you get closer, and what hits have done.
 import common;
+import hull;
 
-[[vk::push_constant]] ConstantBuffer<ViewConstants> view : register(b0);
 RaytracingAccelerationStructure world : register(t0);
-struct PartBox { float4 low, high, colour; };       // colour.w: how much it covers the paint
-StructuredBuffer<PartBox> parts : register(t1);     // the ship viewer's parts: engines and guns, zones, turrets
-
-struct Vertex
-{
-    float3 position : POSITION;
-    float4 normal : NORMAL;
-    float4 colour : COLOR0;       // w: how much sky this corner sees
-    float4 surface : COLOR1;      // roughness, metalness, glow, size of the fine plates (1 is 8 m)
-    float4 row0 : TEXCOORD0;      // from here on per ship or turret: its axes and place, seen from the camera
-    float4 row1 : TEXCOORD1;
-    float4 row2 : TEXCOORD2;
-    float4 look : TEXCOORD3;      // brightness of the paint, brightness of its lamps, reach of corner shading in metres, how to colour it (see add_ships)
-};
-struct Pixel
-{
-    precise float4 position : SV_Position;  // the depth pass must land on the very same depths
-    centroid float3 place : TEXCOORD0;
-    centroid float3 local : TEXCOORD1;
-    nointerpolation float4 look : TEXCOORD2;
-    float3 normal : NORMAL;
-    float3 local_normal : TEXCOORD3;
-    float4 colour : COLOR0;
-    float4 surface : COLOR1;
-    nointerpolation int zone : TEXCOORD4;
-    float zone_mix : TEXCOORD5;   // the same as zone if all three corners are in one zone
-};
+Texture2D<float4> marks : register(t2);    // burnt black, bare metal, hole, glow
+Texture2D<float4> dents : register(t4);    // which way the surface is bent; w: how large the mark is
+Texture2D<float4> metals : register(t5);   // colour of the bare metal, times how bare it is; w: soot from all hits together
 
 [shader("vertex")]
-Pixel vs_main(Vertex v)
-{
-    float4 p = float4(v.position, 1);
-    if (v.look.w == 3)  // solid shapes: every body belongs to a zone, and moves with it when the ship is pulled apart
-    {
-        int row = int(view.parts.x) + int(round(v.normal.w * 127));
-        float3 middle = (parts[row].low.xyz + parts[row].high.xyz) * 0.5;
-        p.xyz += middle * float3(1, 1.6, 1) * view.streak.w;
-        v.look.w = 10 + row;
-    }
-    Pixel o;
-    o.place = float3(dot(v.row0, p), dot(v.row1, p), dot(v.row2, p));
-    o.normal = float3(dot(v.row0.xyz, v.normal.xyz), dot(v.row1.xyz, v.normal.xyz), dot(v.row2.xyz, v.normal.xyz));
-    o.position = project(view, o.place);
-    o.local = v.position;
-    o.local_normal = v.normal.xyz;
-    o.colour = float4(pow(v.colour.rgb, 2.2), v.colour.a);
-    o.surface = v.surface;
-    o.look = v.look;
-    o.zone = int(round(v.normal.w * 127));
-    o.zone_mix = v.normal.w * 127;
-    return o;
-}
+Pixel vs_main(Vertex v) { return hull_vertex(v); }
 
 bool blocked(float3 from, float3 way, float reach)
 {
@@ -67,17 +21,6 @@ bool blocked(float3 from, float3 way, float reach)
     q.TraceRayInline(world, RAY_FLAG_NONE, 0xff, r);
     q.Proceed();
     return q.CommittedStatus() != COMMITTED_NOTHING;
-}
-
-float hash21(float2 p) { p = frac(p * float2(123.34, 456.21)); p += dot(p, p + 45.32); return frac(p.x * p.y); }
-
-float noise(float3 p)
-{
-    float3 i = floor(p), f = frac(p);
-    f = f * f * (3 - 2 * f);
-    float n[8];
-    for (int k = 0; k < 8; ++k) n[k] = hash33(i + float3(k & 1, (k >> 1) & 1, k >> 2)).x;
-    return lerp(lerp(lerp(n[0], n[1], f.x), lerp(n[2], n[3], f.x), f.y), lerp(lerp(n[4], n[5], f.x), lerp(n[6], n[7], f.x), f.y), f.z);
 }
 
 // Rows of plates of uneven length in four sizes, each fading in once a plate covers a few pixels.
@@ -109,13 +52,6 @@ void plates(float3 at, float3 n, float unit, float pixel, inout float tone, inou
     }
 }
 
-// How far a point is from a box; negative inside, counted from the nearest side.
-float to_box(PartBox b, float3 at)
-{
-    float3 d = max(b.low.xyz - at, at - b.high.xyz);
-    return max(d.x, max(d.y, d.z)) > 0 ? length(max(d, 0)) : max(d.x, max(d.y, d.z));
-}
-
 // The colour of the part a point belongs to: an engine or gun if it is inside its box, else the zone its triangle belongs to.
 // A triangle that lies in several zones changes colour where their boxes meet.
 float4 part_colour(float3 at, float pixel, int zone, bool whole, float3 n)
@@ -139,12 +75,50 @@ float4 part_colour(float3 at, float pixel, int zone, bool whole, float3 n)
     return colour;
 }
 
+// Hot metal: dark red, orange, yellow, nearly white.
+float3 ember(float heat) { return float3(1, 0.32, 0.07) * pow(max(heat, 0), 1.8) * 1.3 + float3(0.6, 0.55, 0.35) * pow(max(heat - 1.2, 0), 2); }
+
+// What is seen through a hole: decks and walls behind it, found by following the line of sight into a grid of rooms.
+float3 insides(float3 at, float3 way, float room, float pixel, out float3 light)
+{
+    float3 size = float3(2.3, 1, 3.1) * room, q = at / size, d = way / size;
+    d = select(abs(d) < 1e-4, 1e-4, d);
+    float3 colour = 0;
+    light = 0;
+    float gone = 0, t = 0;
+    for (int i = 0; i < 4; ++i)
+    {
+        float3 to = (select(d > 0, floor(q) + 1, ceil(q) - 1) - q) / d;
+        float step_ = max(min(to.x, min(to.y, to.z)), 1e-4);
+        int side = to.y <= to.x && to.y <= to.z ? 1 : to.x <= to.z ? 0 : 2;
+        t += step_;
+        q += d * step_;
+        float3 id = floor(q + 0.5 * float3(side == 0, side == 1, side == 2));
+        float2 uv = side == 1 ? frac(q.xz) : side == 0 ? frac(q.zy) : frac(q.xy);
+        float die = hash33(id + side * 7.7 + 0.3).x, ragged = noise(q * 3.1 + 5);
+        bool open = die + (ragged - 0.5) * 0.9 < (side == 1 ? 0.30 : 0.55);  // walls and decks that were blown out
+        float near = exp(-t * (side == 1 ? 1.0 : 1.0) / 2.2);
+        if (!open)
+        {
+            float beam = max(step(0.86, frac(uv.x * 4)), step(0.9, uv.y)) , shade = side == 1 ? 0.15 : 0.10;
+            colour = float3(1, 0.96, 0.9) * shade * (0.55 + 0.9 * beam) * (0.6 + 0.8 * ragged) * near;
+            float fire = smoothstep(0.72, 0.95, noise(q * 1.1 + 19)) * near;
+            light = float3(1, 0.36, 0.09) * fire * 1.6 + float3(1, 0.42, 0.12) * 0.035 * near;
+            break;
+        }
+        q += d * 1e-3;
+    }
+    return colour;
+}
+
 [shader("fragment")]
 float4 ps_main(Pixel p) : SV_Target
 {
+    if (broken_off(p)) discard;
     float far = length(p.place);
     float3 to_eye = -p.place / far, n = dot(p.normal, p.normal) > 1e-8 ? normalize(p.normal) : to_eye;
-    if (dot(n, to_eye) < 0) n = -n;
+    bool within = dot(n, to_eye) < 0;  // looking at the inside of the shell: only possible where the ship is torn open
+    if (within) n = -n;
     float pixel = far * 2 * view.up.w / view.size_px.y / max(0.2, dot(n, to_eye));
     float tone = 1, rough = p.surface.x, metal = p.surface.y;
     if (p.surface.w > 0.01) plates(p.local, p.local_normal, p.surface.w * 8, pixel, tone, rough);
@@ -164,6 +138,43 @@ float4 ps_main(Pixel p) : SV_Target
         plain = c.w;
         paint = lerp(paint, c.rgb * c.rgb * lerp(0.55, 1.1, saturate(dot(paint, 0.7))), c.w);
         metal *= 1 - c.w;
+    }
+
+    // What hits have done to it.
+    float3 inner_glow = 0;
+    float lamps = 1;
+    if (p.look.w == 0)
+    {
+        int3 spot = int3(int2(p.position.xy), 0);
+        float4 mark = marks.Load(spot), dent = dents.Load(spot), bare = metals.Load(spot);
+        float hot = mark.w * 3;
+        mark.x = max(mark.x, smoothstep(0.03, 1.0, bare.a) * (1 - 0.7 * mark.y));
+        if (mark.x + mark.y + mark.z > 0.004)
+        {
+            n = normalize(n + dent.xyz * 1.6);
+            if (dot(n, to_eye) < 0.02) n = normalize(n + to_eye * (0.05 - dot(n, to_eye)));
+            float3 metal_colour = pow(bare.rgb / max(mark.y, 0.01), 2.2);
+            paint = lerp(paint, metal_colour * (0.75 + 0.5 * noise(p.local / unit * 7)), mark.y);
+            metal = lerp(metal, 0.9, mark.y);
+            rough = lerp(rough, 0.38, mark.y);
+            paint *= lerp(1, 0.035, mark.x);
+            metal *= 1 - 0.8 * mark.x;
+            rough = lerp(rough, 0.95, mark.x);
+            lamps = saturate(1 - 1.6 * max(mark.x, mark.y));
+        }
+        inner_glow = ember(hot) * (0.6 + 0.8 * noise(p.local / unit * 5 + 11));
+        float hole = max(mark.z, within && p.state.x != 0 ? 1 : 0);
+        if (hole > 0.5)
+        {
+            float room = within ? p.look.z * 0.11 : max(exp2(dent.w * 16 - 4) * 0.17, 0.02);
+            float3 light = 0;
+            paint = insides(p.local, normalize(p.from_eye), room, pixel, light) * p.look.x;
+            inner_glow = inner_glow * 0.25 + light * (within ? 0.3 : 0.35 + hot);
+            n = normalize(n + to_eye * 0.5);
+            metal = 0;
+            rough = 0.9;
+            lamps = 0;
+        }
     }
 
     // Random but fixed for each pixel, so that a still picture stays still.
@@ -201,6 +212,7 @@ float4 ps_main(Pixel p) : SV_Target
     light += (matt + dark * 0.6) * rest * open;
     light += paint * plain * 0.35 * (0.35 + 0.65 * open) * (0.75 + 0.25 * dot(n, to_eye));  // coloured parts stay readable in the shade
     light += dark * pow(1 - nv, 4) * 0.05 * open;
-    light += p.colour.rgb * p.surface.z * 9 * p.look.y * saturate(p.look.z * 0.035 / pixel);  // lamps far smaller than a pixel would only sparkle
+    light += p.colour.rgb * p.surface.z * 9 * p.look.y * lamps * saturate(p.look.z * 0.035 / pixel);  // lamps far smaller than a pixel would only sparkle
+    light += inner_glow;
     return float4(all(isfinite(light)) ? clamp(light, 0, 40) : 0, 1);
 }

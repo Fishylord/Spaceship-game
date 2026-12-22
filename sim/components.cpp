@@ -156,6 +156,13 @@ std::deque<ComponentDef> build() {
         t.field("structure", &Hull::structure);
         t.field("structure_max", &Hull::structure_max);
         t.field("destroyed", &Hull::destroyed);
+        t.field("gone", &Hull::gone).doc("A bit for every zone that has broken off");
+        t.field("from", &Hull::from).doc("A wreck: the ship it broke off");
+        t.field("pieces", &Hull::pieces).is_derived();
+        t.field("power", &Hull::power).range(0, 1).doc("What the reactors still give: reloading and shields go by it");
+        t.field("blind", &Hull::blind).doc("The bridge is lost: no fire adjustment");
+        t.field("loose", &Hull::loose).doc("A zone has come off; it is taken apart at the end of the tick");
+        t.field("mend", &Hull::mend).doc("Takes away every mark at the next tick");
         t.check_complete<Hull>();
     }
     {
@@ -177,6 +184,12 @@ std::deque<ComponentDef> build() {
         t.field("starboard_quiet_s", &Shield::starboard_quiet_s);
         t.field("dorsal_quiet_s", &Shield::dorsal_quiet_s);
         t.field("ventral_quiet_s", &Shield::ventral_quiet_s);
+        t.field("fore_power", &Shield::fore_power).doc("From the ship file and its shield projectors: times strength, per_m2 and recharge on this side");
+        t.field("aft_power", &Shield::aft_power);
+        t.field("port_power", &Shield::port_power);
+        t.field("starboard_power", &Shield::starboard_power);
+        t.field("dorsal_power", &Shield::dorsal_power);
+        t.field("ventral_power", &Shield::ventral_power);
         t.field("heat", &Shield::heat).range(0, 1).doc("From plasma. A hot shield recharges slower");
         t.field("mend", &Shield::mend).doc("Makes the whole net new at the next tick");
         t.check_complete<Shield>();
@@ -190,7 +203,18 @@ std::deque<ComponentDef> build() {
         t.field("armour_mm", &Zone::armour_mm).doc("Thins as it melts");
         t.field("armour_max_mm", &Zone::armour_max_mm);
         t.field("temperature_k", &Zone::temperature_k).doc("Hot armour stops less, and melts at melt_k in data/weapons.json");
+        t.field("hold", &Zone::hold).range(0, 1).doc("How firmly a gutted zone still hangs on; at 0 it comes off");
         t.check_complete<Zone>();
+    }
+    {
+        auto& t = add<Module>(all, "Module", "A machine inside the hull: shield projector, reactor, magazine or bridge.");
+        t.field("kind", &Module::kind).one_of({"shield_projector", "reactor", "magazine", "bridge"});
+        t.field("index", &Module::index).is_derived();
+        t.field("pos_m", &Module::pos_m).in("m");
+        t.field("hp_max", &Module::hp_max);
+        t.field("health_frac", &Module::health_frac).range(0, 1);
+        t.field("fuse_s", &Module::fuse_s).doc("Destroyed, and this long until it blows up; below 0: not");
+        t.check_complete<Module>();
     }
     {
         auto& t = add<Gun>(all, "Gun", "A gun barrel.");
@@ -280,12 +304,56 @@ const TypeDef& net_cell_type() {
         t.field("r", &NetCell::r);
         t.field("at", &NetCell::at).in("m");
         t.field("normal", &NetCell::normal);
-        t.field("whole", &NetCell::whole).doc("0: a hole");
+        t.field("whole", &NetCell::whole).doc("0: gone");
+        t.field("solid", &NetCell::solid).doc("Stops shots. A broken patch does not, until it has grown back far enough");
         t.field("quiet_s", &NetCell::quiet_s);
         t.check_complete<NetCell>();
         return t;
     }();
     return type;
+}
+
+const TypeDef& scar_type() {
+    static const TypeDef type = [] {
+        TypeDef t = describe<Scar>("Scar", "A mark that a hit left on a hull.");
+        t.field("ship", &Scar::ship);
+        t.field("zone", &Scar::zone);
+        t.field("kind", &Scar::kind);
+        t.field("at", &Scar::at).in("m");
+        t.field("normal", &Scar::normal);
+        t.field("size_m", &Scar::size_m).in("m");
+        t.field("depth", &Scar::depth);
+        t.field("heat", &Scar::heat);
+        t.field("tick", &Scar::tick);
+        t.check_complete<Scar>();
+        return t;
+    }();
+    return type;
+}
+
+static size_t net_slot(u64 ship, i32 side, i32 q, i32 r) {
+    u64 h = ship * 0x9e3779b97f4a7c15ull ^ (u64(u32(q)) << 32 | u32(r)) ^ u64(side) << 29;
+    h = (h ^ h >> 32) * 0xd6e8feb86659fd93ull;
+    return size_t(h ^ h >> 32);
+}
+const NetCell* NetTable::find(const std::vector<NetCell>& net, u64 ship, i32 side, i32 q, i32 r) const {
+    if (slots_.empty()) return nullptr;
+    for (size_t i = net_slot(ship, side, q, r) & (slots_.size() - 1); slots_[i]; i = (i + 1) & (slots_.size() - 1))
+        if (const NetCell& c = net[slots_[i] - 1]; c.q == q && c.r == r && c.side == side && c.ship.id == ship) return &c;
+    return nullptr;
+}
+void NetTable::add(const std::vector<NetCell>& net, u32 index) {
+    if (net.size() * 2 > slots_.size()) { rebuild(net); return; }
+    const NetCell& c = net[index];
+    size_t i = net_slot(c.ship.id, c.side, c.q, c.r) & (slots_.size() - 1);
+    while (slots_[i]) i = (i + 1) & (slots_.size() - 1);
+    slots_[i] = index + 1;
+    ++count_;
+}
+void NetTable::rebuild(const std::vector<NetCell>& net) {
+    slots_.assign(std::bit_ceil(std::max<size_t>(64, net.size() * 4)), 0);
+    count_ = 0;
+    for (u32 i = 0; i < net.size(); ++i) add(net, i);
 }
 
 const NetFrame& net_frame(i32 side) {
@@ -351,6 +419,7 @@ template const ComponentDef& component_of<FlightComputer>();
 template const ComponentDef& component_of<Hull>();
 template const ComponentDef& component_of<Shield>();
 template const ComponentDef& component_of<Zone>();
+template const ComponentDef& component_of<Module>();
 template const ComponentDef& component_of<Gun>();
 template const ComponentDef& component_of<Turret>();
 template const ComponentDef& component_of<FireControl>();

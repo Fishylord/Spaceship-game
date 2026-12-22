@@ -5,10 +5,17 @@
   "dimensions": { "length_m": 12.5, "width_m": 11, "height_m": 4.4 },
   "hull_structure": 160,
   "armour_mm": 5,
-  "shield": { "facings": 2, "strength": 80, "recharge_per_s": 1, "delay_s": 10, "per_m2": 2.5 },
+  "material": "titanium_alloy",
+  "shield": { "facings": 2, "strength": 80, "recharge_per_s": 1, "delay_s": 10, "per_m2": 2.5, "without_projectors": 0.3, "sides": {"fore": 1, "aft": 1} },
   "parts": { "engine_hp": 30, "gun_hp": 15 },
+  "modules": [
+    {"id": "shield_generator", "name": "Shield generator", "kind": "shield_projector", "zone": "tail", "hp": 16, "boost": 0.7},
+    {"id": "reactor", "name": "Reactor", "kind": "reactor", "zone": "core", "hp": 20, "explodes": 0.6, "blast_radius_m": 6},
+    {"id": "torpedoes", "name": "Proton torpedoes", "kind": "magazine", "zone": "forebody", "hp": 14, "explodes": 0.4, "blast_radius_m": 5},
+    {"id": "cockpit", "name": "Cockpit", "kind": "bridge", "zone": "cockpit", "hp": 12}
+  ],
   "zones": [
-    {"id": "nose", "right_m": [-0.9, 0.9], "up_m": [-0.8, 0.8], "fwd_m": [3.0, 7.5], "holds": "Nose sensors, forward thrusters"},
+    {"id": "nose", "right_m": [-0.9, 0.9], "up_m": [-0.8, 0.8], "fwd_m": [3.0, 7.5], "reinforced": {"faces": ["fwd"], "armour": 1.4, "damage": 0.8}, "holds": "Nose sensors, forward thrusters"},
     {"id": "forebody", "right_m": [-0.9, 0.9], "up_m": [-0.8, 0.8], "fwd_m": [0.6, 3.0], "holds": "Both torpedo launchers"},
     {"id": "cockpit", "right_m": [-0.9, 0.9], "up_m": [0.2, 1.3], "fwd_m": [-1.2, 0.6], "holds": "Pilot, canopy, controls"},
     {"id": "belly", "right_m": [-0.9, 0.9], "up_m": [-0.8, 0.2], "fwd_m": [-1.2, 0.6], "holds": "Fuel, landing gear"},

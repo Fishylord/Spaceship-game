@@ -33,7 +33,7 @@ The loader finds the zone from the part's position, so a ship file never states 
 { "id": "cockpit", "right_m": [-0.9, 0.9], "up_m": [0.2, 1.3], "fwd_m": [-1.2, 0.6], "holds": "Pilot, canopy, controls" }
 ```
 
-The eight layouts already exist in `data/ships/`. Until ship files are written in M1, the gun and engine positions come from the ship pages.
+Optional in a zone: `material`, `armour`, `damage`, `reinforced`. Beside `zones`: `modules` (projectors, reactors, magazines, bridge), and under `shield`: `sides`, `without_projectors`. They are explained in [materials and marks](../02-simulation/defence-damage/materials-and-marks.md), [component damage](../02-simulation/defence-damage/component-damage.md) and [deflector shields](../02-simulation/defence-damage/shields/deflector.md).
 
 ### Arrays and mirroring
 

@@ -26,6 +26,7 @@ On a ship with turrets (`F7` to the Star Destroyer) the mouse points the turrets
 
 - Each ship is one folder in `data/ships`: [adding a ship](docs/05-content/asset-pipeline/adding-a-ship.md).
 - Weapons, damage types, heat, fire adjustment and how shields rip and heal (`shield_net`, [explained here](docs/02-simulation/defence-damage/shields/shield-net.md)) are in `data/weapons.json`. How much shield a ship has per square metre is `per_m2` in its `layout.json`.
+- What hulls are made of is in `data/materials.json`; reinforced sides, shield projectors and reactors are in each `layout.json`; how ships burst and break is `hull` in `data/weapons.json` ([explained here](docs/02-simulation/defence-damage/materials-and-marks.md)).
 - Handling values are in `data/ships/x_wing_t65b/ship.json` and keys in `data/input/`. Saving either changes the running game.
 - The last flight is kept in `runs/replays/last_flight.sgreplay`. `headless.exe --replay <file>` checks that it still gives the same result.
 

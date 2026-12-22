@@ -8,6 +8,7 @@ struct Launch { std::string weapon; DVec3 at, velocity; EntityRef owner; };
 struct Whole { EntityRef ship; };
 struct Aim { EntityRef ship; std::optional<DVec3> point; };
 struct Lock { EntityRef ship, target; };
+struct OnZone { EntityRef ship; std::string part; };
 
 Result no_weapon(const World& w, const std::string& name) {
     std::vector<std::string> all;
@@ -15,6 +16,14 @@ Result no_weapon(const World& w, const std::string& name) {
     Result r = fail("unknown_target", std::format("There is no weapon called '{}'.", name), "weapon");
     r.error->did_you_mean = closest(name, all);
     r.error->detail = {{"weapons", all}};
+    return r;
+}
+Result no_part(const World& w, u64 ship, const std::string& name, const char* arg, const std::function<bool(u64)>& is) {
+    std::vector<std::string> all;
+    for (const u64 p : w.children(ship)) if (is(p)) all.push_back(w.get<Name>(p)->id);
+    Result r = fail("unknown_target", std::format("This ship has no {} called '{}'.", arg, name), arg);
+    r.error->did_you_mean = closest(name, all);
+    r.error->detail = {{"known", all}};
     return r;
 }
 }  // namespace
@@ -125,21 +134,63 @@ void register_weapon_commands(CommandRegistry& r) {
         });
     }
     {
-        auto c = r.add<Whole>("damage.repair", K::Edit, "Makes a ship whole again: hull, armour, shields, engines, guns and turrets.");
+        auto c = r.add<OnZone>("damage.detach_zone", K::Intent, "Breaks a zone off its ship, with everything in it. For tests and scenarios.");
+        c.arg("ship", &OnZone::ship).need().has("Hull");
+        c.arg("zone", &OnZone::part).need().doc("A name in /ships/<id>/zones");
+        c.example({{"ship", "/ships/red_1"}, {"zone", "wing_upper_s"}}).raises({"ship.broke"}).see({"/ships/<id>/zones", "/ships/<id>/Hull"});
+        c.apply([](Context& x, const OnZone& a) {
+            World& w = x.world;
+            Zone* z = w.find_part<Zone>(w.id_of(w.path_of(a.ship.id) + "/zones/" + a.part));
+            if (!z) return no_part(w, a.ship.id, a.part, "zone", [&](u64 p) { return w.get<Zone>(p) != nullptr; });
+            Hull& h = *w.find_part<Hull>(a.ship.id);
+            h.structure = std::max(0.f, h.structure - z->structure);
+            z->structure = z->hold = 0;
+            h.loose = true;
+            return ok();
+        });
+    }
+    {
+        auto c = r.add<OnZone>("damage.destroy_module", K::Intent, "Destroys one machine inside a ship: a shield projector, reactor, magazine or bridge. Those that explode do so after their fuse. For tests and scenarios.");
+        c.arg("ship", &OnZone::ship).need().has("Hull");
+        c.arg("module", &OnZone::part).need().doc("A name in /ships/<id>/modules");
+        c.example({{"ship", "/ships/red_1"}, {"module", "reactor"}}).raises({"module.exploded"}).see({"/ships/<id>/modules"});
+        c.apply([](Context& x, const OnZone& a) {
+            World& w = x.world;
+            Module* m = w.find_part<Module>(w.id_of(w.path_of(a.ship.id) + "/modules/" + a.part));
+            if (!m) return no_part(w, a.ship.id, a.part, "module", [&](u64 p) { return w.get<Module>(p) != nullptr; });
+            const auto type = w.catalog->ships.find(w.get<Ship>(a.ship.id)->type);
+            m->health_frac = 0;
+            if (type != w.catalog->ships.end() && m->index < type->second.modules.size() && type->second.modules[m->index].explodes > 0) m->fuse_s = w.catalog->rules.hull.fuse_s;
+            return ok({{"explodes_in_s", std::max(0.f, m->fuse_s)}});
+        });
+    }
+    {
+        auto c = r.add<Whole>("damage.repair", K::Edit, "Makes a ship whole again: hull, armour, shields, engines, guns, turrets and machines, with nothing broken off and no marks.");
         c.arg("ship", &Whole::ship).need().has("Ship");
         c.example({{"ship", "/ships/red_1"}}).raises({"engine.restored", "turret.restored"});
         c.apply([](Context& x, const Whole& a) {
             World& w = x.world;
-            if (w.get<Hull>(a.ship.id)) { Hull& h = x.tx->edit<Hull>(a.ship.id); h.structure = h.structure_max; h.destroyed = false; }
+            if (w.get<Hull>(a.ship.id)) { Hull& h = x.tx->edit<Hull>(a.ship.id); h.structure = h.structure_max; h.destroyed = h.blind = h.loose = false; h.gone = 0; h.power = 1; h.mend = true; }
+            if (const Hull* h = w.get<Hull>(a.ship.id); h && h->from.id) return fail("precondition_failed", "This is a wreck. Repair the ship it broke off, or remove the wreck with ship.despawn.", "ship");
+            if (const auto type = w.catalog->ships.find(w.get<Ship>(a.ship.id)->type); type != w.catalog->ships.end() && w.get<Mass>(a.ship.id)) {
+                const Fuel* fuel = w.get<Fuel>(a.ship.id);
+                x.tx->edit<Mass>(a.ship.id) = type->second.mass_with(fuel ? fuel->mass_kg : type->second.fuel_kg);
+                if (w.get<Shield>(a.ship.id)) for (u32 k = 0; k < 6; ++k) {
+                    float whole = type->second.shield.*Shield::kPower[k];
+                    for (const auto& m : type->second.modules) if (m.kind == ModuleKind::ShieldProjector && m.covers >> k & 1) whole += m.boost;
+                    x.tx->edit<Shield>(a.ship.id).*Shield::kPower[k] = type->second.side_power[k] * whole;
+                }
+            }
             if (w.get<Shield>(a.ship.id)) {
                 Shield& s = x.tx->edit<Shield>(a.ship.id);
                 const std::array<float*, 6> all{&s.fore, &s.aft, &s.port, &s.starboard, &s.dorsal, &s.ventral};
-                for (u32 i = 0; i < std::min(6u, s.facings); ++i) *all[i] = s.strength;
+                for (u32 i = 0; i < std::min(6u, s.facings); ++i) *all[i] = s.most(i);
                 s.heat = 0;
                 s.mend = true;
             }
             for (const u64 p : w.children(a.ship.id)) {
-                if (w.get<Zone>(p)) { Zone& z = x.tx->edit<Zone>(p); z.structure = z.structure_max; z.armour_mm = z.armour_max_mm; z.temperature_k = 300; }
+                if (w.get<Zone>(p)) { Zone& z = x.tx->edit<Zone>(p); z.structure = z.structure_max; z.armour_mm = z.armour_max_mm; z.temperature_k = 300; z.hold = 1; }
+                else if (w.get<Module>(p)) { Module& m = x.tx->edit<Module>(p); m.health_frac = 1; m.fuse_s = -1; }
                 else if (w.get<Gun>(p)) x.tx->edit<Gun>(p).health_frac = 1;
                 else if (const Turret* t = w.get<Turret>(p); t && t->health_frac < 1) {
                     if (t->health_frac <= 0) w.emit("turret.restored", a.ship.id, {{"turret", w.get<Name>(p)->id}, {"kind", t->kind}});

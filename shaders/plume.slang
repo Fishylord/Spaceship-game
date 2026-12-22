@@ -88,7 +88,8 @@ float4 ps_main(Pixel p) : SV_Target
     else if (p.kind == kNet)  // one patch of the shield net. colour.w: how whole it is, plus which neighbours are holes and a number of its own
     {
         float whole = frac(p.colour.w) / 0.98, glow = length(p.colour.rgb);
-        int bits = int(p.colour.w), torn = bits & 63, seed = bits >> 6;
+        int bits = int(p.colour.w), torn = bits & 63, seed = bits >> 6 & 31;
+        bool forming = bits >= 2048;  // not a patch yet: threads creep in from its corners
         float2 h = c * 1.16;  // the border is at 1
         float border = 1 - max(abs(h.x), dot(abs(h), float2(0.5, 0.8660254))), wide = max(fwidth(h.x), 1e-4);
         float inside = smoothstep(-wide, 0, border), line = smoothstep(0.07 + wide * 1.5, 0.01, border) * saturate(0.16 / wide + 0.15);
@@ -106,8 +107,14 @@ float4 ps_main(Pixel p) : SV_Target
             if (border < bite - 0.12) { fray = 0; }
         }
         float3 blue = float3(0.12, 0.42, 1.0), hot = float3(1.5, 0.62, 0.22);
+        if (forming)
+        {
+            float corner = abs(frac(turn) - 0.5) * 2;  // 1 at the corners
+            line *= step(1 - whole, corner) * (0.5 + 0.5 * whole);
+            snapped = fray = 0;
+        }
         light = inside * glow;
-        colour = blue * (line * (1 - 0.75 * snapped) * 1.5 + 0.10 * whole) + lerp(blue * 1.5, hot, saturate(glow)) * fray;
+        colour = blue * (line * (1 - 0.75 * snapped) * 1.5 + (forming ? 0 : 0.10 * whole)) + lerp(blue * 1.5, hot, saturate(glow)) * fray;
     }
     else  // fire: a ball that boils and breaks up as colour.w goes from 0 to 1
     {
