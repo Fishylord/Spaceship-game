@@ -21,7 +21,8 @@ This is the player's side only. Forces and limits come from the [flight computer
 - **Drift** (hold `B`) stops the assist correcting velocity, so you can swing the nose onto a target while sliding. Release and assist pulls the velocity back.
 - **Decoupled** (`V`) is drift as a toggle: thrust adds velocity, there is no speed limit, and rotation is free.
 - **Level** (`N`) rolls to the horizon near a planet, or to your fleet's plane in space.
-- **Strafe** is 50% of forward acceleration. With the assist on it settles at 25% of the speed limit, and letting go stops it.
+- **Turning** (`A`, `D`) uses the engines: one side pushes, the other reverses, and the nozzles swing. How well it works depends on [where the engines sit](../../02-simulation/flight/propulsion.md#turning-with-the-engines). The mouse aim uses the same turning.
+- **Strafe** (arrow keys, `Space`, `LCtrl`) is 50% of forward acceleration. With the assist on it settles at 25% of the speed limit, and letting go stops it.
 
 ### Targeting and the lead marker
 
@@ -38,7 +39,7 @@ This assumes shots inherit the shooter's velocity; the [projectile rules](../../
 
 ### Power
 
-Four presets (`1` to `4`) move power between weapons (recharge), shields (regeneration) and engines (speed and boost), as in the [power rules](../../02-simulation/ship-systems/power-and-heat.md). Arrow keys move shield strength forward, aft or even. Easy scheme does both automatically.
+Four presets (`1` to `4`) move power between weapons (recharge), shields (regeneration) and engines (speed and boost), as in the [power rules](../../02-simulation/ship-systems/power-and-heat.md). Keys for moving shield strength forward, aft or even are still to be chosen, since the arrow keys now slide the ship. Easy scheme does both automatically.
 
 ### Wing orders in flight
 

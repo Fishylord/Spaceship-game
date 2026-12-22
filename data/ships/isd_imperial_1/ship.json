@@ -3,5 +3,38 @@
   "id": "isd_imperial_1",
   "name": "Imperial I Star Destroyer",
   "layout": "layout.json",
-  "mass": {"total_kg": 40000000000, "inertia": "from_zones"}
+  "provenance": [
+    {"paths": ["**"], "kind": "estimate"},
+    {"paths": ["engines.*.max_thrust_kn"], "kind": "tuned", "note": "40 million t x 8 m/s2, nearly all of it from the three main engines"}
+  ],
+  "mass": {"total_kg": 40000000000, "inertia": "from_zones"},
+  "handling": {
+    "speed_limit_mps": 120,
+    "pitch_dps": 1.5,
+    "yaw_dps": 2.4,
+    "roll_dps": 2,
+    "time_to_turn_s": 12,
+    "spool_s": 3,
+    "velocity_gain": 0.2,
+    "accel_mps2": {"fwd": 8, "rev": 2, "side": 2, "up": 2, "down": 2},
+    "bank": "flat",
+    "bank_strength": 0,
+    "thruster_turn_share": 0.1
+  },
+  "torquers": {"share_frac": 0.1},
+  "templates": {
+    "destroyer_1": {"class": "capital_engine", "max_thrust_kn": 100000000, "reverse_frac": 0.25, "gimbal_deg": 3, "gimbal_dps": 3, "nozzle_radius_m": 55},
+    "gemon_4": {"class": "capital_engine", "max_thrust_kn": 5000000, "reverse_frac": 0.25, "gimbal_deg": 3, "gimbal_dps": 3, "nozzle_radius_m": 22},
+    "rcs": {"class": "capital_rcs", "max_thrust_kn": "auto", "nozzles": ["up", "down", "right", "left"]}
+  },
+  "engines": [
+    {"id": "main_centre", "use": "destroyer_1", "at": {"right_m": 0, "up_m": 10, "fwd_m": -595}},
+    {"id": "main_outer", "use": "destroyer_1", "at": {"right_m": 170, "up_m": 10, "fwd_m": -595}, "mirror": ["right"]},
+    {"id": "gemon_inner", "use": "gemon_4", "at": {"right_m": 80, "up_m": -15, "fwd_m": -595}, "mirror": ["right"]},
+    {"id": "gemon_outer", "use": "gemon_4", "at": {"right_m": 265, "up_m": -5, "fwd_m": -595}, "mirror": ["right"]}
+  ],
+  "thrusters": [
+    {"id": "rcs_bow", "use": "rcs", "at": {"right_m": 40, "up_m": 0, "fwd_m": 840}, "mirror": ["right"]},
+    {"id": "rcs_stern", "use": "rcs", "at": {"right_m": 400, "up_m": 0, "fwd_m": -480}, "mirror": ["right"]}
+  ]
 }

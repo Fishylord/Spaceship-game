@@ -52,7 +52,7 @@ Generated ids are stable: base id, then a two-digit index for `points` and `line
 | Block | Holds | Values owned by |
 | --- | --- | --- |
 | `layout` | file with the 3D zones, their strength, and the hull outline | [zones, components and parts](../02-simulation/defence-damage/ship-structure.md) |
-| `engines`, `thrusters` | position, force direction, thrust, gimbal | [propulsion](../02-simulation/flight/propulsion.md) |
+| `engines`, `thrusters` | position, force direction, thrust, reverse, nozzle swing | [propulsion](../02-simulation/flight/propulsion.md) |
 | `turrets`, `guns`, `launchers` | mount, weapon id, barrels, arc, slew rate, ammunition | [turrets](../02-simulation/weapons/turrets/aiming-and-arcs.md), [guided weapons](../02-simulation/weapons/guided-weapons.md) |
 | `reactors`, `power`, `heat` | sources, buses, capacitors, radiators | [power and heat](../02-simulation/ship-systems/power-and-heat.md) |
 | `shields`, `armour` | profile id, facings, generators, armour plates by zone | [defence and damage](../02-simulation/defence-damage/README.md) |
@@ -119,8 +119,8 @@ Power, heat and damage strengths come from the named classes. Turrets and hangar
   "dimensions": {"length_m": 12.5, "width_m": 11, "height_m": 4.4},
   "bounds": {"right_m": [-5.5, 5.5], "up_m": [-2.2, 2.2], "fwd_m": [-5, 7.5]},
   "mass": {"total_kg": 10000, "inertia": "from_zones"},
-  "handling": {"speed_limit_mps": 400, "pitch_dps": 90, "yaw_dps": 55, "roll_dps": 150, "time_to_turn_s": 0.4, "spool_s": 0.1,
-    "velocity_gain": 3, "accel_mps2": {"fwd": 60, "rev": 30, "side": 30, "up": 120, "down": 30}, "bank": "aircraft", "bank_strength": 1.0},
+  "handling": {"speed_limit_mps": 400, "pitch_dps": 90, "yaw_dps": 90, "roll_dps": 150, "time_to_turn_s": 0.4, "spool_s": 0.1,
+    "velocity_gain": 3, "accel_mps2": {"fwd": 60, "rev": 30, "side": 30, "up": 120, "down": 30}, "bank": "aircraft", "bank_strength": 1.0, "thruster_turn_share": 0.1},
   "sources": {
     "arch": "https://starwars.archivum.wiki/article/T-65B_X-wing_starfighter",
     "base": "docs/00-foundation/baselines.md"
@@ -143,11 +143,12 @@ Power, heat and damage strengths come from the named classes. Turrets and hangar
       "class": "fighter_engine",
       "thrust": {"az_deg": 0, "el_deg": 0},
       "max_thrust_kn": 150,
-      "gimbal_deg": 4,
+      "reverse_frac": 0.5,
+      "gimbal_deg": 15,
       "nozzle_radius_m": 0.3
     },
     "rcs": {"class": "fighter_rcs", "max_thrust_kn": "auto", "nozzles": ["up", "down", "right", "left"]},
-    "rcs_wing": {"class": "fighter_rcs", "max_thrust_kn": "auto", "nozzles": ["up", "down", "aft"]},
+    "rcs_wing": {"class": "fighter_rcs", "max_thrust_kn": "auto", "nozzles": ["up", "down"]},
     "kx9": {
       "class": "fighter_cannon",
       "weapon": "fighter_laser",

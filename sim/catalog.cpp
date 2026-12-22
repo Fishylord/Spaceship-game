@@ -1,6 +1,7 @@
 #include "sim/catalog.h"
 #include "base/files.h"
 #include "sim/allocator.h"
+#include "sim/motion.h"
 
 namespace ssg {
 namespace {
@@ -234,6 +235,7 @@ struct Build {
                     axes.emplace_back("", rotate(from_yaw_pitch_roll(az, el, 0), {0, 0, -1}));
                     e.gimbal_deg = float(p.number("gimbal_deg", 0, 0, 30));
                     e.gimbal_dps = float(p.number("gimbal_dps", 20, 0.1, 360));
+                    e.reverse_frac = float(p.number("reverse_frac", 0, 0, 1));
                     kg = p.number("mass_kg", 0, 0);
                     body_length = p.number("length_m", 0, 0);
                 }
@@ -312,6 +314,7 @@ struct Build {
             if (bank != "flat" && bank != "aircraft" && bank != "level") h.report("E002", "bank", "should be flat, aircraft or level", bank);
             v.bank = bank == "aircraft" ? BankMode::Aircraft : bank == "level" ? BankMode::Level : BankMode::Flat;
             v.bank_strength = float(h.number("bank_strength", 1, 0, 1));
+            v.thruster_turn_share = float(h.number("thruster_turn_share", {}, 0, 1));
             h.finish();
             t.handling = v;
             if (errors.empty()) size_thrusters(r, automatic, torquer_share);
@@ -326,7 +329,8 @@ struct Build {
         return id;
     }
 
-    // Thrusters marked "auto" get what the handling profile needs: the hardest push plus the hardest turn at the same time.
+    // Thrusters marked "auto" get what is asked of them: the hardest push, plus their share of the hardest turn, at the same time.
+    // The rest of a turn comes from the main engines, so it depends on where those sit.
     void size_thrusters(Reader& r, const std::vector<size_t>& automatic, double torquer_share) {
         const Handling& h = *t.handling;
         const Mass m = t.mass_with(t.fuel_kg);
@@ -334,18 +338,32 @@ struct Build {
         const DVec3 torque{m.i_pitch_kgm2 * h.pitch_dps * spin, m.i_yaw_kgm2 * h.yaw_dps * spin, m.i_roll_kgm2 * h.roll_dps * spin};
         t.torquers = {float(torque.x * torquer_share), float(torque.y * torquer_share), float(torque.z * torquer_share), {}};
         const double f0 = m.mass_kg * h.fwd_mps2, t0 = std::max({torque.x, torque.y, torque.z});
-        std::vector<Actuator> list;
+        std::vector<Actuator> everything;
         for (const auto& e : t.engines) {
-            const bool open = std::ranges::find(automatic, list.size()) != automatic.end();
+            const bool open = std::ranges::find(automatic, everything.size()) != automatic.end();
             const double f = open ? f0 : e.force_max_n;
             const DVec3 axis = to_double(e.axis), twist = cross(to_double(e.pos_m) - to_double(m.com_m), axis);
-            list.push_back({{axis.x * f / f0, axis.y * f / f0, axis.z * f / f0, twist.x * f / t0, twist.y * f / t0, twist.z * f / t0}, 0, open ? 100.0 : 1.0, 1});
+            everything.push_back({{axis.x * f / f0, axis.y * f / f0, axis.z * f / f0, twist.x * f / t0, twist.y * f / t0, twist.z * f / t0}, open ? 0.0 : -double(e.reverse_frac), open ? 100.0 : 1.0, open ? 1 : 0.1});  // engines cost little, so small ones are used fully too
+        }
+        // Swinging nozzles keep a push that is off centre straight. Counted at their weakest, in reverse.
+        for (const auto& e : t.engines) {
+            if (e.gimbal_deg <= 0) continue;
+            const double f = e.force_max_n * (e.reverse_frac > 0 ? e.reverse_frac : 1) * std::sin(e.gimbal_deg * 3.14159265358979 / 180);
+            const auto [right, up] = sideways(to_double(e.axis));
+            for (const DVec3& d : {right, up}) {
+                const DVec3 twist = cross(to_double(e.pos_m) - to_double(m.com_m), d);
+                everything.push_back({{d.x * f / f0, d.y * f / f0, d.z * f / f0, twist.x * f / t0, twist.y * f / t0, twist.z * f / t0}, -1, 1, 1});
+            }
         }
         struct Need { const char* name; int row; double amount; };
         const double kg = m.mass_kg;
-        std::vector<double> push(list.size()), turn(list.size());
+        std::vector<double> push(everything.size()), turn(everything.size());
         for (const Need& n : {Need{"fwd", 2, -kg * h.fwd_mps2}, {"rev", 2, kg * h.rev_mps2}, {"side", 0, kg * h.side_mps2}, {"side", 0, -kg * h.side_mps2}, {"up", 1, kg * h.up_mps2}, {"down", 1, -kg * h.down_mps2},
-                              {"pitch", 3, torque.x}, {"pitch", 3, -torque.x}, {"yaw", 4, torque.y}, {"yaw", 4, -torque.y}, {"roll", 5, torque.z}, {"roll", 5, -torque.z}}) {
+                              {"pitch", 3, torque.x * h.thruster_turn_share}, {"pitch", 3, -torque.x * h.thruster_turn_share}, {"yaw", 4, torque.y * h.thruster_turn_share}, {"yaw", 4, -torque.y * h.thruster_turn_share},
+                              {"roll", 5, torque.z}, {"roll", 5, -torque.z}}) {
+            if (n.amount == 0) continue;
+            std::vector<Actuator> list = everything;
+            if (n.row >= 3) for (size_t i = 0; i < list.size(); ++i) if (std::ranges::find(automatic, i) == automatic.end()) list[i].low = list[i].high = 0;  // engines rest
             std::array<double, 6> want{};
             want[size_t(n.row)] = n.amount / (n.row < 3 ? f0 : t0);
             ActiveSet set;

@@ -18,22 +18,69 @@ namespace {
 
 constexpr double kRad = 3.14159265358979323846 / 180;
 constexpr double kStrafeShare = 0.25;   // full sideways stick asks for this share of the speed limit
+constexpr double kLead = 4;             // main engines are pushed harder at first, so that small corrections arrive in a quarter of their spool time
 constexpr double kShortLimit = 0.05;    // report when a push or turn falls short by more than this
 
 double& part(DVec3& v, int i) { return i == 0 ? v.x : i == 1 ? v.y : v.z; }
 double part(const DVec3& v, int i) { return i == 0 ? v.x : i == 1 ? v.y : v.z; }
 
-// The two sideways directions a main engine can swing towards.
+}  // namespace
+
 std::pair<DVec3, DVec3> sideways(DVec3 axis) {
     const DVec3 up = std::abs(axis.y) > 0.9 ? DVec3{0, 0, 1} : DVec3{0, 1, 0};
     const DVec3 right = normalized(cross(axis, up));
     return {right, cross(right, axis)};
 }
 
+DVec3 swung(const Engine& engine, const Gimbal* gimbal) {
+    const DVec3 axis = to_double(engine.axis);
+    if (!gimbal || (gimbal->right_deg == 0 && gimbal->up_deg == 0)) return axis;
+    const auto [right, up] = sideways(axis);
+    const double r = std::sin(gimbal->right_deg * kRad), v = std::sin(gimbal->up_deg * kRad);
+    return axis * std::sqrt(std::max(0.0, 1 - r * r - v * v)) + right * r + up * v;
+}
+
+TurnPower turn_power(const EngineList& engines, const Mass& mass, const Handling& h, const Torquers& torquers, bool dry, bool locked) {
+    TurnPower p;
+    const DVec3 com = to_double(mass.com_m), cap = DVec3{h.pitch_dps * kRad, h.yaw_dps * kRad, h.roll_dps * kRad};
+    double installed = 0, running = 0, reverse = 0, small = 0, small_alive = 0;
+    DVec3 one_way, other_way, swing;  // torque from engines that turn the ship one way or the other at full push
+    for (const auto& [e, g] : engines) {
+        const double f = dry || !e->enabled ? 0 : double(e->force_max_n) * e->health_frac;
+        if (e->thruster) { small += e->force_max_n; small_alive += f; continue; }
+        installed += f;
+        running += double(e->force_max_n) * e->output_frac;
+        reverse += f * e->reverse_frac;
+        const DVec3 arm = to_double(e->pos_m) - com, turn = cross(arm, to_double(e->axis)) * f;
+        for (int i = 0; i < 3; ++i) (part(turn, i) > 0 ? part(one_way, i) : part(other_way, i)) += std::abs(part(turn, i));
+        if (!g || locked) continue;
+        const auto [right, up] = sideways(to_double(e->axis));
+        const double side = f * std::abs(e->output_frac) * std::sin(g->max_deg * kRad);
+        const DVec3 a = cross(arm, right), b = cross(arm, up);
+        for (int i = 0; i < 3; ++i) part(swing, i) += side * std::hypot(part(a, i), part(b, i));
+    }
+    // At rest one side can push only as hard as the other can pull. At speed the pulling side starts from full push.
+    if (installed > 0) reverse /= installed;
+    const double level = installed > 0 ? running / installed : 0, spread = std::clamp(level + reverse, reverse, (1 + reverse) / 2);
+    const DVec3 inertia{mass.i_pitch_kgm2, mass.i_yaw_kgm2, mass.i_roll_kgm2}, gyro{torquers.pitch_nm, torquers.yaw_nm, torquers.roll_nm};
+    for (int i = 0; i < 3; ++i) {
+        const double heavy = part(inertia, i), full = part(cap, i) / h.time_to_turn_s;
+        part(p.thrust, i) = 2 * std::min(part(one_way, i), part(other_way, i)) * spread / heavy;
+        part(p.swing, i) = part(swing, i) / heavy;
+        part(p.thrusters, i) = small > 0 ? full * (i == 2 ? 1 : h.thruster_turn_share) * small_alive / small : 0;
+        part(p.gyros, i) = part(gyro, i) / heavy;
+        part(p.most, i) = std::min(full, part(p.thrust, i) + part(p.swing, i) + part(p.thrusters, i) + part(p.gyros, i));
+        part(p.rate_max, i) = part(p.most, i) * h.time_to_turn_s;
+    }
+    return p;
+}
+
+namespace {
+
 struct Wish { DVec3 force_n, torque_nm; };
 
 // What the pilot asks for, as a push and a twist about the ship's own axes.
-Wish read_helm(const Helm& helm, const Handling& profile, const Mass& mass, double full_kg, DQuat rot, DVec3 velocity, DVec3 rate) {
+Wish read_helm(const Helm& helm, const Handling& profile, const Mass& mass, double full_kg, const TurnPower& power, DQuat rot, DVec3 velocity, DVec3 rate) {
     Handling h = profile;  // accelerations are for a full ship; the same engines push a lighter one harder
     for (float* a : {&h.fwd_mps2, &h.rev_mps2, &h.side_mps2, &h.up_mps2, &h.down_mps2}) *a = float(*a * full_kg / mass.mass_kg);
     const DQuat to_ship = conjugate(rot);
@@ -59,8 +106,7 @@ Wish read_helm(const Helm& helm, const Handling& profile, const Mass& mass, doub
     accel.z = std::clamp(accel.z, -double(h.fwd_mps2), double(h.rev_mps2));
 
     // Body axes: turning about x pitches up, about y yaws left, about z rolls left.
-    const DVec3 rate_max{h.pitch_dps * kRad, h.yaw_dps * kRad, h.roll_dps * kRad};
-    const DVec3 spin_up = rate_max * (1.0 / h.time_to_turn_s);
+    const DVec3 rate_max = power.rate_max, spin_up = power.most;
     const SymMat3 inertia = mass.inertia();
     if (!helm.assist_rotation) {
         const DVec3 stick{helm.pitch * spin_up.x, -helm.yaw * spin_up.y, -helm.roll * spin_up.z};
@@ -78,14 +124,15 @@ Wish read_helm(const Helm& helm, const Handling& profile, const Mass& mass, doub
         const double hardest = std::min(ax > 1e-6 ? spin_up.x / ax : 1e9, ay > 1e-6 ? spin_up.y / ay : 1e9);
         const double speed = std::min({fastest, aim_gain * angle, std::sqrt(1.6 * hardest * angle)});  // slows down in time, with 20% in reserve
         turn.x = axis.x * speed;
-        turn.y = axis.y * speed;
+        turn.y = helm.yaw != 0 ? -helm.yaw * rate_max.y : axis.y * speed;  // a turn key goes before the aim, sideways only
     }
     // Banking: the belly thrusters are by far the strongest, so in a turn roll them towards where the path has to bend.
     // Only for hard turns at speed: a strafe, a slow manoeuvre or a small correction must never roll the ship.
-    if (h.bank == BankMode::Aircraft && helm.assist_translation && helm.roll == 0 && helm.right == 0 && helm.up == 0 && h.bank_strength > 0) {
+    // A held turn key stays flat too, so that left keeps meaning left.
+    if (h.bank == BankMode::Aircraft && helm.assist_translation && helm.roll == 0 && helm.right == 0 && helm.up == 0 && helm.yaw == 0 && h.bank_strength > 0) {
         const double sideways_need = std::hypot(missing.x, missing.y) * h.velocity_gain / std::max(1.0f, h.side_mps2);
         const double weight = std::clamp(sideways_need - 0.5, 0.0, 1.0) * std::clamp(-v.z / (0.2 * h.speed_limit_mps), 0.0, 1.0)
-                            * std::clamp((std::hypot(turn.x, turn.y) / rate_max.y - 0.5) / 0.4, 0.0, 1.0);  // small corrections stay flat
+                            * std::clamp((std::hypot(turn.x, turn.y) / std::max(1e-9, rate_max.y) - 0.35) / 0.4, 0.0, 1.0);  // small corrections stay flat
         const double error = std::atan2(missing.x, std::abs(missing.y));
         turn.z = std::clamp(-h.bank_strength * weight * aim_gain * error, -rate_max.z, rate_max.z);
     }
@@ -109,7 +156,11 @@ void fly(World& world, const Rig& rig, const Mass& mass, DQuat rot, DVec3 veloci
         return;
     }
     const Fuel* fuel = reg.try_get<Fuel>(rig.e);
-    const Wish wish = read_helm(helm, h, mass, fuel ? mass.mass_kg - fuel->weighed_kg + fuel->capacity_kg : mass.mass_kg, rot, velocity, rate);
+    EngineList engines;
+    engines.reserve(seats.size());
+    for (const auto& s : seats) engines.emplace_back(s.engine, s.gimbal);
+    const TurnPower power = turn_power(engines, mass, h, torquers, fuel && fuel->mass_kg <= 0, helm.gimbal_lock);
+    const Wish wish = read_helm(helm, h, mass, fuel ? mass.mass_kg - fuel->weighed_kg + fuel->capacity_kg : mass.mass_kg, power, rot, velocity, rate);
     const SymMat3 inertia = mass.inertia();
     const DVec3 spin_up = DVec3{h.pitch_dps * kRad, h.yaw_dps * kRad, h.roll_dps * kRad} * (1.0 / h.time_to_turn_s);
     const double f0 = std::max(1.0, mass.mass_kg * h.fwd_mps2);
@@ -122,8 +173,8 @@ void fly(World& world, const Rig& rig, const Mass& mass, DQuat rot, DVec3 veloci
     if (direct) {
         double installed = 0;
         for (const auto& s : seats) if (!s.engine->thruster) installed += s.engine->force_max_n;
-        const float even = installed > 0 ? float(std::clamp(-force.z / installed, 0.0, 1.0)) : 0;
-        for (auto& s : seats) if (!s.engine->thruster) s.engine->command_frac = std::min(s.engine->override_frac >= 0 ? s.engine->override_frac : even, s.limit);
+        const float even = installed > 0 ? float(std::clamp(-force.z / installed, -1.0, 1.0)) : 0;
+        for (auto& s : seats) if (!s.engine->thruster) s.engine->command_frac = std::min(s.engine->override_frac >= 0 ? s.engine->override_frac : std::max(even, -s.engine->reverse_frac * s.limit), s.limit);
         force.z = std::max(force.z, 0.0);
     }
 
@@ -138,7 +189,8 @@ void fly(World& world, const Rig& rig, const Mass& mass, DQuat rot, DVec3 veloci
         if (direct && !s.engine->thruster) continue;
         const DVec3 f = to_double(s.engine->axis) * double(s.engine->force_max_n), arm = to_double(s.engine->pos_m) - com;
         const double fixed = std::min(s.engine->override_frac, s.limit);
-        add(f, cross(arm, f), fixed >= 0 ? fixed : 0, fixed >= 0 ? fixed : s.limit, s.engine->thruster ? 1 : 0.5, s.engine->command_frac);
+        // Engines first: thrusters only fill in what the engines cannot do from where they sit.
+        add(f, cross(arm, f), fixed >= 0 ? fixed : -double(s.engine->reverse_frac) * s.limit, fixed >= 0 ? fixed : s.limit, s.engine->thruster ? 1 : 0.25, s.engine->command_frac);
     }
     const size_t gimbals = list.size();
     for (const auto& s : seats) {
@@ -151,7 +203,7 @@ void fly(World& world, const Rig& rig, const Mass& mass, DQuat rot, DVec3 veloci
             const DVec3 f = axis * side, arm = to_double(s.engine->pos_m) - com;
             const double now = now_deg / s.gimbal->max_deg, low = std::max(-1.0, now - reach), high = std::min(1.0, now + reach);
             const double home = std::clamp(0.0, low, high);
-            add(f, cross(arm, f), helm.gimbal_lock ? home : low, helm.gimbal_lock ? home : high, 2, now);
+            add(f, cross(arm, f), helm.gimbal_lock ? home : low, helm.gimbal_lock ? home : high, 0.35, now);
         }
     }
     const size_t gyros = list.size();
@@ -212,7 +264,7 @@ void move_alone(World& world, const Rig& rig, Move& move, std::vector<Event>& ev
         Fuel* fuel = reg.try_get<Fuel>(rig.e);
         if (!rig.engines.empty() && reg.all_of<Helm, Handling, FlightComputer, Torquers>(rig.e)) {
             const Handling& h = reg.get<Handling>(rig.e);
-            const bool dry = !fuel || fuel->mass_kg <= 0;
+            const bool dry = fuel && fuel->mass_kg <= 0;  // a ship file without a tank never runs out
             std::vector<Seat> seats;
             seats.reserve(rig.engines.size());
             for (const auto e : rig.engines) {
@@ -226,19 +278,15 @@ void move_alone(World& world, const Rig& rig, Move& move, std::vector<Event>& ev
             double used = 0, installed = 0;
             for (const auto& s : seats) {
                 Engine& e = *s.engine;
-                const float target = std::min(e.command_frac, s.limit);
+                const float asked = e.thruster ? e.command_frac : float(e.output_frac + (e.command_frac - e.output_frac) * kLead);
+                const float target = std::clamp(asked, -e.reverse_frac * s.limit, s.limit);
                 e.output_frac = e.health_frac <= 0 || dry ? 0 : float(e.output_frac + (target - e.output_frac) * (e.thruster ? thruster_step : main_step));
-                if (e.command_frac == 0 && e.output_frac < 1e-6f) e.output_frac = 0;
+                if (e.command_frac == 0 && std::abs(e.output_frac) < 1e-6f) e.output_frac = 0;
                 if (!e.thruster) installed += e.force_max_n;
                 if (e.output_frac == 0) continue;
                 const double n = double(e.force_max_n) * e.output_frac;
-                used += n;
-                DVec3 axis = to_double(e.axis);
-                if (s.gimbal && (s.gimbal->right_deg != 0 || s.gimbal->up_deg != 0)) {
-                    const auto [right, up] = sideways(axis);
-                    const double r = std::sin(s.gimbal->right_deg * kRad), v = std::sin(s.gimbal->up_deg * kRad);
-                    axis = axis * std::sqrt(std::max(0.0, 1 - r * r - v * v)) + right * r + up * v;
-                }
+                used += std::abs(n);
+                const DVec3 axis = swung(e, s.gimbal);
                 sink.force_at(axis * n, to_double(e.pos_m));
             }
             sink.torque(to_double(reg.get<Torquers>(rig.e).output_nm));

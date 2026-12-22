@@ -87,7 +87,7 @@ TEST_CASE("keys fly the ship") {
     frames(60);
     CHECK(world.get<Helm>(id)->throttle > 0.2f);  // and it stays after letting go
     CHECK(world.get<Helm>(id)->throttle == doctest::Approx(input.throttle()));
-    key('D', true);
+    key(0x27, true);  // the right arrow slides
     frames(5);
     CHECK(world.get<Helm>(id)->right == 1);
     input.lose_focus();  // switching to another window lets go of everything
@@ -107,6 +107,22 @@ TEST_CASE("keys fly the ship") {
     frames(3);
     CHECK(world.get<Helm>(id)->assist_translation);
     CHECK(world.get<Helm>(id)->throttle > 0.2f);  // back to the setting from before the drift
+
+    // D turns with the engines, and letting go stops the turn where the nose is.
+    key('D', true);
+    frames(30);
+    CHECK(world.get<Helm>(id)->yaw == 1);
+    CHECK(world.get<RigidBody>(id)->turn_rate_radps.y < -0.8f);
+    key('D', false);
+    const Vec3 at = forward_of(world.get<Transform>(id)->rot);
+    frames(90);
+    CHECK(world.get<Helm>(id)->yaw == 0);
+    CHECK(std::abs(world.get<RigidBody>(id)->turn_rate_radps.y) < 0.02f);
+    const Vec3 end = forward_of(world.get<Transform>(id)->rot);
+    const float on = std::asin(std::clamp(cross(end, at).y, -1.f, 1.f)) * 57.29578f;  // carried on to the right
+    MESSAGE("after letting go of D the nose carries on for ", on, " degrees");
+    CHECK(on > 0);
+    CHECK(on < 25);
 
     // Mistakes in the key files are named.
     const Json actions = Json::parse(*read_text(project_root() / "data/input/actions.json"));

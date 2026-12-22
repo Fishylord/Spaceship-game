@@ -16,7 +16,7 @@ A ship moves only through parts: main engines, manoeuvring thrusters and torquer
 
 | Kind | Gives | Notes |
 | --- | --- | --- |
-| Main engine | Force along its axis, at its nozzle | Throttle 0 to 1, optional gimbal up to ±5° |
+| Main engine | Force along its axis, at its nozzle | Throttle 0 to 1, reverse down to `-reverse_frac`, nozzle swing up to `gimbal_deg` |
 | Thruster | Force along a fixed axis, at its position | Throttle 0 to 1, fast response |
 | Torquer | Pure torque on three axes | Reaction wheel or gyro drive; small, but works with every thruster dead |
 
@@ -30,7 +30,7 @@ u += clamp( (target − u) · dt / τ , −rate · dt , +rate · dt )
 F  = u · F_max · axis(gimbal)
 ```
 
-`τ` is the spool time constant from the [handling profile](handling-profiles.md), so all main engines of a ship share it. Thrusters use a quarter of the main engine `τ`. Gimbal angle slews at 20°/s for fighters and 3°/s for capitals. An engine that was shut down needs a restart time (fighters 2 s, capitals 30 s).
+`τ` is the spool time constant from the [handling profile](handling-profiles.md), so all main engines of a ship share it. Thrusters use a quarter of the main engine `τ`. Nozzles swing at 90°/s on fighters and 3°/s on capitals. An engine that was shut down needs a restart time (fighters 2 s, capitals 30 s).
 
 ### Main engine sizes
 
@@ -75,11 +75,32 @@ Translation sets the size in every case, so turning has a margin of 2.6 or more.
 
 Yaw and roll are sized the same way. Fighters need thrusters far out on the wings for roll: the X-wing needs 766 kNm, which is 70 kN at ±5.5 m.
 
-Torquers supply 15% of the required torque (estimate). A ship with only torquers turns at about 15% of its normal acceleration.
+Torquers supply 10% of the torque of the highest turn rate (estimate).
 
-### Gimbal
+The table above is the torque of the highest allowed rate. The thrusters are sized for only a tenth of it (`thruster_turn_share`), plus translation. The rest has to come from the main engines.
 
-A gimballed main adds `±F sin δ` sideways. Four X-wing engines at ±4° give 42 kN, about 190 kNm at 4.6 m behind the centre of mass. It helps but does not replace thrusters.
+### Turning with the engines
+
+Decided with the user after the first flight ([D-026](../../00-foundation/decisions.md)): **how well a ship turns follows from where its engines sit.** Two effects, both worked out every tick from the engines that still work:
+
+- **Push and pull.** Engines on one side push while those on the other reverse. The torque is thrust times distance from the centre of mass. Engines spread wide turn the ship left and right; engines stacked high turn it up and down; engines bunched together do neither.
+- **Nozzle swing.** Each main engine can swing its push sideways by `gimbal_deg`. The torque is `F sin δ` times the distance behind the centre of mass, the same for both directions. It needs a running engine, so a ship under power turns better than a coasting one.
+
+```text
+spread     = clamp(level + reverse, reverse, (1 + reverse) / 2)      level: mean output now
+α_push     = 2 · min(Σ torque one way, Σ torque the other way) · spread / I
+α_swing    = Σ F · |output| · sin(gimbal) · arm / I
+α          = min(highest rate / time to turn, α_push + α_swing + thrusters + gyros)
+turn rate  = α · time to turn
+```
+
+| Ship | At rest: left and right, up and down | Under full push |
+| --- | --- | --- |
+| X-wing, engines ±1.15 m wide and ±0.7 m high | 87 and 67°/s | 90 and 90°/s, the highest allowed |
+| Star Destroyer, one row ±170 m wide | 1.3 and 0.3°/s | 2.4 and 1.2°/s |
+| X-wing with 3 engines, with none | 53°/s, 18°/s left and right | |
+
+To balance a ship, change in its ship file: `reverse_frac`, `gimbal_deg`, engine positions and thrust, `thruster_turn_share`, `time_to_turn_s`, or the highest rates. `/ships/<id>/turning` and the inspector show what each part adds.
 
 ### Thrust loss and asymmetry
 
@@ -118,7 +139,8 @@ Fuel matters as mass, range and explosion risk, not as a battle timer.
 | Name | Starting value | Range | Source |
 | --- | --- | --- | --- |
 | Thruster spool | main τ / 4 | τ/8 to τ | estimate |
-| Gimbal range | ±5° | 0 to 10° | estimate |
+| Nozzle swing | fighters 15°, capitals 3° | 0 to 30° | tuned |
+| Reverse push | fighters 50%, capitals 25% | 0 to 100% | tuned |
 | Torquer authority | 15% of required torque | 5 to 30% | estimate |
 | Fighter fuel mass | 10% of ship mass | 5 to 20% | estimate |
 | Fighter endurance at full | 30 min | 10 to 120 min | estimate |
@@ -136,7 +158,7 @@ struct Thruster { Vec3 pos_m, axis; float force_max_n, tau_s, command, output; u
 
 ```json
 { "id": "engine_ul", "kind": "main", "at": { "right_m": -3, "up_m": 1.5, "fwd_m": -5 },
-  "max_thrust_kn": 150, "gimbal_deg": 4, "power_mw": 15, "plume_m": 20 }
+  "max_thrust_kn": 150, "reverse_frac": 0.5, "gimbal_deg": 15, "power_mw": 15, "plume_m": 20 }
 ```
 
 A `thruster_set` entry expands into mirrored thrusters so a ship file does not list each one. Capital thrusters are grouped into at most 24 clusters for control; every cluster member can still be destroyed.
@@ -154,6 +176,7 @@ A `thruster_set` entry expands into mirrored thrusters so a ship file does not l
 | Path or event | Returns or carries |
 | --- | --- |
 | `/ships/{id}/engines/{eid}` | Command, output, limit and its cause, gimbal |
+| `/ships/{id}/turning` | Turn rate now on each axis, and how much comes from push, swing, thrusters and gyros |
 | `/ships/{id}/fuel` | Mass, fraction, burn rate, time left at present throttle |
 | `engine.disabled`, `engine.restored` | Ship, engine, cause |
 | `engine.fuel_empty` | Ship |

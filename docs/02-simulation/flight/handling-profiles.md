@@ -37,7 +37,7 @@ roll_error = atan2(a_need.right, a_need.up)
 roll_cmd = bank_strength · k_θ · roll_error          added to the pilot's roll
 ```
 
-It works only in a hard turn at speed: it fades out below 20% of the speed limit forwards, below 90% of the yaw rate (none at 50%), and when the pilot rolls or strafes. Without those limits a plain strafe rolled the ship right over (found in M1). In gravity, `a_need` includes holding against it, so hovering ships sit level.
+It works only in a hard turn at speed: it fades out below 20% of the speed limit forwards, below 75% of the yaw rate (none at 35%), and when the pilot rolls, strafes or holds a turn key. Without those limits a plain strafe rolled the ship right over (found in M1). In gravity, `a_need` includes holding against it, so hovering ships sit level.
 
 ### Ponderous capitals
 
@@ -61,13 +61,15 @@ Acceleration in m/s². All ships keep baseline forward acceleration, speed limit
 | Ship | Pitch, yaw, roll °/s | Time to turn s | Spool τ s | k_v 1/s | k_ω 1/s | Bank mode, strength |
 | --- | --- | --- | --- | --- | --- | --- |
 | TIE | 110, 75, 180 | 0.3 | 0.08 | 4 | 8 | aircraft, 0.6 |
-| X-wing | 90, 55, 150 | 0.4 | 0.10 | 3 | 8 | aircraft, 1.0 |
+| X-wing | 90, 90, 150 | 0.4 | 0.10 | 3 | 8 | aircraft, 1.0 |
 | Falcon | 50, 35, 90 | 0.8 | 0.25 | 2 | 4.2 | aircraft, 0.7 |
 | Fury | 45, 25, 70 | 0.8 | 0.35 | 1.5 | 2.8 | aircraft, 1.0 |
 | CR90 | 12, 10, 20 | 3 | 0.8 | 0.5 | 1.25 | level |
 | Sword | 2, 1.6, 3 | 8 | 2.5 | 0.25 | 0.42 | level |
-| ISD | 1.5, 1.2, 2 | 12 | 3 | 0.2 | 0.33 | level |
+| ISD | 1.5, 2.4, 2 | 12 | 3 | 0.2 | 0.33 | level |
 | Lunar | 0.6, 0.5, 1 | 20 | 4 | 0.15 | 0.25 | level |
+
+Turn rates are the highest allowed. What a ship reaches depends on where its engines sit and whether they run: see [turning with the engines](propulsion.md#turning-with-the-engines). The table is right for a ship under power.
 
 `k_ω = min(8, 1/(4 τ_thruster))` with thruster `τ` = spool/4, so it is computed, not typed.
 
@@ -139,10 +141,10 @@ struct HandlingProfile {
 
 ```json
 {
-  "handling": { "speed_limit_mps": 400, "pitch_dps": 90, "yaw_dps": 55, "roll_dps": 150,
+  "handling": { "speed_limit_mps": 400, "pitch_dps": 90, "yaw_dps": 90, "roll_dps": 150,
     "time_to_turn_s": 0.4, "spool_s": 0.1, "velocity_gain": 3,
     "accel_mps2": { "fwd": 60, "rev": 30, "side": 30, "up": 120, "down": 30 },
-    "bank": "aircraft", "bank_strength": 1.0 }
+    "bank": "aircraft", "bank_strength": 1.0, "thruster_turn_share": 0.1 }
 }
 ```
 
@@ -170,7 +172,7 @@ No cost of its own. Derived figures are computed on load and when mass or the en
 | Test | Setup | Passes when |
 | --- | --- | --- |
 | Profile figures | `handling_<ship>` for all eight | T180 and stop within 5% after adding spool delay; radius within 10% |
-| Bank | X-wing, pure yaw input at 200 m/s | Rolls 90° towards belly-out within 1.2 s; path turns over 25°/s |
+| Bank | X-wing, aim 45° to the side at 240 m/s | Rolls into the turn, then stops rolling; a held turn key or a strafe never rolls it |
 | Level | ISD yawing for 60 s | Roll error under 1° |
 | Ponderous | ISD ordered to full thrust | Under 35% of peak acceleration after 1 s |
 

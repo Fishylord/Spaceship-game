@@ -9,7 +9,7 @@
 <div class="panel" id="speed_box" data-if="d.mass_kg > 0">
   <div><span class="big" id="speed">{{d.speed_mps | round}}</span> <span class="dim">m/s of {{d.limit_mps | round}}</span></div>
   <div class="bar"><div class="fill" data-style-width="d.throttle_pct + '%'"></div></div>
-  <div class="dim">Throttle <span id="throttle">{{d.throttle_pct | round}}</span>%, fuel {{d.fuel_pct | round}}%</div>
+  <div class="dim">Throttle <span id="throttle">{{d.throttle_pct | round}}</span>%<span data-if="d.fuel_pct > 0">, fuel {{d.fuel_pct | round}}%</span></div>
 </div>
 <div class="panel" id="state_box" data-if="d.mass_kg > 0">
   <div data-if="d.drift_cancel">Drift cancel on</div>

@@ -75,6 +75,7 @@ void fit_out(Tx& tx, u64 id, const ShipType& type) {
         engine.axis = e.axis;
         engine.force_max_n = e.force_max_n;
         engine.thruster = e.thruster;
+        engine.reverse_frac = e.reverse_frac;
         if (e.gimbal_deg > 0) {
             Gimbal& g = tx.edit<Gimbal>(part);
             g.max_deg = e.gimbal_deg;

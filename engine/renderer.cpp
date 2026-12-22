@@ -180,11 +180,14 @@ void Renderer::add_scene(Graph& graph, Tex target, const View& view, std::vector
             items->push_back({&meshes_.of(*s.type, cmd_), c});
         }
         for (const SceneEngine& e : s.engines) {
-            if (e.output_frac < 0.02f || flames.size() + 2 > kMaxFlames) continue;
-            const Vec3 place = at + rotate(p.rot, e.pos_m), out = rotate(p.rot, e.axis) * -1.f;
-            const float power = std::sqrt(e.output_frac), size = std::cbrt(e.force_max_n / 150e3f);
-            const float reach = (e.thruster ? 1.6f : 7.f) * size * power, radius = (e.thruster ? 0.16f : 0.42f) * size, glow = (e.thruster ? 0.35f : 1.f) * power;
-            const Vec3 c = e.thruster ? Vec3{0.45f, 0.6f, 0.85f} : Vec3{1.f, 0.42f, 0.22f};
+            if (std::abs(e.output_frac) < 0.02f || flames.size() + 2 > kMaxFlames) continue;
+            const Vec3 place = at + rotate(p.rot, e.pos_m), back = rotate(p.rot, e.axis) * -1.f;
+            // In reverse the flame is turned round: it leaves forwards and outwards past the nozzle.
+            const Vec3 aside = rotate(p.rot, normalized(Vec3{e.pos_m.x, e.pos_m.y, 0} + Vec3{0, 1e-3f, 0}));
+            const Vec3 out = e.output_frac > 0 ? back : normalized(back * -0.8f + aside * 0.6f);
+            const float power = std::sqrt(std::abs(e.output_frac)), size = std::cbrt(e.force_max_n / 150e3f);
+            const float reach = (e.thruster ? 1.6f : e.output_frac > 0 ? 7.f : 4.5f) * size * power, radius = (e.thruster ? 0.16f : 0.42f) * size, glow = (e.thruster ? 0.35f : 1.f) * power;
+            const Vec3 c = e.thruster ? Vec3{0.45f, 0.6f, 0.85f} : e.output_frac > 0 ? Vec3{1.f, 0.42f, 0.22f} : Vec3{0.45f, 0.65f, 1.f};
             flames.push_back({{place.x, place.y, place.z, radius}, {out.x * reach, out.y * reach, out.z * reach, 0}, {c.x * glow, c.y * glow, c.z * glow, 1}});
             flames.push_back({{place.x, place.y, place.z, radius * (e.thruster ? 1.6f : 2.2f)}, {0, 0, 0, 1}, {c.x * glow, c.y * glow, c.z * glow, 1}});
         }

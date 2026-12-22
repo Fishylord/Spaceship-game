@@ -32,7 +32,7 @@ Rules: no global binding uses a modifier. Fighter and Free camera use `LShift` a
 | `F4` | Planning view | `ui` |
 | `F5` | Ship inspector | `ui` |
 | `F6` | Free camera | `camera` |
-| `F7` | Next fighter in squadron | `control` |
+| `F7` | Next ship you can fly (later: next fighter in squadron) | `control` |
 | `F9` | Rewind bar | `ui`, `sim` |
 | `F10` | Replay viewer | `sim` |
 | `F12` | Developer panels | `ui` |
@@ -57,8 +57,9 @@ Rules: no global binding uses a modifier. Fighter and Free camera use `LShift` a
 | `S` | Throttle down | `helm` |
 | `X` | Throttle zero | `helm` |
 | `Z` | Throttle full | `helm` |
-| `A` | Strafe left | `helm` |
-| `D` | Strafe right | `helm` |
+| `A` | Turn left with the engines | `helm` |
+| `D` | Turn right with the engines | `helm` |
+| Arrow keys | Slide left, right, up, down | `helm` |
 | `Space` | Strafe up | `helm` |
 | `LCtrl` | Strafe down | `helm` |
 | `Q` | Roll left | `helm` |

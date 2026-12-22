@@ -74,9 +74,10 @@ std::deque<ComponentDef> build() {
         t.field("axis", &Engine::axis).doc("Direction of the push on the ship");
         t.field("force_max_n", &Engine::force_max_n);
         t.field("health_frac", &Engine::health_frac).range(0, 1);
-        t.field("command_frac", &Engine::command_frac).range(0, 1).doc("What the flight computer asks for");
-        t.field("output_frac", &Engine::output_frac).range(0, 1).doc("What it gives now");
+        t.field("command_frac", &Engine::command_frac).range(-1, 1).doc("What the flight computer asks for; below 0 is reverse");
+        t.field("output_frac", &Engine::output_frac).range(-1, 1).doc("What it gives now; below 0 it pulls backwards");
         t.field("override_frac", &Engine::override_frac).doc("A fixed setting; below 0 the flight computer decides");
+        t.field("reverse_frac", &Engine::reverse_frac).range(0, 1).doc("Share of its push it can give in reverse");
         t.field("thruster", &Engine::thruster).doc("A small nozzle, not a main engine");
         t.field("enabled", &Engine::enabled);
         t.check_complete<Engine>();
@@ -100,7 +101,7 @@ std::deque<ComponentDef> build() {
     {
         auto& t = add<Handling>(all, "Handling", "How the ship feels. helm.set_profile_value changes one ship; the ship file changes all of its type.");
         t.field("speed_limit_mps", &Handling::speed_limit_mps).range(1, 1e6);
-        t.field("pitch_dps", &Handling::pitch_dps).range(0.01, 720);
+        t.field("pitch_dps", &Handling::pitch_dps).range(0.01, 720).doc("Highest rate allowed. What is reached depends on where the engines sit; see /ships/<id>/turning");
         t.field("yaw_dps", &Handling::yaw_dps).range(0.01, 720);
         t.field("roll_dps", &Handling::roll_dps).range(0.01, 720);
         t.field("time_to_turn_s", &Handling::time_to_turn_s).range(0.05, 120);
@@ -113,6 +114,7 @@ std::deque<ComponentDef> build() {
         t.field("down_mps2", &Handling::down_mps2).range(0, 1e5);
         t.field("bank", &Handling::bank).one_of({"flat", "aircraft", "level"});
         t.field("bank_strength", &Handling::bank_strength).range(0, 1);
+        t.field("thruster_turn_share", &Handling::thruster_turn_share).range(0, 1).doc("What the small thrusters add to a turn, as a share of the highest rates");
         t.check_complete<Handling>();
     }
     {

@@ -2,13 +2,13 @@
   "note": "Which key does what. Saved changes apply at once. Actions are in actions.json.",
   "contexts": {
     "global": {
-      "key:esc": "free_mouse", "key:f1": "show_keys", "key:f5": "inspector", "key:f6": "free_camera", "key:f12": "developer_panels",
+      "key:esc": "free_mouse", "key:f1": "show_keys", "key:f5": "inspector", "key:f6": "free_camera", "key:f7": "next_ship", "key:f12": "developer_panels",
       "key:p": "pause", "key:period": "step", "key:minus": "slower", "key:equals": "faster", "key:backslash": "normal_speed"
     },
     "fighter": {
       "mouse:move": "aim", "mouse:wheel": "throttle_fine",
       "key:w": "throttle_up", "key:s": "throttle_down", "key:x": "throttle_zero", "key:z": "throttle_full",
-      "key:a": "strafe_left", "key:d": "strafe_right", "key:space": "strafe_up", "key:lctrl": "strafe_down",
+      "key:a": "turn_left", "key:d": "turn_right", "key:left": "strafe_left", "key:right": "strafe_right", "key:up": "strafe_up", "key:down": "strafe_down", "key:space": "strafe_up", "key:lctrl": "strafe_down",
       "key:q": "roll_left", "key:e": "roll_right", "key:b": "drift", "key:v": "decoupled", "key:c": "next_camera", "key:lalt": "look_around"
     },
     "free": {

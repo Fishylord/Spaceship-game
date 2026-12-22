@@ -5,7 +5,7 @@
 namespace ssg {
 
 struct SceneEngine {
-    Vec3 pos_m, axis;  // axis: the direction it pushes the ship
+    Vec3 pos_m, axis;  // axis: the direction it pushes the ship, with its nozzle swung
     float output_frac{}, force_max_n{};
     bool thruster{};
 };

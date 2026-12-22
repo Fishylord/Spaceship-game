@@ -144,6 +144,7 @@ Input::Input(Access& access, SceneFeed& scenes, Camera& camera) : access_(access
         });
         c.apply([this](Context&, const Take& a) {
             lose_focus();
+            let_go_of_ship();
             ship = camera_.ship = a.paths[0];
             aim.reset();
             if (camera_.mode == CameraMode::Free || camera_.mode == CameraMode::Fixed) camera_.mode = CameraMode::Chase;
@@ -232,6 +233,18 @@ void Input::press(const std::string& input, double time_s) {
     if (!name.empty() && actions_.contains(name)) act(name, actions_[name], time_s);
 }
 
+void Input::let_go_of_ship() {
+    if (feed_.scene().find(ship)) {
+        if (sent_[0] != 0 || sent_[1] != 0) send_ship("helm.set_translation", {{"right", 0}, {"up", 0}}, 0);
+        if (sent_[2] != 0) send_ship("helm.set_turn", {{"roll", 0}}, 0);
+        if (turn_ != 0) send_ship("helm.set_turn", {{"yaw", 0}}, 0);
+        if (drift_ && !decoupled_) send_ship("helm.set_assist", {{"translation", true}}, 0);
+    }
+    sent_[0] = sent_[1] = sent_[2] = turn_ = 0;
+    turning_ = drift_ = aim_changed_ = false;
+    sent_s_ = -1;  // so that the new ship's own settings are read
+}
+
 void Input::lose_focus() { held_.clear(); mouse_x_ = mouse_y_ = 0; }
 
 void Input::set_throttle(float v, double time_s) {
@@ -247,6 +260,13 @@ void Input::act(const std::string& name, const Json& a, double time_s) {
     else if (special == "free_mouse") mouse_free = !mouse_free;
     else if (special == "developer_panels") { developer_panels = !developer_panels; mouse_free = developer_panels; }
     else if (special == "free_camera") camera_.toggle_free();
+    else if (special == "next_ship") {
+        std::vector<std::string> all;
+        for (const auto& s : scene.ships) if (s.can_fly) all.push_back(s.path);
+        if (all.empty()) return;
+        const auto at = std::ranges::find(all, ship);
+        send(cmd, {{"paths", at == all.end() || at + 1 == all.end() ? all.front() : *(at + 1)}}, time_s);
+    }
     else if (special == "next_camera") camera_.next_mode();
     else if (special == "decoupled") {
         decoupled_ = !decoupled_;
@@ -344,8 +364,20 @@ void Input::update(double dt) {
         aim = normalized(a);
         aim_changed_ = true;
     }
+    // The turn keys steer with the engines. The aim point stays on the nose, up and down as the mouse left it, until the
+    // turn has died down; so letting go stops the turn instead of swinging back.
+    const float turn = held_sum("helm.face", "yaw");
+    const Quat to_ship = conjugate(pose.rot);
+    if (turn != 0 || turning_) {
+        const Vec3 a = rotate(to_ship, aim.value_or(nose));
+        aim = normalized(rotate(pose.rot, Vec3{0, a.y, -std::max(0.05f, std::hypot(a.x, a.z))}));
+        aim_changed_ = true;
+        turning_ = turn != 0 || std::abs(rotate(to_ship, s->spin_radps).y) > 0.1f * s->handling.yaw_dps * kRadPerDeg;
+        if (turn != turn_) mouse_s_ = newest;
+    }
     if (aim_changed_ && aim && scene.tick != face_tick_) {  // at most once a tick; it carries a direction, so the camera does not matter to a replay
-        send_ship("helm.face", {{"direction", {{"right", aim->x}, {"up", aim->y}, {"fwd", -aim->z}}}}, mouse_s_);
+        send_ship("helm.face", {{"direction", {{"right", aim->x}, {"up", aim->y}, {"fwd", -aim->z}}}, {"yaw", turn}}, mouse_s_);
+        turn_ = turn;
         face_tick_ = scene.tick;
         aim_changed_ = false;
     }

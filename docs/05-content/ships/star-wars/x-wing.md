@@ -33,7 +33,7 @@ Origin is the centre of mass, taken as 5.0 m ahead of the stern. All positions a
 | MG7 torpedo launcher | 2 | ±0.45 | -0.35 | 2.2 | 3 torpedoes each, in the fuselage cheeks |
 | RCS thruster block, nose | 2 | ±0.45 | 0 | 4.8 | 4 nozzles each |
 | RCS thruster block, tail | 2 | ±0.7 | 0 | -3.6 | 4 nozzles each |
-| RCS thruster block, wing | 4 | ±4.9 | ±1.75 | -3 | 3 nozzles each: up, down, aft. They give the roll and the reverse thrust |
+| RCS thruster block, wing | 4 | ±4.9 | ±1.75 | -3 | 2 nozzles each: up and down. They give the roll; braking comes from the engines in reverse |
 | Reactor (Novaldex 04-Z) | 1 | 0 | 0 | -1.6 | power generator, mid fuselage |
 | Deflector generator (Chempat) | 1 | 0 | 0.25 | -3.9 | rear fuselage |
 | Cockpit and pilot | 1 | 0 | 0.55 | -0.4 | camera eye point 0.2 m higher |

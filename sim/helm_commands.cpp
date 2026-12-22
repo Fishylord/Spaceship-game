@@ -1,5 +1,6 @@
 // Flying: what a pilot may ask for, and tuning and testing of engines and handling.
 #include "sim/command.h"
+#include "sim/motion.h"
 
 namespace ssg {
 namespace {
@@ -9,7 +10,7 @@ struct Turn { EntityRef ship; std::optional<float> pitch, yaw, roll; };
 struct Translate { EntityRef ship; std::optional<float> right, up, forward; };
 struct Assist { EntityRef ship; std::optional<bool> rotation, translation, limiter; };
 struct SpeedLimit { EntityRef ship; float speed_mps{}; };
-struct Face { EntityRef ship; Vec3 direction{0, 0, -1}; };
+struct Face { EntityRef ship; Vec3 direction{0, 0, -1}; float yaw = 0; };
 struct OnlyShip { EntityRef ship; };
 struct EngineOn { EntityRef ship; std::string engine; bool on = true; };
 struct EngineOverride { EntityRef ship; std::string engine; std::optional<float> throttle; };
@@ -42,6 +43,12 @@ Result no_engine(const World& w, u64 ship, const std::string& name, const char* 
 }
 
 double tidy(double v) { return std::round(v * 1e4) / 1e4; }
+// 52 kN, 43 GN; 10 t, 40 million t.
+std::string force_text(double n) {
+    const double a = std::abs(n);
+    return a >= 9.995e8 ? std::format("{:.3g} GN", n / 1e9) : a >= 9.995e5 ? std::format("{:.3g} MN", n / 1e6) : std::format("{:.0f} kN", n / 1e3 + 0.0);
+}
+std::string mass_text(double kg) { return kg >= 1e9 ? std::format("{:.3g} million t", kg / 1e9) : kg >= 1e6 ? std::format("{:.3g} thousand t", kg / 1e6) : std::format("{:.2f} t", kg / 1e3); }
 constexpr double kDeg = 180 / 3.14159265358979323846;
 
 }  // namespace
@@ -90,13 +97,15 @@ void register_helm_commands(CommandRegistry& r) {
         auto c = r.add<Face>("helm.face", K::Intent, "Turns the nose to a direction of the star system and holds it there.");
         c.arg("ship", &Face::ship).need().has("Helm");
         c.arg("direction", &Face::direction).need().doc("Any length; only the direction counts");
+        c.arg("yaw", &Face::yaw).range(-1, 1).doc("Turns sideways at this share of the ship's best instead, while pitch still aims. For the turn keys");
         c.example({{"ship", "/ships/red_1"}, {"direction", {{"right", 1}, {"up", 0.2}, {"fwd", 1}}}});
         c.check([](Context&, const Face& a) { const float n = length(a.direction); return n > 1e-6f && n < 1e6f ? ok() : fail("bad_argument", "'direction' needs a length above 0.", "direction"); });
         c.apply([](Context& x, const Face& a) {
             Helm& h = helm_of(x, a.ship.id);
             h.aiming = true;
             h.aim = normalized(a.direction);
-            h.pitch = h.yaw = 0;
+            h.pitch = 0;
+            h.yaw = a.yaw;
             return ok();
         });
     }
@@ -214,7 +223,7 @@ void register_helm_commands(CommandRegistry& r) {
 }
 
 const std::vector<std::string>& ship_view_names() {
-    static const std::vector<std::string> names{"motion", "panel", "helm/authority", "helm/envelope", "handling/derived"};
+    static const std::vector<std::string> names{"motion", "panel", "turning", "helm/authority", "helm/envelope", "handling/derived"};
     return names;
 }
 
@@ -232,11 +241,29 @@ std::optional<Json> ship_view(const World& w, u64 id, std::string_view name) {
         j["face"] = field_json(*component_of<Transform>().type.find("rot"), t, nullptr, JsonMode::People);
         return j;
     }
+    // How hard the ship can turn now and where that comes from.
+    auto turning = [&]() -> std::optional<Json> {
+        const Mass* weight = w.get<Mass>(id);
+        const Handling* feel = w.get<Handling>(id);
+        const Torquers* gyros = w.get<Torquers>(id);
+        const Helm* helm = w.get<Helm>(id);
+        if (!weight || !feel || !gyros || !helm) return std::nullopt;
+        EngineList list;
+        for (const u64 p : w.children(id)) if (const Engine* e = w.get<Engine>(p)) list.emplace_back(e, w.get<Gimbal>(p));
+        const Fuel* fuel = w.get<Fuel>(id);
+        const TurnPower p = turn_power(list, *weight, *feel, *gyros, fuel && fuel->mass_kg <= 0, helm->gimbal_lock);
+        Json j = Json::object();
+        for (const auto& [axis, at] : {std::pair{"pitch", &DVec3::x}, std::pair{"yaw", &DVec3::y}, std::pair{"roll", &DVec3::z}})
+            j[axis] = {{"rate_dps", tidy(p.rate_max.*at * kDeg)}, {"most_dps2", tidy(p.most.*at * kDeg)}, {"from_thrust_dps2", tidy(p.thrust.*at * kDeg)}, {"from_swing_dps2", tidy(p.swing.*at * kDeg)},
+                       {"from_thrusters_dps2", tidy(p.thrusters.*at * kDeg)}, {"from_gyros_dps2", tidy(p.gyros.*at * kDeg)}};
+        return j;
+    };
+    if (name == "turning") return turning();
     if (name == "panel") {  // what the player's screens show
         const Ship* s = w.get<Ship>(id);
         const Mass* weight = w.get<Mass>(id);
         const auto type = s ? w.catalog->ships.find(s->type) : w.catalog->ships.end();
-        Json j = {{"id", w.get<Name>(id)->id}, {"name", type == w.catalog->ships.end() ? (s ? s->type : "") : type->second.name}, {"mass_kg", weight ? weight->mass_kg : 0}, {"speed_mps", tidy(length(b->velocity_mps))}};
+        Json j = {{"id", w.get<Name>(id)->id}, {"name", type == w.catalog->ships.end() ? (s ? s->type : "") : type->second.name}, {"mass_kg", weight ? weight->mass_kg : 0}, {"mass", mass_text(weight ? weight->mass_kg : 0)}, {"speed_mps", tidy(length(b->velocity_mps))}};
         if (const Fuel* f = w.get<Fuel>(id); f && f->capacity_kg > 0) j["fuel_pct"] = tidy(100 * f->mass_kg / f->capacity_kg);
         const Helm* helm = w.get<Helm>(id);
         const Handling* feel = w.get<Handling>(id);
@@ -255,9 +282,23 @@ std::optional<Json> ship_view(const World& w, u64 id, std::string_view name) {
         for (const u64 part : w.children(id)) {
             const Engine* e = w.get<Engine>(part);
             if (!e) continue;
-            push = push + to_double(e->axis) * (double(e->force_max_n) * e->output_frac);
+            push = push + swung(*e, w.get<Gimbal>(part)) * (double(e->force_max_n) * e->output_frac);
             if (!e->thruster) alive += e->health_frac > 0 && e->enabled;
-            j[e->thruster ? "thrusters" : "engines"].push_back({{"id", w.get<Name>(part)->id}, {"health_pct", tidy(100 * e->health_frac)}, {"output_pct", tidy(100 * e->output_frac)}, {"force_kn", tidy(e->force_max_n * e->output_frac / 1000)}});
+            j[e->thruster ? "thrusters" : "engines"].push_back({{"id", w.get<Name>(part)->id}, {"health_pct", tidy(100 * e->health_frac)}, {"output_pct", tidy(100 * e->output_frac)}, {"bar_pct", tidy(100 * std::abs(e->output_frac))},
+                                                                    {"reverse", e->output_frac < -0.005f}, {"force_kn", tidy(e->force_max_n * e->output_frac / 1000)}, {"force", force_text(double(e->force_max_n) * e->output_frac)}});
+            if (const Gimbal* g = w.get<Gimbal>(part)) {
+                const double r = g->right_deg, u = g->up_deg;
+                j["engines"].back()["swing_deg"] = tidy(std::hypot(r, u));
+                j["engines"].back()["swing"] = std::hypot(r, u) < 0.5 ? "" : std::abs(r) >= std::abs(u) ? (r > 0 ? "right" : "left") : (u > 0 ? "up" : "down");
+            }
+        }
+        if (auto t = turning()) {
+            j["turning"] = Json::object();
+            for (const char* axis : {"yaw", "pitch"}) {
+                const Json& a = (*t)[axis];
+                const double push = a["from_thrust_dps2"], swing = a["from_swing_dps2"], rest = a["from_thrusters_dps2"].get<double>() + a["from_gyros_dps2"].get<double>(), all = std::max(1e-9, push + swing + rest);
+                j["turning"][axis] = {{"rate", std::format("{:.{}f}°/s", a["rate_dps"].get<double>(), a["rate_dps"].get<double>() < 10 ? 1 : 0)}, {"push_pct", std::round(100 * push / all)}, {"swing_pct", std::round(100 * swing / all)}, {"rest_pct", std::round(100 * rest / all)}};
+            }
         }
         j["alive"] = alive;
         j["engine_count"] = j["engines"].size();
@@ -288,7 +329,9 @@ std::optional<Json> ship_view(const World& w, u64 id, std::string_view name) {
         return Json{{"right_mps2", tidy(most[0])}, {"left_mps2", tidy(most[1])}, {"up_mps2", tidy(most[2])}, {"down_mps2", tidy(most[3])}, {"fwd_mps2", tidy(most[4])}, {"rev_mps2", tidy(most[5])}};
     }
     if (name == "handling/derived") {
-        const double limit = h->speed_limit_mps, flip = 180 / h->pitch_dps + h->time_to_turn_s;
+        const auto now = turning();
+        const double best = now ? std::max((*now)["pitch"]["rate_dps"].get<double>(), (*now)["yaw"]["rate_dps"].get<double>()) : h->pitch_dps;
+        const double limit = h->speed_limit_mps, flip = 180 / std::max(1e-3, best) + h->time_to_turn_s;
         return Json{{"turn_gain", turn_gain(*h)}, {"to_limit_s", tidy(limit / h->fwd_mps2)}, {"turn_180_s", tidy(flip)}, {"stop_s", tidy(limit / h->rev_mps2)},
                     {"stop_m", tidy(limit * limit / (2 * h->rev_mps2) + limit * h->spool_s)}, {"flip_and_burn_m", tidy(limit * flip + limit * limit / (2 * h->fwd_mps2))},
                     {"corner_speed_mps", tidy(h->up_mps2 / (h->pitch_dps / kDeg))}};

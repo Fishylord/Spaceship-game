@@ -61,7 +61,7 @@ TEST_CASE("every ship file loads, and the X-wing weighs and balances as designed
     for (const auto& e : load.errors) FAIL_CHECK(e.message);
     CHECK(load.catalog->ships.size() == 8);
     const ShipType& x = load.catalog->ships.at("x_wing_t65b");
-    CHECK(x.engines.size() == 4 + 28);
+    CHECK(x.engines.size() == 4 + 24);
     const Mass m = x.mass_with(x.fuel_kg);
     CHECK(m.mass_kg == doctest::Approx(10'000));
     CHECK(length(m.com_m) < 0.02);
@@ -186,9 +186,12 @@ TEST_CASE("the X-wing flies as its handling table says") {
     f.ticks(300);
     CHECK(length(f.body().velocity_mps) < 0.1);
 
-    // A full stick reaches 90% of each turn rate within 1.2 x 0.4 s and overshoots by less than 3%.
-    for (const auto& [stick, axis, rate] : {std::tuple{"pitch", 0, 90.0}, std::tuple{"yaw", 1, 55.0}, std::tuple{"roll", 2, 150.0}}) {
+    // From rest the engines sit wider than they are tall, so it yaws better than it pitches. Running engines add to both.
+    // A full stick reaches at least that within 1.2 x 0.4 s, and never passes the highest allowed rate by more than 3%.
+    CHECK(f.view("turning/yaw/rate_dps") > 1.2 * f.view("turning/pitch/rate_dps"));
+    for (const auto& [stick, axis, rate] : {std::tuple{"pitch", 0, 90.0}, std::tuple{"yaw", 1, 90.0}, std::tuple{"roll", 2, 150.0}}) {
         CAPTURE(stick);
+        const double rest = f.view((std::string("turning/") + stick + "/rate_dps").c_str());
         f.run("helm.set_turn", {{stick, 1}});
         int reached = 0;
         double top = 0;
@@ -196,14 +199,14 @@ TEST_CASE("the X-wing flies as its handling table says") {
             f.ticks(1);
             const Vec3 w = f.body().turn_rate_radps;
             const double now = (axis == 0 ? w.x : axis == 1 ? -w.y : -w.z) * kDeg;
-            if (!reached && now >= 0.9 * rate) reached = i;
+            if (!reached && now >= 0.9 * rest) reached = i;
             top = std::max(top, now);
         }
         MESSAGE(stick, ": 90% after ", reached / 60.0, " s, top ", top);
         CHECK(reached / 60.0 <= 0.48);
         CHECK(reached > 0);
         CHECK(top < rate * 1.03);
-        CHECK(top > rate * 0.98);
+        CHECK(top > rest * 0.98);
         f.run("helm.set_turn", {{stick, 0}});
         f.ticks(120);
     }
@@ -275,6 +278,46 @@ TEST_CASE("a lost engine turns the ship with rotation assist off, and only slows
     CHECK(g.world.get<FlightComputer>(g.id)->short_of_force);
 }
 
+TEST_CASE("where the engines sit decides how a ship turns") {
+    // A Star Destroyer's engines sit in one wide row: pushing with one side and pulling with the other yaws it, but nothing
+    // sits above or below to pitch it. Only swung nozzles pitch it, and those need running engines.
+    Flight f(pool(), "isd_imperial_1");
+    MESSAGE("Star Destroyer at rest: ", f.run("query.get", {{"paths", "/ships/a/turning"}})["rows"][0]["value"].dump());
+    CHECK(f.view("turning/yaw/from_thrust_dps2") > 10 * f.view("turning/pitch/from_thrust_dps2"));
+    CHECK(f.view("turning/yaw/rate_dps") > 2 * f.view("turning/pitch/rate_dps"));
+    CHECK(f.view("turning/pitch/from_swing_dps2") == 0);
+
+    // Turning on the spot, the engines on one side pull while the others push, and the ship stays where it is.
+    f.run("helm.set_turn", {{"yaw", 1}});
+    f.ticks(5 * 60);
+    CHECK(f.view("engines/main_outer_s/Engine/output_frac") < -0.01);  // turning right: starboard pulls
+    CHECK(f.view("engines/main_outer_p/Engine/output_frac") > 0.01);
+    f.ticks(15 * 60);
+    const double yaw = f.view("motion/yaw_dps");
+    MESSAGE("Star Destroyer turning on the spot: ", yaw, " degrees/s, drifted ", length(f.place().pos_m), " m");
+    CHECK(yaw > 0.9 * f.view("turning/yaw/rate_dps"));
+    CHECK(length(f.place().pos_m) < 50);
+    f.run("helm.stop");
+    f.ticks(40 * 60);
+    CHECK(std::abs(f.view("motion/yaw_dps")) < 0.1);
+
+    f.run("helm.set_throttle", {{"value", 1}});
+    f.ticks(8 * 60);
+    MESSAGE("under full push: ", f.run("query.get", {{"paths", "/ships/a/turning"}})["rows"][0]["value"].dump());
+    CHECK(f.view("turning/pitch/from_swing_dps2") > 0);
+
+    // Losing an outer engine costs turning; losing all engines leaves only the small thrusters and gyros.
+    Flight x(pool());
+    const double whole = x.view("turning/yaw/rate_dps");
+    x.run("damage.set_component", {{"component", "engine_s_d"}, {"health_frac", 0}});
+    const double three = x.view("turning/yaw/rate_dps");
+    x.run("damage.set_component", {{"component", "engines"}, {"health_frac", 0}});
+    const double none = x.view("turning/yaw/rate_dps");
+    MESSAGE("X-wing yaw rate with 4, 3 and 0 engines: ", whole, ", ", three, ", ", none);
+    CHECK(three < 0.75 * whole);
+    CHECK(none < 0.3 * whole);
+}
+
 TEST_CASE("a strafe never rolls the ship, and a turn at speed banks it into the turn") {
     Flight f(pool());
     f.run("helm.set_translation", {{"right", -1}});
@@ -324,7 +367,7 @@ TEST_CASE("drift, throttle hold and fuel") {
     g.run("helm.set_turn", {{"yaw", 1}});
     g.ticks(120);
     CHECK(length(g.body().velocity_mps) == doctest::Approx(v));
-    CHECK(g.body().turn_rate_radps.y * kDeg < -20);  // the gyros still turn it, slowly
+    CHECK(g.body().turn_rate_radps.y * kDeg < -4);  // the gyros still turn it, slowly
 }
 
 TEST_CASE("a capital ship moves without shaking, far from the origin and with a fighter beside it") {

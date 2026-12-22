@@ -1,4 +1,5 @@
 #include "engine/scene.h"
+#include "sim/motion.h"
 
 namespace ssg {
 
@@ -57,7 +58,8 @@ void SceneFeed::write() {  // simulation thread
             if (o.can_fly) { o.helm = *helm; o.handling = w.reg.get<Handling>(e); }
         } else if (const Engine* engine = w.reg.try_get<Engine>(e)) {
             const auto owner = where.find(w.reg.get<Parent>(e).owner.id);
-            if (owner != where.end()) s.ships[owner->second].engines.push_back({engine->pos_m, engine->axis, engine->output_frac, engine->force_max_n, engine->thruster});
+            const Gimbal* gimbal = w.reg.try_get<Gimbal>(e);
+            if (owner != where.end()) s.ships[owner->second].engines.push_back({engine->pos_m, to_float(swung(*engine, gimbal)), engine->output_frac, engine->force_max_n, engine->thruster});
         }
     }
     s.ships.resize(n);

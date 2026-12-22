@@ -1,22 +1,26 @@
 <rml><head><title>Ship inspector</title><link type="text/rcss" href="../base.rcss"/>
 <style>
 #inspector { left: 24dp; top: 24dp; width: 640dp; max-height: 86%; overflow-y: auto; }
-.name { width: 170dp; } .bar { flex: 1; margin: 0dp 12dp; } .num { width: 90dp; text-align: right; margin-right: 12dp; }
+.name { width: 170dp; } .bar { flex: 1; margin: 0dp 12dp; } .num { width: 90dp; text-align: right; margin-right: 12dp; white-space: nowrap; }
+.source { font-size: 20dp; color: #8ea3b5; white-space: nowrap; }
 .group { margin-top: 14dp; border-bottom: 1dp #2d465a; }
 .dead .fill { background-color: #a4583d; }
 .dead .name { color: #a4583d; }
 .thrusters { font-size: 20dp; }
+.reverse .fill { background-color: #ffb347; }
+.swing { width: 95dp; color: #8ea3b5; }
 </style></head>
 <body data-model="inspector" q-source="/ships/{ship}/panel" q-rate="10">
 <div class="panel" id="inspector" data-if="d.mass_kg > 0">
   <h1>{{d.name}} <span class="dim">{{d.id}}</span></h1>
-  <div class="dim">{{d.mass_kg | round}} kg, fuel {{d.fuel_pct | round}}%, {{d.speed_mps | round}} m/s</div>
+  <div class="dim">{{d.mass}}<span data-if="d.fuel_pct > 0">, fuel {{d.fuel_pct | round}}%</span>, {{d.speed_mps | round}} m/s</div>
   <div class="row group"><div style="flex: 1;">Main engines</div>
     <button id="repair_all" cmd="damage.set_component" arg-ship="{ship}" arg-component="all" arg-health_frac="1">Repair all</button></div>
-  <div class="row" data-for="e : d.engines" data-class-dead="e.health_pct == 0">
+  <div class="row" data-for="e : d.engines" data-class-dead="e.health_pct == 0" data-class-reverse="e.reverse">
     <div class="name">{{e.id}}</div>
-    <div class="bar"><div class="fill" data-style-width="e.output_pct + '%'"></div></div>
-    <div class="num">{{e.force_kn | round}} kN</div>
+    <div class="bar"><div class="fill" data-style-width="e.bar_pct + '%'"></div></div>
+    <div class="swing">{{e.swing_deg | round}}° {{e.swing}}</div>
+    <div class="num">{{e.force}}</div>
     <button class="danger" data-if="e.health_pct > 0" data-attr-id="'kill_' + e.id" cmd="damage.set_component" arg-ship="{ship}" data-attr-arg-component="e.id" arg-health_frac="0">Destroy</button>
     <button data-if="e.health_pct == 0" data-attr-id="'repair_' + e.id" cmd="damage.set_component" arg-ship="{ship}" data-attr-arg-component="e.id" arg-health_frac="1">Repair</button>
   </div>
@@ -27,12 +31,15 @@
   <div class="row"><div style="flex: 1;">Drift cancel</div>
     <button id="translation_off" data-if="d.drift_cancel" cmd="helm.set_assist" arg-ship="{ship}" arg-translation="false">On</button>
     <button id="translation_on" class="danger" data-if="!d.drift_cancel" cmd="helm.set_assist" arg-ship="{ship}" arg-translation="true">Off</button></div>
+  <div class="row group"><div style="flex: 1;">Turning now</div><div class="dim">where it comes from</div></div>
+  <div class="row"><div class="name">Left, right</div><div class="num">{{d.turning.yaw.rate}}</div><div class="source">engines {{d.turning.yaw.push_pct}}%, nozzles {{d.turning.yaw.swing_pct}}%, rest {{d.turning.yaw.rest_pct}}%</div></div>
+  <div class="row"><div class="name">Up, down</div><div class="num">{{d.turning.pitch.rate}}</div><div class="source">engines {{d.turning.pitch.push_pct}}%, nozzles {{d.turning.pitch.swing_pct}}%, rest {{d.turning.pitch.rest_pct}}%</div></div>
   <div class="row group"><div>Thrusters</div></div>
   <div class="thrusters">
     <div class="row" data-for="t : d.thrusters" data-class-dead="t.health_pct == 0">
       <div class="name" style="width: 230dp;">{{t.id}}</div>
       <div class="bar"><div class="fill" data-style-width="t.output_pct + '%'"></div></div>
-      <div class="num">{{t.force_kn | round}} kN</div>
+      <div class="num">{{t.force}}</div>
     </div>
   </div>
 </div>

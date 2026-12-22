@@ -12,6 +12,7 @@ public:
 
     void files_changed() { reload_ = true; }                 // any thread
     void feed(const InputEvent& e);                          // what the panels did not use
+    void let_go_of_ship();                                   // centres everything we hold on the ship being left
     void lose_focus();                                       // lets go of everything held
     void update(double dt);                                  // once a frame: turns held keys and mouse movement into commands
 
@@ -49,8 +50,8 @@ private:
     float mouse_x_ = 0, mouse_y_ = 0;
     double mouse_s_ = 0;                   // when the mouse last moved
     float throttle_ = 0;                   // the setting that stays, even while drifting
-    float sent_throttle_ = 0, sent_[3]{};  // last sent: throttle; right, up, roll
-    bool aim_changed_ = false, drift_ = false, decoupled_ = false;
+    float sent_throttle_ = 0, sent_[3]{}, turn_ = 0;  // last sent: throttle; right, up, roll; the turn keys
+    bool aim_changed_ = false, turning_ = false, drift_ = false, decoupled_ = false;
     double sent_s_ = -1;                   // when we last changed the helm ourselves
     u64 face_tick_ = 0, throttle_tick_ = 0;
     float camera_speed_ = 60;

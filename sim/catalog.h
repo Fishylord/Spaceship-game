@@ -14,7 +14,7 @@ struct ZoneBox {  // one 3D block of the hull, in engine axes
 struct EngineType {
     std::string id;
     Vec3 pos_m, axis;
-    float force_max_n{}, gimbal_deg{}, gimbal_dps{};
+    float force_max_n{}, gimbal_deg{}, gimbal_dps{}, reverse_frac{};
     bool thruster{};
 };
 

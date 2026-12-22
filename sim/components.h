@@ -25,6 +25,7 @@ struct Engine {  // a main engine or a thruster nozzle: anything that pushes alo
     Vec3 pos_m, axis;
     float force_max_n{}, health_frac = 1, command_frac{}, output_frac{};
     float override_frac = -1;  // below 0: the flight computer decides
+    float reverse_frac{};      // how much of its push it can give backwards; 0 for thrusters
     bool thruster{}, enabled = true;
 };
 struct Gimbal { float max_deg{}, slew_dps{}, right_deg{}, up_deg{}; };  // where a main engine's push is swung to
@@ -36,6 +37,7 @@ struct Handling {  // how the ship feels; from its ship file, and may be tuned p
     float fwd_mps2{}, rev_mps2{}, side_mps2{}, up_mps2{}, down_mps2{};
     BankMode bank{};
     float bank_strength{};
+    float thruster_turn_share{};  // of the turn rates above, what the small thrusters add; the rest must come from the engines
 };
 struct Helm {  // what whoever flies the ship wants. Nobody at the helm: engines idle and the ship coasts
     bool engaged{};

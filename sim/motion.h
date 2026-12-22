@@ -42,6 +42,22 @@ struct ForceSink {
 // Flight computer, engines, fuel and integration for one ship. Only touches that ship, so ships run side by side.
 void move_alone(World& world, const Rig& rig, Move& move, std::vector<Event>& events);
 
+std::pair<DVec3, DVec3> sideways(DVec3 axis);  // right and up as seen along an engine's push: where its nozzle can swing
+
+// Where an engine pushes now, with its nozzle swung.
+DVec3 swung(const Engine& engine, const Gimbal* gimbal);
+
+// How hard a ship can turn, from where its engines sit. Per axis (pitch, yaw, roll) in rad/s2.
+struct TurnPower {
+    DVec3 thrust;     // one side pushing while the other pulls: wide engines yaw, tall ones pitch
+    DVec3 swing;      // nozzles swung to one side: needs running engines, and distance behind the centre of mass
+    DVec3 thrusters, gyros;
+    DVec3 most;       // all of it together
+    DVec3 rate_max;   // rad/s: what that reaches in the ship's time to turn, up to its highest allowed rate
+};
+using EngineList = std::vector<std::pair<const Engine*, const Gimbal*>>;
+TurnPower turn_power(const EngineList& engines, const Mass& mass, const Handling& handling, const Torquers& torquers, bool out_of_fuel, bool nozzles_locked);
+
 // Implicit midpoint: keeps energy and angular momentum over long spins, and lets lopsided bodies tumble as they should.
 struct Spin { DVec3 mid, after; };
 Spin spin_step(const SymMat3& inertia, DVec3 rate, DVec3 torque, double dt);
