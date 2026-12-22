@@ -123,7 +123,7 @@ Rules are stored in `data/input/auto_slow.json`.
 
 ## Performance
 
-R4 snapshot: about 2.7 MB by the [itemised estimate](../01-engine/core/determinism-and-replay.md#snapshot-format), so both rings (150 snapshots) take about 405 MB. The cap is 2 GB. Capture is under 2 ms, spread so it never exceeds the worst tick budget. Snapshots compress on a background job.
+R4 snapshot: about 2.8 MB by the [itemised estimate](../01-engine/core/determinism-and-replay.md#snapshot-format), so both rings (150 snapshots) take about 420 MB. The cap is 2 GB. Capture is under 2 ms, spread so it never exceeds the worst tick budget. Snapshots compress on a background job.
 
 ## Tests
 

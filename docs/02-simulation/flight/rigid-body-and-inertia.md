@@ -8,13 +8,13 @@ status: draft
 
 ## Summary
 
-Each ship is one Jolt rigid body whose mass, centre of mass and inertia tensor are summed from hull sections, components, fuel and ammunition, and recomputed when any of them change. Jolt handles collision and translation. We integrate rotation ourselves with an implicit midpoint rule, because it holds energy far better than Jolt's explicit gyroscopic option.
+Each ship is one Jolt rigid body whose mass, centre of mass and inertia tensor are summed from hull [zones](../defence-damage/ship-structure.md), components, fuel and ammunition, and recomputed when any of them change. Jolt handles collision and translation. We integrate rotation ourselves with an implicit midpoint rule, because it holds energy far better than Jolt's explicit gyroscopic option.
 
 ## Design
 
 ### Mass model
 
-Every part is a solid with mass `m_i`, centre `r_i` in the ship frame and its own inertia `I_i`: hull sections (convex solids), components (boxes), fuel tanks and magazines (boxes whose mass changes). Crew mass is ignored.
+Every part is a solid with mass `m_i`, centre `r_i` in the ship frame and its own inertia `I_i`: hull zones (convex solids), components (boxes), fuel tanks and magazines (boxes whose mass changes). Crew mass is ignored.
 
 Keep three running sums about the ship origin. All three are additive, so a change costs O(1):
 
@@ -27,7 +27,7 @@ c = S / M                                          centre of mass
 I = J − M (|c|² E − c cᵀ)                          inertia about c
 ```
 
-The asset build computes `I_i` for hull sections by splitting each convex solid into tetrahedra and scaling to the section's mass fraction from the ship file. The full 3×3 tensor is kept, since a damaged ship is not symmetric.
+The asset build computes `I_i` for hull zones by splitting each convex solid into tetrahedra. Hull mass is shared by volume, unless the ship file gives a zone its own `mass_frac`. The full 3×3 tensor is kept, since a damaged ship is not symmetric.
 
 Recompute when a part is added or removed, or when fuel and ammunition have moved total mass by 0.1% since the last update.
 
@@ -98,7 +98,7 @@ A ship moving faster than 50 km/s in its region is taken out of Jolt until it sl
 
 ### Collision shapes
 
-Each hull section is one or more convex hulls in a `StaticCompoundShape`; sub-shape user data is the section id. Mesh shapes are not used on ships: Jolt cannot collide two meshes and cannot compute their mass. A break rebuilds the compound on a job. A fighter is 1 to 3 hulls; a capital is at most 200.
+Each hull zone is one to four convex hulls in a `StaticCompoundShape`; sub-shape user data is the zone id. Mesh shapes are not used on ships: Jolt cannot collide two meshes and cannot compute their mass. A break rebuilds the compound on a job. A fighter is 1 to 3 hulls; a capital is at most 200.
 
 ### Fighter against capital ship
 
@@ -116,7 +116,7 @@ A rigid solver would stop two capitals dead in one tick. For pairs where both ex
 
 ```text
 F = σ_crush · A_contact          along the contact normal, at the contact centre
-crushed volume per tick = F · d_closing / σ_crush      removed from the sections touched
+crushed volume per tick = F · d_closing / σ_crush      removed from the zones touched
 ```
 
 With `σ_crush` = 100 MPa (estimate) and 100 m × 100 m of contact, `F` = 1 TN. Each Star Destroyer then loses 25 m/s², so a 240 m/s head-on meeting stops in about 5 s and 580 m of closing distance. Both bows are wrecked.
@@ -133,7 +133,7 @@ Star Destroyer as a wedge (nose, two stern corners, top of stern), 40 million t:
 | Linear momentum at 120 m/s | 4.8e12 kg m/s |
 | Torque to reach the rate in 12 s | 9.1e12 Nm |
 
-A solid box of the same size gives 9.2e15 in pitch, 2.2 times too high, so real section shapes matter. For comparison, an X-wing has about 1.5e5 kg m² in pitch.
+A solid box of the same size gives 9.2e15 in pitch, 2.2 times too high, so real zone shapes matter. For comparison, an X-wing has about 1.5e5 kg m² in pitch.
 
 ### Force gathering
 
@@ -166,11 +166,11 @@ struct MassProperties { double mass_kg; DVec3 first_moment; DMat33 second_moment
                         Vec3 com_m; Mat33 inertia_kgm2, inv_inertia; };
 struct RigidBody      { JPH::BodyID body; DVec3 pos_m; Quat rot; DVec3 vel_mps; Vec3 rate_radps;
                         Vec3 ext_force_n, ext_torque_nm; };
-struct HullSection    { uint16_t id; float mass_kg; ConvexSet shape; };
+struct ZoneShape      { uint16_t zone; float mass_kg; ConvexSet shape; };
 ```
 
 ```json
-{ "section": "bow", "mass_frac": 0.18, "hull": "bow_hull_a" }
+{ "zone": "bow_tip", "mass_frac": 0.04, "hull": "bow_tip_a" }
 ```
 
 ## Commands
@@ -190,12 +190,12 @@ struct HullSection    { uint16_t id; float mass_kg; ConvexSet shape; };
 | `/ships/{id}/mass` | Mass, centre of mass, inertia tensor |
 | `ship.spawned`, `ship.despawned` | Ship, type, tick |
 | `ship.mass_changed` | Old and new mass and centre of mass, cause |
-| `collision.impact` | Two ships, sections, point, normal speed, energy |
-| `collision.crush` | Two ships, force, crushed volume per section |
+| `collision.impact` | Two ships, zones, point, normal speed, energy |
+| `collision.crush` | Two ships, force, crushed volume per zone |
 
 ## Performance
 
-In R4 (about 115 ships): mass updates, rotation and force gathering 0.2 ms; Jolt step 0.8 ms on the job system. Sleeping is off, but the body count is small. Compounds keep a capital's narrow phase to the touched sections.
+In R4 (about 115 ships): mass updates, rotation and force gathering 0.2 ms; Jolt step 0.8 ms on the job system. Sleeping is off, but the body count is small. Compounds keep a capital's narrow phase to the touched zones.
 
 ## Tests
 
@@ -215,14 +215,14 @@ In R4 (about 115 ships): mass updates, rotation and force gathering 0.2 ms; Jolt
 2. M1: Jolt body with the settings above, force sink, 64-bit translation and the contact read-back.
 3. M1: Midpoint rotation and the free-spin test.
 4. M4: Recompute on component and fuel change; offset shape.
-5. M5: Section compounds, split with momentum conservation.
+5. M5: Zone compounds, split with momentum conservation.
 6. M5: Fighter impacts and the crush model.
 7. M7: Several regions and moving between them, with [scale and frames](../../03-world/space/scale-and-frames.md).
 
 ## Open questions
 
 - Does Jolt's continuous collision use relative motion well enough when the capital is also moving at 120 m/s? The tunnelling test must run with both moving.
-- Should crush depth feed back into the collision shape every tick, or only when a section fails?
+- Should crush depth feed back into the collision shape every tick, or only when a zone is gutted?
 
 ## Sources
 

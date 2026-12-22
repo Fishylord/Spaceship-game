@@ -34,7 +34,7 @@ Your hands. Fly it, and say what feels wrong. This is the one thing no automated
 ## Tasks
 
 <!-- steps:start -->
-0 of 29 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+0 of 30 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
 
 ### Engine
 
@@ -60,6 +60,8 @@ Your hands. Fly it, and say what feels wrong. This is the one thing no automated
 
 ### Simulation
 
+- [Zones, components and parts](../02-simulation/defence-damage/ship-structure.md)
+  - [ ] Read zones from the layout file; use them for mass, inertia and collision boxes.
 - [Flight computer](../02-simulation/flight/flight-computer.md)
   - [ ] Rate and velocity loops, allocator, throttle and turn commands.
   - [ ] Assist switches and saturation query.

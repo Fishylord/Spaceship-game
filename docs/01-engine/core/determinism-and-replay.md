@@ -88,14 +88,15 @@ Size estimate for R4:
 | Jolt state | 814 bodies × 160 B + 200 KB contacts | 327 KB |
 | Weapon mounts | 930 × 200 B | 182 KB |
 | Engines and thrusters | 1,908 × 96 B | 179 KB |
+| [Zones, joints and parts](../../02-simulation/defence-damage/ship-structure.md) | 1,150 × 48 B + 2,300 × 8 B + 11,000 × 8 B | 158 KB |
 | Ship roots and debris | 114 × 1.5 KB + 500 × 128 B | 229 KB |
-| Total | about 12,000 entities | about 2.7 MB |
+| Total | about 12,000 entities | about 2.8 MB |
 
 All per-item sizes are estimates. Tracks dominate, and could be shared per fleet if that grows.
 
 ### Rewind
 
-The two snapshot rings are set by [time control](../../04-control/time-control.md): every 1 s for 30 s and every 5 s for 10 minutes. That is 30 + 120 = 150 snapshots, about 405 MB uncompressed at 2.7 MB each, or 1.5 GB if snapshots grow to the 10 MB that time control allows for. Rewinding loads the nearest earlier snapshot and re-simulates at most 59 ticks in the recent window (0.24 s at 4 ms) or 299 further back (1.2 s).
+The two snapshot rings are set by [time control](../../04-control/time-control.md): every 1 s for 30 s and every 5 s for 10 minutes. That is 30 + 120 = 150 snapshots, about 420 MB uncompressed at 2.8 MB each, or 1.5 GB if snapshots grow to the 10 MB that time control allows for. Rewinding loads the nearest earlier snapshot and re-simulates at most 59 ticks in the recent window (0.24 s at 4 ms) or 299 further back (1.2 s).
 
 Restoring physics: Jolt's `RestoreState` requires the same set of bodies to exist. So loading first removes and recreates bodies with their saved body ids, in saved order, then calls `RestoreState`, which brings back velocities and the contact cache.
 
@@ -138,7 +139,7 @@ None. Rewind and replay are `sim` commands in [time control](../../04-control/ti
 
 ## Performance
 
-In R4: hashing 2.7 MB about 0.3 ms at 10 GB/s, once a second in play; a snapshot under 1 ms once a second. Compression runs in a low-priority job.
+In R4: hashing 2.8 MB about 0.3 ms at 10 GB/s, once a second in play; a snapshot under 1 ms once a second. Compression runs in a low-priority job.
 
 ## Tests
 

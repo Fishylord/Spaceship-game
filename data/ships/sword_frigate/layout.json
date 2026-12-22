@@ -1,0 +1,39 @@
+{
+  "id": "sword_frigate",
+  "name": "Sword-class frigate",
+  "page": "docs/05-content/ships/warhammer-40k/sword-frigate.md",
+  "dimensions": { "length_m": 1600, "width_m": 300, "height_m": 500 },
+  "hull_structure": 200000,
+  "zones": [
+    {"id": "prow_tip", "right_m": [-60, 60], "up_m": [-90, 100], "fwd_m": [700, 850], "strength": 1.4, "holds": "Auspex and augur arrays"},
+    {"id": "prow_upper", "right_m": [-90, 90], "up_m": [0, 110], "fwd_m": [480, 700], "strength": 1.4, "holds": "Point defence, bow thrusters"},
+    {"id": "prow_lower", "right_m": [-90, 90], "up_m": [-110, 0], "fwd_m": [480, 700], "strength": 1.4, "holds": "Point defence"},
+    {"id": "deck_fwd_spine", "right_m": [-40, 40], "up_m": [0, 130], "fwd_m": [140, 480], "holds": "Two battery turrets"},
+    {"id": "deck_fwd_keel", "right_m": [-40, 40], "up_m": [-110, 0], "fwd_m": [140, 480], "holds": "Magazine"},
+    {"id": "deck_fwd_flank_upper", "right_m": [40, 100], "up_m": [0, 130], "fwd_m": [140, 480], "mirror": ["right"], "holds": "Point defence"},
+    {"id": "deck_fwd_flank_lower", "right_m": [40, 100], "up_m": [-110, 0], "fwd_m": [140, 480], "mirror": ["right"], "holds": "Point defence"},
+    {"id": "deck_aft_spine", "right_m": [-40, 40], "up_m": [0, 130], "fwd_m": [-200, 140], "holds": "Two battery turrets"},
+    {"id": "deck_aft_keel", "right_m": [-40, 40], "up_m": [-110, 0], "fwd_m": [-200, 140], "holds": "Magazine"},
+    {"id": "deck_aft_flank_upper", "right_m": [40, 100], "up_m": [0, 130], "fwd_m": [-200, 140], "mirror": ["right"], "holds": "Point defence"},
+    {"id": "deck_aft_flank_lower", "right_m": [40, 100], "up_m": [-110, 0], "fwd_m": [-200, 140], "mirror": ["right"], "holds": "Point defence, shuttle bay"},
+    {"id": "core_upper", "right_m": [-60, 60], "up_m": [0, 110], "fwd_m": [-540, -200], "strength": 1.2, "holds": "Void shield generator"},
+    {"id": "core_lower", "right_m": [-60, 60], "up_m": [-110, 0], "fwd_m": [-540, -200], "strength": 1.2, "holds": "Plasma reactor, warp drive"},
+    {"id": "aft_flank", "right_m": [60, 110], "up_m": [-110, 110], "fwd_m": [-540, -200], "mirror": ["right"], "holds": "Point defence, crew"},
+    {"id": "tower_base", "right_m": [-50, 50], "up_m": [110, 220], "fwd_m": [-500, -340], "holds": "Crew, lifts"},
+    {"id": "tower", "right_m": [-30, 30], "up_m": [220, 350], "fwd_m": [-500, -340], "strength": 0.8, "holds": "Command bridge"},
+    {"id": "drive_upper", "right_m": [0, 110], "up_m": [0, 110], "fwd_m": [-750, -540], "mirror": ["right"], "holds": "One plasma drive, stern thruster"},
+    {"id": "drive_lower", "right_m": [0, 110], "up_m": [-110, 0], "fwd_m": [-750, -540], "mirror": ["right"], "holds": "One plasma drive"},
+    {"id": "fin", "right_m": [110, 150], "up_m": [-60, 60], "fwd_m": [-740, -560], "mirror": ["right"], "strength": 0.5, "holds": "Radiators"},
+    {"id": "keel_fin", "right_m": [-20, 20], "up_m": [-150, -110], "fwd_m": [-700, -560], "strength": 0.5, "holds": "Antennas"}
+  ],
+  "outline": {
+    "top": [
+      [[-15, 850], [15, 850], [60, 700], [90, 560], [100, 480], [100, -200], [110, -240], [110, -560], [150, -600], [150, -740], [70, -750], [-70, -750], [-150, -740], [-150, -600], [-110, -560], [-110, -240], [-100, -200], [-100, 480], [-90, 560], [-60, 700]]
+    ],
+    "side": [
+      [[-20, 850], [30, 850], [95, 700], [110, 480], [110, -750], [-110, -750], [-110, 480], [-85, 690]],
+      [[110, -340], [220, -350], [300, -400], [350, -420], [300, -440], [220, -490], [110, -500]],
+      [[-110, -560], [-150, -600], [-150, -690], [-110, -700]]
+    ]
+  }
+}

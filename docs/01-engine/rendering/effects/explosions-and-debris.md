@@ -43,7 +43,7 @@ The switch is by local air density, blending between the two.
 
 ### Staged ship death
 
-The simulation emits failures over time (component, section, reactor). Each maps to an effect by size: venting jet, internal glow from holes, secondary pops along the hull, then the main blast. The renderer never invents a break: sections separate only when [hull break-up](../../../02-simulation/defence-damage/hull-breakup.md) says so, and their torn faces use pre-built cap meshes with glowing edges ([materials](../materials.md)).
+The simulation emits failures over time (component, zone, reactor). Each maps to an effect by size: venting jet, internal glow from holes, secondary pops along the hull, then the main blast. The renderer never invents a break: sections separate only when [hull break-up](../../../02-simulation/defence-damage/hull-breakup.md) says so, and their torn faces use pre-built cap meshes with glowing edges ([materials](../materials.md)).
 
 ### Debris
 

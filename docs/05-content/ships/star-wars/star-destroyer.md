@@ -76,6 +76,46 @@ Origin is the centre of mass, 600 m ahead of the stern. Half-width at any point 
 | Attack and shuttle hangar | 1 | 0 | -62 | 170 | opening takes a CR90 |
 | Forward shuttle bay | 1 | 0 | -30 | 600 |  |
 
+## Zones
+
+The hull is divided into 3D blocks that can each be breached, gutted or torn off. The model is described in [zones, components and parts](../../../02-simulation/defence-damage/ship-structure.md).
+
+<!-- zones:start -->
+42 zones and 105 joints. Generated from [layout.json](../../../../data/ships/isd_imperial_1/layout.json); edit it there.
+
+| Zone | Count | right_m | up_m | fwd_m | Structure, each | Holds |
+| --- | --- | --- | --- | --- | --- | --- |
+| `bow_tip` | 1 | -74 to 74 | -80 to 110 | 760 to 1000 | 27,000 | Forward sensors, navigation deflector |
+| `bow_upper` | 1 | -157 to 157 | 0 to 110 | 490 to 760 | 33,000 | Auxiliary reactor, first batteries, medium turbolaser |
+| `bow_lower` | 1 | -157 to 157 | -80 to 0 | 490 to 760 | 27,000 | Shuttle bay, medium turbolasers, bow tractor beams |
+| `fore_core_upper` | 1 | -80 to 80 | 0 to 110 | 200 to 490 | 23,000 | Triple turbolasers |
+| `fore_core_lower` | 1 | -80 to 80 | -80 to 0 | 200 to 490 | 19,000 | Stores |
+| `fore_flank_upper` | 2 | ±80 to ±246 | 0 to 110 | 200 to 490 | 23,000 | Turbolaser batteries, ion cannons |
+| `fore_flank_lower` | 2 | ±80 to ±246 | -80 to 0 | 200 to 490 | 20,000 | Turbolaser batteries, ion cannons |
+| `mid_core_upper` | 1 | -110 to 110 | 0 to 110 | -90 to 200 | 27,000 | Quad turbolasers |
+| `mid_core_lower` | 1 | -110 to 110 | -80 to 0 | -90 to 200 | 23,000 | TIE hangar, attack hangar, tractor beams |
+| `mid_flank_upper` | 2 | ±110 to ±336 | 0 to 110 | -90 to 200 | 28,000 | Batteries, heavy ion turret |
+| `mid_flank_lower` | 2 | ±110 to ±336 | -80 to 0 | -90 to 200 | 23,000 | Batteries, ion cannons |
+| `aft_core_upper` | 1 | -140 to 140 | 0 to 110 | -390 to -90 | 39,000 | Weapons reactor |
+| `aft_core_lower` | 1 | -140 to 140 | -80 to 0 | -390 to -90 | 32,000 | Main reactor feeds, rear hangar tractor |
+| `aft_inner_upper` | 2 | ±140 to ±290 | 0 to 110 | -390 to -90 | 22,000 | Ion cannons |
+| `aft_inner_lower` | 2 | ±140 to ±290 | -80 to 0 | -390 to -90 | 19,000 | Ion cannons |
+| `aft_outer_upper` | 2 | ±290 to ±428 | 0 to 110 | -390 to -90 | 21,000 | Turbolaser batteries |
+| `aft_outer_lower` | 2 | ±290 to ±428 | -80 to 0 | -390 to -90 | 19,000 | Turbolaser batteries |
+| `stern_core_upper` | 1 | -130 to 130 | 0 to 110 | -600 to -390 | 30,000 | Centre main engine, hyperdrive |
+| `stern_core_lower` | 1 | -130 to 130 | -80 to 0 | -600 to -390 | 25,000 | Two emergency engines, backup reactor, rear shield generator |
+| `stern_inner_upper` | 2 | ±130 to ±310 | 0 to 110 | -600 to -390 | 20,000 | One main engine, ion cannons, tractor beam |
+| `stern_inner_lower` | 2 | ±130 to ±310 | -80 to 0 | -600 to -390 | 18,000 | One emergency engine, ion cannons |
+| `stern_outer_upper` | 2 | ±310 to ±492.5 | 0 to 110 | -600 to -390 | 21,000 | Turbolaser batteries |
+| `stern_outer_lower` | 2 | ±310 to ±492.5 | -80 to 0 | -600 to -390 | 18,000 | Turbolaser batteries |
+| `reactor_bulb` | 1 | -70 to 70 | -180 to -80 | -330 to -190 | 23,000 | Main reactor |
+| `terrace_fwd` | 1 | -160 to 160 | 110 to 190 | -390 to -90 | 29,000 | Six heavy turbolaser turrets |
+| `terrace_aft` | 1 | -160 to 160 | 110 to 190 | -560 to -390 | 21,000 | Crew, workshops |
+| `tower_neck` | 1 | -60 to 60 | 190 to 225 | -500 to -390 | 9,500 | Lifts and power lines to the bridge |
+| `bridge` | 1 | -30 to 30 | 225 to 275 | -470 to -390 | 9,100 | Command bridge, sensor mast |
+| `dome` | 2 | ±30 to ±110 | 225 to 275 | -470 to -390 | 9,200 | One shield generator dome |
+<!-- zones:end -->
+
 ## Shape recipe
 
 - Hull: two shallow faceted pyramids joined at a horizontal side trench. Plan view is a triangle from the bow at fwd +1000 to a stern 985 m wide at fwd −600. Dorsal ridge rises to about 100 m at the stern; the ventral keel to about 80 m plus the reactor bulb.
@@ -84,7 +124,7 @@ Origin is the centre of mass, 600 m ahead of the stern. Half-width at any point 
 - Stern: a flat plate carrying three very large nozzles and four smaller ones.
 - Trench: a recessed band around the edge with dense seeded greebles, docking vestibules and small lights.
 - Scale cues matter most: thousands of window points, panel plates in three size bands, turrets visibly tiny against the hull.
-- Sections for break-up: bow, forward mid, aft mid, engine block, superstructure, tower.
+- Break pieces follow the zones above, so a dome, the tower, a flank or the whole bow can come off.
 
 ## Combat character
 

@@ -5,9 +5,10 @@ A hit passes through shields, then armour, then the parts inside, and may break 
 | Document | Covers |
 | --- | --- |
 | [Shields](shields/README.md) | Deflector facings and void layers |
-| [Armour and penetration](armour-and-penetration.md) | Zones, angle, what gets through |
+| [Zones, components and parts](ship-structure.md) | How a ship is divided in 3D, and what each level is for |
+| [Armour and penetration](armour-and-penetration.md) | Plates, angle, what gets through |
 | [Component damage](component-damage.md) | Part states, internal ray, chain effects |
-| [Hull break-up](hull-breakup.md) | Seams, sections, debris |
+| [Hull break-up](hull-breakup.md) | Joints, splits in any direction, debris |
 
 ## Master strength table
 
@@ -26,7 +27,7 @@ All other documents and ship files take these values from here. Damage units as 
 
 The Falcon, Fury and Sword rows are estimates. No model has tested them; each needs a duel scenario when the ship is added.
 
-A ship is destroyed when hull structure reaches zero, or earlier by a keel break or reactor explosion.
+The hull structure number is the damage that loses the ship. Its [zones](ship-structure.md#zone-structure) together hold more, because a ship is lost long before every zone is wrecked. It can also be lost earlier, by a break that leaves no bridge or by a reactor explosion.
 
 ## How the values were derived
 
@@ -70,6 +71,7 @@ The medians fit. The spread and the assumptions are weak in places:
 
 - **Hit rates drive everything.** Scaling ISD hit chance by 0.6 or 1.6 moves ISD v CR90 from 105 s to 38 s. X-wing attack duty of 0.15 instead of 0.25 makes the CR90 win most fights; 0.35 kills it in under 3 minutes.
 - **The X-wing v TIE target is met in the middle only.** The 90th percentile is 106 s, and the TIE almost never wins with equal pilots. The model gives the TIE no agility advantage, which real flight will.
+- **Zones are not in the model.** It treats the hull as one pool. Concentrated fire wastes some damage on wrecked zones, so real fights may run a little longer.
 - Not modelled: critical hits, reactor explosions, bleed-through, recharge delays, fighter shield recharge, manoeuvre, real geometry. Most of these shorten fights.
 - The Star Destroyer fight relies on the reserve of the other facings lasting through the shift. A ship that rolls to show a fresh side will last longer.
 - The Lunar fight is close to even but spreads widely, because one torpedo salvo more or less decides it. The longest tenth of fights runs past the target.

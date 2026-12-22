@@ -35,6 +35,21 @@ Origin is at the centre of the cockpit ball. All positions are estimates placed 
 | Cockpit and pilot | 1 | 0 | 0.1 | 0.6 | eye point behind the round window |
 | Sensor and targeting pod | 1 | 0 | -0.5 | 1.3 |  |
 
+## Zones
+
+The hull is divided into 3D blocks that can each be breached, gutted or torn off. The model is described in [zones, components and parts](../../../02-simulation/defence-damage/ship-structure.md).
+
+<!-- zones:start -->
+6 zones and 7 joints. Generated from [layout.json](../../../../data/ships/tie_ln/layout.json); edit it there.
+
+| Zone | Count | right_m | up_m | fwd_m | Structure, each | Holds |
+| --- | --- | --- | --- | --- | --- | --- |
+| `ball_front` | 1 | -1.6 to 1.6 | -1.6 to 1.6 | 0.1 to 2 | 54 | Pilot, cannons, targeting |
+| `ball_rear` | 1 | -1.6 to 1.6 | -1.6 to 1.6 | -1.7 to 0.1 | 52 | Twin engines, reactor, thrusters |
+| `pylon` | 2 | ±1.6 to ±3.05 | -0.6 to 0.6 | -0.8 to 0.8 | 32 | Power lines from the wing |
+| `wing` | 2 | ±3.05 to ±3.35 | -4.4 to 4.4 | -3.6 to 3.6 | 32 | Solar collector and radiator |
+<!-- zones:end -->
+
 ## Shape recipe
 
 - Ball: a sphere about 3.2 m across, flattened slightly fore and aft, with a round window of radial frames at the front.

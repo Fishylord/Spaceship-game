@@ -24,7 +24,7 @@ The cluster graph is the hardest graphics work in the project. The library build
 
 ### Sections
 
-An asset is split at build time into sections along structural seams, 50 to 100 m across. A section is the unit of instance culling, damage masks, break-up and ray tracing. A 1,600 m warship has about 2.0 million m² of surface (estimate), so at 75 × 75 m it has about 360 sections. Small repeated detail ("greeble") is not merged into the hull; it is instanced from a kit (see [instancing](instancing-and-turrets.md)).
+An asset is split at build time into sections 50 to 100 m across. A section is the unit of instance culling, damage masks and ray tracing. It is smaller than a simulation [zone](../../../02-simulation/defence-damage/ship-structure.md#relation-to-drawing) and never crosses a zone border, so a torn-off zone is a whole number of sections. A 1,600 m warship has about 2.0 million m² of surface (estimate), so at 75 × 75 m it has about 360 sections. Small repeated detail ("greeble") is not merged into the hull; it is instanced from a kit (see [instancing](instancing-and-turrets.md)).
 
 ### Building the graph (offline, cached)
 

@@ -1,8 +1,9 @@
-"""Check the design documents, build the command catalogue and fill the roadmap task lists.
+"""Check the design documents and ship zones; build the command catalogue, task lists, zone tables and board data.
 
     python tools/check_docs.py            report problems, exit 1 if there are errors
     python tools/check_docs.py --write    also write docs/01-engine/ai-access/command-catalogue.md
-                                          and the task lists in docs/06-roadmap/m*.md
+                                          the task lists in docs/06-roadmap/m*.md, the zone tables in
+                                          the ship pages, and the progress board, board/index.html
 
 Uses only the Python standard library.
 """
@@ -13,6 +14,10 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import build_board  # noqa: E402
+import shipdata  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
 CATALOGUE = DOCS / "01-engine" / "ai-access" / "command-catalogue.md"
@@ -21,7 +26,7 @@ REQUIRED = [
     "Summary", "Design", "Parameters", "Data", "Commands",
     "Queries and events", "Performance", "Tests", "Build steps", "Sources",
 ]
-REQUIRED_SHIP = ["Summary", "Reference facts", "Layout", "Shape recipe",
+REQUIRED_SHIP = ["Summary", "Reference facts", "Layout", "Zones", "Shape recipe",
                  "Combat character", "Build steps", "Sources"]
 
 # Domain -> path prefixes (relative to docs/) allowed to define its commands.
@@ -62,7 +67,7 @@ OWNERS = {
 
 LINK = re.compile(r"(?<!!)\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 FENCE = re.compile(r"^```(\w*)[^\n]*\n(.*?)^```", re.M | re.S)
-STEP = re.compile(r"^\s*\d+\.\s*(\[[xX]\]\s*)?M(\d+):\s*(.+)$")
+STEP = re.compile(r"^\s*\d+\.\s*(?:\[([xX~])\]\s*)?M(\d+):\s*(.+)$")
 MARKS = ("<!-- steps:start -->", "<!-- steps:end -->")
 MOJIBAKE = re.compile("[\u00c2\u00c3\u00e2][\u0080-\u00bf\u2000-\u2122\u0152-\u0192\u02c6\u02dc]")
 COMMAND = re.compile(r"`([a-z][a-z0-9_]*\.[a-z][a-z0-9_]*)`")
@@ -118,7 +123,7 @@ def write_steps(plan, steps):
     text = plan.read_text(encoding="utf-8")
     before, rest = text.split(MARKS[0])
     after = rest.split(MARKS[1])[1]
-    done = sum(1 for s in steps if s[3])
+    done = sum(1 for s in steps if s[3] == "done")
     lines = [f"{done} of {len(steps)} done. Generated from the Build steps in each document by "
              "`python tools/check_docs.py --write`. Mark a step done there, not here."]
     by_area = defaultdict(lambda: defaultdict(list))
@@ -130,13 +135,48 @@ def write_steps(plan, steps):
             lines.append(f"- [{title}](../{rel(path)})")
             for what, finished in items:
                 what = LINK.sub(lambda m: m.group(0)[1:].split("]")[0], what)
-                lines.append(f"  - [{'x' if finished else ' '}] {what}")
+                lines.append(f"  - [{'x' if finished == 'done' else ' '}] {what}"
+                             + (" *(being built)*" if finished == "doing" else ""))
     plan.write_text(before + MARKS[0] + "\n" + "\n".join(lines) + "\n" + MARKS[1] + after,
+                    encoding="utf-8", newline="\n")
+
+
+ZONE_MARKS = ("<!-- zones:start -->", "<!-- zones:end -->")
+
+
+def write_zones(ship):
+    """Replace the generated zone table in one ship page."""
+    page, layout, zones = ship["page"], ship["layout"], ship["zones"]
+    text = page.read_text(encoding="utf-8")
+    if ZONE_MARKS[0] not in text:
+        return
+    span = lambda r, mirrored: f"{'±' if mirrored else ''}{r[0]:g} to {'±' if mirrored else ''}{r[1]:g}"
+    file = f"data/ships/{layout['id']}/layout.json"
+    lines = [f"{len(zones)} zones and {len(ship['joints'])} joints. Generated from [layout.json](../../../../{file}); edit it there.",
+             "", "| Zone | Count | right_m | up_m | fwd_m | Structure, each | Holds |",
+             "| --- | --- | --- | --- | --- | --- | --- |"]
+    for zone in layout["zones"]:
+        both = "right" in zone.get("mirror", [])
+        each = next(z["structure"] for z in zones if z["base"] == zone["id"])
+        lines.append(f"| `{zone['id']}` | {2 if both else 1} | {span(zone['right_m'], both)} | {span(zone['up_m'], False)} | "
+                     f"{span(zone['fwd_m'], False)} | {float(f'{each:.2g}'):,.0f} | {zone['holds']} |")
+    before, rest = text.split(ZONE_MARKS[0])
+    page.write_text(before + ZONE_MARKS[0] + "\n" + "\n".join(lines) + "\n" + ZONE_MARKS[1] + rest.split(ZONE_MARKS[1])[1],
                     encoding="utf-8", newline="\n")
 
 
 def main():
     errors, warnings = [], []
+    ships = shipdata.load_all()
+    if "--write" in sys.argv:
+        for ship in ships:
+            write_zones(ship)
+    for ship in ships:
+        errors += shipdata.problems(ship)
+    covered = {ship["page"] for ship in ships}
+    for page in (DOCS / "05-content" / "ships").glob("*/*.md"):
+        if page.name != "README.md" and page not in covered:
+            errors.append(f"{rel(page)}: no layout.json names this page")
     anchors, bodies, commands = {}, {}, defaultdict(list)
     steps = defaultdict(list)  # milestone number -> (document, title, text, done)
     files = sorted(p for p in DOCS.rglob("*.md") if p != CATALOGUE)
@@ -189,8 +229,9 @@ def main():
         for line in found.get("Build steps", "").splitlines():
             step = STEP.match(line)
             if step:
-                done, number, what = step.groups()
-                steps[int(number)].append((path, (header or {}).get("title", name), what, bool(done)))
+                mark, number, what = step.groups()
+                state = {"x": "done", "~": "doing"}.get((mark or "").lower(), "todo")
+                steps[int(number)].append((path, (header or {}).get("title", name), what, state))
                 if number not in listed:
                     errors.append(f"{name}: step for M{number}, but the header does not list it")
             elif re.match(r"^\s*(\d+\.|-)\s", line):
@@ -268,9 +309,10 @@ def main():
     if "--write" in sys.argv:
         for number, plan in plans.items():
             write_steps(plan, steps.get(number, []))
+        build_board.build()
 
     total = sum(len(s) for s in steps.values())
-    finished = sum(1 for s in steps.values() for step in s if step[3])
+    finished = sum(1 for s in steps.values() for step in s if step[3] == "done")
     print(f"{len(files)} documents, {len(commands)} commands, {finished} of {total} build steps done")
     for label, items in (("ERROR", errors), ("warning", warnings)):
         for item in items:

@@ -6,7 +6,7 @@ Each decision states what was chosen, why, and what would change it. Add new one
 | --- | --- | --- | --- |
 | D-001 | Custom engine assembled from libraries, not Unreal | Private game, one PC, space-first scenes, and AI works better on plain text code | The renderer proof (milestone M2) fails |
 | D-002 | C++20, CMake with Ninja, MSVC from Visual Studio 2022 | NVRHI, Jolt and Streamline are all C++ | Never, in practice |
-| D-003 | NVRHI over Direct3D 12 first, with the Vulkan backend kept building | One PC on Windows; NVRHI handles resource states and supports mesh shaders and ray tracing | A needed feature exists only on Vulkan |
+| D-003 | Direct3D 12 through NVRHI, with NVRHI's Vulkan backend kept compiling | Speed on an RTX 5080 should be about the same, so other things decide. Direct3D 12 needs nothing installed (its SDK is on the PC), its crash files can be opened by command-line tools and by Claude, and some DLSS frame generation features are not offered on Vulkan. Confirmed after the user asked, 2026-12-22 | A needed feature exists only on Vulkan. NVRHI keeps the switch to one module |
 | D-004 | Jolt Physics, double precision, with its deterministic simulation setting on (the slower cross-platform option stays off) | Large worlds, repeatable results, MIT licence | Capital ships prove unstable: Jolt advises moving bodies of 0.1 to 10 m, and ours reach 5 km. Tested at M1 and M5; the fallback is our own contact handling for large ships |
 | D-005 | EnTT for entities, with our own reflection on top | Fast, small, MIT licence | Reflection cannot cover a needed type |
 | D-006 | One command path for player, AI, scripts and Claude | Makes the engine AI-first and replayable | Never |
@@ -28,3 +28,4 @@ Each decision states what was chosen, why, and what would change it. Add new one
 | D-022 | Planets and moons spin but stay in place; one body pulls on a ship at a time | Simple, stable, and exact enough for combat | A scenario needs moving planets |
 | D-023 | Physics runs in local regions, each with a 64-bit anchor | Jolt's first collision pass uses 32-bit positions, which step by 16 km at Earth's distance from the sun | Never |
 | D-024 | One weapon id list and one ship strength table, in baselines and defence-damage | Two spellings and two gun counts had already appeared in the first draft | Never |
+| D-025 | Ships are divided in 3D: zones (what breaks), components (what works), parts (how they fail) | The user asked for blocks in three dimensions instead of slices along the hull. A break can now run in any direction, fire and crew spread naturally, and joints are found from touching faces, so there is nothing extra to write | Fights get longer or shorter by over 15% and tuning cannot fix it |

@@ -16,7 +16,7 @@ Destroyed ships leave hulks, chunks and shards. Hulks and chunks are simulated b
 
 | Class | Size | Simulated | Source |
 | --- | --- | --- | --- |
-| Hulk | A hull section, over 20 m | Yes, full body with mass properties, hull health, burning, maybe live turrets | [Hull break-up](../../02-simulation/defence-damage/hull-breakup.md) |
+| Hulk | One or more hull zones torn off, over 20 m | Yes, full body with mass properties, hull health, burning, maybe live turrets | [Hull break-up](../../02-simulation/defence-damage/hull-breakup.md) |
 | Chunk | 1 to 20 m | Yes, one convex hull | Break-up, turret loss, impacts |
 | Shard | Under 1 m | No | [Explosion effects](../../01-engine/rendering/effects/explosions-and-debris.md) |
 

@@ -46,6 +46,48 @@ Origin is the centre of mass, 2,300 m ahead of the stern. Counts are read from t
 | Augur array | 1 | 0 | 120 | 2500 |  |
 | Shuttle and lighter bay | 2 | ±300 | -200 | -700 |  |
 
+## Zones
+
+The hull is divided into 3D blocks that can each be breached, gutted or torn off. The model is described in [zones, components and parts](../../../02-simulation/defence-damage/ship-structure.md).
+
+<!-- zones:start -->
+46 zones and 103 joints. Generated from [layout.json](../../../../data/ships/lunar_cruiser/layout.json); edit it there.
+
+| Zone | Count | right_m | up_m | fwd_m | Structure, each | Holds |
+| --- | --- | --- | --- | --- | --- | --- |
+| `prow_tip_upper` | 1 | -200 to 200 | 0 to 300 | 2250 to 2700 | 39,000 | Three torpedo tubes, augur array |
+| `prow_tip_lower` | 1 | -200 to 200 | -300 to 0 | 2250 to 2700 | 39,000 | Three torpedo tubes |
+| `prow_upper` | 2 | ±0 to ±320 | 0 to 300 | 1650 to 2250 | 41,000 | Torpedo magazine, bow thrusters |
+| `prow_lower` | 2 | ±0 to ±320 | -300 to 0 | 1650 to 2250 | 41,000 | Torpedo handling |
+| `fore_core` | 1 | -180 to 180 | -300 to 300 | 1000 to 1650 | 45,000 | Crew, stores |
+| `fore_flank` | 2 | ±180 to ±360 | -300 to 300 | 1000 to 1650 | 28,000 | Point defence |
+| `gun_fwd_spine` | 1 | -180 to 180 | 0 to 300 | 450 to 1000 | 26,000 | Crew, power lines |
+| `gun_fwd_keel` | 1 | -180 to 180 | -300 to 0 | 450 to 1000 | 26,000 | Shell magazine |
+| `gun_fwd_flank_upper` | 2 | ±180 to ±400 | 0 to 300 | 450 to 1000 | 20,000 | Two macrocannons, point defence |
+| `gun_fwd_flank_lower` | 2 | ±180 to ±400 | -300 to 0 | 450 to 1000 | 20,000 | Two macrocannons, point defence |
+| `gun_mid_spine` | 1 | -180 to 180 | 0 to 300 | -150 to 450 | 27,000 | Crew, power lines |
+| `gun_mid_keel` | 1 | -180 to 180 | -300 to 0 | -150 to 450 | 27,000 | Shell magazine |
+| `gun_mid_flank_upper` | 2 | ±180 to ±400 | 0 to 300 | -150 to 450 | 21,000 | Two macrocannons, lance turret, point defence |
+| `gun_mid_flank_lower` | 2 | ±180 to ±400 | -300 to 0 | -150 to 450 | 21,000 | Two macrocannons, point defence |
+| `gun_aft_spine` | 1 | -180 to 180 | 0 to 300 | -750 to -150 | 27,000 | Crew, power lines |
+| `gun_aft_keel` | 1 | -180 to 180 | -300 to 0 | -750 to -150 | 27,000 | Shell magazine |
+| `gun_aft_flank_upper` | 2 | ±180 to ±400 | 0 to 300 | -750 to -150 | 21,000 | Two macrocannons, lance turret, point defence |
+| `gun_aft_flank_lower` | 2 | ±180 to ±400 | -300 to 0 | -750 to -150 | 21,000 | Two macrocannons, point defence, shuttle bay |
+| `eng_fwd_spine` | 1 | -180 to 180 | 0 to 300 | -1250 to -750 | 24,000 | Both void shield generators |
+| `eng_fwd_keel` | 1 | -180 to 180 | -300 to 0 | -1250 to -750 | 24,000 | Warp drive |
+| `eng_fwd_flank_upper` | 2 | ±180 to ±400 | 0 to 300 | -1250 to -750 | 20,000 | Point defence, crew |
+| `eng_fwd_flank_lower` | 2 | ±180 to ±400 | -300 to 0 | -1250 to -750 | 20,000 | Point defence, stores |
+| `eng_aft_spine` | 1 | -180 to 180 | 0 to 300 | -1700 to -1250 | 23,000 | Engineering control |
+| `eng_aft_keel` | 1 | -180 to 180 | -300 to 0 | -1700 to -1250 | 23,000 | Plasma reactor |
+| `eng_aft_flank_upper` | 2 | ±180 to ±400 | 0 to 300 | -1700 to -1250 | 19,000 | Point defence, radiators |
+| `eng_aft_flank_lower` | 2 | ±180 to ±400 | -300 to 0 | -1700 to -1250 | 19,000 | Point defence, radiators |
+| `citadel` | 1 | -180 to 180 | 300 to 600 | -1600 to -900 | 30,000 | Crew, chapels, lifts |
+| `spire` | 1 | -120 to 120 | 600 to 950 | -1500 to -1100 | 16,000 | Command bridge |
+| `drive_upper` | 2 | ±0 to ±360 | 0 to 300 | -2300 to -1700 | 27,000 | One plasma drive, stern thrusters |
+| `drive_lower` | 2 | ±0 to ±360 | -300 to 0 | -2300 to -1700 | 27,000 | One plasma drive |
+| `keel` | 1 | -80 to 80 | -450 to -300 | -900 to 900 | 13,000 | Ventral antennas and sensors |
+<!-- zones:end -->
+
 ## Shape recipe
 
 - Prow: a huge armoured ram wedge, the front 20% of length, taller than the hull behind it, with the six tube mouths.

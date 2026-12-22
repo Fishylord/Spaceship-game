@@ -49,6 +49,32 @@ Origin is the centre of mass, taken 65 m ahead of the stern because the engine b
 | Life ships, dorsal | 2 | ±7 | 9 | -7 | armed pods carrying the single guns; 4 in all with the forward pair |
 | Life ships, dorsal forward | 2 | ±7 | 9 | 6 |  |
 
+## Zones
+
+The hull is divided into 3D blocks that can each be breached, gutted or torn off. The model is described in [zones, components and parts](../../../02-simulation/defence-damage/ship-structure.md).
+
+<!-- zones:start -->
+17 zones and 28 joints. Generated from [layout.json](../../../../data/ships/cr90_corvette/layout.json); edit it there.
+
+| Zone | Count | right_m | up_m | fwd_m | Structure, each | Holds |
+| --- | --- | --- | --- | --- | --- | --- |
+| `head_upper` | 1 | -10 to 10 | 1 to 10 | 62 to 85 | 4,900 | Bridge |
+| `head_lower` | 1 | -10 to 10 | -6 to 1 | 62 to 85 | 4,400 | Forward thrusters |
+| `head_aft` | 1 | -10 to 10 | -6 to 10 | 48 to 62 | 5,100 | Both sensor arrays |
+| `mast` | 1 | -2 to 2 | 10 to 20.3 | 52 to 62 | 1,400 | Communications antenna |
+| `neck` | 1 | -9.5 to 9.5 | -6 to 6 | 24 to 48 | 4,500 | Docking collars; the usual break point |
+| `mid_fwd_upper` | 1 | -10.5 to 10.5 | 0 to 11 | 0 to 24 | 5,700 | Upper twin turret, two armed life ships |
+| `mid_fwd_lower` | 1 | -10.5 to 10.5 | -11 to 0 | 0 to 24 | 5,700 | Lower twin turret, escape pods |
+| `mid_aft_upper` | 1 | -10.5 to 10.5 | 0 to 11 | -18 to 0 | 4,900 | Two armed life ships |
+| `mid_aft_lower` | 1 | -10.5 to 10.5 | -11 to 0 | -18 to 0 | 4,900 | Escape pods |
+| `reactor_room` | 1 | -13 to 13 | -12.3 to 12.3 | -46 to -18 | 15,000 | Reactor, shield projector, hyperdrive |
+| `flank` | 2 | ±13 to ±24.3 | -6 to 6 | -46 to -18 | 4,700 | Fuel, stores |
+| `engines_upper` | 1 | -13 to 13 | 4 to 12.3 | -65 to -46 | 4,900 | 3 engines |
+| `engines_centre` | 1 | -13 to 13 | -4 to 4 | -65 to -46 | 4,800 | 3 engines |
+| `engines_lower` | 1 | -13 to 13 | -12.3 to -4 | -65 to -46 | 4,900 | 3 engines |
+| `engine_side` | 2 | ±13 to ±24.3 | -6 to 6 | -65 to -46 | 4,100 | 1 engine, stern thruster |
+<!-- zones:end -->
+
 ## Shape recipe
 
 - Hammerhead: a wide flat bow block about 20 m across and 12 m tall, chamfered, from fwd +55 to +85.
@@ -70,7 +96,7 @@ A brave escort: fast for its size and hard on fighters from the flanks, but outm
 
 1. M4: hull, 6 turrets with arcs, 11 engines, one reactor, power and heat.
 2. M4: component damage and ship inspector view.
-3. M5: break at the neck into two physics bodies.
+3. M4: break at the neck into two physics bodies.
 4. M10: interior-lit windows, decals, wear.
 
 ## Open questions

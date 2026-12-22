@@ -28,10 +28,10 @@ Each burning tick:
 
 **Scripted sweep.** A doctrine may order a lance to draw a line from one aim point to another during the burn. The mount's rate limit still applies.
 
-**Heat on armour.** A beam dwells, so it wears armour away. Each hull hit adds to an ablation value on a 4 m patch of that zone:
+**Heat on armour.** A beam dwells, so it wears armour away. Each hull hit adds to an ablation value on a 4 m patch of that plate:
 
 ```text
-thickness_here = zone_thickness - ablation
+thickness_here = plate_thickness - ablation
 ablation      += ablation_rate_mm_per_damage * damage_this_tick * (1 - f)
 ```
 

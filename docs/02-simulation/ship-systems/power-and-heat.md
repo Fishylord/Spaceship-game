@@ -14,7 +14,7 @@ Reactors supply buses, and consumers draw from them by priority and by the playe
 
 ### Network
 
-`Reactor → PowerBus → PowerConsumer`. A fighter has one bus. Capital ships have one bus per hull block plus tie links, so a severed block keeps only what its own reactors give. Each component sits on one bus (ship file). The update runs at 10 Hz (tick step 4).
+`Reactor → PowerBus → PowerConsumer`. A fighter has one bus. Capital ships have one bus per group of [zones](../defence-damage/ship-structure.md) plus tie links, so a severed group keeps only what its own reactors give. Each component sits on one bus (ship file). Power reaches it along the shortest path through joined zones; if that path is cut, it is rerouted after 10 s, or goes dark if no path is left. The update runs at 10 Hz (tick step 4).
 
 ### Allocation
 

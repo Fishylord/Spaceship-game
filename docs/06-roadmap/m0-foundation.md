@@ -27,8 +27,7 @@ From a new Claude Code session: start the game, find a command by searching, run
 
 ## Needs from you
 
-- Permission to install the missing tools: the Vulkan SDK (for its validation tools) and Slang. CMake, Ninja and the C++ compiler are already on the PC.
-- Permission to make the project a git repository. Snapshots of the source are what make fast changes safe.
+- Permission to download vcpkg (Microsoft's free C++ library manager) to `C:\dev\vcpkg` and, through it, the libraries and the Slang shader compiler. Built libraries land in the project's `build` folder. CMake, Ninja, the C++ compiler and the Direct3D 12 SDK are already on the PC, and the Vulkan SDK is not needed ([D-003](../00-foundation/decisions.md)).
 
 ## Tasks
 

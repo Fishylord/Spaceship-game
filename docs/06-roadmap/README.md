@@ -44,4 +44,4 @@ M9 does not need M7 or M8. If you want 40k ships before planets, swap them.
 4. Run the full test set and the benchmarks for every scene that exists so far. A slowdown over 5% is fixed before moving on.
 5. Pass the exit test, save its replay and pictures, and note any changed decision in [decisions](../00-foundation/decisions.md).
 
-The task list in each milestone is generated from the design documents by `python tools/check_docs.py --write`, so plan and design cannot drift apart. No milestone has a date. Sizes will be known after M1, once there are real figures to judge by.
+The task list in each milestone is generated from the design documents by `python tools/check_docs.py --write`, so plan and design cannot drift apart. The same command rebuilds the progress board, `board/index.html`. No milestone has a date. Sizes will be known after M1, once there are real figures to judge by.

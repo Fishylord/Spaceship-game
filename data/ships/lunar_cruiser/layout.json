@@ -1,0 +1,50 @@
+{
+  "id": "lunar_cruiser",
+  "name": "Lunar-class cruiser",
+  "page": "docs/05-content/ships/warhammer-40k/lunar-cruiser.md",
+  "dimensions": { "length_m": 5000, "width_m": 800, "height_m": 1400 },
+  "hull_structure": 700000,
+  "zones": [
+    {"id": "prow_tip_upper", "right_m": [-200, 200], "up_m": [0, 300], "fwd_m": [2250, 2700], "strength": 1.6, "holds": "Three torpedo tubes, augur array"},
+    {"id": "prow_tip_lower", "right_m": [-200, 200], "up_m": [-300, 0], "fwd_m": [2250, 2700], "strength": 1.6, "holds": "Three torpedo tubes"},
+    {"id": "prow_upper", "right_m": [0, 320], "up_m": [0, 300], "fwd_m": [1650, 2250], "mirror": ["right"], "strength": 1.6, "holds": "Torpedo magazine, bow thrusters"},
+    {"id": "prow_lower", "right_m": [0, 320], "up_m": [-300, 0], "fwd_m": [1650, 2250], "mirror": ["right"], "strength": 1.6, "holds": "Torpedo handling"},
+    {"id": "fore_core", "right_m": [-180, 180], "up_m": [-300, 300], "fwd_m": [1000, 1650], "holds": "Crew, stores"},
+    {"id": "fore_flank", "right_m": [180, 360], "up_m": [-300, 300], "fwd_m": [1000, 1650], "mirror": ["right"], "holds": "Point defence"},
+    {"id": "gun_fwd_spine", "right_m": [-180, 180], "up_m": [0, 300], "fwd_m": [450, 1000], "holds": "Crew, power lines"},
+    {"id": "gun_fwd_keel", "right_m": [-180, 180], "up_m": [-300, 0], "fwd_m": [450, 1000], "holds": "Shell magazine"},
+    {"id": "gun_fwd_flank_upper", "right_m": [180, 400], "up_m": [0, 300], "fwd_m": [450, 1000], "mirror": ["right"], "holds": "Two macrocannons, point defence"},
+    {"id": "gun_fwd_flank_lower", "right_m": [180, 400], "up_m": [-300, 0], "fwd_m": [450, 1000], "mirror": ["right"], "holds": "Two macrocannons, point defence"},
+    {"id": "gun_mid_spine", "right_m": [-180, 180], "up_m": [0, 300], "fwd_m": [-150, 450], "holds": "Crew, power lines"},
+    {"id": "gun_mid_keel", "right_m": [-180, 180], "up_m": [-300, 0], "fwd_m": [-150, 450], "holds": "Shell magazine"},
+    {"id": "gun_mid_flank_upper", "right_m": [180, 400], "up_m": [0, 300], "fwd_m": [-150, 450], "mirror": ["right"], "holds": "Two macrocannons, lance turret, point defence"},
+    {"id": "gun_mid_flank_lower", "right_m": [180, 400], "up_m": [-300, 0], "fwd_m": [-150, 450], "mirror": ["right"], "holds": "Two macrocannons, point defence"},
+    {"id": "gun_aft_spine", "right_m": [-180, 180], "up_m": [0, 300], "fwd_m": [-750, -150], "holds": "Crew, power lines"},
+    {"id": "gun_aft_keel", "right_m": [-180, 180], "up_m": [-300, 0], "fwd_m": [-750, -150], "holds": "Shell magazine"},
+    {"id": "gun_aft_flank_upper", "right_m": [180, 400], "up_m": [0, 300], "fwd_m": [-750, -150], "mirror": ["right"], "holds": "Two macrocannons, lance turret, point defence"},
+    {"id": "gun_aft_flank_lower", "right_m": [180, 400], "up_m": [-300, 0], "fwd_m": [-750, -150], "mirror": ["right"], "holds": "Two macrocannons, point defence, shuttle bay"},
+    {"id": "eng_fwd_spine", "right_m": [-180, 180], "up_m": [0, 300], "fwd_m": [-1250, -750], "holds": "Both void shield generators"},
+    {"id": "eng_fwd_keel", "right_m": [-180, 180], "up_m": [-300, 0], "fwd_m": [-1250, -750], "holds": "Warp drive"},
+    {"id": "eng_fwd_flank_upper", "right_m": [180, 400], "up_m": [0, 300], "fwd_m": [-1250, -750], "mirror": ["right"], "holds": "Point defence, crew"},
+    {"id": "eng_fwd_flank_lower", "right_m": [180, 400], "up_m": [-300, 0], "fwd_m": [-1250, -750], "mirror": ["right"], "holds": "Point defence, stores"},
+    {"id": "eng_aft_spine", "right_m": [-180, 180], "up_m": [0, 300], "fwd_m": [-1700, -1250], "holds": "Engineering control"},
+    {"id": "eng_aft_keel", "right_m": [-180, 180], "up_m": [-300, 0], "fwd_m": [-1700, -1250], "holds": "Plasma reactor"},
+    {"id": "eng_aft_flank_upper", "right_m": [180, 400], "up_m": [0, 300], "fwd_m": [-1700, -1250], "mirror": ["right"], "holds": "Point defence, radiators"},
+    {"id": "eng_aft_flank_lower", "right_m": [180, 400], "up_m": [-300, 0], "fwd_m": [-1700, -1250], "mirror": ["right"], "holds": "Point defence, radiators"},
+    {"id": "citadel", "right_m": [-180, 180], "up_m": [300, 600], "fwd_m": [-1600, -900], "holds": "Crew, chapels, lifts"},
+    {"id": "spire", "right_m": [-120, 120], "up_m": [600, 950], "fwd_m": [-1500, -1100], "strength": 0.8, "holds": "Command bridge"},
+    {"id": "drive_upper", "right_m": [0, 360], "up_m": [0, 300], "fwd_m": [-2300, -1700], "mirror": ["right"], "holds": "One plasma drive, stern thrusters"},
+    {"id": "drive_lower", "right_m": [0, 360], "up_m": [-300, 0], "fwd_m": [-2300, -1700], "mirror": ["right"], "holds": "One plasma drive"},
+    {"id": "keel", "right_m": [-80, 80], "up_m": [-450, -300], "fwd_m": [-900, 900], "strength": 0.6, "holds": "Ventral antennas and sensors"}
+  ],
+  "outline": {
+    "top": [
+      [[-30, 2700], [30, 2700], [200, 2350], [320, 2000], [330, 1650], [360, 1600], [400, 1000], [400, -1700], [360, -1800], [340, -2300], [-340, -2300], [-360, -1800], [-400, -1700], [-400, 1000], [-360, 1600], [-330, 1650], [-320, 2000], [-200, 2350]]
+    ],
+    "side": [
+      [[-120, 2700], [60, 2700], [300, 2200], [300, 1650], [270, 1600], [280, -2300], [-280, -2300], [-270, 1600], [-300, 1650], [-300, 2150]],
+      [[290, -900], [420, -950], [600, -1100], [720, -1150], [950, -1300], [720, -1450], [600, -1500], [290, -1600]],
+      [[-280, 900], [-450, 650], [-450, -650], [-280, -900]]
+    ]
+  }
+}

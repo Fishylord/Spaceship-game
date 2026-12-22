@@ -102,7 +102,7 @@ struct ProjectileStore { Array<DVec3> pos, vel; Array<u32> age, life, owner, seq
 | Path or event | Returns or carries |
 | --- | --- |
 | `/projectiles?near=<id>&radius_m=` | Type, position, velocity, owner |
-| `weapon.hit` | Projectile id, weapon id, shooter, target, section, local point, normal, speed, energy, tick |
+| `weapon.hit` | Projectile id, weapon id, shooter, target, zone, local point, normal, speed, energy, tick |
 | `weapon.detonated` | Projectile id, weapon id, point, blast radius, tick; for warheads and shells that burst without a direct hit |
 
 The renderer reads the arrays from the snapshot. See [weapon fire effects](../../01-engine/rendering/effects/weapon-fire.md).

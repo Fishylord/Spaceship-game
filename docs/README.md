@@ -20,6 +20,7 @@ A private spaceship simulator. Star Wars and Warhammer 40k ships at real size, w
 | --- | --- |
 | Rotation, inertia, mass, losing parts | [Rigid body and inertia](02-simulation/flight/rigid-body-and-inertia.md) |
 | Engine strength, thrusters, movement | [Propulsion](02-simulation/flight/propulsion.md), [flight computer](02-simulation/flight/flight-computer.md), [handling profiles](02-simulation/flight/handling-profiles.md) |
+| How a ship is divided: zones, components, parts | [Zones, components and parts](02-simulation/defence-damage/ship-structure.md) |
 | Every gun and turret | [Aiming and arcs](02-simulation/weapons/turrets/aiming-and-arcs.md), [fire control](02-simulation/weapons/turrets/fire-control.md) |
 | Asteroids | [Asteroids](03-world/space/asteroids.md) |
 | Gravity and orbits | [Gravity and orbits](03-world/space/gravity-and-orbits.md) |
@@ -56,7 +57,7 @@ docs/
     ship-systems/           power-and-heat  sensors  ftl  crew-and-repair
     weapons/                projectiles  beams-and-ion  guided-weapons  point-defence
       turrets/              aiming-and-arcs  fire-control
-    defence-damage/         armour-and-penetration  component-damage  hull-breakup
+    defence-damage/         ship-structure  armour-and-penetration  component-damage  hull-breakup
       shields/              deflector  void
 
   03-world/
@@ -86,4 +87,6 @@ Each folder also has a `README.md` index.
 
 Nothing here has been built or run yet. Values marked *listed* come from a named source. Values marked *estimate* or *tuned* are starting guesses. A few were checked with small test calculations: orbit drift, spinning ships, thrust sharing and fight lengths. Frame times, memory sizes and tick times are budgets to aim for, not measurements.
 
-After changing any document, run `python tools/check_docs.py --write`. It checks links, names, required sections and examples, then rebuilds the command catalogue and the roadmap task lists.
+After changing any document, run `python tools/check_docs.py --write`. It checks links, names, required sections and examples, then rebuilds the command catalogue, the roadmap task lists, the zone tables and the progress board.
+
+**Progress board:** open `board/index.html` in a browser. It has one card per document, with what is built, what is next and what it looks like. Nothing is typed into it; it reads the build steps of these documents. A board left open refreshes itself within 10 seconds of the command above.

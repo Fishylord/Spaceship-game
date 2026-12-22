@@ -32,7 +32,7 @@ blender --background --factory-startup --python-exit-code 1 ^
 Stages, in order:
 
 1. **Silhouette.** Plan, side and cross-section profiles as point lists in metres; loft, revolve or extrude them. A wedge is two profiles; a saucer is a revolve.
-2. **Sections.** Cut into the ship file's `sections` with a jagged seeded seam. Each cut face gets an interior cap (decks, frames) shown only after break-up.
+2. **Zones.** Cut the hull along the borders of the 3D [zones](../../02-simulation/defence-damage/ship-structure.md) in `layout.json`, on all three axes, with a jagged seeded seam. Each cut face gets an interior cap (decks, frames) shown only after break-up. The `outline` in the same file gives the first plan and side profiles.
 3. **Panels.** Seeded subdivision of large faces into plates in three size bands, with 0.1 to 1% relief.
 4. **Greebles.** Instances from a part kit (boxes, pipes, vents, domes, ribs, window strips), placed by zone masks with a seed. Same seed, same ship.
 5. **Features.** Named one-off builders: bridge tower, cockpit canopy, nozzles, hangar mouths.
@@ -44,21 +44,21 @@ Stages, in order:
 
 | Object | Name | Links to |
 | --- | --- | --- |
-| Hull piece | `sec_<section id>` | `sections[].id` |
-| Cap | `cap_<a>_<b>` | break seam |
+| Hull piece | `zone_<zone id>` | `zones[].id` |
+| Cap | `cap_<zone a>_<zone b>` | joint between two zones |
 | Mount socket (empty) | `mnt_<part id>` | turret, gun, launcher |
 | Engine socket | `eng_<part id>` | engine, thruster |
 | Component proxy | `cmp_<part id>` | component |
 | Shared turret model | `mdl_<class>_base`, `_yoke`, `_barrel` | `class` |
-| Collision hull | `col_<section id>_<nn>` | physics |
-| Occluder | `occ_<section id>` | turret masks |
+| Collision hull | `col_<zone id>_<nn>` | physics |
+| Occluder | `occ_<zone id>` | turret masks |
 | Material slot | `mat_<slot>` | `visual.materials` |
 
 The build fails if a ship file part has no socket, or a socket has no part.
 
 ### Collision and occlusion
 
-Collision is 1 to 8 convex hulls per section, at most 64 vertices each, built from the silhouette stage (before greebles). The occluder mesh is the silhouette plus features taller than 0.5 m on capital ships. The pipeline exports it with each mount's position, `axis` and arc; the occlusion mask itself is baked as described in [aiming and arcs](../../02-simulation/weapons/turrets/aiming-and-arcs.md).
+Collision is 1 to 4 convex hulls per zone, at most 64 vertices each, built from the silhouette stage (before greebles). The occluder mesh is the silhouette plus features taller than 0.5 m on capital ships. The pipeline exports it with each mount's position, `axis` and arc; the occlusion mask itself is baked as described in [aiming and arcs](../../02-simulation/weapons/turrets/aiming-and-arcs.md).
 
 ### Export and axes
 
@@ -105,7 +105,7 @@ Triangle counts are full-detail source geometry; runtime detail is chosen by [cl
 
 ```python
 def build(ctx):
-    hull = ctx.loft(profiles.PLAN, profiles.SIDE, section="core")
+    hull = ctx.loft(profiles.PLAN, profiles.SIDE)
     ctx.panels(hull, bands_m=(0.3, 1.0, 2.5), seed=ctx.seed)
     ctx.greebles(hull, zone="trench", kit="imperial", density_per_m2=0.4)
     ctx.sockets_from_ship_file()
@@ -146,7 +146,7 @@ Builds run outside the game in a separate process. Output for all eight ships st
 ## Build steps
 
 1. M2: command-line build, loft, sockets, export, axis test, previews; grey Star Destroyer.
-2. M4: panels, kit, trim UVs, sections and collision; CR90.
+2. M4: panels, kit, trim UVs, zone cuts and collision; CR90.
 3. M5: full greeble zones, caps, occluders, proportion checks.
 4. M9: Gothic kit with hand-made ornament.
 

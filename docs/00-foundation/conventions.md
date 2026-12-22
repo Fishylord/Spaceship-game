@@ -80,7 +80,7 @@ A command belongs to exactly one document, in the table called "Commands". Other
 | Motion | `Transform`, `RigidBody`, `MassProperties`, `Engine`, `Thruster`, `FlightComputer`, `HandlingProfile` |
 | Ship systems | `Reactor`, `PowerBus`, `PowerConsumer`, `HeatNode`, `Sensor`, `Track`, `FtlDrive` |
 | Weapons | `WeaponMount`, `Weapon`, `FiringArc`, `FireControl`, `Projectile`, `Beam`, `Guided` |
-| Defence | `ShieldFacing`, `VoidShield`, `ArmourZone`, `ComponentHealth`, `HullSection` |
+| Defence | `ShieldFacing`, `VoidShield`, `ArmourPlate`, `HullZone`, `ZoneJoint`, `ComponentHealth`, `ComponentPart` |
 | Command | `ControlAuthority`, `HelmIntent`, `WeaponIntent`, `Order`, `OrderQueue`, `Formation`, `FormationSlot`, `Squadron` |
 | World | `GravitySource`, `Planet`, `Atmosphere`, `AsteroidField`, `SurfaceContact`, `Repulsor`, `AeroBody`, `Debris`, `Obscurant` |
 

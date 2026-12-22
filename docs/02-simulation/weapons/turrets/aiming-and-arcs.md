@@ -57,7 +57,7 @@ One bit per direction: can a shot leave this mount without hitting its own ship.
 - Bake: a data tool casts rays from the muzzle arc against the hull collision shapes. Each neighbouring turret is added as a fixed cylinder covering its whole sweep. Blocked cells are grown by one cell to cover muzzle offset.
 - File: `data/ships/<ship>/arcs.bin`, a built output keyed by a hash of the hull recipe.
 - Runtime: fire is allowed only if the bit at the current barrel angle is set. Target choice reads the bit at the desired angle.
-- Damage: when a hull section leaves the ship, affected masks are rebaked on a job. The new mask takes effect exactly 120 ticks later (the tick waits if the job is late), so replays match. A full mount is 64,800 rays, about 65 ms on one core (estimate).
+- Damage: when a hull zone leaves the ship, affected masks are rebaked on a job. The new mask takes effect exactly 120 ticks later (the tick waits if the job is late), so replays match. A full mount is 64,800 rays, about 65 ms on one core (estimate).
 
 Turrets do not block each other exactly. The fixed cylinder is conservative.
 
@@ -178,7 +178,7 @@ Scene R4: 530 servos and lead solves at 60 Hz, under 0.1 ms. Mounts are stored a
 2. M3: Muzzle velocity, constant-velocity lead, fighter gimbal and convergence.
 3. M4: Mask bake tool, runtime bit test, debug view.
 4. M4: Acceleration correction, aim error, recoil.
-5. M5: Rebake after hull sections separate.
+5. M5: Rebake after hull zones separate.
 
 ## Sources
 

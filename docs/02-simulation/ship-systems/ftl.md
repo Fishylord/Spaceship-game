@@ -68,7 +68,7 @@ A jump is the main way to leave a losing fight, so it has clear counters:
 - Destroy or disable the drive or the reactor that feeds it.
 - Hold the target with a tractor beam.
 - Bring a gravity well projector within 50 km.
-- Keep hitting it: each hit on the drive section during spool-up adds 1 s (estimate).
+- Keep hitting it: each hit on the drive's zone during spool-up adds 1 s (estimate).
 
 While a hostile ship spools, any side with an identified track sees a "spooling" warning and, at quality over 0.8, the exit bearing. It never learns the exit point.
 

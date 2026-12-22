@@ -26,7 +26,7 @@ status: draft
 6. **Queries and events.** Table: `Path or event | Returns or carries`.
 7. **Performance.** Budget in ms or MB, naming a reference scene, and the technique that reaches it.
 8. **Tests.** Table: `Test | Setup | Passes when`. Each must be runnable by the headless runner or by image comparison, with a number to check.
-9. **Build steps.** Numbered. Each starts with its milestone, such as `M3:`. Each is small enough to finish and test on its own. When one is finished and tested, mark it `1. [x] M3: ...`. The [roadmap](../06-roadmap/README.md) collects these lines, so progress is recorded in one place only.
+9. **Build steps.** Numbered. Each starts with its milestone, such as `M3:`. Each is small enough to finish and test on its own. Mark it `1. [~] M3: ...` while it is being built and `1. [x] M3: ...` once it is finished and tested. When it can be seen, save a picture as `docs/images/<document name>/<date> <caption>.png`, for example `docs/images/x-wing/2027-01-20 engine glow.png`; the progress board (`board/index.html`) shows the newest one on the card. The [roadmap](../06-roadmap/README.md) collects these lines, so progress is recorded in one place only.
 10. **Open questions.** Only real ones. Leave the section out if there are none.
 11. **Sources.** Links actually opened. Mark anything from memory as `from memory` where it is used.
 

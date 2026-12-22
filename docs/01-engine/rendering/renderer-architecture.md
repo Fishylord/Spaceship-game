@@ -14,7 +14,7 @@ A GPU-driven renderer on NVRHI over Direct3D 12, with all shaders written in Sla
 
 ### API and shaders
 
-NVRHI supplies resource state tracking, mesh shader ("meshlet") pipelines, ray tracing and a Vulkan 1.3 backend. Direct3D 12 ships; Vulkan must compile in CI-style local builds but is not tuned (D-003). Features NVRHI does not wrap are reached through its native object handles, kept inside one `gpu` module.
+NVRHI supplies resource state tracking, mesh shader ("meshlet") pipelines, ray tracing and a Vulkan 1.3 backend. The game runs on Direct3D 12. The Vulkan backend is only kept compiling, so a later switch stays possible; NVRHI fetches the headers it needs, so no Vulkan SDK is installed ([D-003](../../00-foundation/decisions.md)). Features NVRHI does not wrap are reached through its native object handles, kept inside one `gpu` module.
 
 Shaders are **Slang**, compiled to DXIL through DXC for D3D12 and to SPIR-V for Vulkan. Reasons: modules and generics keep material and lighting variants readable, reflection output generates the C++ binding structs, and most HLSL (including vendor include files) compiles with little change. Compile errors are returned as text to the access layer. Risk: Slang may lag new shader model features. If a needed intrinsic is missing, that one shader is written in HLSL and compiled with DXC.
 
@@ -153,6 +153,7 @@ CPU render thread and jobs: at most 3 ms in R4 (estimate), with no per-object dr
 
 ## Sources
 
+- Direct3D 12 or Vulkan: [NVIDIA Streamline frame generation guide](https://github.com/NVIDIA-RTX/Streamline/blob/main/docs/ProgrammingGuideDLSS_G.md) (vertical sync with frame generation is Direct3D 12 only) and [NVRHI](https://github.com/NVIDIA-RTX/NVRHI) (mesh shaders and ray tracing on both).
 - [NVRHI README](https://github.com/NVIDIA-RTX/NVRHI) and [programming guide](https://github.com/NVIDIA-RTX/NVRHI/blob/main/doc/ProgrammingGuide.md)
 - [Slang README](https://github.com/shader-slang/slang)
 - [DirectX Dump Files release post](https://devblogs.microsoft.com/directx/directx-dump-files-are-now-released/)

@@ -25,6 +25,16 @@ One JSON file per ship, `data/ships/<id>/ship.json`, lists every part and where 
 
 Positions are metres from the undamaged, fully loaded centre of mass. Azimuth 0 is forward and increases to starboard; elevation is positive upwards, always in the ship frame, also for ventral and side mounts. `axis` (`up`, `down`, `right`, `left`, `fwd`, `aft`) is the direction the turret ring faces. `arc.az_deg: [from, to]` runs clockwise from first to second, so `[230, 130]` passes through 0. `[0, 360]` is a full circle. Engine `thrust` is the direction of force on the ship, not of the exhaust.
 
+### Which zone a part is in
+
+The loader finds the zone from the part's position, so a ship file never states it. Zones live beside the ship file in `layout.json` and use the same axes and mirroring:
+
+```json
+{ "id": "cockpit", "right_m": [-0.9, 0.9], "up_m": [0.2, 1.3], "fwd_m": [-1.2, 0.6], "holds": "Pilot, canopy, controls" }
+```
+
+The eight layouts already exist in `data/ships/`. Until ship files are written in M1, the gun and engine positions come from the ship pages.
+
 ### Arrays and mirroring
 
 | Form | Meaning |
@@ -41,11 +51,11 @@ Generated ids are stable: base id, then a two-digit index for `points` and `line
 
 | Block | Holds | Values owned by |
 | --- | --- | --- |
-| `sections` | break pieces, extents, mass share, joins | [hull break-up](../02-simulation/defence-damage/hull-breakup.md) |
+| `layout` | file with the 3D zones, their strength, and the hull outline | [zones, components and parts](../02-simulation/defence-damage/ship-structure.md) |
 | `engines`, `thrusters` | position, force direction, thrust, gimbal, spool | [propulsion](../02-simulation/flight/propulsion.md) |
 | `turrets`, `guns`, `launchers` | mount, weapon id, barrels, arc, slew rate, ammunition | [turrets](../02-simulation/weapons/turrets/aiming-and-arcs.md), [guided weapons](../02-simulation/weapons/guided-weapons.md) |
 | `reactors`, `power`, `heat` | sources, buses, capacitors, radiators | [power and heat](../02-simulation/ship-systems/power-and-heat.md) |
-| `shields`, `armour` | profile id, facings, generators, zones by section or box | [defence and damage](../02-simulation/defence-damage/README.md) |
+| `shields`, `armour` | profile id, facings, generators, armour plates by zone | [defence and damage](../02-simulation/defence-damage/README.md) |
 | `components` | anything that can be hit and fail: bridge, computer, magazine, tank | component damage |
 | `hangars`, `crew`, `sensors`, `ftl` | bays, launch direction, complement, stations, arrays, drive | ship-systems documents |
 | `handling_profile` | name of the flight feel | [handling profiles](../02-simulation/flight/handling-profiles.md) |
@@ -71,11 +81,12 @@ E104 data/ships/x_wing_t65b/ship.json guns.laser_s_d.at.right_m = 6.3
 | E001 | JSON syntax, with line and column |
 | E002 | unknown field (suggests the closest name) or wrong unit suffix |
 | E101 | duplicate or malformed id (lowercase, digits, underscores) |
-| E102 | missing reference: template, weapon, class, section, parent |
-| E103 | mass shares of sections do not sum to 1 (±0.001) |
+| E102 | missing reference: template, weapon, class, zone, parent |
+| E103 | zone `mass_frac` values add up to more than 1 |
 | E104 | part outside `bounds`, or `bounds` disagrees with `dimensions` by more than 2% |
 | E105 | empty arc, or elevation outside -90 to 90 |
-| E106 | component not inside its section |
+| E106 | component outside every zone |
+| E110 | two zones overlap, or a zone touches no other |
 | E107 | consumer on no power bus; bus with no source |
 | E108 | thrust cannot meet the handling profile |
 | E109 | value with no provenance rule |
@@ -107,7 +118,7 @@ Power, heat and damage strengths come from the named classes. Turrets and hangar
   "class": "starfighter",
   "dimensions": {"length_m": 12.5, "width_m": 11, "height_m": 4.4},
   "bounds": {"right_m": [-5.5, 5.5], "up_m": [-2.2, 2.2], "fwd_m": [-5, 7.5]},
-  "mass": {"total_kg": 10000, "inertia": "from_sections"},
+  "mass": {"total_kg": 10000, "inertia": "from_zones"},
   "handling_profile": "xwing_t65b",
   "sources": {
     "arch": "https://starwars.archivum.wiki/article/T-65B_X-wing_starfighter",
@@ -145,20 +156,13 @@ Power, heat and damage strengths come from the named classes. Turrets and hangar
     },
     "mg7": {"class": "torpedo_tube", "weapon": "proton_torpedo", "ammo": 3, "group": "secondary"}
   },
-  "sections": [
-    {"id": "nose", "fwd_m": [1.0, 7.5], "mass_frac": 0.2, "joins": ["core"]},
-    {"id": "core", "fwd_m": [-2.0, 1.0], "mass_frac": 0.3, "joins": ["nose", "aft"]},
-    {"id": "aft", "fwd_m": [-5.0, -2.0], "mass_frac": 0.3, "joins": ["core", "wing_s", "wing_p"]},
-    {"id": "wing_s", "right_m": [0.8, 5.5], "mass_frac": 0.1, "joins": ["aft"], "moves": "s_foil_s"},
-    {"id": "wing_p", "right_m": [-5.5, -0.8], "mass_frac": 0.1, "joins": ["aft"], "moves": "s_foil_p"}
-  ],
+  "layout": "layout.json",
   "engines": [
     {
       "id": "engine",
       "use": "incom_4l4",
       "at": {"right_m": 1.15, "up_m": 0.7, "fwd_m": -4.6},
-      "mirror": ["right", "up"],
-      "section": "aft"
+      "mirror": ["right", "up"]
     }
   ],
   "thrusters": [
@@ -166,15 +170,13 @@ Power, heat and damage strengths come from the named classes. Turrets and hangar
       "id": "rcs_nose",
       "use": "rcs",
       "at": {"right_m": 0.45, "up_m": 0, "fwd_m": 4.8},
-      "mirror": ["right"],
-      "section": "nose"
+      "mirror": ["right"]
     },
     {
       "id": "rcs_tail",
       "use": "rcs",
       "at": {"right_m": 0.7, "up_m": 0, "fwd_m": -3.6},
-      "mirror": ["right"],
-      "section": "aft"
+      "mirror": ["right"]
     }
   ],
   "turrets": [],
@@ -184,8 +186,7 @@ Power, heat and damage strengths come from the named classes. Turrets and hangar
       "use": "kx9",
       "at": {"right_m": 5.3, "up_m": 1.9, "fwd_m": 1.4},
       "aim": {"az_deg": 0, "el_deg": 0},
-      "mirror": ["right", "up"],
-      "section": {"right": "wing_s", "left": "wing_p"}
+      "mirror": ["right", "up"]
     }
   ],
   "launchers": [
@@ -194,16 +195,14 @@ Power, heat and damage strengths come from the named classes. Turrets and hangar
       "use": "mg7",
       "at": {"right_m": 0.45, "up_m": -0.35, "fwd_m": 2.2},
       "aim": {"az_deg": 0, "el_deg": 0},
-      "mirror": ["right"],
-      "section": "core"
+      "mirror": ["right"]
     }
   ],
   "reactors": [
     {
       "id": "reactor",
       "class": "fighter_reactor",
-      "at": {"right_m": 0, "up_m": 0, "fwd_m": -1.6},
-      "section": "core"
+      "at": {"right_m": 0, "up_m": 0, "fwd_m": -1.6}
     }
   ],
   "power": {
@@ -223,28 +222,25 @@ Power, heat and damage strengths come from the named classes. Turrets and hangar
   },
   "shields": {"profile": "sw_fighter", "facings": ["fore", "aft"], "generators": ["shield_gen"]},
   "armour": [
-    {"id": "hull", "class": "fighter_hull", "sections": ["*"]},
-    {"id": "canopy", "class": "transparisteel", "sections": ["core"]}
+    {"id": "hull", "class": "fighter_hull", "zones": ["*"]},
+    {"id": "canopy", "class": "transparisteel", "zones": ["cockpit"]}
   ],
   "components": [
     {
       "id": "shield_gen",
       "class": "fighter_shield_generator",
-      "at": {"right_m": 0, "up_m": 0.25, "fwd_m": -3.9},
-      "section": "aft"
+      "at": {"right_m": 0, "up_m": 0.25, "fwd_m": -3.9}
     },
-    {"id": "pilot", "class": "cockpit", "at": {"right_m": 0, "up_m": 0.55, "fwd_m": -0.4}, "section": "core"},
+    {"id": "pilot", "class": "cockpit", "at": {"right_m": 0, "up_m": 0.55, "fwd_m": -0.4}},
     {
       "id": "astromech",
       "class": "astromech_socket",
-      "at": {"right_m": 0, "up_m": 0.95, "fwd_m": -1.8},
-      "section": "core"
+      "at": {"right_m": 0, "up_m": 0.95, "fwd_m": -1.8}
     },
     {
       "id": "targeting",
       "class": "targeting_computer",
-      "at": {"right_m": 0, "up_m": 0.1, "fwd_m": 0.8},
-      "section": "core"
+      "at": {"right_m": 0, "up_m": 0.1, "fwd_m": 0.8}
     }
   ],
   "hangars": [],
@@ -253,17 +249,15 @@ Power, heat and damage strengths come from the named classes. Turrets and hangar
     {
       "id": "nose_sensor",
       "class": "fighter_sensor",
-      "at": {"right_m": 0, "up_m": 0, "fwd_m": 6.6},
-      "section": "nose"
+      "at": {"right_m": 0, "up_m": 0, "fwd_m": 6.6}
     },
     {
       "id": "tail_sensor",
       "class": "tail_warning",
-      "at": {"right_m": 0, "up_m": 0.3, "fwd_m": -4.4},
-      "section": "aft"
+      "at": {"right_m": 0, "up_m": 0.3, "fwd_m": -4.4}
     }
   ],
-  "ftl": {"class": "hyperdrive_class_1", "at": {"right_m": 0, "up_m": 0.35, "fwd_m": -3.2}, "section": "aft"},
+  "ftl": {"class": "hyperdrive_class_1", "at": {"right_m": 0, "up_m": 0.35, "fwd_m": -3.2}},
   "visual": {
     "recipe": "hull.py",
     "mesh": "x_wing_t65b.glb",
@@ -306,7 +300,7 @@ Nine entries make 135 mounts. Positions match the [ship page](ships/star-wars/st
   "name": "Imperial I-class Star Destroyer",
   "dimensions": {"length_m": 1600, "width_m": 985, "height_m": 455},
   "bounds": {"right_m": [-492.5, 492.5], "up_m": [-180, 275], "fwd_m": [-600, 1000]},
-  "mass": {"total_kg": 40000000000.0, "inertia": "from_sections"},
+  "mass": {"total_kg": 40000000000.0, "inertia": "from_zones"},
   "handling_profile": "isd_imperial_1",
   "templates": {
     "xx9": {
@@ -519,7 +513,7 @@ Parsing and expanding a Star Destroyer file takes under 50 ms and under 2 MB (es
 ## Build steps
 
 1. M1: parse, unit conversion, `at`, `mirror`, engines and thrusters; errors E001, E002, E104.
-2. M4: templates, `points`, `line`, turrets, power, heat, sections, armour, all validation codes.
+2. M4: templates, `points`, `line`, turrets, power, heat, component classes with parts, armour, all validation codes.
 3. M4: provenance check and ship inspector display.
 4. M4: `extends` and `overrides`; load a second ship with no code change.
 5. M5: hangars, damage states, the full Star Destroyer.

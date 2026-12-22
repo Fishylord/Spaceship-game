@@ -28,7 +28,7 @@ One folder of data per ship (`data/ships/<id>/`: `ship.json`, `hull.py`, `refere
 2. **Pick rules.** Choose existing classes and weapon ids. A new weapon or shield kind is a rules entry, or a rule module in code if it behaves differently.
 3. **Ship file.** Write `ship.json` as in the [format](../ship-file-format.md), starting from the nearest ship with `extends` if useful. Run `asset.expand_ship` until it validates.
 4. **Handling.** Add a handling profile ([profiles](../../02-simulation/flight/handling-profiles.md)).
-5. **Fly the box.** Spawn with `ship.spawn`; a box hull is generated from `sections`. Check mass, turn times and engine-out behaviour headless.
+5. **Fly the box.** Spawn with `ship.spawn`; a box hull is generated from its zones. Check mass, turn times and engine-out behaviour headless.
 6. **Hull recipe.** Write `hull.py`, run `asset.build_ship`, look at the previews, run `asset.check_proportions`, repeat.
 7. **Turrets.** Bake occlusion and view the firing-arc debug overlay.
 8. **Look and sound.** Assign materials, decals, engine and weapon sounds.

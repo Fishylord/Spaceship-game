@@ -8,13 +8,13 @@ status: draft
 
 ## Summary
 
-Crew are numbers per compartment with one skill value, not people walking about. Fewer or worse crew make stations slower and less accurate. A limited number of damage control teams travel to damage and repair it, up to a field limit. There is no morale system.
+Crew are numbers per [zone](../defence-damage/ship-structure.md) with one skill value, not people walking about. Fewer or worse crew make stations slower and less accurate. A limited number of damage control teams travel to damage and repair it, up to a field limit. There is no morale system.
 
 ## Design
 
 ### Crew
 
-Each compartment (a hull section or a station) has `required` and `alive`. Casualties come from damage events (computed by [component damage](../defence-damage/component-damage.md)). The ship has one `skill` from 0 to 1 per department: helm, gunnery, engineering, sensors.
+Each zone has `required` and `alive`; stations such as the bridge count for the zone they are in. Casualties come from damage events (computed by [component damage](../defence-damage/component-damage.md)). The ship has one `skill` from 0 to 1 per department: helm, gunnery, engineering, sensors.
 
 ```text
 manning      = min(1, alive / required)
@@ -43,10 +43,10 @@ Crew figures are from [baselines](../../00-foundation/baselines.md#published-fac
 
 ### Damage control
 
-A team has a position (section), a task and a state: `idle → travelling → working`.
+A team has a position (zone), a task and a state: `idle → travelling → working`.
 
 ```text
-travel time = path length between sections / 8 m/s       graph of sections from the ship file
+travel time = path length between zones / 8 m/s          through joints, up, down and across
 progress/s  = effectiveness / work_s                      work_s = time to restore a component from zero health
 health      = min(field_cap, health + progress · dt)
 ```
@@ -60,8 +60,8 @@ health      = min(field_cap, health + progress · dt)
 - **Field cap** 0.6: full health needs a dock.
 - **Destroyed or torn off** components cannot be repaired in battle. Health zero with structure intact can.
 - **Tasks:** repair a component, fight a fire, seal a breach, restore a bus link. Fires and breaches are created by [component damage](../defence-damage/component-damage.md).
-- **Paths** through destroyed sections are closed; a cut-off block keeps only its own teams.
-- A team in a section that takes a hit can lose members and work slower.
+- **Paths** through gutted zones and broken joints are closed; a cut-off block keeps only its own teams.
+- A team in a zone that takes a hit can lose members and work slower.
 - Fighters: the astromech gives a quick fix, restoring one damaged system to 0.6 in 20 s, one at a time.
 
 ### Automatic priority
@@ -86,9 +86,8 @@ Fires near magazines and reactors come first, then power, then what the posture 
 ## Data
 
 ```cpp
-struct Compartment { uint16_t section; uint32_t required, alive; };
 struct CrewState   { float skill[4]; Posture posture; };
-struct RepairTeam  { uint16_t at_section, target; TeamState state; float timer_s, strength_frac; };
+struct RepairTeam  { uint16_t at_zone, target; TeamState state; float timer_s, strength_frac; };
 ```
 
 ## Commands
@@ -105,30 +104,30 @@ Orders to repair a given component belong to the `damage` domain ([component dam
 
 | Path or event | Returns or carries |
 | --- | --- |
-| `/ships/{id}/crew` | Manning and effectiveness by department and compartment |
+| `/ships/{id}/crew` | Manning and effectiveness by department and zone |
 | `/ships/{id}/repair_teams` | Position, task, time left |
-| `ship.casualties` | Ship, section, number, cause |
+| `ship.casualties` | Ship, zone, number, cause |
 | `ship.repair_started`, `ship.repair_completed` | Ship, team, component |
 | `ship.abandoned` | Ship |
 
 ## Performance
 
-R4: under 500 teams and 1,000 compartments at 10 Hz. Under 0.05 ms per tick.
+R4: under 500 teams and 1,150 zones at 10 Hz. Under 0.05 ms per tick.
 
 ## Tests
 
 | Test | Setup | Passes when |
 | --- | --- | --- |
-| Repair time | Medium component at 0, one team at skill 0.5, same section | Reaches 0.6 in 180 s within 1 s |
+| Repair time | Medium component at 0, one team at skill 0.5, same zone | Reaches 0.6 in 180 s within 1 s |
 | Manning | Halve gunnery crew | Reload time grows by 1.41 times |
 | Cut off | Split a hull | Teams do not cross the break |
 | Priority | Reactor fire and turret damage at once | Fire is taken first |
 
 ## Build steps
 
-1. M4: Compartments, effectiveness, casualties.
+1. M4: Crew per zone, effectiveness, casualties.
 2. M4: Teams, travel, repair, posture.
-3. M5: Section graph for capitals, fires and breaches.
+3. M5: Paths through the zones of capital ships, fires and breaches.
 4. M9: Lunar cruiser scale and balance.
 
 ## Sources

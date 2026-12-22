@@ -43,6 +43,26 @@ Origin is the centre of mass, taken slightly aft of the saucer centre. All posit
 | Sensor dish | 1 | -4.5 | 3.6 | 4 | breakable; round or rectangular variant |
 | Boarding ramp | 1 | 4 | -3 | 2 |  |
 
+## Zones
+
+The hull is divided into 3D blocks that can each be breached, gutted or torn off. The model is described in [zones, components and parts](../../../02-simulation/defence-damage/ship-structure.md).
+
+<!-- zones:start -->
+13 zones and 31 joints. Generated from [layout.json](../../../../data/ships/yt1300_falcon/layout.json); edit it there.
+
+| Zone | Count | right_m | up_m | fwd_m | Structure, each | Holds |
+| --- | --- | --- | --- | --- | --- | --- |
+| `mandible` | 2 | ±1.2 to ±6.5 | -1.2 to 1.2 | 5.5 to 19 | 94 | Forward shield generator, thrusters |
+| `missile_bay` | 1 | -1.2 to 1.2 | -1.2 to 1.2 | 5.5 to 12.5 | 87 | Both missile tubes |
+| `cockpit` | 1 | 9 to 12.8 | -1.5 to 1.5 | 5.5 to 11 | 92 | Pilot and co-pilot |
+| `core_upper` | 1 | -4.2 to 4.2 | 0 to 3.9 | -6 to 5.5 | 160 | Upper gun turret, crew space |
+| `core_lower` | 1 | -4.2 to 4.2 | -3.9 to 0 | -6 to 5.5 | 160 | Lower gun turret, ramp, blaster |
+| `flank_fwd` | 2 | ±4.2 to ±12.8 | -3.9 to 3.9 | -3 to 5.5 | 210 | Hold; sensor dish on the port side |
+| `flank_aft` | 2 | ±4.2 to ±12.8 | -3.9 to 3.9 | -13.5 to -3 | 240 | Fuel, thrusters |
+| `engine_room` | 1 | -4.2 to 4.2 | -3.9 to 3.9 | -13.5 to -6 | 230 | Power core, hyperdrive, rear shield generator |
+| `engine` | 2 | ±0 to ±8 | -1.5 to 1.5 | -15.75 to -13.5 | 90 | One sublight engine |
+<!-- zones:end -->
+
 ## Shape recipe
 
 - Saucer: a lens made by revolving a profile (two shallow cones with a rim trench), diameter about 25.6 m, centre near fwd -3.

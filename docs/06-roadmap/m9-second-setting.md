@@ -30,7 +30,7 @@ Warhammer 40k ships join: the Lunar cruiser, Sword frigate and Fury interceptor,
 ## Tasks
 
 <!-- steps:start -->
-0 of 25 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+0 of 26 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
 
 ### Engine
 
@@ -44,11 +44,13 @@ Warhammer 40k ships join: the Lunar cruiser, Sword frigate and Fury interceptor,
 ### Simulation
 
 - [Hull break-up](../02-simulation/defence-damage/hull-breakup.md)
-  - [ ] Lunar sections and reactor-driven breaks.
+  - [ ] Warhammer ships, and breaks driven by reactor explosions.
 - [Void shields](../02-simulation/defence-damage/shields/void.md)
   - [ ] Layers, absorb, dissipation, re-raise, events.
   - [ ] Pass-through, generator damage, venting.
   - [ ] Retune against the time-to-kill scenarios.
+- [Zones, components and parts](../02-simulation/defence-damage/ship-structure.md)
+  - [ ] Zones for the three Warhammer ships.
 - [Handling profiles](../02-simulation/flight/handling-profiles.md)
   - [ ] Fury, Sword, Lunar.
 - [Crew and repair](../02-simulation/ship-systems/crew-and-repair.md)

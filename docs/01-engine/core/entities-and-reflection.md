@@ -92,7 +92,7 @@ EnTT signals `on_construct`, `on_update` and `on_destroy` exist, but `on_update`
 | Undo | `Tx` before-images |
 | Inspector and UI | Re-read only what is visible, at UI rate |
 | "Tell me when this changes" for Claude | Hash the watched field each tick ([observation](../ai-access/observation.md)) |
-| Render and state hash | Read everything; 2.7 MB in R4 is cheap |
+| Render and state hash | Read everything; 2.8 MB in R4 is cheap |
 
 This keeps the hot loops free of bookkeeping.
 
@@ -134,7 +134,7 @@ None. Reading is `query.get` in [observation](../ai-access/observation.md); undo
 
 ## Performance
 
-Field walks are only used for tools, snapshots and hashing, never inside physics or AI loops. Serialising R4 (about 2.7 MB) must take under 1 ms using precompiled copy runs: adjacent plain fields are copied as one block. Schema documents are built once at startup.
+Field walks are only used for tools, snapshots and hashing, never inside physics or AI loops. Serialising R4 (about 2.8 MB) must take under 1 ms using precompiled copy runs: adjacent plain fields are copied as one block. Schema documents are built once at startup.
 
 ## Tests
 

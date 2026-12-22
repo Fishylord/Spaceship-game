@@ -41,6 +41,27 @@ Origin is the centre of mass, 30 m ahead of the stern. All positions are estimat
 | Gunner station | 1 | 0 | 3.5 | 6 |  |
 | Auspex array | 1 | 0 | 0 | 33 | nose |
 
+## Zones
+
+The hull is divided into 3D blocks that can each be breached, gutted or torn off. The model is described in [zones, components and parts](../../../02-simulation/defence-damage/ship-structure.md).
+
+<!-- zones:start -->
+14 zones and 23 joints. Generated from [layout.json](../../../../data/ships/fury_interceptor/layout.json); edit it there.
+
+| Zone | Count | right_m | up_m | fwd_m | Structure, each | Holds |
+| --- | --- | --- | --- | --- | --- | --- |
+| `prow` | 1 | -5 to 5 | -4 to 4 | 22 to 35 | 400 | Two lascannons, targeting array, thrusters |
+| `canopy` | 1 | -4 to 4 | 2 to 6 | 3 to 22 | 240 | Pilot, navigator, gunner |
+| `forebody` | 1 | -9 to 9 | -5 to 2 | 3 to 22 | 500 | Retro thrusters, fuel |
+| `core` | 1 | -5 to 5 | -5 to 6 | -9 to 3 | 450 | Armoured crew core |
+| `wing_root` | 2 | ±5 to ±10 | -5 to 3 | -9 to 3 | 230 | One missile bay |
+| `wing` | 2 | ±10 to ±20 | -3 to 3 | -12 to 3 | 230 | One lascannon |
+| `reactor_room` | 1 | -10 to 10 | -5 to 6 | -19 to -9 | 560 | Plasma reactor |
+| `engine` | 2 | ±0 to ±13 | -5 to 6 | -30 to -19 | 380 | Two main thrusters |
+| `fin` | 2 | ±4 to ±8 | 6 to 9 | -30 to -19 | 89 | Stabiliser |
+| `keel` | 1 | -3 to 3 | -9 to -5 | -19 to 3 | 160 | Landing gear, stores |
+<!-- zones:end -->
+
 ## Shape recipe
 
 - A long armoured wedge body with a blunt ram-like prow, a raised canopy block and a heavy stern.

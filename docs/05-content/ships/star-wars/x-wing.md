@@ -41,6 +41,25 @@ Origin is the centre of mass, taken as 5.0 m ahead of the stern. All positions a
 | Tail-warning sensor | 1 | 0 | 0.3 | -4.4 |  |
 | Hyperdrive motivators | 4 | ±0.8 | ±0.35 | -3.2 | 4 units beside the engines |
 
+## Zones
+
+The hull is divided into 3D blocks that can each be breached, gutted or torn off. The model is described in [zones, components and parts](../../../02-simulation/defence-damage/ship-structure.md).
+
+<!-- zones:start -->
+10 zones and 25 joints. Generated from [layout.json](../../../../data/ships/x_wing_t65b/layout.json); edit it there.
+
+| Zone | Count | right_m | up_m | fwd_m | Structure, each | Holds |
+| --- | --- | --- | --- | --- | --- | --- |
+| `nose` | 1 | -0.9 to 0.9 | -0.8 to 0.8 | 3 to 7.5 | 23 | Nose sensors, forward thrusters |
+| `forebody` | 1 | -0.9 to 0.9 | -0.8 to 0.8 | 0.6 to 3 | 19 | Both torpedo launchers |
+| `cockpit` | 1 | -0.9 to 0.9 | 0.2 to 1.3 | -1.2 to 0.6 | 17 | Pilot, canopy, controls |
+| `belly` | 1 | -0.9 to 0.9 | -0.8 to 0.2 | -1.2 to 0.6 | 17 | Fuel, landing gear |
+| `core` | 1 | -0.9 to 0.9 | -0.8 to 1.3 | -2.6 to -1.2 | 18 | Reactor, astromech |
+| `tail` | 1 | -0.9 to 0.9 | -0.8 to 1.3 | -5 to -2.6 | 21 | Shield generator, hyperdrive, rear thrusters |
+| `wing_upper` | 2 | ±0.9 to ±5.5 | 0 to 2.2 | -5 to 1.5 | 38 | One engine and one cannon |
+| `wing_lower` | 2 | ±0.9 to ±5.5 | -2.2 to 0 | -5 to 1.5 | 38 | One engine and one cannon |
+<!-- zones:end -->
+
 ## Shape recipe
 
 - Fuselage: one loft along the forward axis. Cross-section is a flattened octagon, about 1.6 m wide at the cockpit, tapering to a blunt nose 0.45 m wide at fwd +7.5. The nose is roughly 55% of the length ahead of the canopy.
@@ -48,7 +67,7 @@ Origin is the centre of mass, taken as 5.0 m ahead of the stern. All positions a
 - Engines: four cylinders (diameter 0.9 m) with a larger round intake in front and a narrower exhaust nozzle behind.
 - Cannons: a long thin barrel with a stepped base and a flared emitter, extending about 4 m from each wingtip.
 - Recognisable details: long nose, coloured squadron stripes on nose and wings, astromech dome, canopy frame with flat panes.
-- Damage parts: each wing, each engine, each cannon, nose, canopy are separate break pieces.
+- Break pieces follow the zones above: four wings, nose, forebody, cockpit, belly, core and tail. Engines and cannons can also be destroyed without losing their wing.
 
 ## Combat character
 
@@ -66,7 +85,7 @@ Balanced and forgiving. Turns well but loses to the TIE at turning; wins by shie
 2. M2: recipe for the grey hull; preview renders match the proportions above.
 3. M3: cannons with convergence, launchers, shield generator, cockpit camera, astromech repair hook.
 4. M3: S-foil animation and both weapon states.
-5. M5: damage pieces and break seams.
+5. M5: torn edges and inner structure where a wing or the nose breaks off.
 6. M10: final materials, decals, wear.
 
 ## Open questions

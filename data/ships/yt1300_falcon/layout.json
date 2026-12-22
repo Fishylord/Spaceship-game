@@ -1,0 +1,30 @@
+{
+  "id": "yt1300_falcon",
+  "name": "Millennium Falcon",
+  "page": "docs/05-content/ships/star-wars/millennium-falcon.md",
+  "dimensions": { "length_m": 34.75, "width_m": 25.61, "height_m": 7.8 },
+  "hull_structure": 1200,
+  "zones": [
+    {"id": "mandible", "right_m": [1.2, 6.5], "up_m": [-1.2, 1.2], "fwd_m": [5.5, 19.0], "mirror": ["right"], "strength": 0.8, "holds": "Forward shield generator, thrusters"},
+    {"id": "missile_bay", "right_m": [-1.2, 1.2], "up_m": [-1.2, 1.2], "fwd_m": [5.5, 12.5], "holds": "Both missile tubes"},
+    {"id": "cockpit", "right_m": [9.0, 12.8], "up_m": [-1.5, 1.5], "fwd_m": [5.5, 11.0], "holds": "Pilot and co-pilot"},
+    {"id": "core_upper", "right_m": [-4.2, 4.2], "up_m": [0.0, 3.9], "fwd_m": [-6.0, 5.5], "holds": "Upper gun turret, crew space"},
+    {"id": "core_lower", "right_m": [-4.2, 4.2], "up_m": [-3.9, 0.0], "fwd_m": [-6.0, 5.5], "holds": "Lower gun turret, ramp, blaster"},
+    {"id": "flank_fwd", "right_m": [4.2, 12.8], "up_m": [-3.9, 3.9], "fwd_m": [-3.0, 5.5], "mirror": ["right"], "holds": "Hold; sensor dish on the port side"},
+    {"id": "flank_aft", "right_m": [4.2, 12.8], "up_m": [-3.9, 3.9], "fwd_m": [-13.5, -3.0], "mirror": ["right"], "holds": "Fuel, thrusters"},
+    {"id": "engine_room", "right_m": [-4.2, 4.2], "up_m": [-3.9, 3.9], "fwd_m": [-13.5, -6.0], "strength": 1.2, "holds": "Power core, hyperdrive, rear shield generator"},
+    {"id": "engine", "right_m": [0.0, 8.0], "up_m": [-1.5, 1.5], "fwd_m": [-15.75, -13.5], "mirror": ["right"], "holds": "One sublight engine"}
+  ],
+  "outline": {
+    "top": [
+      {"circle": [0, -3, 12.8]},
+      [[1.2, 8.5], [6.5, 8], [4.6, 19], [2.4, 19]],
+      [[-1.2, 8.5], [-6.5, 8], [-4.6, 19], [-2.4, 19]],
+      [[7.5, 4], [9.8, 8.2], [9.8, 10.6], [11.6, 10.6], [11.9, 7], [11.2, 2]]
+    ],
+    "side": [
+      [[0.6, -15.75], [3.2, -6], [3.6, 0], [0.9, 9.5], [0.8, 19], [-0.8, 19], [-0.9, 9.5], [-3.6, 0], [-3.2, -6], [-0.6, -15.75]],
+      [[-1.1, 5], [1.1, 5], [0.9, 10.6], [-0.9, 10.6]]
+    ]
+  }
+}

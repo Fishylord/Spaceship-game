@@ -8,7 +8,7 @@ status: draft
 
 ## Summary
 
-A view of any ship as x-ray or exploded parts, with every engine, turret, reactor and shield listed with live state. Each part can be selected, controlled, damaged or tuned, and the ship file can be edited while the game runs.
+A view of any ship as x-ray, exploded or cut open, with every [zone, component and part](../../02-simulation/defence-damage/ship-structure.md) listed with live state. Each part can be selected, controlled, damaged or tuned, and the ship file can be edited while the game runs.
 
 ## Design
 
@@ -16,8 +16,8 @@ A view of any ship as x-ray or exploded parts, with every engine, turret, reacto
 
 ```text
 +----------------------------------------------------------------------+
-| ISD Vanquisher    view: [hull] [x-ray] [exploded]   layers: E W P S  |
-| PARTS           |                               | turret dorsal_07   |
+| ISD Vanquisher   view: [hull][x-ray][zones][exploded]  layers: EWPS  |
+| by: [job][zone] |                               | turret dorsal_07   |
 |  Engines   7/7  |        (ship, orbitable,      |  health 62%        |
 |  Reactor   1/1  |         selected part lit,    |  heat 410 K        |
 |  Shields   2/2  |         arcs and power lines) |  power 18 MW       |
@@ -33,9 +33,10 @@ A view of any ship as x-ray or exploded parts, with every engine, turret, reacto
 
 - **Hull:** as rendered, with damage.
 - **X-ray:** hull drawn transparent with internal parts solid, coloured and patterned by state.
-- **Exploded:** parts move out from the centre along their mount normal; lines join them to their place.
+- **Zones:** the hull as its 3D blocks, coloured and patterned by structure left, fire and breaches. A cut plane on any axis slides through the ship to look inside; joints show as lines, thinner as they weaken.
+- **Exploded:** zones move apart on all three axes, then components out of their zones; lines join them to their place.
 
-Overlays: power links, heat, damage, firing arcs, thrust vectors with current output, armour zones, shield facings. The tree and the 3D view select each other. The inspector can open beside flight (small) or full screen; time keeps running unless paused.
+Overlays: power links, heat, damage, firing arcs, thrust vectors with current output, armour plates, shield facings. The list groups by job (engines, turrets) or by zone, and opens down to parts, such as a turret's ring, barrels and sight. The list and the 3D view select each other. The inspector can open beside flight (small) or full screen; time keeps running unless paused.
 
 ### Actions
 
@@ -84,7 +85,7 @@ The tune panel shows the fields of the selected part, generated from reflection,
 | Command | Arguments | Effect |
 | --- | --- | --- |
 | `ui.inspect` | `ship`, `part?` | Opens the inspector on it |
-| `ui.set_inspector_view` | `view`, `explode_frac` | hull, xray or exploded |
+| `ui.set_inspector_view` | `view`, `explode_frac`, `cut_axis?`, `cut_frac?` | hull, xray, zones or exploded |
 | `ui.set_inspector_overlay` | `name`, `enabled` | power, heat, damage, arcs, thrust, armour, shields |
 
 Part selection uses [`ui.select`](tactical-view.md#commands).
@@ -99,7 +100,7 @@ Part selection uses [`ui.select`](tactical-view.md#commands).
 
 ## Performance
 
-One inspected ship: ISD with about 200 listed parts. Under 0.5 ms CPU at 10 Hz and 1.0 ms GPU for x-ray (estimate) in R3. Hidden rows are not updated.
+One inspected ship: ISD with 42 zones, about 300 components and 900 parts, most of them folded away. Under 0.5 ms CPU at 10 Hz and 1.0 ms GPU for x-ray (estimate) in R3. Hidden rows are not updated.
 
 ## Tests
 
@@ -114,7 +115,7 @@ One inspected ship: ISD with about 200 listed parts. Under 0.5 ms CPU at 10 Hz a
 ## Build steps
 
 1. M1: developer panel in ImGui listing engines, with kill buttons.
-2. M4: RmlUi inspector, tree, x-ray, live state, take control.
+2. M4: RmlUi inspector, tree by job and by zone, zone view with cut plane, x-ray, live state, take control.
 3. M4: live file reload and tune panel.
 4. M5: exploded view and overlays for the Star Destroyer.
 

@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Starship build board</title>
+<!-- Template. tools/build_board.py puts the data in and writes board/index.html. Edit this file, not that one. -->
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #e6ebef; --lane: #f3f6f8; --card: #ffffff; --ink: #15202b; --muted: #55636f; --line: #cdd6dd;
+  --accent: #0b5cad; --accent-soft: #dcebfa; --done: #1f7a47; --doing: #9a5b00; --track: #dfe5ea;
+  --sheet: #123a63; --sheet-line: #9cc4ec; --sheet-faint: #2c5985;
+  --a-01-engine: #3f55b5; --a-02-simulation: #b04324; --a-03-world: #26784a; --a-04-control: #8a5a00; --a-05-content: #77388f;
+  --k-engine: #ffb347; --k-weapon: #ff7a6b; --k-power: #8fe388; --k-crew: #d9e6f2;
+  --display: "Bahnschrift", "DIN Alternate", "Segoe UI", system-ui, sans-serif;
+  --body: "Segoe UI", system-ui, -apple-system, sans-serif;
+  --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f151b; --lane: #161e26; --card: #1e2832; --ink: #e8eef4; --muted: #9dacb9; --line: #2f3c48;
+    --accent: #74b4ff; --accent-soft: #1b3550; --done: #67c78f; --doing: #e6a94b; --track: #2f3c48;
+    --sheet: #0c2a49; --sheet-line: #8db9e6; --sheet-faint: #234a70;
+    --a-01-engine: #94a5ff; --a-02-simulation: #ff9a7d; --a-03-world: #74cf9a; --a-04-control: #e6b257; --a-05-content: #d29be8;
+  }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 14px/1.45 var(--body); display: flex; flex-direction: column; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+h1, h2, h3, h4, p { margin: 0; }
+
+/* Header */
+.top { padding: 14px 20px 10px; display: grid; gap: 12px; }
+.title-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; }
+h1 { font: 600 22px/1.2 var(--display); }
+.total { color: var(--muted); font-variant-numeric: tabular-nums; }
+.total b { color: var(--ink); }
+.stamp { margin-left: auto; color: var(--muted); font-size: 12px; }
+.rail { display: grid; grid-template-columns: repeat(11, minmax(92px, 1fr)); gap: 6px; overflow-x: auto; padding: 3px; margin: -3px; }
+.ms { text-align: left; background: var(--lane); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px 8px; display: grid; gap: 2px; min-width: 0; }
+.ms:hover { border-color: var(--accent); }
+.ms[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+.ms .n { font: 600 13px/1.2 var(--display); }
+.ms.now .n::after { content: "now"; font: 600 11px/1 var(--body); color: var(--accent); margin-left: 6px; }
+.ms .name { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar { height: 5px; border-radius: 3px; background: var(--track); overflow: hidden; display: flex; }
+.bar i { background: var(--done); } .bar i.d { background: var(--doing); }
+.goal { background: var(--lane); border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px; display: grid; gap: 6px; max-width: 1100px; }
+.goal h2 { font: 600 16px/1.3 var(--display); }
+.goal ul { margin: 0; padding-left: 18px; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.tools input { width: 240px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; background: var(--card); overflow: hidden; }
+.seg button { border: 0; background: none; padding: 6px 12px; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--card); }
+.count { color: var(--muted); }
+
+/* Lanes */
+.board { flex: 1; min-height: 0; display: flex; gap: 12px; padding: 0 20px 16px; overflow-x: auto; }
+.lane { flex: 1 0 264px; max-width: 420px; background: var(--lane); border: 1px solid var(--line); border-radius: 10px; display: flex; flex-direction: column; min-height: 0; }
+.lane > header { padding: 10px 14px 8px; border-bottom: 1px solid var(--line); display: grid; gap: 6px; }
+.lane h2 { font: 600 16px/1.2 var(--display); display: flex; justify-content: space-between; gap: 8px; }
+.lane h2 span { font: 400 12px/1.6 var(--body); color: var(--muted); font-variant-numeric: tabular-nums; }
+.lane .cards { overflow-y: auto; padding: 4px 10px 12px; display: grid; grid-auto-rows: max-content; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; }
+.lane h3 { font: 600 12.5px/1.2 var(--body); color: var(--muted); padding: 10px 4px 0; }
+.card { text-align: left; width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 0; overflow: hidden; display: block; }
+.card:hover { border-color: var(--accent); }
+.card .in { padding: 9px 11px 10px; display: grid; gap: 5px; }
+.card .t { font-weight: 600; line-height: 1.3; }
+.card .s { color: var(--muted); font-size: 12.5px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.card .f { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.card .f .bar { flex: 1; }
+.tag { font-size: 11.5px; font-weight: 600; border-radius: 4px; padding: 1px 6px; border: 1px solid currentColor; }
+.tag.next { color: var(--accent); } .tag.building, .tag.partly { color: var(--doing); } .tag.done { color: var(--done); }
+.thumb { position: relative; height: 104px; background: var(--sheet); display: grid; place-items: center; overflow: hidden; }
+.thumb img { width: 100%; height: 100%; object-fit: cover; }
+.thumb svg { width: 100%; height: 100%; padding: 10px 14px; }
+.thumb pre { position: absolute; left: 50%; top: 8px; margin: 0; font: 10px/1.25 var(--mono); color: var(--sheet-line); transform-origin: top center; transform: translateX(-50%) scale(.5); }
+.empty { color: var(--muted); padding: 14px 6px; }
+
+/* Card details */
+dialog { border: 0; padding: 0; margin: 0 0 0 auto; height: 100dvh; max-height: none; width: min(900px, 100vw); max-width: none; background: var(--lane); color: var(--ink); overflow-y: auto; overscroll-behavior: contain; }
+dialog::backdrop { background: rgb(8 14 20 / .5); }
+.d-head { position: sticky; top: 0; z-index: 2; background: var(--lane); border-bottom: 1px solid var(--line); padding: 14px 24px 12px; display: flex; gap: 16px; align-items: start; }
+.d-head h2 { font: 600 22px/1.2 var(--display); }
+.d-head .where { color: var(--muted); font-size: 13px; }
+.d-head button { margin-left: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--card); padding: 5px 12px; }
+.d-body { padding: 18px 24px 40px; display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr); }
+.d-body section { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+.d-body section > h3 { font: 600 16px/1.3 var(--display); }
+.lead { font-size: 15px; max-width: 68ch; }
+.shots { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.shots figure { margin: 0; } .shots img { width: 100%; border-radius: 6px; display: block; border: 1px solid var(--line); }
+.shots figcaption { font-size: 12.5px; color: var(--muted); padding-top: 4px; }
+.screen { background: var(--sheet); color: var(--sheet-line); border-radius: 8px; padding: 16px; overflow-x: auto; margin: 0; font: 12px/1.3 var(--mono); }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.steps li { display: grid; grid-template-columns: 18px 1fr; gap: 8px; align-items: start; }
+.steps .box { width: 14px; height: 14px; margin-top: 3px; border: 1.5px solid var(--muted); border-radius: 3px; display: grid; place-items: center; }
+.steps .done .box { background: var(--done); border-color: var(--done); }
+.steps .done .box::after { content: ""; width: 7px; height: 3.5px; border: solid var(--card); border-width: 0 0 2px 2px; transform: rotate(-45deg) translate(.5px, -.5px); }
+.steps .doing .box { border-color: var(--doing); background: linear-gradient(90deg, var(--doing) 50%, transparent 50%); }
+.group h4 { font-size: 13px; color: var(--muted); font-weight: 600; margin: 8px 0 4px; }
+details { border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
+summary { cursor: pointer; padding: 9px 14px; font-weight: 600; }
+.tbl { overflow-x: auto; padding: 0 14px 12px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+td { border-top: 1px solid var(--line); padding: 6px 14px 6px 0; vertical-align: top; }
+td:first-child { font-weight: 600; white-space: nowrap; }
+.cmd td:first-child { font: 12.5px var(--mono); }
+a { color: var(--accent); }
+
+/* Ship viewer */
+.ship { background: var(--sheet); border-radius: 8px; overflow: hidden; color: #e8f1fa; }
+.ship-bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--sheet-faint); }
+.ship .seg { background: transparent; border-color: var(--sheet-faint); }
+.ship .seg button + button { border-color: var(--sheet-faint); }
+.ship .seg button[aria-pressed="true"] { background: #e8f1fa; color: #123a63; }
+.ship label { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
+.ship select { background: #0c2a49; border: 1px solid var(--sheet-faint); border-radius: 6px; padding: 5px 8px; max-width: 230px; }
+.ship input[type=range] { accent-color: #ffb347; width: 130px; }
+.stage { position: relative; height: 400px; }
+.stage canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+.stage canvas:active { cursor: grabbing; }
+.stage svg { width: 100%; height: 100%; padding: 20px; display: block; }
+.stage svg .z { fill: transparent; stroke: var(--sheet-line); stroke-opacity: .55; vector-effect: non-scaling-stroke; cursor: pointer; }
+.stage svg .z:hover { fill: rgb(156 196 236 / .18); }
+.stage svg .z.on { fill: rgb(255 179 71 / .35); stroke: #ffb347; stroke-opacity: 1; }
+.stage svg .o { fill: rgb(156 196 236 / .12); stroke: #dbeafa; vector-effect: non-scaling-stroke; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12.5px; padding: 0 14px 10px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 9px; height: 9px; border-radius: 50%; }
+.info { border-top: 1px solid var(--sheet-faint); padding: 12px 14px 14px; min-height: 92px; display: grid; gap: 3px; align-content: start; font-size: 13.5px; }
+.info b { font: 600 15px/1.3 var(--display); }
+.info span { color: #b9d2ea; }
+@media (max-width: 700px) {
+  body { height: auto; } .board { overflow-x: visible; flex-direction: column; } .lane { max-width: none; flex: none; } .lane .cards { overflow: visible; }
+  .stamp { margin-left: 0; } .d-body, .d-head { padding-left: 16px; padding-right: 16px; } .stage { height: 320px; } .tools input { width: 100%; }
+}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="title-row"><h1>Starship build board</h1><p class="total" id="total"></p><p class="stamp" id="stamp"></p></div>
+  <div class="rail" id="rail" role="group" aria-label="Filter by milestone"></div>
+  <div id="goal"></div>
+  <div class="tools">
+    <div class="seg" id="group" role="group" aria-label="Arrange cards by">
+      <button data-g="area">Part of the game</button><button data-g="stage">Progress</button><button data-g="milestone">Milestone</button>
+    </div>
+    <input id="find" type="search" placeholder="Search cards and steps" aria-label="Search cards and steps">
+    <span class="count" id="count" role="status"></span>
+  </div>
+</div>
+<main class="board" id="board"></main>
+<dialog id="detail" aria-labelledby="d-title"></dialog>
+
+<script>/*BOARD_DATA*/</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const KINDS = { weapon: "Weapons", engine: "Engines and thrusters", power: "Power, shields, jump drives", crew: "Crew, sensors, bays" };
+const KIND_COLOUR = { engine: "#ffb347", weapon: "#ff7a6b", power: "#8fe388", crew: "#d9e6f2" };
+const STAGES = [["next", "Next up"], ["building", "Being built"], ["partly", "Partly built"], ["done", "Done"], ["designed", "Designed, not started"]];
+let data = window.BOARD, state = { group: "area", milestone: null, find: "" };
+try { state = { ...state, ...JSON.parse(localStorage.getItem("starship-board") || "{}"), find: "" }; } catch {}
+const save = () => { try { localStorage.setItem("starship-board", JSON.stringify({ group: state.group, milestone: state.milestone })); } catch {} };
+
+const tally = steps => ({ all: steps.length, done: steps.filter(s => s.s === "done").length, doing: steps.filter(s => s.s === "doing").length });
+const bar = t => `<span class="bar">${t.done ? `<i style="width:${100 * t.done / t.all}%"></i>` : ""}${t.doing ? `<i class="d" style="width:${100 * t.doing / t.all}%"></i>` : ""}</span>`;
+const steps = m => data.cards.flatMap(c => c.steps.filter(s => m == null || s.m === m));
+function current() { return data.milestones.find(m => steps(m.n).some(s => s.s !== "done"))?.n ?? null; }
+function stage(card) {
+  const t = tally(card.steps);
+  if (t.all && t.done === t.all) return "done";
+  if (t.doing) return "building";
+  if (t.done) return "partly";
+  return card.steps.some(s => s.m === current()) ? "next" : "designed";
+}
+const stageName = id => STAGES.find(s => s[0] === id)[1];
+
+/* Header */
+function header() {
+  const t = tally(steps()), now = current();
+  $("total").innerHTML = `<b>${t.done}</b> of ${t.all} build steps done${t.doing ? `, ${t.doing} being built` : ""}`;
+  $("stamp").textContent = `Updated ${window.BOARD_STAMP}`;
+  $("rail").innerHTML = data.milestones.map(m => {
+    const mt = tally(steps(m.n));
+    return `<button class="ms ${m.n === now ? "now" : ""}" data-m="${m.n}" aria-pressed="${state.milestone === m.n}">
+      <span class="n">M${m.n}</span><span class="name" title="${esc(m.name)}">${esc(m.name)}</span>${bar(mt)}<span class="name">${mt.done} of ${mt.all}</span></button>`;
+  }).join("");
+  const m = data.milestones.find(x => x.n === state.milestone);
+  $("goal").innerHTML = m ? `<div class="goal"><h2>M${m.n}: ${esc(m.name)}</h2><p>${esc(m.goal)}</p>
+    <p><b>Finished when</b></p><ul>${m.tests.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : "";
+  document.querySelectorAll("#group button").forEach(b => b.setAttribute("aria-pressed", b.dataset.g === state.group));
+}
+
+/* Lanes and cards */
+function thumb(c) {
+  if (c.pics.length) return `<div class="thumb"><img src="../${encodeURI(c.pics[0].src)}" alt="" loading="lazy"></div>`;
+  if (c.ship) return `<div class="thumb">${flat(c.ship, "top", false)}</div>`;
+  if (c.screen) return `<div class="thumb"><pre aria-hidden="true">${esc(c.screen)}</pre></div>`;
+  return "";
+}
+function cardHtml(c, only) {
+  const list = only == null ? c.steps : c.steps.filter(s => s.m === only), t = tally(list), st = stage(c);
+  const ms = [...new Set(c.steps.map(s => s.m))], span = ms.length ? (ms.length > 1 ? `M${ms[0]} to M${ms.at(-1)}` : `M${ms[0]}`) : "";
+  return `<button class="card" data-id="${c.id}">${thumb(c)}<span class="in"><span class="t">${esc(c.title)}</span>
+    <span class="s">${esc(c.summary)}</span>
+    <span class="f">${st !== "designed" && state.group !== "stage" ? `<span class="tag ${st}">${stageName(st)}</span>` : ""}${bar(t)}<span>${t.done}/${t.all}</span><span>${only == null ? span : ""}</span></span></span></button>`;
+}
+function lane(name, cards, { sub = null, only = null } = {}) {
+  if (!cards.length && (state.find.trim() || state.milestone != null)) return "";
+  const t = tally(cards.flatMap(c => only == null ? c.steps : c.steps.filter(s => s.m === only)));
+  let html = "", last = null;
+  for (const c of cards) {
+    if (sub && sub(c) !== last) { last = sub(c); html += `<h3>${esc(last)}</h3>`; }
+    html += cardHtml(c, only);
+  }
+  return `<section class="lane"><header><h2>${esc(name)}<span>${cards.length} ${cards.length === 1 ? "card" : "cards"}</span></h2>${bar(t)}</header>
+    <div class="cards">${html || `<p class="empty">Nothing here yet.</p>`}</div></section>`;
+}
+function board() {
+  const q = state.find.trim().toLowerCase();
+  const cards = data.cards.filter(c => (state.milestone == null || c.steps.some(s => s.m === state.milestone)) &&
+    (!q || [c.title, c.cat, c.summary, ...c.steps.map(s => s.t)].join(" ").toLowerCase().includes(q)));
+  $("count").textContent = cards.length === data.cards.length ? `${cards.length} cards` : `${cards.length} of ${data.cards.length} cards`;
+  const areaName = c => data.areas.find(a => a.id === c.area).name;
+  let html;
+  if (state.group === "area") html = data.areas.map(a => lane(a.name, cards.filter(c => c.area === a.id), { sub: c => c.cat }));
+  else if (state.group === "stage") html = STAGES.map(([id, n]) => lane(n, cards.filter(c => stage(c) === id), { sub: areaName }));
+  else if (state.milestone != null) html = data.areas.map(a => lane(a.name, cards.filter(c => c.area === a.id), { sub: c => c.cat, only: state.milestone }));
+  else html = data.milestones.map(m => lane(`M${m.n} ${m.name}`, cards.filter(c => c.steps.some(s => s.m === m.n)), { sub: areaName, only: m.n }));
+  $("board").innerHTML = html.join("") || `<p class="empty">No cards match. Clear the search or the chosen milestone.</p>`;
+}
+function draw() { header(); board(); }
+
+/* Details */
+const nice = id => { const m = id.match(/^(.*)_([sp])$/), n = (m ? m[1] : id).replace(/_/g, " "); return n[0].toUpperCase() + n.slice(1) + (m ? (m[2] === "s" ? ", starboard" : ", port") : ""); };
+function open(id, push = true) {
+  const c = data.cards.find(x => x.id === id); if (!c) return;
+  const dlg = $("detail"), t = tally(c.steps), groups = [...new Set(c.steps.map(s => s.m))];
+  const look = c.pics.length ? `<div class="shots">${c.pics.map(p => `<figure><img src="../${encodeURI(p.src)}" alt="${esc(p.caption)}"><figcaption>${esc(p.caption)}${p.date ? `, ${p.date}` : ""}</figcaption></figure>`).join("")}</div>` : "";
+  const plan = c.ship ? shipHtml(c) : c.screen ? `<pre class="screen">${esc(c.screen)}</pre>` : "";
+  dlg.innerHTML = `<header class="d-head"><div><p class="where">${esc(data.areas.find(a => a.id === c.area).name)}, ${esc(c.cat.toLowerCase().replace("star wars", "Star Wars").replace("warhammer", "Warhammer").replace("claude", "Claude").replace(/^ai /, "AI "))}</p>
+      <h2 id="d-title">${esc(c.title)}</h2></div><button id="close">Close</button></header>
+    <div class="d-body">
+      <section><p class="lead">${esc(c.summary)}</p></section>
+      <section><h3>What it looks like</h3>${look}${plan ? `<p class="where">${c.ship ? "Planned layout, drawn from the ship's data." : "Planned screen."}${c.pics.length ? "" : " Game pictures will appear here once there is something to show."}</p>${plan}` : look ? "" : `<p>No picture yet. The first one can be taken in M${groups[0]}.</p>`}</section>
+      <section><h3>What is built: ${t.done} of ${t.all}</h3>${groups.map(g => `<div class="group"><h4>M${g} ${esc(data.milestones.find(m => m.n === g).name)}</h4><ul class="steps">
+        ${c.steps.filter(s => s.m === g).map(s => `<li class="${s.s}"><span class="box" role="img" aria-label="${{ done: "Done", doing: "Being built", todo: "Not started" }[s.s]}"></span><span>${esc(s.t)}</span></li>`).join("")}</ul></div>`).join("")}</section>
+      <section>
+        ${c.tests.length ? `<details><summary>How we will know it works (${c.tests.length} tests)</summary><div class="tbl"><table>${c.tests.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join("")}</table></div></details>` : ""}
+        ${c.commands.length ? `<details><summary>Commands (${c.commands.length})</summary><div class="tbl"><table class="cmd">${c.commands.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join("")}</table></div></details>` : ""}
+        <p>Full design: <a href="../${encodeURI(c.doc)}" target="_blank" rel="noopener">${esc(c.doc)}</a></p></section>
+    </div>`;
+  $("close").onclick = () => dlg.close();
+  if (!dlg.open) dlg.showModal();
+  dlg.scrollTop = 0;
+  if (push) history.replaceState(null, "", "#" + id);
+  if (c.ship) viewer(c);
+}
+
+/* Ship drawings. Ship axes: r right, u up, f forward. Nose points right on screen. */
+function flat(ship, view, live, chosen = -1) {
+  const v = view === "top" ? (r, u, f) => [f, r] : (r, u, f) => [f, -u], ax = view === "top" ? 0 : 1, sg = view === "top" ? 1 : -1;
+  const shape = p => p.circle ? `<circle cx="${p.circle[1]}" cy="${sg * p.circle[0]}" r="${p.circle[2]}"/>` : `<polygon points="${p.map(q => `${q[1]},${sg * q[0]}`).join(" ")}"/>`;
+  const b = [0, 1, 2].map(i => [Math.min(...ship.zones.map(z => z.box[i][0])), Math.max(...ship.zones.map(z => z.box[i][1]))]);
+  const y = view === "top" ? b[0] : [-b[1][1], -b[1][0]], w = b[2][1] - b[2][0], h = y[1] - y[0], pad = w * .02;
+  const id = `clip-${view}-${live ? "live" : Math.random().toString(36).slice(2)}`, dot = Math.max(w, h) * (live ? .006 : .009);
+  const outline = ship.outline[view].map(shape).join("");
+  const zones = ship.zones.map((z, i) => [z, i]).sort((a, c) => (view === "top" ? a[0].box[1][1] - c[0].box[1][1] : a[0].box[0][1] - c[0].box[0][1])).map(([z, i]) => {
+    const [x0, y0] = v(z.box[0][0], z.box[1][1], z.box[2][0]), [x1, y1] = v(z.box[0][1], z.box[1][0], z.box[2][1]);
+    return `<rect class="z ${i === chosen ? "on" : ""}" data-z="${i}" x="${Math.min(x0, x1)}" y="${Math.min(y0, y1)}" width="${Math.abs(x1 - x0)}" height="${Math.abs(y1 - y0)}" ${live ? "" : 'fill="none" stroke="#9cc4ec" stroke-opacity=".5" vector-effect="non-scaling-stroke"'}/>`;
+  }).join("");
+  const parts = ship.parts.map(p => { const [x, yy] = v(p[2], p[3], p[4]); return `<circle cx="${x}" cy="${yy}" r="${dot}" fill="${KIND_COLOUR[p[1]]}" pointer-events="none"/>`; }).join("");
+  return `<svg viewBox="${b[2][0] - pad} ${y[0] - pad} ${w + 2 * pad} ${h + 2 * pad}" ${live ? `role="img" aria-label="Ship seen from ${view === "top" ? "above" : "the side"}, nose to the right"` : 'aria-hidden="true"'}>
+    <defs><clipPath id="${id}">${outline}</clipPath></defs>
+    <g class="o" ${live ? "" : 'fill="rgb(156 196 236 / .14)" stroke="#dbeafa"'} stroke-width="1.2">${outline.replaceAll("/>", ' vector-effect="non-scaling-stroke"/>')}</g><g clip-path="url(#${id})">${zones}</g>${parts}</svg>`;
+}
+function shipHtml(c) {
+  const s = c.ship;
+  return `<div class="ship"><div class="ship-bar">
+      <div class="seg" id="views" role="group" aria-label="View"><button data-v="solid">3D zones</button><button data-v="top">From above</button><button data-v="side">From the side</button></div>
+      <label id="pull-label">Pull apart <input type="range" id="pull" min="0" max="100" value="30"></label>
+      <label>Zone <select id="pick"><option value="-1">None</option>${s.zones.map((z, i) => `<option value="${i}">${esc(nice(z.id))}</option>`).join("")}</select></label></div>
+    <div class="stage" id="stage"></div>
+    <div class="legend">${Object.entries(KINDS).map(([k, n]) => `<span><i style="background:${KIND_COLOUR[k]}"></i>${n}</span>`).join("")}</div>
+    <div class="info" id="info" aria-live="polite"></div></div>`;
+}
+function viewer(c) {
+  const s = c.ship, st = { view: "solid", yaw: -.75, pitch: .5, pull: .3, on: -1, hover: -1 };
+  const info = () => {
+    const z = s.zones[st.hover >= 0 ? st.hover : st.on];
+    if (!z) { $("info").innerHTML = `<b>${s.zones.length} zones, ${s.joints} joints</b><span>${s.size.length_m.toLocaleString("en")} m long, ${s.size.width_m.toLocaleString("en")} m wide, ${s.size.height_m.toLocaleString("en")} m tall. Drag to turn the ship; point at a block to see what it holds.</span>`; return; }
+    const names = {}; s.parts.filter(p => s.zones[p[5]] === z).forEach(p => names[p[0]] = (names[p[0]] || 0) + 1);
+    const list = Object.entries(names).map(([n, k]) => k > 1 ? `${k} × ${n}` : n).join("; ");
+    $("info").innerHTML = `<b>${esc(nice(z.id))}</b><span>${esc(z.holds)}. Structure ${z.hp.toLocaleString("en")}.</span>${list ? `<span>Placed here: ${esc(list)}</span>` : ""}`;
+  };
+  const choose = i => { st.on = i; $("pick").value = i; info(); paint(); };
+  let solid = null;
+  function paint() {
+    document.querySelectorAll("#views button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === st.view));
+    $("pull-label").hidden = st.view !== "solid"; $("pull-label").style.display = st.view === "solid" ? "" : "none";
+    if (st.view === "solid") { if (!solid || !$("stage").contains(solid.el)) solid = solidView($("stage"), s, st, info, choose); solid.draw(); return; }
+    solid = null; $("stage").innerHTML = flat(s, st.view, true, st.on);
+    $("stage").querySelectorAll(".z").forEach(r => { r.onclick = () => choose(+r.dataset.z); r.onpointerenter = () => { st.hover = +r.dataset.z; info(); }; r.onpointerleave = () => { st.hover = -1; info(); }; });
+  }
+  $("views").onclick = e => { const v = e.target.dataset.v; if (v) { st.view = v; st.hover = -1; paint(); } };
+  $("pull").oninput = e => { st.pull = e.target.value / 100; paint(); };
+  $("pick").onchange = e => choose(+e.target.value);
+  info(); paint();
+}
+function solidView(stageEl, ship, st, info, choose) {
+  stageEl.innerHTML = `<canvas tabindex="0" role="img" aria-label="3D blocks of the ship. Arrow keys turn it."></canvas>`;
+  const el = stageEl.firstChild, g = el.getContext("2d"), mid = [0, 1, 2].map(i => (Math.min(...ship.zones.map(z => z.box[i][0])) + Math.max(...ship.zones.map(z => z.box[i][1]))) / 2);
+  const half = [0, 1, 2].map(i => Math.max(...ship.zones.map(z => z.box[i][1])) - mid[i]);
+  let shown = [];
+  const axes = () => { const [sa, ca, sb, cb] = [Math.sin(st.yaw), Math.cos(st.yaw), Math.sin(st.pitch), Math.cos(st.pitch)];
+    return { x: [ca, 0, sa], y: [sa * sb, cb, -ca * sb], d: [-sa * cb, sb, ca * cb] }; };
+  const dot = (a, p) => a[0] * p[0] + a[1] * p[1] + a[2] * p[2];
+  function draw() {
+    const dpr = devicePixelRatio || 1, W = el.clientWidth, H = el.clientHeight, A = axes(), k = 1 + st.pull * .9;
+    if (el.width !== W * dpr || el.height !== H * dpr) { el.width = W * dpr; el.height = H * dpr; }
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    const ext = a => (Math.abs(a[0]) * half[0] + Math.abs(a[1]) * half[1] + Math.abs(a[2]) * half[2]) * k;
+    const scale = Math.min((W - 40) / (2 * ext(A.x)), (H - 40) / (2 * ext(A.y)));
+    const at = p => [W / 2 + dot(A.x, p) * scale, H / 2 - dot(A.y, p) * scale];
+    const items = ship.zones.map((z, i) => { const c = [0, 1, 2].map(n => (z.box[n][0] + z.box[n][1]) / 2 - mid[n]), off = c.map(v => v * (k - 1));
+      return { i, off, lo: [0, 1, 2].map(n => z.box[n][0] - mid[n] + off[n]), hi: [0, 1, 2].map(n => z.box[n][1] - mid[n] + off[n]) }; });
+    // Draw far blocks first. For two separate boxes, the one on the viewer's side of every dividing plane goes later.
+    const after = items.map(() => []);
+    for (let a = 0; a < items.length; a++) for (let b = a + 1; b < items.length; b++) {
+      let near = 0, far = 0;
+      for (let n = 0; n < 3; n++) { const v = A.d[n]; if (Math.abs(v) < 1e-6) continue;
+        const up = items[a].hi[n] <= items[b].lo[n] + 1e-6, down = items[b].hi[n] <= items[a].lo[n] + 1e-6;
+        if (up) v > 0 ? near++ : far++; else if (down) v > 0 ? far++ : near++; }
+      if (near && !far) after[b].push(a); else if (far && !near) after[a].push(b);
+    }
+    const seen = new Set(), order = [], visit = n => { if (seen.has(n)) return; seen.add(n); after[n].forEach(visit); order.push(items[n]); };
+    items.forEach((_, n) => visit(n));
+    shown = [];
+    for (const b of order) {
+      const on = b.i === st.on, hot = b.i === st.hover, faces = [];
+      for (let n = 0; n < 3; n++) { const side = A.d[n] > 0 ? b.hi : b.lo, [p, q] = [0, 1, 2].filter(m => m !== n);
+        const corner = (x, y) => { const o = []; o[n] = side[n]; o[p] = x; o[q] = y; return at(o); };
+        faces.push({ n, pts: [corner(b.lo[p], b.lo[q]), corner(b.hi[p], b.lo[q]), corner(b.hi[p], b.hi[q]), corner(b.lo[p], b.hi[q])] }); }
+      for (const f of faces) {
+        g.beginPath(); f.pts.forEach(([x, y], m) => m ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath();
+        const light = [58, 74, 48][f.n] + (hot ? 10 : 0);
+        g.fillStyle = on ? `hsl(35 90% ${light - 4}% / .88)` : `hsl(208 42% ${light - 14}% / .84)`; g.fill();
+        g.strokeStyle = on ? "#fff3df" : "rgb(210 230 250 / .7)"; g.lineWidth = 1; g.stroke();
+      }
+      const r = ship.parts.length > 100 ? 2.2 : 3.4;
+      for (const p of ship.parts) if (p[5] === b.i) { const [x, y] = at([p[2] - mid[0] + b.off[0], p[3] - mid[1] + b.off[1], p[4] - mid[2] + b.off[2]]);
+        g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = KIND_COLOUR[p[1]]; g.fill(); g.strokeStyle = "#0c2a49"; g.lineWidth = .8; g.stroke(); }
+      shown.push({ i: b.i, faces });
+    }
+  }
+  const inside = (pts, x, y) => { let hit = false; for (let i = 0, j = 3; i < 4; j = i++) { const [a, b] = pts[i], [c, d] = pts[j]; if (b > y !== d > y && x < (c - a) * (y - b) / (d - b) + a) hit = !hit; } return hit; };
+  const under = e => { const r = el.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; for (let n = shown.length - 1; n >= 0; n--) if (shown[n].faces.some(f => inside(f.pts, x, y))) return shown[n].i; return -1; };
+  let drag = null;
+  el.onpointerdown = e => { drag = { x: e.clientX, y: e.clientY, yaw: st.yaw, pitch: st.pitch, moved: false }; el.setPointerCapture(e.pointerId); };
+  el.onpointermove = e => {
+    if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.hypot(dx, dy) > 3) drag.moved = true;
+      if (drag.moved) { st.yaw = drag.yaw + dx * .008; st.pitch = Math.max(-1.5, Math.min(1.5, drag.pitch + dy * .008)); draw(); } return; }
+    const h = under(e); if (h !== st.hover) { st.hover = h; info(); draw(); }
+  };
+  el.onpointerup = e => { const moved = drag?.moved; drag = null; if (!moved) choose(under(e)); };
+  el.onpointercancel = () => { drag = null; };
+  el.onpointerleave = () => { if (!drag && st.hover >= 0) { st.hover = -1; info(); draw(); } };
+  el.onkeydown = e => { const d = { ArrowLeft: [-.12, 0], ArrowRight: [.12, 0], ArrowUp: [0, -.12], ArrowDown: [0, .12] }[e.key]; if (d) { e.preventDefault(); st.yaw += d[0]; st.pitch = Math.max(-1.5, Math.min(1.5, st.pitch + d[1])); draw(); } };
+  new ResizeObserver(draw).observe(el);
+  return { el, draw };
+}
+
+/* Events */
+$("rail").onclick = e => { const b = e.target.closest(".ms"); if (b) { const n = +b.dataset.m; state.milestone = state.milestone === n ? null : n; save(); draw(); } };
+$("group").onclick = e => { if (e.target.dataset.g) { state.group = e.target.dataset.g; save(); draw(); } };
+$("find").oninput = e => { state.find = e.target.value; board(); };
+$("board").onclick = e => { const c = e.target.closest(".card"); if (c) open(c.dataset.id); };
+$("detail").onclick = e => { if (e.target === $("detail")) $("detail").close(); };
+$("detail").onclose = () => history.replaceState(null, "", location.pathname + location.search);
+window.onhashchange = () => { if (location.hash) open(location.hash.slice(1), false); };
+
+if (!data) $("board").innerHTML = `<p class="empty">No data yet. Run "python tools/check_docs.py --write" in the project folder, then reload.</p>`;
+else {
+  draw(); if (location.hash) open(location.hash.slice(1), false);
+  // Pick up progress while the board stays open: reload the data file and redraw when it has changed.
+  let stamp = window.BOARD_STAMP;
+  setInterval(() => { if (document.hidden) return; const s = document.createElement("script"); s.src = "data.js?t=" + Date.now();
+    s.onload = () => { s.remove(); if (window.BOARD_STAMP !== stamp) { stamp = window.BOARD_STAMP; data = window.BOARD; if (!$("detail").open) draw(); else header(); } };
+    s.onerror = () => s.remove(); document.head.append(s); }, 10000);
+}
+</script>
+</body>
+</html>

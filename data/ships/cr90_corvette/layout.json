@@ -1,0 +1,33 @@
+{
+  "id": "cr90_corvette",
+  "name": "CR90 corvette",
+  "page": "docs/05-content/ships/star-wars/cr90-corvette.md",
+  "dimensions": { "length_m": 150, "width_m": 48.6, "height_m": 32.6 },
+  "hull_structure": 53000,
+  "zones": [
+    {"id": "head_upper", "right_m": [-10, 10], "up_m": [1, 10], "fwd_m": [62, 85], "holds": "Bridge"},
+    {"id": "head_lower", "right_m": [-10, 10], "up_m": [-6, 1], "fwd_m": [62, 85], "holds": "Forward thrusters"},
+    {"id": "head_aft", "right_m": [-10, 10], "up_m": [-6, 10], "fwd_m": [48, 62], "holds": "Both sensor arrays"},
+    {"id": "mast", "right_m": [-2, 2], "up_m": [10, 20.3], "fwd_m": [52, 62], "strength": 0.5, "holds": "Communications antenna"},
+    {"id": "neck", "right_m": [-9.5, 9.5], "up_m": [-6, 6], "fwd_m": [24, 48], "strength": 0.8, "holds": "Docking collars; the usual break point"},
+    {"id": "mid_fwd_upper", "right_m": [-10.5, 10.5], "up_m": [0, 11], "fwd_m": [0, 24], "holds": "Upper twin turret, two armed life ships"},
+    {"id": "mid_fwd_lower", "right_m": [-10.5, 10.5], "up_m": [-11, 0], "fwd_m": [0, 24], "holds": "Lower twin turret, escape pods"},
+    {"id": "mid_aft_upper", "right_m": [-10.5, 10.5], "up_m": [0, 11], "fwd_m": [-18, 0], "holds": "Two armed life ships"},
+    {"id": "mid_aft_lower", "right_m": [-10.5, 10.5], "up_m": [-11, 0], "fwd_m": [-18, 0], "holds": "Escape pods"},
+    {"id": "reactor_room", "right_m": [-13, 13], "up_m": [-12.3, 12.3], "fwd_m": [-46, -18], "strength": 1.2, "holds": "Reactor, shield projector, hyperdrive"},
+    {"id": "flank", "right_m": [13, 24.3], "up_m": [-6, 6], "fwd_m": [-46, -18], "mirror": ["right"], "holds": "Fuel, stores"},
+    {"id": "engines_upper", "right_m": [-13, 13], "up_m": [4, 12.3], "fwd_m": [-65, -46], "holds": "3 engines"},
+    {"id": "engines_centre", "right_m": [-13, 13], "up_m": [-4, 4], "fwd_m": [-65, -46], "holds": "3 engines"},
+    {"id": "engines_lower", "right_m": [-13, 13], "up_m": [-12.3, -4], "fwd_m": [-65, -46], "holds": "3 engines"},
+    {"id": "engine_side", "right_m": [13, 24.3], "up_m": [-6, 6], "fwd_m": [-65, -46], "mirror": ["right"], "holds": "1 engine, stern thruster"}
+  ],
+  "outline": {
+    "top": [
+      [[-6, 85], [6, 85], [10, 78], [10, 58], [5, 50], [5, 26], [9, 20], [10, -14], [13, -22], [24.3, -40], [24.3, -60], [18, -65], [-18, -65], [-24.3, -60], [-24.3, -40], [-13, -22], [-10, -14], [-9, 20], [-5, 26], [-5, 50], [-10, 58], [-10, 78]]
+    ],
+    "side": [
+      [[-3, 85], [5, 85], [9.5, 76], [9.5, 56], [5, 48], [5, 26], [9, 20], [10, -16], [12, -28], [12, -65], [-12, -65], [-12, -28], [-10, -16], [-9, 20], [-5, 26], [-5, 50], [-5.5, 60], [-5.5, 78]],
+      [[9.5, 61], [20, 58.4], [20, 57.6], [9.5, 53]]
+    ]
+  }
+}

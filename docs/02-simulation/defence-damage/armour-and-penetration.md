@@ -10,13 +10,13 @@ status: draft
 
 ## Summary
 
-Hull surfaces carry armour thickness by zone. Each weapon has a penetration value, and the ratio between penetration and slanted thickness decides how much damage gets inside. The rule is a smooth curve with no dice.
+Hull surfaces carry armour plates with a thickness. Each weapon has a penetration value, and the ratio between penetration and slanted thickness decides how much damage gets inside. The rule is a smooth curve with no dice.
 
 ## Design
 
-### Zones
+### Plates
 
-Each collision triangle carries a zone id. A zone has a thickness in millimetres (a game unit, "as tough as this much steel"), a material and a surface health for decals. Typical Star Destroyer zones: belt, dorsal plates, ventral plates, superstructure, engine bells, turret housings, bridge windows. Small fittings are thin and can be shot off.
+Each collision triangle carries a plate id. A plate has a thickness in millimetres (a game unit, "as tough as this much steel"), a material and a surface health for decals. Plates cover the outside of one or more [zones](ship-structure.md); a zone can have different plates on different sides. Typical Star Destroyer plates: belt, dorsal plates, ventral plates, superstructure, engine bells, turret housings, bridge windows. Small fittings are thin and can be shot off.
 
 ### The rule
 
@@ -96,17 +96,17 @@ So light guns cannot hurt a capital hull. They still strip shields, kill thin fi
 ## Data
 
 ```cpp
-struct ArmourZone { u16 id; float thickness_mm, surface_hp; u8 material; };
+struct ArmourPlate { u16 id; float thickness_mm, surface_hp; u8 material; };
 ```
 
 ```json
 {
-  "armour": [ { "zone": "belt", "thickness_mm": 500 },
-              { "zone": "engine_bell", "thickness_mm": 200 } ]
+  "armour": [ { "plate": "belt", "thickness_mm": 500 },
+              { "plate": "engine_bell", "thickness_mm": 200 } ]
 }
 ```
 
-The hull recipe tags surfaces with zone names. See [ship file format](../../05-content/ship-file-format.md).
+The hull recipe tags surfaces with plate names. See [ship file format](../../05-content/ship-file-format.md).
 
 ## Commands
 
@@ -118,8 +118,8 @@ The hull recipe tags surfaces with zone names. See [ship file format](../../05-c
 
 | Path or event | Returns or carries |
 | --- | --- |
-| `/ships/<id>/armour` | Zones, thickness, ablated patches |
-| `damage.hit_resolved` | Ship, zone, angle, `f`, deposit, tick |
+| `/ships/<id>/armour` | Plates, thickness, ablated patches |
+| `damage.hit_resolved` | Ship, plate, zone, angle, `f`, deposit, tick |
 | `damage.ricochet` | Ship, point, new velocity |
 
 A debug view colours the hull by effective thickness from the camera direction.
@@ -140,7 +140,7 @@ Scene R4: a few hundred hull hits per tick at most. The rule is constant time; t
 ## Build steps
 
 1. M3: Single thickness per ship, the rule, structure damage.
-2. M4: Zones, depth, deposit, warheads, debug view.
+2. M4: Plates, depth, deposit, warheads, debug view.
 3. M5: Ricochet, ablated patches.
 
 ## Sources

@@ -40,6 +40,37 @@ Origin is the centre of mass, 750 m ahead of the stern. No source gives physical
 | Auspex and augur arrays | 1 | 0 | 40 | 780 |  |
 | Shuttle bay | 2 | ±75 | -30 | -100 |  |
 
+## Zones
+
+The hull is divided into 3D blocks that can each be breached, gutted or torn off. The model is described in [zones, components and parts](../../../02-simulation/defence-damage/ship-structure.md).
+
+<!-- zones:start -->
+28 zones and 64 joints. Generated from [layout.json](../../../../data/ships/sword_frigate/layout.json); edit it there.
+
+| Zone | Count | right_m | up_m | fwd_m | Structure, each | Holds |
+| --- | --- | --- | --- | --- | --- | --- |
+| `prow_tip` | 1 | -60 to 60 | -90 to 100 | 700 to 850 | 18,000 | Auspex and augur arrays |
+| `prow_upper` | 1 | -90 to 90 | 0 to 110 | 480 to 700 | 21,000 | Point defence, bow thrusters |
+| `prow_lower` | 1 | -90 to 90 | -110 to 0 | 480 to 700 | 21,000 | Point defence |
+| `deck_fwd_spine` | 1 | -40 to 40 | 0 to 130 | 140 to 480 | 13,000 | Two battery turrets |
+| `deck_fwd_keel` | 1 | -40 to 40 | -110 to 0 | 140 to 480 | 12,000 | Magazine |
+| `deck_fwd_flank_upper` | 2 | ±40 to ±100 | 0 to 130 | 140 to 480 | 11,000 | Point defence |
+| `deck_fwd_flank_lower` | 2 | ±40 to ±100 | -110 to 0 | 140 to 480 | 11,000 | Point defence |
+| `deck_aft_spine` | 1 | -40 to 40 | 0 to 130 | -200 to 140 | 13,000 | Two battery turrets |
+| `deck_aft_keel` | 1 | -40 to 40 | -110 to 0 | -200 to 140 | 12,000 | Magazine |
+| `deck_aft_flank_upper` | 2 | ±40 to ±100 | 0 to 130 | -200 to 140 | 11,000 | Point defence |
+| `deck_aft_flank_lower` | 2 | ±40 to ±100 | -110 to 0 | -200 to 140 | 11,000 | Point defence, shuttle bay |
+| `core_upper` | 1 | -60 to 60 | 0 to 110 | -540 to -200 | 18,000 | Void shield generator |
+| `core_lower` | 1 | -60 to 60 | -110 to 0 | -540 to -200 | 18,000 | Plasma reactor, warp drive |
+| `aft_flank` | 2 | ±60 to ±110 | -110 to 110 | -540 to -200 | 14,000 | Point defence, crew |
+| `tower_base` | 1 | -50 to 50 | 110 to 220 | -500 to -340 | 9,600 | Crew, lifts |
+| `tower` | 1 | -30 to 30 | 220 to 350 | -500 to -340 | 6,800 | Command bridge |
+| `drive_upper` | 2 | ±0 to ±110 | 0 to 110 | -750 to -540 | 11,000 | One plasma drive, stern thruster |
+| `drive_lower` | 2 | ±0 to ±110 | -110 to 0 | -750 to -540 | 11,000 | One plasma drive |
+| `fin` | 2 | ±110 to ±150 | -60 to 60 | -740 to -560 | 3,900 | Radiators |
+| `keel_fin` | 1 | -20 to 20 | -150 to -110 | -700 to -560 | 3,200 | Antennas |
+<!-- zones:end -->
+
 ## Shape recipe
 
 - A narrow, deep hull: armoured wedge prow (the front 25%), a flat-sided gun deck, a stern drive block with fins reaching the 300 m beam.

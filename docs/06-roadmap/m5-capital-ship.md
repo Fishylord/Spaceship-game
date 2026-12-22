@@ -20,7 +20,7 @@ The full Imperial Star Destroyer: 135 guns, 7 engines, shield domes, hangars and
 ## Exit test
 
 - R3 holds 60 fps with all guns firing, on a fixed camera path.
-- A Star Destroyer can lose engines, domes and turrets one by one, then break in two. Each piece keeps its working guns.
+- A Star Destroyer can lose engines, domes and turrets one by one, then break along any line of its 42 zones. Each piece keeps its working guns.
 - Falcon gunner seats work, and its turrets are blocked by its own hull.
 
 ## Risks
@@ -31,7 +31,7 @@ The full Imperial Star Destroyer: 135 guns, 7 engines, shield domes, hangars and
 ## Tasks
 
 <!-- steps:start -->
-0 of 50 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+0 of 49 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
 
 ### Engine
 
@@ -71,20 +71,21 @@ The full Imperial Star Destroyer: 135 guns, 7 engines, shield domes, hangars and
 - [Component damage](../02-simulation/defence-damage/component-damage.md)
   - [ ] Box trees, reactor explosions, capital-ship scale.
 - [Hull break-up](../02-simulation/defence-damage/hull-breakup.md)
-  - [ ] Section data, seams, split with momentum transfer, events.
-  - [ ] Components, mounts and shields follow their pieces; mask rebake.
+  - [ ] Splits in any direction on the Star Destroyer; components, mounts and shields follow their piece; mask rebake.
   - [ ] Fragments and budget.
 - [Deflector shields](../02-simulation/defence-damage/shields/deflector.md)
   - [ ] Capital surface, pass-through craft.
+- [Zones, components and parts](../02-simulation/defence-damage/ship-structure.md)
+  - [ ] Capital zones, digging, and the fight-length comparison.
 - [Handling profiles](../02-simulation/flight/handling-profiles.md)
   - [ ] Star Destroyer.
 - [Propulsion](../02-simulation/flight/propulsion.md)
   - [ ] Capital clusters and auxiliary engines, plumes.
 - [Rigid body and inertia](../02-simulation/flight/rigid-body-and-inertia.md)
-  - [ ] Section compounds, split with momentum conservation.
+  - [ ] Zone compounds, split with momentum conservation.
   - [ ] Fighter impacts and the crush model.
 - [Crew and repair](../02-simulation/ship-systems/crew-and-repair.md)
-  - [ ] Section graph for capitals, fires and breaches.
+  - [ ] Paths through the zones of capital ships, fires and breaches.
 - [Power and heat](../02-simulation/ship-systems/power-and-heat.md)
   - [ ] Multiple buses and tie links.
 - [Beams and ion](../02-simulation/weapons/beams-and-ion.md)
@@ -94,7 +95,7 @@ The full Imperial Star Destroyer: 135 guns, 7 engines, shield domes, hangars and
 - [Projectiles](../02-simulation/weapons/projectiles.md)
   - [ ] Grid, jobs, ordering, R3 profiling.
 - [Turret aiming and arcs](../02-simulation/weapons/turrets/aiming-and-arcs.md)
-  - [ ] Rebake after hull sections separate.
+  - [ ] Rebake after hull zones separate.
 - [Fire control](../02-simulation/weapons/turrets/fire-control.md)
   - [ ] Aim points and profiling at R3 scale.
 
@@ -130,8 +131,6 @@ The full Imperial Star Destroyer: 135 guns, 7 engines, shield domes, hangars and
   - [ ] wear channels, window emissive, streaming.
 - [Ship file format](../05-content/ship-file-format.md)
   - [ ] hangars, damage states, the full Star Destroyer.
-- [CR90 corvette](../05-content/ships/star-wars/cr90-corvette.md)
-  - [ ] break at the neck into two physics bodies.
 - [Millennium Falcon (YT-1300f)](../05-content/ships/star-wars/millennium-falcon.md)
   - [ ] hull recipe, two turrets with occlusion masks, station control of each.
 - [Imperial I-class Star Destroyer](../05-content/ships/star-wars/star-destroyer.md)
@@ -139,5 +138,5 @@ The full Imperial Star Destroyer: 135 guns, 7 engines, shield domes, hangars and
 - [TIE/ln starfighter](../05-content/ships/star-wars/tie-fighter.md)
   - [ ] instanced squadrons and low-detail versions, spawned beside the Star Destroyer; launching from its hangar comes in M6.
 - [T-65B X-wing](../05-content/ships/star-wars/x-wing.md)
-  - [ ] damage pieces and break seams.
+  - [ ] torn edges and inner structure where a wing or the nose breaks off.
 <!-- steps:end -->

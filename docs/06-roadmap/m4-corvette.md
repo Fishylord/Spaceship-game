@@ -19,6 +19,7 @@ The first ship with crewed turrets, a power network, heat, sensors and internal 
 
 ## Exit test
 
+- The CR90's 17 zones can each be breached and gutted, and enough damage at the neck breaks it in two.
 - Every engine and turret on the CR90 can be selected, taken over and destroyed on its own, with the right effect.
 - A second ship loads with no code change.
 - 12 X-wings against one CR90 takes 3 to 5 minutes.
@@ -31,7 +32,7 @@ The first ship with crewed turrets, a power network, heat, sensors and internal 
 ## Tasks
 
 <!-- steps:start -->
-0 of 44 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+0 of 47 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
 
 ### Engine
 
@@ -55,11 +56,15 @@ The first ship with crewed turrets, a power network, heat, sensors and internal 
 ### Simulation
 
 - [Armour and penetration](../02-simulation/defence-damage/armour-and-penetration.md)
-  - [ ] Zones, depth, deposit, warheads, debug view.
+  - [ ] Plates, depth, deposit, warheads, debug view.
 - [Component damage](../02-simulation/defence-damage/component-damage.md)
-  - [ ] Corvette parts, warheads, magazines, fires, bridge, repair hook.
+  - [ ] Corvette components, warheads, magazines, fires, bridge, repair hook.
+- [Hull break-up](../02-simulation/defence-damage/hull-breakup.md)
+  - [ ] CR90 break at the neck; loads after a joint is lost.
 - [Deflector shields](../02-simulation/defence-damage/shields/deflector.md)
   - [ ] Six facings, distribution, shift, bleed, ion, generators.
+- [Zones, components and parts](../02-simulation/defence-damage/ship-structure.md)
+  - [ ] Parts for every component class; zone states on the CR90; power routes across joints.
 - [Handling profiles](../02-simulation/flight/handling-profiles.md)
   - [ ] CR90 and Falcon, `level` mode.
 - [Propulsion](../02-simulation/flight/propulsion.md)
@@ -67,7 +72,7 @@ The first ship with crewed turrets, a power network, heat, sensors and internal 
 - [Rigid body and inertia](../02-simulation/flight/rigid-body-and-inertia.md)
   - [ ] Recompute on component and fuel change; offset shape.
 - [Crew and repair](../02-simulation/ship-systems/crew-and-repair.md)
-  - [ ] Compartments, effectiveness, casualties.
+  - [ ] Crew per zone, effectiveness, casualties.
   - [ ] Teams, travel, repair, posture.
 - [Power and heat](../02-simulation/ship-systems/power-and-heat.md)
   - [ ] Reactor, bus, consumers, tiers and group levels.
@@ -102,22 +107,23 @@ The first ship with crewed turrets, a power network, heat, sensors and internal 
 - [HUD](../04-control/ui/hud.md)
   - [ ] part schematic and message log.
 - [Ship inspector](../04-control/ui/ship-inspector.md)
-  - [ ] RmlUi inspector, tree, x-ray, live state, take control.
+  - [ ] RmlUi inspector, tree by job and by zone, zone view with cut plane, x-ray, live state, take control.
   - [ ] live file reload and tune panel.
 
 ### Content
 
 - [Blender recipes](../05-content/asset-pipeline/blender-recipes.md)
-  - [ ] panels, kit, trim UVs, sections and collision; CR90.
+  - [ ] panels, kit, trim UVs, zone cuts and collision; CR90.
 - [Textures](../05-content/asset-pipeline/textures.md)
   - [ ] recipe evaluator, first trim sheet, decals.
 - [Ship file format](../05-content/ship-file-format.md)
-  - [ ] templates, `points`, `line`, turrets, power, heat, sections, armour, all validation codes.
+  - [ ] templates, `points`, `line`, turrets, power, heat, component classes with parts, armour, all validation codes.
   - [ ] provenance check and ship inspector display.
   - [ ] `extends` and `overrides`; load a second ship with no code change.
 - [CR90 corvette](../05-content/ships/star-wars/cr90-corvette.md)
   - [ ] hull, 6 turrets with arcs, 11 engines, one reactor, power and heat.
   - [ ] component damage and ship inspector view.
+  - [ ] break at the neck into two physics bodies.
 - [Imperial I-class Star Destroyer](../05-content/ships/star-wars/star-destroyer.md)
   - [ ] ship file, arcs, fire control groups on a cut-down test version.
 <!-- steps:end -->

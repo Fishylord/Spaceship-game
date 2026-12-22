@@ -19,6 +19,7 @@ The first real game: X-wings against TIEs, with weapons, shields, damage and sou
 
 ## Exit test
 
+- An X-wing can lose any one of its four wings, with the engine and cannon on it, and still fly.
 - A duel can be won, lost, handed to the AI and taken back mid-fight, with no jump in motion.
 - In 1,000 headless duels, the middle fight length is 30 to 90 s.
 - After a loss, rewinding 30 s and trying again works.
@@ -31,7 +32,7 @@ The first real game: X-wings against TIEs, with weapons, shields, damage and sou
 ## Tasks
 
 <!-- steps:start -->
-0 of 43 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+0 of 45 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
 
 ### Engine
 
@@ -60,8 +61,12 @@ The first real game: X-wings against TIEs, with weapons, shields, damage and sou
   - [ ] Single thickness per ship, the rule, structure damage.
 - [Component damage](../02-simulation/defence-damage/component-damage.md)
   - [ ] Fighter components, ray, states, events.
+- [Hull break-up](../02-simulation/defence-damage/hull-breakup.md)
+  - [ ] Joints, connected groups and splits for fighters: an X-wing can lose one wing.
 - [Deflector shields](../02-simulation/defence-damage/shields/deflector.md)
   - [ ] Fighter facings, absorb, recharge, events.
+- [Zones, components and parts](../02-simulation/defence-damage/ship-structure.md)
+  - [ ] Fighter zones with structure; gutted zones stop what is inside.
 - [Flight computer](../02-simulation/flight/flight-computer.md)
   - [ ] Face, match, hold, stop, go to; envelope probing.
 - [Handling profiles](../02-simulation/flight/handling-profiles.md)

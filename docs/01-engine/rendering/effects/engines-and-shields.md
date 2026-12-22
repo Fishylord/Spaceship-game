@@ -61,7 +61,7 @@ One description serves a fighter and a 5 km cruiser, with sizes in metres in the
 - **Plume hits hull:** the raymarch stops at scene depth. Exhaust damage to nearby objects, if any, is a simulation rule, not a visual one.
 - **Time control:** ripples and noise are functions of simulation time, so pause, slow motion and rewind show the same frame each time.
 - **Many hits:** when a ship has more than 32 live ripples, the two closest and oldest are merged, keeping total energy.
-- **Hull break-up:** each separated section keeps its own nozzles and loses shield visuals when the simulation removes the facing.
+- **Hull break-up:** each separated piece keeps its own nozzles and loses shield visuals when the simulation removes the facing.
 
 ## Parameters
 

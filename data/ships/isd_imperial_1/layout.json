@@ -1,0 +1,53 @@
+{
+  "id": "isd_imperial_1",
+  "name": "Imperial I Star Destroyer",
+  "page": "docs/05-content/ships/star-wars/star-destroyer.md",
+  "dimensions": { "length_m": 1600, "width_m": 985, "height_m": 455 },
+  "hull_structure": 550000,
+  "zones": [
+    {"id": "bow_tip", "right_m": [-74, 74], "up_m": [-80, 110], "fwd_m": [760, 1000], "holds": "Forward sensors, navigation deflector"},
+    {"id": "bow_upper", "right_m": [-157, 157], "up_m": [0, 110], "fwd_m": [490, 760], "holds": "Auxiliary reactor, first batteries, medium turbolaser"},
+    {"id": "bow_lower", "right_m": [-157, 157], "up_m": [-80, 0], "fwd_m": [490, 760], "holds": "Shuttle bay, medium turbolasers, bow tractor beams"},
+    {"id": "fore_core_upper", "right_m": [-80, 80], "up_m": [0, 110], "fwd_m": [200, 490], "holds": "Triple turbolasers"},
+    {"id": "fore_core_lower", "right_m": [-80, 80], "up_m": [-80, 0], "fwd_m": [200, 490], "holds": "Stores"},
+    {"id": "fore_flank_upper", "right_m": [80, 246], "up_m": [0, 110], "fwd_m": [200, 490], "mirror": ["right"], "holds": "Turbolaser batteries, ion cannons"},
+    {"id": "fore_flank_lower", "right_m": [80, 246], "up_m": [-80, 0], "fwd_m": [200, 490], "mirror": ["right"], "holds": "Turbolaser batteries, ion cannons"},
+    {"id": "mid_core_upper", "right_m": [-110, 110], "up_m": [0, 110], "fwd_m": [-90, 200], "holds": "Quad turbolasers"},
+    {"id": "mid_core_lower", "right_m": [-110, 110], "up_m": [-80, 0], "fwd_m": [-90, 200], "holds": "TIE hangar, attack hangar, tractor beams"},
+    {"id": "mid_flank_upper", "right_m": [110, 336], "up_m": [0, 110], "fwd_m": [-90, 200], "mirror": ["right"], "holds": "Batteries, heavy ion turret"},
+    {"id": "mid_flank_lower", "right_m": [110, 336], "up_m": [-80, 0], "fwd_m": [-90, 200], "mirror": ["right"], "holds": "Batteries, ion cannons"},
+    {"id": "aft_core_upper", "right_m": [-140, 140], "up_m": [0, 110], "fwd_m": [-390, -90], "strength": 1.2, "holds": "Weapons reactor"},
+    {"id": "aft_core_lower", "right_m": [-140, 140], "up_m": [-80, 0], "fwd_m": [-390, -90], "strength": 1.2, "holds": "Main reactor feeds, rear hangar tractor"},
+    {"id": "aft_inner_upper", "right_m": [140, 290], "up_m": [0, 110], "fwd_m": [-390, -90], "mirror": ["right"], "holds": "Ion cannons"},
+    {"id": "aft_inner_lower", "right_m": [140, 290], "up_m": [-80, 0], "fwd_m": [-390, -90], "mirror": ["right"], "holds": "Ion cannons"},
+    {"id": "aft_outer_upper", "right_m": [290, 428], "up_m": [0, 110], "fwd_m": [-390, -90], "mirror": ["right"], "holds": "Turbolaser batteries"},
+    {"id": "aft_outer_lower", "right_m": [290, 428], "up_m": [-80, 0], "fwd_m": [-390, -90], "mirror": ["right"], "holds": "Turbolaser batteries"},
+    {"id": "stern_core_upper", "right_m": [-130, 130], "up_m": [0, 110], "fwd_m": [-600, -390], "strength": 1.2, "holds": "Centre main engine, hyperdrive"},
+    {"id": "stern_core_lower", "right_m": [-130, 130], "up_m": [-80, 0], "fwd_m": [-600, -390], "strength": 1.2, "holds": "Two emergency engines, backup reactor, rear shield generator"},
+    {"id": "stern_inner_upper", "right_m": [130, 310], "up_m": [0, 110], "fwd_m": [-600, -390], "mirror": ["right"], "holds": "One main engine, ion cannons, tractor beam"},
+    {"id": "stern_inner_lower", "right_m": [130, 310], "up_m": [-80, 0], "fwd_m": [-600, -390], "mirror": ["right"], "holds": "One emergency engine, ion cannons"},
+    {"id": "stern_outer_upper", "right_m": [310, 492.5], "up_m": [0, 110], "fwd_m": [-600, -390], "mirror": ["right"], "holds": "Turbolaser batteries"},
+    {"id": "stern_outer_lower", "right_m": [310, 492.5], "up_m": [-80, 0], "fwd_m": [-600, -390], "mirror": ["right"], "holds": "Turbolaser batteries"},
+    {"id": "reactor_bulb", "right_m": [-70, 70], "up_m": [-180, -80], "fwd_m": [-330, -190], "strength": 1.5, "holds": "Main reactor"},
+    {"id": "terrace_fwd", "right_m": [-160, 160], "up_m": [110, 190], "fwd_m": [-390, -90], "holds": "Six heavy turbolaser turrets"},
+    {"id": "terrace_aft", "right_m": [-160, 160], "up_m": [110, 190], "fwd_m": [-560, -390], "holds": "Crew, workshops"},
+    {"id": "tower_neck", "right_m": [-60, 60], "up_m": [190, 225], "fwd_m": [-500, -390], "strength": 0.8, "holds": "Lifts and power lines to the bridge"},
+    {"id": "bridge", "right_m": [-30, 30], "up_m": [225, 275], "fwd_m": [-470, -390], "strength": 0.8, "holds": "Command bridge, sensor mast"},
+    {"id": "dome", "right_m": [30, 110], "up_m": [225, 275], "fwd_m": [-470, -390], "mirror": ["right"], "strength": 0.8, "holds": "One shield generator dome"}
+  ],
+  "outline": {
+    "top": [
+      [[0, 1000], [492.5, -600], [-492.5, -600]],
+      [[-70, 140], [70, 140], [160, -90], [160, -560], [-160, -560], [-160, -90]],
+      [[-110, -395], [110, -395], [110, -465], [-110, -465]]
+    ],
+    "side": [
+      [[2, 1000], [70, 160], [100, -120], [110, -600], [-60, -600], [-80, -300], [-70, 100], [-4, 1000]],
+      [[-78, -190], [-150, -215], [-178, -260], [-150, -305], [-78, -330]],
+      [[100, -90], [150, -110], [150, -240], [190, -250], [190, -540], [105, -560]],
+      [[190, -400], [225, -400], [225, -470], [190, -490]],
+      [[225, -390], [248, -390], [248, -470], [225, -470]],
+      {"circle": [261, -430, 13]}
+    ]
+  }
+}

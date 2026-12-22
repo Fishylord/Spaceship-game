@@ -1,0 +1,33 @@
+{
+  "id": "x_wing_t65b",
+  "name": "T-65B X-wing",
+  "page": "docs/05-content/ships/star-wars/x-wing.md",
+  "dimensions": { "length_m": 12.5, "width_m": 11, "height_m": 4.4 },
+  "hull_structure": 160,
+  "zones": [
+    {"id": "nose", "right_m": [-0.9, 0.9], "up_m": [-0.8, 0.8], "fwd_m": [3.0, 7.5], "holds": "Nose sensors, forward thrusters"},
+    {"id": "forebody", "right_m": [-0.9, 0.9], "up_m": [-0.8, 0.8], "fwd_m": [0.6, 3.0], "holds": "Both torpedo launchers"},
+    {"id": "cockpit", "right_m": [-0.9, 0.9], "up_m": [0.2, 1.3], "fwd_m": [-1.2, 0.6], "holds": "Pilot, canopy, controls"},
+    {"id": "belly", "right_m": [-0.9, 0.9], "up_m": [-0.8, 0.2], "fwd_m": [-1.2, 0.6], "holds": "Fuel, landing gear"},
+    {"id": "core", "right_m": [-0.9, 0.9], "up_m": [-0.8, 1.3], "fwd_m": [-2.6, -1.2], "holds": "Reactor, astromech"},
+    {"id": "tail", "right_m": [-0.9, 0.9], "up_m": [-0.8, 1.3], "fwd_m": [-5.0, -2.6], "holds": "Shield generator, hyperdrive, rear thrusters"},
+    {"id": "wing_upper", "right_m": [0.9, 5.5], "up_m": [0.0, 2.2], "fwd_m": [-5.0, 1.5], "mirror": ["right"], "strength": 0.7, "apart": ["wing_lower"], "holds": "One engine and one cannon"},
+    {"id": "wing_lower", "right_m": [0.9, 5.5], "up_m": [-2.2, 0.0], "fwd_m": [-5.0, 1.5], "mirror": ["right"], "strength": 0.7, "holds": "One engine and one cannon"}
+  ],
+  "outline": {
+    "top": [
+      [[-0.25, 7.5], [0.25, 7.5], [0.8, 1], [0.9, -4.6], [-0.9, -4.6], [-0.8, 1]],
+      [[0.9, -0.6], [5.3, -2.2], [5.3, -3.8], [0.9, -4.4]],
+      [[-0.9, -0.6], [-5.3, -2.2], [-5.3, -3.8], [-0.9, -4.4]],
+      [[5.2, 1.4], [5.4, 1.4], [5.4, -3.8], [5.2, -3.8]],
+      [[-5.2, 1.4], [-5.4, 1.4], [-5.4, -3.8], [-5.2, -3.8]]
+    ],
+    "side": [
+      [[-0.2, 7.5], [0.2, 7.5], [0.75, 0.8], [1.25, -0.3], [1.1, -1.6], [0.8, -4.6], [-0.7, -4.6], [-0.65, 1]],
+      [[0.2, -0.6], [2.0, -2.2], [2.0, -3.8], [0.3, -4.4]],
+      [[-0.2, -0.6], [-2.0, -2.2], [-2.0, -3.8], [-0.3, -4.4]],
+      [[1.85, 1.4], [1.95, 1.4], [1.95, -3.8], [1.85, -3.8]],
+      [[-1.85, 1.4], [-1.95, 1.4], [-1.95, -3.8], [-1.85, -3.8]]
+    ]
+  }
+}

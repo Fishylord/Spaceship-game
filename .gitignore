@@ -23,3 +23,6 @@ __pycache__/
 
 # Secrets
 .env
+
+# Progress board, rebuilt by tools/check_docs.py --write
+/board/
