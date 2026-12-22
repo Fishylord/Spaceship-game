@@ -146,7 +146,7 @@ The tables above are the budgets. Timers and markers must cost under 0.05 ms a f
 
 ## Build steps
 
-1. M0: Pass timers and memory accounting.
+1. [x] M0: Pass timers and memory accounting.
 2. M2: Benchmark runner, camera path, JSON report, M2 proof.
 3. M5: Budget watch for R3 and R4; presets.
 4. M8: R6 and R7 budgets.

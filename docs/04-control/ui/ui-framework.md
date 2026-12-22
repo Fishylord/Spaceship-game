@@ -133,7 +133,7 @@ R4 budget: 1.0 ms CPU and 0.8 ms GPU for all UI (estimate). Methods: refresh thr
 
 ## Build steps
 
-1. M0: ImGui and `render.screenshot`.
+1. [x] M0: ImGui and `render.screenshot`.
 2. M1: NVRHI render interface, basic features; inspector panel.
 3. M3: query and command binding, `/ui/tree`, `ui.click`, marker renderer.
 4. M6: layers and filters, themes, scaling, golden images.

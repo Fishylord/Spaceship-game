@@ -1,0 +1,24 @@
+{
+  "name": "spaceship",
+  "version-string": "0.1",
+  "dependencies": [
+    "directx-dxc",
+    "directx12-agility",
+    "directx-headers",
+    "doctest",
+    "enkits",
+    "entt",
+    { "name": "imgui", "features": ["docking-experimental", "win32-binding"] },
+    "implot",
+    "joltphysics",
+    "libpng",
+    "luau",
+    "meshoptimizer",
+    "nlohmann-json",
+    "nvrhi",
+    "rmlui",
+    "shader-slang",
+    "xxhash",
+    "zstd"
+  ]
+}

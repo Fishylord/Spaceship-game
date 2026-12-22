@@ -34,14 +34,14 @@ Your hands. Fly it, and say what feels wrong. This is the one thing no automated
 ## Tasks
 
 <!-- steps:start -->
-0 of 30 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+1 of 30 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
 
 ### Engine
 
 - [Command system](../01-engine/ai-access/command-system.md)
   - [ ] Input bindings and UI submit commands.
 - [MCP server](../01-engine/ai-access/mcp-server.md)
-  - [ ] `game_wait`, `game_events`, restart and restore.
+  - [x] `game_wait`, `game_events`, restart and restore.
 - [Observation](../01-engine/ai-access/observation.md)
   - [ ] Separate agent view, camera forms, `query.sample`, `perf.report`.
 - [Testing](../01-engine/ai-access/testing.md)

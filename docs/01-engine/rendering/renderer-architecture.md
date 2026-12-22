@@ -78,8 +78,9 @@ The CPU records a fixed number of indirect dispatches per pass, whatever the obj
 
 1. **DirectX dump files** (`.dxdmp`), retail since Agility SDK 1.620, are captured when GPU work stops progressing. NVIDIA supports Turing and newer on R620+ drivers. They can be read through the PIX API, command-line tools and a PIX MCP server, so Claude can open one directly. The engine attaches a blob (up to 2 MB) with the pass list, shader hashes and frame settings.
 2. **Breadcrumbs and page fault reporting (DRED)** stay on in development builds.
-3. On device removal the engine writes `crash/gpu_<tick>.json`: removed reason, last completed marker, first incomplete pass, faulting resource name, active options, dump file path. Every resource has a readable debug name.
-4. A debug launch flag enables the D3D12 debug layer, GPU-based validation and NVRHI's validation layer. Messages go to the engine log as structured events.
+3. On device removal the engine writes `runs/crash/gpu_<date>_<time>.json`: removed reason, last completed marker, first incomplete pass, faulting resource name, active options, dump file path. Every resource has a readable debug name.
+4. A debug launch flag enables the D3D12 debug layer, GPU-based validation and NVRHI's validation layer. Messages go to the engine log and are counted in `/render/stats/frame`. The flag is `--checks`. The D3D12 layer needs the Windows optional feature "Graphics Tools", even though its file ships beside the game; [Microsoft requires this on purpose](https://github.com/microsoft/DirectX-Specs/blob/master/d3d/D3D12Redistributable.md). Without it the log says so and only NVRHI's checks run.
+5. The device can vanish in the middle of a frame, and NVRHI then reads a null pointer. Drawing runs inside a guard that treats such a fault as a lost device, but only if the device really is gone. `--fail-gpu-after <seconds>` removes it on purpose, to test all this.
 
 Nsight Aftermath is the fallback if dump files prove too thin. Do not assume it can run together with DRED; check first.
 
@@ -115,7 +116,9 @@ None. Quality commands are in [performance](performance.md); screenshots and deb
 | Path or event | Returns or carries |
 | --- | --- |
 | `/render/device` | Adapter, driver, API, supported features |
-| `/render/graph` | Pass list, reads and writes, transient memory |
+| `/render/graph` | Pass list, reads and writes, skipped passes |
+| `/render/shaders` | Loaded shaders with file, size and hash |
+| `/render/stats/frame` | Frame and CPU time percentiles, picture size, validation errors |
 | `/render/crash/last` | Contents of the latest GPU crash JSON |
 | `render.device_lost` | Reason, crash file path, tick |
 | `render.shader_failed` | File, line, compiler message; the previous shader stays in use |
@@ -132,13 +135,13 @@ CPU render thread and jobs: at most 3 ms in R4 (estimate), with no per-object dr
 | Depth precision | Two quads 5 cm apart at 100 km, moving camera | No pixel changes winner over 600 frames |
 | Camera-relative | Scene rendered at origin and at 1 AU offset | Mean image difference under 0.5 / 255 |
 | Shader hot reload | Break a shader, then fix it | Event fires; frames keep rendering; fix applies without restart |
-| Crash report | Debug-only shader that loops forever | JSON names that pass; dump file exists |
+| Crash report | Remove the device on purpose, 48 times at different moments | The game survives every time; JSON lists passes and shaders |
 | Validation clean | R4 with debug layer, 600 frames | Zero errors |
 
 ## Build steps
 
-1. M0: Window, device, swapchain, NVRHI validation, Slang compile and hot reload, screenshot readback.
-2. M0: Render graph with markers, timers and the crash JSON.
+1. [x] M0: Window, device, swapchain, NVRHI validation, Slang compile and hot reload, screenshot readback.
+2. [x] M0: Render graph with markers, timers and the crash JSON.
 3. M1: Simple forward drawing, thrown away in M2: box hulls, a starfield, a distance grid and one directional light, so there is something to fly.
 4. M2: Bindless heap, instance buffer, camera-relative transforms, reversed-Z.
 5. M2: Visibility buffer, two-pass cull, material resolve.
@@ -148,7 +151,7 @@ CPU render thread and jobs: at most 3 ms in R4 (estimate), with no per-object dr
 
 ## Open questions
 
-- Does the installed Windows build and driver produce usable dump files? Verify at M0.
+- Dump files: checked in M0. This Windows supports them, but driver 32.0.16.1088 reports tier 0, so none are written. `/render/device` shows it; look again after driver updates.
 - Test coverage of NVRHI mesh shader and ray tracing paths on Vulkan is unknown.
 
 ## Sources

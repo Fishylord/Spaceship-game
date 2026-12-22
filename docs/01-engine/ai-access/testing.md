@@ -140,7 +140,7 @@ Headless R2 should run at 20× real time or better (under 0.8 ms a tick), so 100
 
 ## Build steps
 
-1. M0: `tests.exe`, scenario runner, `expect`, `check.ps1`.
+1. [x] M0: `tests.exe`, scenario runner, `expect`, `check.ps1`.
 2. M1: Determinism and replay checks; failure replays.
 3. M2: Golden images; R3-style renderer benchmark.
 4. M5: All reference scenes present so far, baselines, balance batches.

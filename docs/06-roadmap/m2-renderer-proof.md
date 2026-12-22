@@ -43,7 +43,7 @@ A grey, full-size Star Destroyer with 135 turrets, sunlight, ray-traced shadows 
 ## Tasks
 
 <!-- steps:start -->
-0 of 25 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+1 of 25 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
 
 ### Engine
 
@@ -54,7 +54,7 @@ A grey, full-size Star Destroyer with 135 turrets, sunlight, ray-traced shadows 
 - [App loop and jobs](../01-engine/core/app-loop-and-jobs.md)
   - [ ] Jolt job adapter; per-system timing counters.
 - [Build and hot reload](../01-engine/core/build-and-hot-reload.md)
-  - [ ] Shader reload with error overlay.
+  - [x] Shader reload with error overlay.
 - [Weapon fire and particles](../01-engine/rendering/effects/weapon-fire.md)
   - [ ] Instanced bolts after upscaling with depth test.
 - [Cluster detail levels](../01-engine/rendering/geometry/cluster-lod.md)

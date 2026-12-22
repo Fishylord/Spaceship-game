@@ -29,7 +29,7 @@ Reloading data or scripts changes the sim, so those count as edits even though t
 ### Envelope
 
 ```json
-{"cmd": "ship.spawn", "args": {"class": "cr90", "id": "cr90_02"},
+{"cmd": "ship.spawn", "args": {"type": "cr90_corvette", "id": "cr90_02"},
  "caller": "agent", "at_tick": null, "dry_run": false, "request_id": "a41"}
 ```
 
@@ -49,7 +49,7 @@ Reloading data or scripts changes the sim, so those count as edits even though t
 
 ### Tick stamping
 
-Commands arrive on any thread into a queue. At the start of tick T the sim takes them, orders them by (caller priority, arrival order), records external ones as `(T, seq)`, and applies them. `at_tick` schedules a future tick; a past tick is an error. The reply is sent after the tick has applied the command, so the caller reads its own result. While paused, sim commands are held for the next tick and shown as pending, as [time control](../../04-control/time-control.md) sets out. The reply is then `{"ok": true, "pending": true, "tick": T}` after the checks have passed, and they apply on resume or `sim.step`. Session commands run at once.
+Commands arrive on any thread into a queue. At the start of tick T the sim takes them, orders them by (caller priority, arrival order), records external ones as `(T, seq)`, and applies them. `at_tick` schedules a future tick; a past tick is an error. The reply is sent after the tick has applied the command, so the caller reads its own result. While paused, **edits still apply at once**, in the gap between two ticks, so Claude can set up a scene and read it back without stepping; the state is the same as if they had applied at the start of the next tick. Intents are held and shown as pending, as [time control](../../04-control/time-control.md) sets out: the reply is `{"ok": true, "pending": true, "tick": T}` after the checks have passed, and they apply on resume or `sim.step`. Session commands run at once.
 
 `request_id` makes a resend harmless: a repeated id returns the first result.
 
@@ -154,9 +154,9 @@ Parsing and checking one JSON command: under 20 µs. AI intents skip JSON and co
 
 ## Build steps
 
-1. M0: Registry, validation, queue with tick stamping, `cmd.search`, `cmd.describe`.
-2. M0: Errors with suggestions, `dry_run`, batch.
-3. M0: Undo and redo.
+1. [x] M0: Registry, validation, queue with tick stamping, `cmd.search`, `cmd.describe`.
+2. [x] M0: Errors with suggestions, `dry_run`, batch.
+3. [x] M0: Undo and redo.
 4. M1: Input bindings and UI submit commands.
 5. M3: Authority and permission checks.
 

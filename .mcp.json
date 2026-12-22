@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "ssg": {
+      "type": "stdio",
+      "command": "python",
+      "args": ["-I", "-X", "utf8", "${CLAUDE_PROJECT_DIR:-.}/tools/mcp/server.py"],
+      "timeout": 600000
+    }
+  }
+}

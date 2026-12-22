@@ -37,11 +37,9 @@ git init                                   # in the project folder, if not alrea
 git clone https://github.com/microsoft/vcpkg C:\dev\vcpkg
 git -C C:\dev\vcpkg checkout 0cd8f102740ded67d1f23db399054666f3b95c90   # master, 2026-12-22
 C:\dev\vcpkg\bootstrap-vcpkg.bat -disableMetrics
-py -3.14 -m venv tools\mcp\.venv
-tools\mcp\.venv\Scripts\pip install "mcp==2.4.0"
 ```
 
-`tools/dev.ps1` enters the build environment for every build:
+`tools/dev.ps1` enters the build environment for every build. It keeps the answer of `vcvars64.bat` in `C:\b\ssg\env.txt`, since asking takes seconds. In short:
 
 ```powershell
 cmd /c '"C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat" && set' |
@@ -51,13 +49,15 @@ cmake --preset dev
 cmake --build --preset dev
 ```
 
+`tools/check.ps1` builds and runs every test, then prints one JSON summary. It takes about 25 s.
+
 Build output goes to `C:\b\ssg`, outside the project, because the project path contains a space and some library build scripts fail on spaces.
 
 ### Dependencies
 
-One choice: **vcpkg manifest mode** (`vcpkg.json` with `builtin-baseline`), triplet `x64-windows-static` so libraries and the game share one static runtime. It caches built binaries, so a clean build does not recompile libraries. CMake FetchContent would recompile them in every new build tree.
+One choice: **vcpkg manifest mode** (`vcpkg.json` with `builtin-baseline`), our own triplet `x64-ssg` (`tools/vcpkg-triplets`): static libraries and one static runtime, optimised builds only, with Slang, the DXIL compiler and the Direct3D 12 runtime as separate DLLs because they cannot be linked in. Built libraries are kept in `C:\dev\vcpkg-cache`, so a clean build does not recompile them. The first build of all 29 packages took 6.5 minutes. CMake FetchContent would recompile them in every new build tree.
 
-The pin is a commit on master, not the latest tagged release (2026.10.16), which is older than some versions wanted. Ports checked as present, with versions on the check date: `entt` 4.0.0, `joltphysics` 5.7.0 (needs an overlay, below), `nvrhi` 2026-02-26, `luau` 0.750, `shader-slang` 2026.24.2, `directx-dxc`, `directx12-agility` 1.621.0, `imgui` 1.93.1, `implot`, `rmlui` 6.3, `enkits` 1.12, `tracy` 0.15.0, `nlohmann-json`, `xxhash`, `zstd`, `meshoptimizer`, `doctest`. NVIDIA DLSS and Streamline are fetched by the bootstrap script; the [renderer](../rendering/renderer-architecture.md) owns their versions. Shader language choice also belongs there.
+The pin is a commit on master, not the latest tagged release (2026.10.16), which is older than some versions wanted. Ports checked as present, with versions on the check date: `entt` 4.0.0, `joltphysics` 5.7.0 (needs an overlay, below), `nvrhi` 2026-02-26, `luau` 0.750, `shader-slang` 2026.24.2, `directx-dxc`, `directx12-agility` 1.621.0, `imgui` 1.93.1, `implot`, `rmlui` 6.3, `enkits` 1.12, `nlohmann-json`, `xxhash`, `zstd`, `meshoptimizer`, `libpng`, `doctest`. Tracy joins in M4, since it opens a network port that Windows asks about. NVIDIA DLSS and Streamline are fetched by the bootstrap script; the [renderer](../rendering/renderer-architecture.md) owns their versions. Shader language choice also belongs there.
 
 Jolt must be built with `DOUBLE_PRECISION` ([D-004](../../00-foundation/decisions.md)). The vcpkg port has no option for it, so a copy of the port that adds `-DDOUBLE_PRECISION=ON` and the matching `JPH_DOUBLE_PRECISION` define lives in `tools/vcpkg-overlays/joltphysics`. A unit test checks that body positions are 64-bit.
 
@@ -69,7 +69,7 @@ Jolt must be built with `DOUBLE_PRECISION` ([D-004](../../00-foundation/decision
 | `debug` | `/Od`, asserts, sanitiser option | Hunting one bug |
 | `release` | `/O2`, link-time optimisation, asserts off | Benchmarks and play |
 
-All presets use the same floating-point flags ([determinism](determinism-and-replay.md)). Hashes still differ between presets. Each build writes `compile_commands.json`.
+All presets use the same floating-point flags ([determinism](determinism-and-replay.md)). In M0 all three give the same hashes. That may end once real physics arrives, so it is checked but not promised. Each build writes `compile_commands.json`.
 
 Build-time targets: one `.cpp` changed, linked, under 15 s; full build of our code under 5 min; first library build once, about 30 min (estimate). Kept by: a precompiled header for EnTT, Jolt and the standard library; registration and templates in `.cpp` files; `base`, `sim`, `access`, `engine`, `game` as separate static libraries.
 
@@ -89,7 +89,7 @@ Data and script reloads change the sim, so they are written into the replay log 
 
 ### C++ changes: restart and restore
 
-One choice: **no code patching**. The script saves a snapshot, asks the game to exit, builds, starts it again and loads the snapshot, camera and time scale. Reflection matches fields by name, so layout changes load. Target under 30 s in total.
+One choice: **no code patching**. `game_process restart` builds while the old game keeps running, then saves a snapshot, ends the old game, starts the new one and loads the snapshot, camera and time scale. If the build fails, the old game is still there. Windows does not let the linker overwrite a running program, but does let it be renamed, which is what the bridge does first. Reflection matches fields by name, so layout changes load. Target under 30 s in total; 3 s in M0.
 
 DLL swapping was rejected: stale function pointers and changed layouts cause crashes that look like game bugs. A commercial live patcher could be added later without changing this.
 
@@ -100,7 +100,7 @@ Note that a restored battle continues under new code, so it is for looking, not 
 | Name | Starting value | Range | Source |
 | --- | --- | --- | --- |
 | File change batching | 100 ms | 30 to 500 | tuned |
-| Parallel compile jobs | 16 | 8 to 16 | 8 cores, 16 threads |
+| Parallel compile jobs | Ninja's default | 8 to 18 | 8 cores, 16 threads |
 
 ## Data
 
@@ -146,14 +146,13 @@ Watching and reloading must not add more than 1 ms to any frame in R3; compiles 
 
 ## Build steps
 
-1. M0: `bootstrap.ps1`, `dev.ps1`, presets, `vcpkg.json`, empty app and headless targets.
-2. M0: File watcher, data reload, snapshot-on-exit and restore.
-3. M2: Shader reload with error overlay.
+1. [x] M0: `bootstrap.ps1`, `dev.ps1`, presets, `vcpkg.json`, empty app and headless targets.
+2. [x] M0: File watcher, data reload, snapshot-on-exit and restore.
+3. [x] M2: Shader reload with error overlay.
 4. M4: Ship-file reload that rebuilds a live ship; validate command.
 
 ## Sources
 
 - Local tool check on this PC, 2026-12-22
 - [vcpkg ports](https://github.com/microsoft/vcpkg/tree/master/ports) and [releases](https://github.com/microsoft/vcpkg/releases)
-- [mcp package on PyPI](https://pypi.org/project/mcp/)
 - Problems with spaces in build paths: from memory

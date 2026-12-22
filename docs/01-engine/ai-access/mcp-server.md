@@ -18,14 +18,14 @@ Claude Code launches a small Python MCP server over stdio, which forwards to the
 
 The current specification is [2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/changelog). It is stateless (no `initialize` handshake), defines stdio and Streamable HTTP transports, and moves long-running tasks into an extension. Claude Code supports this revision.
 
-Choice: **stdio**, using the official [Python SDK](https://github.com/modelcontextprotocol/python-sdk) 2.x, which implements 2026-07-28 and older handshakes. There is no official C++ SDK in the SDK list. HTTP was rejected: it needs a port and origin checks, and an in-game server disappears at every restart.
+Choice: **stdio**, in one Python file that uses only the standard library. It answers revision 2026-07-28 (`server/discover`, version in each request) and the older `initialize` handshake. The official [Python SDK](https://github.com/modelcontextprotocol/python-sdk) was planned, but the server needs only five methods, so writing them out saves an install step, a virtual environment and version upkeep. HTTP was rejected: it needs a port and origin checks, and an in-game server disappears at every restart.
 
 ```text
 Claude Code <── MCP over stdio ──> tools/mcp/server.py <── JSON lines ──> \\.\pipe\ssg-<pid>
                                                                           access/ in game or headless
 ```
 
-The pipe protocol is our own JSON-RPC, one message per line: `command`, `query`, `events`, `screenshot`, `wait`, `hello` (returns build id and schema hash). Each running instance writes `runs/instances/<pid>.json`, so the bridge finds them. The pipe allows only the current Windows user and no remote clients.
+The pipe protocol is one JSON message per line, `{"id", "method", "params"}`, with four methods: `hello` (build id and mode), `run` (a list of commands), `log` and `shutdown` (with an optional snapshot). Queries, events and screenshots are commands too, so `run` covers them. Each running instance writes `runs/instances/<pid>.json`, so the bridge finds them. The pipe allows only the current Windows user and no remote clients.
 
 ### Connecting Claude Code
 
@@ -34,8 +34,8 @@ The pipe protocol is our own JSON-RPC, one message per line: `command`, `query`,
 ```json
 { "mcpServers": { "ssg": {
     "type": "stdio",
-    "command": "${CLAUDE_PROJECT_DIR:-.}/tools/mcp/.venv/Scripts/python.exe",
-    "args": ["${CLAUDE_PROJECT_DIR:-.}/tools/mcp/server.py"],
+    "command": "python",
+    "args": ["-I", "-X", "utf8", "${CLAUDE_PROJECT_DIR:-.}/tools/mcp/server.py"],
     "timeout": 600000 } } }
 ```
 
@@ -45,14 +45,14 @@ The server's `instructions` text (kept under 4,096 characters, where Claude Code
 
 | Tool | Arguments | Does |
 | --- | --- | --- |
-| `game_process` | `action` (start, stop, restart, build, status), `mode` (window, offscreen, headless), `preset`, `scene` | Manage instances; `restart` saves, rebuilds and restores |
+| `game_process` | `action` (start, stop, restart, build, status, attach), `mode` (offscreen, window, headless), `preset`, `paused`, `checks` | Manage instances; `restart` rebuilds, saves and restores |
 | `game_search` | `text`, `domain` | `cmd.search` plus matching query paths |
 | `game_describe` | `names` | Schemas and examples |
 | `game_run` | `commands`, `dry_run` | One command or a batch |
 | `game_query` | `paths`, `fields`, `where`, `limit`, `cursor` | Read state |
 | `game_events` | `types`, `since_tick`, `subject`, `limit` | Read the event log |
-| `game_look` | `camera`, `view`, `size`, `frames` | Returns images and image numbers |
-| `game_wait` | `ticks` or `until` or `job`, `timeout_s` | Advance or wait, with progress |
+| `game_look` | `width`, `height`, `ui`, `path`; from M1 `camera`, `view`, `frames` | Returns images and image numbers |
+| `game_wait` | `ticks` or `until`, `timeout_s`; from M4 `job` | Advance or wait, with progress |
 
 Hundreds of per-command tools would fill the context and change with every build. Claude Code already defers tool definitions until needed, but eight stable tools plus search also work for any other MCP client. Command schemas are discovered at run time through `game_describe`, so a new C++ command is usable after a restart with no bridge change.
 
@@ -69,7 +69,8 @@ Builds, benchmarks, balance batches and long fights return a job handle at once.
 - The bridge has no shell tool and no file read or write tool; Claude Code already has those. `build` only runs the fixed presets.
 - File arguments must resolve inside the project or `runs/`.
 - Limits: 500 commands per call, 20,000 entities, 600,000 ticks per wait, 8 headless processes.
-- The bridge stops only processes it started. It starts its own instance by default and attaches to the player's window only when asked.
+- The bridge stops only processes it started. It starts its own instance by default and attaches to the player's window only when asked. Instances without a window end with the bridge, even if it is killed, so none keep running unseen.
+- If the game crashes, the next call returns the end of its log, which holds the function, file and line of the crash.
 - Text from data files and logs is returned as data fields, never merged into instructions.
 
 ## Parameters
@@ -88,8 +89,8 @@ A worked session. The user says a turret on the Star Destroyer never fires. Comm
 game_process {action:"start", mode:"offscreen"}
 game_search  {text:"spawn ship"}              -> ship.spawn, ...
 game_run     {commands:[
-   {cmd:"ship.spawn", args:{class:"star_destroyer_i", id:"isd_01", faction:"empire"}},
-   {cmd:"ship.spawn", args:{class:"cr90", id:"cr90_01", faction:"rebel",
+   {cmd:"ship.spawn", args:{type:"isd_imperial_1", id:"isd_01", side:"empire"}},
+   {cmd:"ship.spawn", args:{type:"cr90_corvette", id:"cr90_01", side:"rebel",
                             at:{right_m:2000, up_m:600, fwd_m:3000}}},
    {cmd:"order.attack", args:{who:"/ships/isd_01", target:"/ships/cr90_01"}}]}
 game_wait    {ticks:1200}
@@ -121,7 +122,7 @@ None. The bridge's tools wrap commands owned elsewhere.
 
 ## Performance
 
-Bridge plus pipe overhead under 10 ms per call. A query reply is assembled between ticks from the last completed state and must not add more than 0.5 ms to a tick in R4.
+Bridge plus pipe overhead under 10 ms per call; measured at about 1 ms in M0. A query reply is assembled between ticks from the last completed state and must not add more than 0.5 ms to a tick in R4.
 
 ## Tests
 
@@ -136,9 +137,9 @@ Bridge plus pipe overhead under 10 ms per call. A query reply is assembled betwe
 
 ## Build steps
 
-1. M0: Pipe endpoint in `access/`; bridge with `game_process`, `game_run`, `game_query`, `game_look`.
-2. M0: Search, describe, structured errors, `.mcp.json`.
-3. M1: `game_wait`, `game_events`, restart and restore.
+1. [x] M0: Pipe endpoint in `access/`; bridge with `game_process`, `game_run`, `game_query`, `game_look`.
+2. [x] M0: Search, describe, structured errors, `.mcp.json`.
+3. [x] M1: `game_wait`, `game_events`, restart and restore.
 4. M4: Job handles for builds, benches and batches; paging.
 
 ## Sources

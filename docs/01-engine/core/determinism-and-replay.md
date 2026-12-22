@@ -75,6 +75,8 @@ A `.sgreplay` file holds: build id, copies of the data and script files used, wo
 
 ### Snapshot format
 
+Until M1 a snapshot is a JSON file in `runs/snapshots/`, exact to the last bit and matched by field name. The binary form below replaces it.
+
 A header (magic, format version, build id, tick, seed), a type table (names and field layouts from reflection), then one block per component type: stable ids in packed order, then field runs. Then the Jolt state, script state tables, and pending scheduled commands. Blocks are compressed with zstd when written to disk.
 
 Size estimate for R4:
@@ -155,7 +157,7 @@ In R4: hashing 2.8 MB about 0.3 ms at 10 GB/s, once a second in play; a snapshot
 
 ## Build steps
 
-1. M0: Counter-based random, state hash, command log in headless.
+1. [x] M0: Counter-based random, state hash, command log in headless.
 2. M1: Snapshot save and load, including Jolt; replay file; M1 exit test.
 3. M3: In-memory snapshot rings, as time control schedules them.
 4. M5: Bisect tool with per-system hashes.

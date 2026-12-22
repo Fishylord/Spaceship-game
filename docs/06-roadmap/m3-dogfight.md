@@ -44,7 +44,7 @@ The first real game: X-wings against TIEs, with weapons, shields, damage and sou
 - [Determinism and replay](../01-engine/core/determinism-and-replay.md)
   - [ ] In-memory snapshot rings, as time control schedules them.
 - [Scripting](../01-engine/core/scripting.md)
-  - [ ] Embed Luau, sandbox, generated command bindings, `script.run`.
+  - [ ] Embed Luau, sandbox, generated command bindings, `script.run`. All but `script.run` came early, in M0, because scenario tests need them. *(being built)*
   - [ ] State table, timers, event handlers, snapshot inclusion.
 - [Engines, shields and re-entry](../01-engine/rendering/effects/engines-and-shields.md)
   - [ ] Deflector shield ripples, collapse, damaged engines.

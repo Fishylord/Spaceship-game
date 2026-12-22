@@ -20,7 +20,7 @@ The simulation runs at a fixed 60 ticks per simulated second on its own thread, 
 | --- | --- | --- |
 | Main | Windows messages, raw input, window | Simulation, GPU work |
 | Sim | Tick pacing, command application, system order | Read the window or the GPU |
-| Render | Takes the newest snapshot, builds and submits GPU work, UI | Write sim state |
+| Render | Takes the newest snapshot, builds and submits GPU work, UI. Part of the main thread until M1 | Write sim state |
 | 12 workers | Jobs from sim, render and asset loading | Hold state between jobs |
 | Audio, pipe | Owned by the audio library and the [MCP](../ai-access/mcp-server.md) endpoint | Touch sim state directly |
 
@@ -167,8 +167,8 @@ The tick budget of 4 ms average and 8 ms worst is from [conventions](../../00-fo
 
 ## Build steps
 
-1. M0: Main and sim threads, fixed tick with accumulator, headless loop.
-2. M0: enkiTS pool with three priorities; parallel loop helper with ordered merge.
+1. [x] M0: Main and sim threads, fixed tick with accumulator, headless loop.
+2. [x] M0: enkiTS pool with three priorities; parallel loop helper with ordered merge.
 3. M1: Triple-buffered snapshot, event queue, render thread with interpolation.
 4. M1: Own-ship extrapolation, late input read, latency timestamps.
 5. M2: Jolt job adapter; per-system timing counters.

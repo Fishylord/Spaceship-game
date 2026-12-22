@@ -1,0 +1,516 @@
+#include "access/access.h"
+#include "base/files.h"
+
+namespace ssg {
+namespace {
+constexpr size_t kMaxBatch = 500, kUndoDepth = 200, kEventsKept = 200'000, kAnswersKept = 1'000;
+Json error_reply(const Error& e) { return {{"ok", false}, {"error", e.json()}}; }
+}  // namespace
+
+Json LoggedCommand::json() const {
+    Json j = {{"tick", tick}, {"seq", seq}, {"caller", name_of(caller)}, {"cmd", name}, {"args", args}, {"ok", ok}};
+    if (!ok) j["error"] = error;
+    return j;
+}
+
+Access::Access(World& w, Jobs& j) : world(w), jobs(j) {
+    register_ship_commands(commands);
+    register_core_commands();
+    provide("/data/ships", [this](std::string_view rest) -> std::optional<Json> {
+        Json all = Json::object();
+        for (const auto& [id, t] : world.catalog->ships) {
+            if (rest == id) return t.json();
+            all[id] = {{"name", t.name}, {"length_m", t.length_m}, {"zones", t.zones}};
+        }
+        return rest.empty() ? std::optional(all) : std::nullopt;
+    });
+    provide("/engine/command_log", [this](std::string_view) -> std::optional<Json> {
+        Json last = Json::array();
+        for (size_t i = recent_.size() > 50 ? recent_.size() - 50 : 0; i < recent_.size(); ++i) last.push_back(recent_[i].json());
+        return Json{{"last", last}, {"replay_log", replay_log_.size()}};
+    });
+    provide("/engine/log", [](std::string_view) -> std::optional<Json> { return Json(log_tail(50)); });
+}
+
+// ---- other threads
+
+void Access::post(std::function<void()> work) {
+    {
+        std::scoped_lock lock(mutex_);
+        inbox_.push_back(std::move(work));
+    }
+    wake_sim();
+}
+
+void Access::submit(Json envelope, Caller caller, Reply reply) {
+    post([this, envelope = std::move(envelope), caller, reply = std::move(reply)] {
+        Json r = run(envelope, caller, reply);
+        if (!r.is_null()) reply(std::move(r));
+    });
+}
+
+Json Access::call(Json envelope, Caller caller) {
+    auto promise = std::make_shared<std::promise<Json>>();
+    auto future = promise->get_future();
+    submit(std::move(envelope), caller, [promise](Json r) { promise->set_value(std::move(r)); });
+    return future.get();
+}
+
+void Access::publish(std::string path, Json value) {
+    std::scoped_lock lock(mutex_);
+    published_[std::move(path)] = std::move(value);
+}
+
+void Access::emit_from_outside(std::string type, std::string subject, Json data) {
+    std::scoped_lock lock(mutex_);
+    outside_events_.push_back({0, 0, 0, std::move(type), std::move(subject), std::move(data)});
+}
+
+void Access::pump_host() {
+    std::vector<HostWork> work;
+    {
+        std::scoped_lock lock(mutex_);
+        work.swap(host_inbox_);
+    }
+    for (auto& w : work) {
+        Context ctx{world, nullptr, w.caller, w.dry_run, {}};  // host commands must not touch the world
+        Result r = w.def->check ? w.def->check(ctx, w.args.get()) : ok();
+        if (r && !w.dry_run) r = w.def->apply(ctx, w.args.get());
+        w.reply(r ? Json{{"ok", true}, {"result", r.value}} : error_reply(*r.error));
+    }
+}
+
+void Access::open_host() {
+    std::scoped_lock lock(mutex_);
+    host_open_ = true;
+}
+
+void Access::close() {
+    {
+        std::scoped_lock lock(mutex_);
+        host_open_ = false;
+    }
+    pump_host();
+    post([this] {
+        closing_ = true;
+        for (auto& w : waiting_) w.reply(error_reply({"closing", "The game is closing.", {}, {}, {}, {}}));
+        waiting_.clear();
+    });
+}
+
+// ---- running commands
+
+void Access::pump() {
+    for (;;) {
+        std::vector<std::function<void()>> work;
+        {
+            std::scoped_lock lock(mutex_);
+            work.swap(inbox_);
+        }
+        if (work.empty()) break;
+        for (auto& w : work) w();
+    }
+    after_tick();
+}
+
+std::optional<Error> Access::prepare(const CommandDef& def, const Json& args, Context& ctx, void* out) {
+    if (auto e = from_json(def.args, args.is_null() ? Json::object() : args, out, &ctx.world, JsonMode::People)) {
+        if (e->code == "unknown_target" && e->did_you_mean.size() == 1) {  // only one thing it can be: give the corrected call
+            Json fixed = args;
+            fixed[e->arg] = e->did_you_mean[0];
+            e->fix = {{"cmd", def.name}, {"args", fixed}};
+        }
+        return e;
+    }
+    for (const auto& f : def.args.fields) {
+        if (f.type != FieldType::Ref || f.needs.empty()) continue;
+        const auto* ref = static_cast<const EntityRef*>(f.at(static_cast<const void*>(out)));
+        if (!ref || !ref->id) continue;
+        const ComponentDef* need = find_component(f.needs);
+        if (need && !need->get(ctx.world.reg, ctx.world.find(ref->id)))
+            return Error{"missing_component", std::format("{} is not a {}.", ctx.world.path_of(ref->id), f.needs), f.name, {}, {}, {}};
+    }
+    if (def.kind == CommandKind::Edit && ctx.caller == Caller::Ai) return Error{"not_allowed", "The built-in AI may not edit the simulation directly.", {}, {}, {}, {}};
+    return std::nullopt;
+}
+
+Result Access::invoke(const CommandDef& def, const Json& args, Context& ctx) {
+    const Instance a = make_instance(def.args);
+    if (auto e = prepare(def, args, ctx, a.get())) return {std::move(e), {}};
+    if (def.check)
+        if (Result r = def.check(ctx, a.get()); !r) return r;
+    if (ctx.dry_run && !ctx.tx) return ok();
+    return def.apply(ctx, a.get());
+}
+
+Json Access::finish(const Json& envelope, const CommandDef* def, Caller caller, Json reply) {
+    const bool good = reply.value("ok", false);
+    const bool dry = envelope.value("dry_run", false);
+    if (def && !dry && !reply.contains("pending")) {
+        if (seq_tick_ != world.tick) { seq_tick_ = world.tick; seq_ = 0; }
+        LoggedCommand entry{world.tick, seq_, caller, def->name, envelope.value("args", Json::object()), good, good ? "" : reply["error"]["code"].get<std::string>()};
+        entry.replayed = good && def->kind != CommandKind::Session && caller != Caller::Script && caller != Caller::Ai;
+        if (entry.replayed) { ++seq_; replay_log_.push_back(entry); }
+        recent_.push_back(std::move(entry));
+        if (recent_.size() > 1000) recent_.pop_front();
+    }
+    if (!good) world.emit("cmd.rejected", 0, {{"caller", name_of(caller)}, {"cmd", envelope.value("cmd", "")}, {"code", reply["error"]["code"]}});
+    reply["tick"] = world.tick;
+    if (const auto id = envelope.find("request_id"); id != envelope.end() && id->is_string()) {
+        answered_.emplace_back(id->get<std::string>(), reply);
+        if (answered_.size() > kAnswersKept) answered_.pop_front();
+    }
+    return reply;
+}
+
+Json Access::run(const Json& envelope, Caller caller, Reply later) {
+    if (!envelope.is_object() || !envelope.contains("cmd") || !envelope["cmd"].is_string())
+        return error_reply({"bad_argument", "A command needs 'cmd' and usually 'args'.", "cmd", {}, {}, {}});
+    if (const auto id = envelope.find("request_id"); id != envelope.end() && id->is_string())
+        for (const auto& [key, reply] : answered_) if (key == id->get_ref<const std::string&>()) return reply;
+
+    const std::string name = envelope["cmd"];
+    const Json args = envelope.value("args", Json::object());
+    const bool dry = envelope.value("dry_run", false);
+    const CommandDef* def = commands.find(name);
+    if (!def) {
+        if (name.starts_with("render.")) {
+            std::scoped_lock lock(mutex_);
+            if (!host_open_) return finish(envelope, nullptr, caller, error_reply({"precondition_failed", std::format("{} needs graphics, and this is headless.exe. Start game.exe, with --offscreen if no window is wanted.", name), "cmd", {}, {}, {}}));
+        }
+        std::vector<std::string> names;
+        for (const auto& [n, d] : commands.all()) names.push_back(n);
+        return finish(envelope, nullptr, caller, error_reply({"unknown_command", std::format("There is no command '{}'.", name), "cmd", closest(name, names), {}, {}}));
+    }
+
+    Context ctx{world, nullptr, caller, dry, {}};
+    if (const auto at = envelope.find("at_tick"); at != envelope.end() && !at->is_null() && !dry) {
+        if (!at->is_number_integer() || at->get<i64>() < i64(world.tick) || def->kind == CommandKind::Session) {
+            Error e{"bad_argument", std::format("'at_tick' should be tick {} or later, and only works for commands that change the simulation.", world.tick), "at_tick", {}, {}, {}};
+            return finish(envelope, def, caller, error_reply(e));
+        }
+        if (at->get<u64>() > world.tick) {
+            const Instance a = make_instance(def->args);
+            if (auto e = prepare(*def, args, ctx, a.get())) return finish(envelope, def, caller, error_reply(*e));
+            Json stamped = envelope;
+            stamped.erase("at_tick");
+            stamped.erase("request_id");
+            scheduled_.push_back({at->get<u64>(), std::move(stamped), caller});
+            return finish(envelope, def, caller, {{"ok", true}, {"pending", true}, {"applies_at", at->get<u64>()}});
+        }
+    }
+
+    if (def->on_host) {
+        const Instance a = make_instance(def->args);
+        if (auto e = prepare(*def, args, ctx, a.get())) return finish(envelope, def, caller, error_reply(*e));
+        if (!later) return finish(envelope, def, caller, error_reply({"not_allowed", std::format("{} cannot be used from here.", name), {}, {}, {}, {}}));
+        const u64 tick = world.tick;
+        {
+            std::scoped_lock lock(mutex_);
+            if (host_open_) {
+                host_inbox_.push_back({def, a, dry, caller, [later, tick](Json r) { r["tick"] = tick; later(std::move(r)); }});
+                return nullptr;
+            }
+        }
+        return finish(envelope, def, caller, error_reply({"precondition_failed", std::format("{} needs a running game.exe; headless.exe has no graphics.", name), {}, {}, {}, {}}));
+    }
+
+    if (def->kind != CommandKind::Edit || def->history) {
+        const Result r = invoke(*def, args, ctx);
+        if (!r) return finish(envelope, def, caller, error_reply(*r.error));
+        Json reply = finish(envelope, def, caller, {{"ok", true}, {"result", r.value}});
+        if (ctx.reply_at_tick && *ctx.reply_at_tick > world.tick && later && !closing_) {
+            waiting_.push_back({*ctx.reply_at_tick, std::move(later), std::move(reply)});
+            return nullptr;
+        }
+        return reply;
+    }
+
+    Tx tx(world);
+    ctx.tx = &tx;
+    const Result r = invoke(*def, args, ctx);
+    if (!r) {
+        tx.rollback();
+        return finish(envelope, def, caller, error_reply(*r.error));
+    }
+    Json reply = {{"ok", true}, {"result", r.value}, {"changes", tx.summary()}};
+    if (dry) {
+        tx.rollback();
+        reply["dry_run"] = true;
+        return finish(envelope, def, caller, std::move(reply));
+    }
+    auto extras = std::move(tx.extras);
+    Changes changes = tx.commit();
+    if (!changes.empty() || !extras.empty()) {
+        auto& stack = undo_[caller];
+        stack.push_back({world.tick, name, std::move(changes), std::move(extras)});
+        if (stack.size() > kUndoDepth) stack.pop_front();
+        redo_[caller].clear();
+    }
+    return finish(envelope, def, caller, std::move(reply));
+}
+
+Result Access::step_history(Caller caller, u32 count, bool undo) {
+    auto& from = (undo ? undo_ : redo_)[caller];
+    auto& to = (undo ? redo_ : undo_)[caller];
+    if (from.empty()) return fail("precondition_failed", undo ? "There is nothing to undo." : "There is nothing to redo.");
+    Json done = Json::array();
+    for (u32 i = 0; i < count && !from.empty(); ++i) {
+        Transaction& t = from.back();
+        if (auto e = Tx::apply(world, t.changes, undo)) {
+            if (done.empty()) return {std::move(e), {}};
+            return ok({{undo ? "undone" : "redone", done}, {"stopped", e->json()}});
+        }
+        if (undo) for (auto x = t.extras.rbegin(); x != t.extras.rend(); ++x) x->first(world);
+        else for (auto& x : t.extras) x.second(world);
+        done.push_back({{"cmd", t.command}, {"tick", t.tick}});
+        to.push_back(std::move(t));
+        from.pop_back();
+    }
+    return ok({{undo ? "undone" : "redone", done}, {"left", from.size()}});
+}
+
+void Access::run_scheduled() {
+    for (size_t i = 0; i < scheduled_.size();) {
+        if (scheduled_[i].tick > world.tick) { ++i; continue; }
+        const Scheduled s = std::move(scheduled_[i]);
+        scheduled_.erase(scheduled_.begin() + std::ptrdiff_t(i));
+        run(s.envelope, s.caller);  // a failure shows up as cmd.rejected
+    }
+}
+
+void Access::after_tick() {
+    std::vector<Event> outside;
+    {
+        std::scoped_lock lock(mutex_);
+        outside.swap(outside_events_);
+    }
+    for (auto& e : outside) { e.tick = world.tick; world.events.push_back(std::move(e)); }
+    for (auto& e : world.events) {
+        e.id = next_event_++;
+        events_.push_back(std::move(e));
+    }
+    world.events.clear();
+    while (events_.size() > kEventsKept) events_.pop_front();
+    for (size_t i = 0; i < waiting_.size();) {
+        if (waiting_[i].tick > world.tick) { ++i; continue; }
+        waiting_[i].value["tick"] = world.tick;
+        waiting_[i].reply(std::move(waiting_[i].value));
+        waiting_.erase(waiting_.begin() + std::ptrdiff_t(i));
+    }
+}
+
+// ---- snapshots and data
+
+std::string Access::save_snapshot(const std::string& label) {
+    Json s = world.save();
+    for (const auto& [name, fns] : snapshot_extras) s["program"][name] = fns.first();
+    const fs::path file = runs_dir("snapshots") / (label + ".json");
+    return write_text(file, s.dump()) ? shown_path(file) : "";
+}
+
+std::optional<Error> Access::load_snapshot(const fs::path& file) {
+    const auto text = read_text(file);
+    if (!text) return Error{"unknown_target", std::format("Cannot read {}.", shown_path(file)), {}, {}, {}, {}};
+    const Json s = Json::parse(*text, nullptr, false);
+    if (s.is_discarded()) return Error{"bad_snapshot", std::format("{} is not valid JSON.", shown_path(file)), {}, {}, {}, {}};
+    if (auto e = world.load(s)) return e;
+    undo_.clear();
+    redo_.clear();
+    if (s.contains("program"))
+        for (const auto& [name, fns] : snapshot_extras) if (s["program"].contains(name)) fns.second(s["program"][name]);
+    world.emit("sim.restored", 0, {{"file", shown_path(file)}, {"entities", world.ordered().size()}});
+    return std::nullopt;
+}
+
+CatalogLoad Access::reload_data() {
+    CatalogLoad load = load_catalog(project_root() / "data", *world.catalog);
+    world.catalog = load.catalog;
+    for (const auto& e : load.errors) {
+        log_error("{}", e.message);
+        emit_from_outside("data.load_failed", "", e.json());  // must survive the failed command being rolled back
+    }
+    if (!load.changed.empty()) world.emit("data.reloaded", 0, {{"ships", load.changed}});
+    return load;
+}
+
+// ---- commands about commands
+
+namespace {
+struct Search { std::string text, domain; u32 limit = 20; };
+struct Names { std::vector<std::string> names; };
+struct Batch { Json items; };
+struct Count { u32 count = 1; };
+struct Label { std::string label = "manual"; };
+struct FindEvents { std::vector<std::string> types; std::string subject; u64 since_tick = 0; u32 limit = 50; };
+struct GetQuery { std::vector<std::string> paths, fields; std::string where; u32 limit = 100, cursor = 0; };
+struct ReloadData { std::string path = "all"; };
+
+std::vector<std::string> words(std::string_view text) {
+    std::vector<std::string> out(1);
+    for (const char c : text) {
+        if (std::isalnum(static_cast<unsigned char>(c))) out.back() += char(std::tolower(c));
+        else if (!out.back().empty()) out.emplace_back();
+    }
+    if (out.back().empty()) out.pop_back();
+    return out;
+}
+}  // namespace
+
+void Access::register_core_commands() {
+    using K = CommandKind;
+    {
+        auto c = commands.add<Search>("cmd.search", K::Session, "Finds commands by words in their name, help or arguments.");
+        c.arg("text", &Search::text).doc("Words to look for; empty lists everything");
+        c.arg("domain", &Search::domain).doc("Only this group, such as ship");
+        c.arg("limit", &Search::limit).range(1, 500);
+        c.example({{"text", "spawn ship"}}).see({"/commands"});
+        c.apply([this](Context&, const Search& a) {
+            const auto wanted = words(a.text);
+            std::vector<std::pair<int, const CommandDef*>> hits;
+            for (const auto& [name, d] : commands.all()) {
+                if (!a.domain.empty() && d.domain() != a.domain) continue;
+                std::string in_name = " ", in_help;
+                for (const auto& w : words(d.name)) in_name += w + " ";
+                for (const auto& w : words(d.help)) in_help += w + " ";
+                for (const auto& f : d.args.fields) in_help += f.name + " ";
+                int score = wanted.empty() ? 1 : 0;
+                for (const auto& w : wanted) score += has_text(in_name, " " + w + " ") ? 4 : has_text(in_name, w) ? 2 : has_text(in_help, w) ? 1 : 0;
+                if (score) hits.emplace_back(score, &d);
+            }
+            std::ranges::stable_sort(hits, std::greater{}, &std::pair<int, const CommandDef*>::first);
+            Json out = Json::array();
+            for (size_t i = 0; i < std::min<size_t>(a.limit, hits.size()); ++i) out.push_back({{"name", hits[i].second->name}, {"help", hits[i].second->help}});
+            return ok({{"commands", out}, {"found", hits.size()}});
+        });
+    }
+    {
+        auto c = commands.add<Names>("cmd.describe", K::Session, "Gives the arguments, examples and kind of commands.");
+        c.arg("names", &Names::names).need().doc("One name or several");
+        c.example({{"names", "ship.spawn"}});
+        c.apply([this](Context&, const Names& a) {
+            Json out = Json::array();
+            for (const auto& n : a.names) {
+                if (const auto* d = commands.find(n)) { out.push_back(d->json()); continue; }
+                std::vector<std::string> all;
+                for (const auto& [name, d] : commands.all()) all.push_back(name);
+                Result e = fail("unknown_command", std::format("There is no command '{}'.", n), "names");
+                e.error->did_you_mean = closest(n, all);
+                return e;
+            }
+            return ok({{"commands", out}});
+        });
+    }
+    {
+        auto c = commands.add<Batch>("cmd.batch", K::Edit, "Runs several edits in one tick as one step. If one fails, none of them happen.");
+        c.arg("items", &Batch::items).need().doc("A list of {cmd, args}, at most 500");
+        c.example({{"items", Json::array({{{"cmd", "ship.spawn"}, {"args", {{"type", "tie_ln"}, {"id", "alpha_1"}}}}, {{"cmd", "ship.spawn"}, {"args", {{"type", "tie_ln"}, {"id", "alpha_2"}}}}})}});
+        c.apply([this](Context& x, const Batch& a) {
+            if (!a.items.is_array() || a.items.empty() || a.items.size() > kMaxBatch) return fail("bad_argument", std::format("'items' should be a list of 1 to {} commands.", kMaxBatch), "items");
+            Json results = Json::array();
+            for (size_t i = 0; i < a.items.size(); ++i) {
+                const Json& item = a.items[i];
+                const CommandDef* d = item.is_object() && item.contains("cmd") && item["cmd"].is_string() ? commands.find(item["cmd"].get<std::string>()) : nullptr;
+                Result r;
+                if (!d) r = fail("unknown_command", std::format("Item {} is not a known command.", i), "items");
+                else if (d->kind != CommandKind::Edit || d->history || d->name == "cmd.batch") r = fail("not_allowed", std::format("{} cannot be part of a batch; only edits can.", d->name), "items");
+                else r = invoke(*d, item.value("args", Json::object()), x);
+                if (!r) {
+                    r.error->detail["index"] = i;
+                    return r;
+                }
+                results.push_back(std::move(r.value));
+            }
+            return ok({{"results", results}});
+        });
+    }
+    {
+        auto c = commands.add<Count>("cmd.undo", K::Edit, "Takes back your last edits.");
+        c.arg("count", &Count::count).range(1, 200).doc("How many steps");
+        c.example({{"count", 1}}).history().see({"/engine/command_log"});
+        c.apply([this](Context& x, const Count& a) { return x.dry_run ? ok() : step_history(x.caller, a.count, true); });
+    }
+    {
+        auto c = commands.add<Count>("cmd.redo", K::Edit, "Does your undone edits again.");
+        c.arg("count", &Count::count).range(1, 200).doc("How many steps");
+        c.example({{"count", 1}}).history();
+        c.apply([this](Context& x, const Count& a) { return x.dry_run ? ok() : step_history(x.caller, a.count, false); });
+    }
+    {
+        auto c = commands.add<GetQuery>("query.get", K::Session, "Reads state by path. * matches one step of a path and ** any number.");
+        c.arg("paths", &GetQuery::paths).need().doc("One path or several, such as /ships/*");
+        c.arg("fields", &GetQuery::fields).doc("Only these fields, such as pos_m or Ship.side");
+        c.arg("where", &GetQuery::where).doc("A filter such as: side == 'rebel' && velocity_mps.fwd_mps > 10");
+        c.arg("limit", &GetQuery::limit).range(1, 2000);
+        c.arg("cursor", &GetQuery::cursor).doc("Where to go on, from next_cursor of the last reply");
+        c.example({{"paths", "/ships/*"}, {"fields", {"type", "side"}}}).see({"/"});
+        c.apply([this](Context&, const GetQuery& a) {
+            Json r = query({{"paths", a.paths}, {"fields", a.fields}, {"where", a.where}, {"limit", a.limit}, {"cursor", a.cursor}});
+            if (r.contains("error")) {
+                Result e = fail(r["error"]["code"], r["error"]["message"], "paths");
+                if (r["error"].contains("did_you_mean")) e.error->did_you_mean = r["error"]["did_you_mean"];
+                return e;
+            }
+            return ok(std::move(r));
+        });
+    }
+    {
+        auto c = commands.add<FindEvents>("event.find", K::Session, "Searches the event log, newest first.");
+        c.arg("types", &FindEvents::types).doc("Such as ship.spawned; ship.* matches a whole group");
+        c.arg("subject", &FindEvents::subject).doc("Path of the object it happened to");
+        c.arg("since_tick", &FindEvents::since_tick);
+        c.arg("limit", &FindEvents::limit).range(1, 1000);
+        c.example({{"types", "ship.*"}, {"limit", 10}});
+        c.apply([this](Context&, const FindEvents& a) {
+            after_tick();
+            Json out = Json::array();
+            for (auto e = events_.rbegin(); e != events_.rend() && out.size() < a.limit; ++e) {
+                if (e->tick < a.since_tick || (!a.subject.empty() && e->subject != a.subject)) continue;
+                const bool match = a.types.empty() || std::ranges::any_of(a.types, [&](const std::string& t) {
+                    return t.ends_with(".*") ? e->type.starts_with(t.substr(0, t.size() - 1)) : e->type == t;
+                });
+                if (!match) continue;
+                Json j = {{"id", e->id}, {"tick", e->tick}, {"type", e->type}};
+                if (!e->subject.empty()) j["subject"] = e->subject;
+                if (e->cause) j["cause"] = e->cause;
+                if (!e->data.is_null()) j["data"] = e->data;
+                out.push_back(std::move(j));
+            }
+            return ok({{"events", out}});
+        });
+    }
+    {
+        auto c = commands.add<Label>("sim.snapshot", K::Session, "Saves the whole state under a name in runs/snapshots.");
+        c.arg("label", &Label::label).doc("Letters, digits, - and _");
+        c.example({{"label", "before_test"}});
+        c.check([](Context&, const Label& a) {
+            const bool good = !a.label.empty() && a.label.size() <= 60 && std::ranges::all_of(a.label, [](unsigned char ch) { return std::isalnum(ch) || ch == '_' || ch == '-'; });
+            return good ? ok() : fail("bad_argument", "'label' may only have letters, digits, - and _.", "label");
+        });
+        c.apply([this](Context&, const Label& a) {
+            const std::string file = save_snapshot(a.label);
+            return file.empty() ? fail("failed", "The snapshot could not be written.") : ok({{"file", file}, {"hash", hex(world.hash().total)}});
+        });
+    }
+    {
+        auto c = commands.add<ReloadData>("data.reload", K::Edit, "Reads data files again and applies them from the next tick. Saving a file does this by itself.");
+        c.arg("path", &ReloadData::path).doc("Only 'all' for now");
+        c.example({{"path", "all"}}).raises({"data.reloaded", "data.load_failed"}).see({"/data/ships"});
+        c.apply([this](Context& x, const ReloadData&) {
+            const auto old = world.catalog;
+            const CatalogLoad load = reload_data();
+            const auto now = world.catalog;
+            x.tx->on_undo([old](World& w) { w.catalog = old; }, [now](World& w) { w.catalog = now; });
+            Json errors = Json::array();
+            for (const auto& e : load.errors) errors.push_back(e.json());
+            if (load.changed.empty() && !load.errors.empty()) {
+                Result r = fail("bad_data", load.errors[0].message);
+                r.error->detail = {{"errors", errors}};
+                return r;
+            }
+            return ok({{"changed", load.changed}, {"errors", errors}});
+        });
+    }
+}
+
+}  // namespace ssg

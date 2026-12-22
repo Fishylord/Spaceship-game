@@ -67,7 +67,7 @@ Errors raise with the structured error from the [command system](../ai-access/co
 local state = { wave = 0 }
 
 local function setup()
-    sg.ship.spawn{ class = "cr90", id = "convoy_01", faction = "rebel", at = { right_m = 0, up_m = 0, fwd_m = 0 } }
+    sg.ship.spawn{ type = "cr90_corvette", id = "convoy_01", side = "rebel", at = { right_m = 0, up_m = 0, fwd_m = 0 } }
     sg.squadron.spawn{ class = "tie_fighter", count = 6, id = "hunters", faction = "empire",
                        at = { right_m = 0, up_m = 500, fwd_m = 8000 } }
     sg.order.attack{ who = "/squadrons/hunters", target = "/ships/convoy_01" }
@@ -142,7 +142,7 @@ All scripts together: under 0.3 ms per tick on average in R4. Luau native code g
 
 ## Build steps
 
-1. M3: Embed Luau, sandbox, generated command bindings, `script.run`.
+1. [~] M3: Embed Luau, sandbox, generated command bindings, `script.run`. All but `script.run` came early, in M0, because scenario tests need them.
 2. M3: State table, timers, event handlers, snapshot inclusion.
 3. M4: `sg.d.luau` output, hot reload, test helpers.
 4. M6: Group tactics at 10 Hz.

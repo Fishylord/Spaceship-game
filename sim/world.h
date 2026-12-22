@@ -1,0 +1,113 @@
+// The whole simulated state, with no global variables, so a second world can exist beside the first.
+#pragma once
+#include "base/jobs.h"
+#include "sim/catalog.h"
+#include "sim/components.h"
+
+namespace ssg {
+
+constexpr double kTickSeconds = 1.0 / 60.0;
+
+struct Event {
+    u64 id{}, tick{}, cause{};
+    std::string type, subject;
+    Json data;
+};
+
+struct StateHash {
+    u64 tick{}, total{};
+    std::vector<std::pair<std::string, u64>> sections;  // one per component type, so a mismatch says where to look
+    Json json() const;
+};
+
+class World final : public RefResolver {
+public:
+    explicit World(u64 seed = 1);
+
+    entt::registry reg;
+    u64 tick = 0;  // the tick about to run
+    u64 seed;
+    std::shared_ptr<const Catalog> catalog = std::make_shared<Catalog>();
+    std::vector<Event> events;  // since they were last collected
+
+    // Entities are known outside by a stable id that is never reused.
+    u64 create(std::string group, std::string id, u64 parent = 0);
+    void destroy(u64 id);  // and everything that belongs to it
+    entt::entity find(u64 id) const;
+    std::vector<u64> children(u64 id) const;
+    template <class T> const T* get(u64 id) const {
+        const auto e = find(id);
+        return e == entt::null ? nullptr : reg.try_get<T>(e);
+    }
+    const std::vector<std::pair<u64, entt::entity>>& ordered() const;  // by id: the order every system uses
+
+    const std::map<std::string, u64, std::less<>>& paths() const { return paths_; }
+    std::string path_of(u64 id) const override;
+    u64 id_of(std::string_view path) const override;
+    std::vector<std::string> similar_paths(std::string_view path) const override;
+
+    void emit(std::string type, u64 subject, Json data = nullptr, u64 cause = 0);
+
+    void step(Jobs& jobs);
+    StateHash hash() const;
+
+    Json save() const;
+    std::optional<Error> load(const Json& snapshot);  // replaces everything, or changes nothing
+
+private:
+    friend class Tx;
+    void revive(u64 id);
+    void erase(u64 id);
+    void index(u64 id);
+    void unindex(u64 id);
+
+    u64 next_id_ = 1;
+    std::map<u64, entt::entity> by_id_;
+    std::map<std::string, u64, std::less<>> paths_;
+    std::unordered_map<u64, std::string> path_by_id_;
+    mutable std::vector<std::pair<u64, entt::entity>> ordered_;
+    mutable bool ordered_stale_ = true;
+};
+
+// One undoable set of edits. Anything not committed is rolled back when it goes away.
+struct Change {
+    u64 id{};
+    const ComponentDef* component{};  // null: the entity itself
+    Instance before, after;           // null: not there
+    bool existed{}, exists{};         // only for the entity itself
+};
+using Changes = std::vector<Change>;
+
+class Tx {
+public:
+    explicit Tx(World& world);
+    ~Tx();
+    Tx(const Tx&) = delete;
+
+    World& world;
+    u64 create(std::string group, std::string id, u64 parent = 0);
+    void destroy(u64 id);
+    template <class T> T& edit(u64 id) { return *static_cast<T*>(edit(id, component_of<T>())); }
+    void* edit(u64 id, const ComponentDef& component);
+    // Something outside the entities changed too: says how to put it back and how to do it again.
+    void on_undo(std::function<void(World&)> undo, std::function<void(World&)> redo);
+
+    Json summary(size_t limit = 20);  // what changed, for people
+    Changes commit();
+    void rollback();
+
+    // Puts back the before (or after) images. Refuses if someone else has changed one of the same fields since.
+    static std::optional<Error> apply(World& world, const Changes& changes, bool to_before);
+
+    std::vector<std::pair<std::function<void(World&)>, std::function<void(World&)>>> extras;
+
+private:
+    void capture_after();
+    static void put(World& world, const Changes& changes, bool to_before, bool whole);
+    Changes changes_;
+    u64 first_next_id_;
+    size_t first_event_;
+    bool open_ = true;
+};
+
+}  // namespace ssg
