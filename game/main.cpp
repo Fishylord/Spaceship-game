@@ -22,21 +22,28 @@ using namespace ssg;
 namespace {
 
 struct Options {
-    bool offscreen{}, paused{}, checks{}, vsync = true, quiet{};
-    u32 width = 1600, height = 900;
-    std::string restore;
+    bool offscreen{}, paused{}, checks{}, vsync = true, quiet{}, free_mouse{};
+    u32 width = 1600, height = 900, workers = 12;
+    std::string restore, scene;
     double fail_gpu_after_s = 0;  // tests the crash report
 };
 
-void play(const Options& o) {
-    Jobs jobs(12);
+void run_scene(Access& access, const std::string& name) {
+    const fs::path file = project_root() / "data" / "scenes" / (name + ".json");
+    const Json scene = Json::parse(read_text(file).value_or(""), nullptr, false);
+    if (!scene.is_object()) throw std::runtime_error(std::format("{} is missing or not valid JSON", shown_path(file)));
+    const Json r = access.run({{"cmd", "cmd.batch"}, {"args", {{"items", scene.value("commands", Json::array())}}}}, Caller::Player);
+    if (!r.value("ok", false)) throw std::runtime_error(std::format("{}: {}", shown_path(file), r["error"].value("message", "")));
+}
+
+// Everything except the window's messages: the simulation on its own thread, and drawing on this one.
+void play(const Options& o, Window* window) {
+    Jobs jobs(o.workers);
     World world;
     Access access(world, jobs);
     access.reload_data();
     Loop loop(access);
 
-    std::unique_ptr<Window> window;
-    if (!o.offscreen) window = std::make_unique<Window>(L"Spaceship Game", o.width, o.height);
     GpuOptions g;
     g.width = o.width;
     g.height = o.height;
@@ -44,45 +51,50 @@ void play(const Options& o) {
     g.vsync = o.vsync;
     if (window) { g.window = window->handle(); window->size(g.width, g.height); }
     Gpu gpu(access, g);
-    Renderer renderer(gpu, access, g.window);
+    SceneFeed feed(access);
+    Renderer renderer(gpu, access, feed, window);
+    renderer.input().mouse_free = o.free_mouse;
 
-    if (!o.restore.empty())
-        if (auto e = access.load_snapshot(o.restore)) throw std::runtime_error(e->message);
+    access.start_recording();
+    if (!o.restore.empty()) { if (auto e = access.load_snapshot(o.restore)) throw std::runtime_error(e->message); }
+    else if (!o.scene.empty() && o.scene != "none") run_scene(access, o.scene);
+    access.after_tick();
 
-    FileWatcher data(project_root() / "data", [&](const auto&) { access.submit({{"cmd", "data.reload"}}, Caller::Player, [](Json) {}); });
+    FileWatcher data(project_root() / "data", [&](const std::vector<fs::path>& files) {
+        auto below = [&](const char* part) { return std::ranges::any_of(files, [&](const fs::path& f) { return shown_path(f).starts_with(std::string("data/") + part); }); };
+        if (below("ships")) access.submit({{"cmd", "data.reload"}}, Caller::Player, [](Json) {});
+        if (below("input")) renderer.input().files_changed();
+        if (below("ui")) renderer.ui().files_changed();
+    });
     FileWatcher shaders(project_root() / "shaders", [&](const auto&) { renderer.shaders().files_changed(); });
 
     std::atomic<bool> quit{false};
-    auto draw = [&] {
-        access.pump_host();
-        if (window) {
-            u32 w = 0, h = 0;
-            window->size(w, h);
-            gpu.resize(w, h);
-        }
-        renderer.frame();
-    };
-    if (window) window->redraw = draw;
     {
         PipeServer pipe(access, {o.offscreen ? "offscreen" : "window", build_id(), SSG_PRESET}, [&] { quit = true; });
+        struct Closing { Access& a; ~Closing() { a.close(); } } closing{access};  // even after an error, so nobody waits for an answer that never comes
         access.open_host();
+        if (window) access.submit({{"cmd", "ui.open"}, {"args", {{"screen", "hud"}}}}, Caller::Player, [](Json) {});
         loop.start(o.paused);
         log_info("game ready on {}", pipe.name());
         bool failed = false;
-        while (!quit) {
+        while (!quit && !(window && window->closed())) {
             const double start = seconds_since_start();
-            if (window && !window->pump()) break;
             if (o.fail_gpu_after_s > 0 && start > o.fail_gpu_after_s && !failed) { failed = true; gpu.pretend_to_fail(); }
-            if (gpu.lost() || (window && window->minimised())) { access.pump_host(); Sleep(10); continue; }
-            draw();
+            access.pump_host();
+            if (gpu.lost() || (window && window->minimised())) { Sleep(10); continue; }
+            if (window) {
+                u32 w = 0, h = 0;
+                window->size(w, h);
+                gpu.resize(w, h);
+            }
+            renderer.frame();
             if (!window)  // nothing to wait for without a screen, so keep to 60 a second
                 if (const double left = start + 1.0 / 60 - seconds_since_start(); left > 0) Sleep(DWORD(left * 1000));
         }
         Sleep(50);  // lets the last reply go out
-        access.close();
     }
     loop.stop();
-    if (window) window->redraw = {};
+    if (window) access.save_replay("last_flight");  // so that a flight that felt wrong can be looked at afterwards
     if (gpu.lost()) std::_Exit(0);  // taking apart a dead device is not safe, and everything worth keeping is written
 }
 
@@ -100,6 +112,9 @@ int main(int argc, char** argv) {
             else if (a == "--no-vsync") o.vsync = false;
             else if (a == "--quiet") o.quiet = true;
             else if (a == "--restore") o.restore = next();
+            else if (a == "--free-mouse") o.free_mouse = true;  // for tests: never catches the mouse
+            else if (a == "--scene") o.scene = next();
+            else if (a == "--workers") o.workers = u32(std::stoul(next()));
             else if (a == "--width") o.width = u32(std::stoul(next()));
             else if (a == "--height") o.height = u32(std::stoul(next()));
             else if (a == "--root") set_project_root(next());
@@ -108,7 +123,18 @@ int main(int argc, char** argv) {
         }
         log_open("game");
         install_crash_handler();
-        play(o);
+        if (o.offscreen) { play(o, nullptr); return 0; }
+        if (o.scene.empty()) o.scene = "first_flight";
+        Window window(L"Spaceship Game", o.width, o.height);
+        std::exception_ptr problem;
+        std::thread drawing([&] {
+            SetThreadDescription(GetCurrentThread(), L"render");
+            try { play(o, &window); } catch (...) { problem = std::current_exception(); }
+            window.finish();
+        });
+        window.run();
+        drawing.join();
+        if (problem) std::rethrow_exception(problem);
         return 0;
     } catch (const std::exception& e) {
         log_error("{}", e.what());

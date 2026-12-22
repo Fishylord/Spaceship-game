@@ -1,0 +1,112 @@
+#include "engine/scene.h"
+
+namespace ssg {
+
+SceneFeed::SceneFeed(Access& access) : access_(access) {
+    access_.on_state = [this] { write(); };
+}
+SceneFeed::~SceneFeed() { access_.on_state = [] {}; }
+
+void SceneFeed::write() {  // simulation thread
+    const World& w = access_.world;
+    const bool ticked = w.tick != tick_;
+    if (ticked) { before_.swap(now_); now_.clear(); }
+    const bool step = w.tick == tick_ + 1;  // after a jump there is nothing to blend from
+    tick_ = w.tick;
+    std::unordered_map<u64, bool> touched;
+    if (ticked) for (const Move& m : w.last_moves()) if (m.touched) touched[m.id] = true;
+
+    Scene& s = buffer_.back();
+    s.tick = w.tick;
+    s.made_s = seconds_since_start();
+    s.input_s = access_.newest_input_s;
+    s.paused = access_.clock.paused;
+    s.speed = access_.clock.speed;
+    s.achieved = access_.clock.achieved;
+    s.catalog = w.catalog;
+    size_t n = 0;
+    std::unordered_map<u64, size_t> where;
+    for (const auto& [id, e] : w.ordered()) {
+        const Ship* ship = w.reg.try_get<Ship>(e);
+        if (ship) {
+            const auto type = w.catalog->ships.find(ship->type);
+            if (type == w.catalog->ships.end()) continue;
+            if (n == s.ships.size()) s.ships.emplace_back();
+            SceneShip& o = s.ships[n];
+            where[id] = n++;
+            const auto& t = w.reg.get<Transform>(e);
+            const auto& b = w.reg.get<RigidBody>(e);
+            const auto old = before_.find(id);
+            const bool blend = (step || !ticked) && old != before_.end();
+            o.id = id;
+            o.path = w.path_of(id);
+            o.type = &type->second;
+            o.pos1 = t.pos_m;
+            o.rot1 = t.rot;
+            o.pos0 = blend ? old->second.first : t.pos_m;
+            o.rot0 = blend ? old->second.second : t.rot;
+            now_[id] = {t.pos_m, t.rot};
+            o.velocity = b.velocity_mps;
+            o.spin_radps = rotate(t.rot, b.turn_rate_radps);
+            const Mass* m = w.reg.try_get<Mass>(e);
+            o.com_m = m ? m->com_m : Vec3{};
+            o.touched = touched.contains(id);
+            o.engines.clear();
+            const Helm* helm = w.reg.try_get<Helm>(e);
+            o.can_fly = helm && w.reg.all_of<Handling>(e);
+            if (o.can_fly) { o.helm = *helm; o.handling = w.reg.get<Handling>(e); }
+        } else if (const Engine* engine = w.reg.try_get<Engine>(e)) {
+            const auto owner = where.find(w.reg.get<Parent>(e).owner.id);
+            if (owner != where.end()) s.ships[owner->second].engines.push_back({engine->pos_m, engine->axis, engine->output_frac, engine->force_max_n, engine->thruster});
+        }
+    }
+    s.ships.resize(n);
+    buffer_.publish();
+
+    std::vector<SceneEvent> fresh;
+    for (auto e = access_.events().rbegin(); e != access_.events().rend() && e->id > seen_event_; ++e) {
+        std::string text;
+        if (e->type == "collision.impact") text = std::format("Hit at {:.0f} m/s", e->data.value("speed_mps", 0.0));
+        else if (e->type == "engine.disabled") text = e->subject.substr(e->subject.rfind('/') + 1) + (e->data.value("cause", "") == "destroyed" ? " destroyed" : " off");
+        else if (e->type == "engine.restored") text = e->subject.substr(e->subject.rfind('/') + 1) + " back";
+        else if (e->type == "engine.fuel_empty") text = "Out of fuel";
+        else if (e->type == "helm.saturated") text = "The engines cannot give what you ask";
+        else if (e->type == "data.reloaded" && e->tick > 0) text = "Ship files reloaded";
+        else if (e->type == "data.load_failed") text = "A ship file has a mistake: " + e->data.value("message", "");
+        if (!text.empty()) fresh.push_back({e->type, e->subject, std::move(text)});
+    }
+    if (!access_.events().empty()) seen_event_ = access_.events().back().id;
+    if (fresh.empty()) return;
+    std::scoped_lock lock(mutex_);
+    events_.insert(events_.end(), std::make_move_iterator(fresh.rbegin()), std::make_move_iterator(fresh.rend()));
+}
+
+std::vector<SceneEvent> SceneFeed::take_events() {
+    std::scoped_lock lock(mutex_);
+    return std::exchange(events_, {});
+}
+
+void SceneFeed::Clock::advance(double real_dt, double now, double state_s, double made_s, double speed, bool paused) {
+    const double goal = paused ? state_s : state_s + std::clamp((now - made_s) * speed, 0.0, 1.5 * kTickSeconds);
+    if (!paused) at += real_dt * speed;
+    const double off = goal - at;
+    if (std::abs(off) > 4 * kTickSeconds) at = goal;                 // a jump: loading, or a long stop
+    else at += off * (1 - std::exp(-real_dt * (paused ? 30 : 6)));   // otherwise pull gently, so uneven ticks do not show
+}
+
+void SceneFeed::begin_frame(double now) {
+    buffer_.take();
+    const Scene& s = buffer_.front();
+    clock_.advance(std::clamp(now - last_frame_, 0.0, 0.25), now, double(s.tick) * kTickSeconds, s.made_s, s.speed, s.paused);
+    last_frame_ = now;
+}
+
+Pose SceneFeed::pose(const SceneShip& s, bool ahead) const {
+    const double past = clock_.at - double(scene().tick) * kTickSeconds;  // since the newest state
+    if (scene().paused) return {s.pos1, s.rot1};
+    if (ahead && !s.touched) return guess_ahead(s, std::clamp(past, 0.0, 1.5 * kTickSeconds));
+    const double a = std::clamp(past / kTickSeconds, 0.0, 1.0);
+    return {s.pos0 + (s.pos1 - s.pos0) * a, slerp(s.rot0, s.rot1, float(a))};
+}
+
+}  // namespace ssg

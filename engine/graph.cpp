@@ -17,14 +17,18 @@ Tex Graph::import(std::string name, nvrhi::ITexture* texture) {
     return Tex(items_.size() - 1);
 }
 
-Tex Graph::create(std::string name, u32 width, u32 height, nvrhi::Format format) {
+Tex Graph::create(std::string name, u32 width, u32 height, nvrhi::Format format, u32 samples) {
     nvrhi::TextureDesc d;
     d.width = width;
     d.height = height;
     d.format = format;
     d.debugName = name;
     d.isRenderTarget = true;
-    d.initialState = nvrhi::ResourceStates::RenderTarget;
+    d.sampleCount = samples;
+    if (samples > 1) d.dimension = nvrhi::TextureDimension::Texture2DMS;
+    const bool depth = format == nvrhi::Format::D32;
+    if (depth) d.setClearValue(nvrhi::Color(0));
+    d.initialState = depth ? nvrhi::ResourceStates::DepthWrite : nvrhi::ResourceStates::RenderTarget;
     d.keepInitialState = true;
     items_.push_back({std::move(name), nullptr, false, d});
     return Tex(items_.size() - 1);
@@ -32,9 +36,15 @@ Tex Graph::create(std::string name, u32 width, u32 height, nvrhi::Format format)
 
 void Graph::add(Pass pass) { passes_.push_back(std::move(pass)); }
 
-nvrhi::IFramebuffer* Graph::framebuffer(Tex t) {
-    auto& f = framebuffers_[items_[t].texture];
-    if (!f) f = gpu_.device()->createFramebuffer(nvrhi::FramebufferDesc().addColorAttachment(items_[t].texture));
+nvrhi::IFramebuffer* Graph::framebuffer(Tex colour, std::optional<Tex> depth) {
+    nvrhi::ITexture* z = depth ? items_[*depth].texture.Get() : nullptr;
+    auto& f = framebuffers_[{items_[colour].texture.Get(), z}];
+    if (!f) {
+        nvrhi::FramebufferDesc d;
+        d.addColorAttachment(items_[colour].texture);
+        if (z) d.setDepthAttachment(z);
+        f = gpu_.device()->createFramebuffer(d);
+    }
     return f;
 }
 
@@ -62,7 +72,7 @@ void Graph::run(nvrhi::ICommandList* cmd, bool timed) {
             if (item.texture) continue;
             for (auto& q : pool_) {
                 const auto& d = q.texture->getDesc();
-                if (!q.used && d.width == item.desc.width && d.height == item.desc.height && d.format == item.desc.format) { q.used = true; item.texture = q.texture; break; }
+                if (!q.used && d.width == item.desc.width && d.height == item.desc.height && d.format == item.desc.format && d.sampleCount == item.desc.sampleCount) { q.used = true; item.texture = q.texture; break; }
             }
             if (item.texture) continue;
             item.texture = gpu_.device()->createTexture(item.desc);

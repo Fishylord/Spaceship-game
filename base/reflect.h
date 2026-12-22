@@ -151,6 +151,27 @@ std::optional<Error> from_json(const TypeDef&, const Json& value, void* object, 
 void hash_fields(const TypeDef&, const void* object, Hasher&);
 Json type_schema(const TypeDef&);  // JSON Schema 2020-12
 
+template <class Fn>
+auto visit_field(const FieldDef& f, Fn&& fn) {  // fn(type tag) for every type that can live in the simulation
+    switch (f.type) {
+        case FieldType::Bool: return fn(std::type_identity<bool>{});
+        case FieldType::I32: return fn(std::type_identity<i32>{});
+        case FieldType::U32: return fn(std::type_identity<u32>{});
+        case FieldType::I64: return fn(std::type_identity<i64>{});
+        case FieldType::U64: return fn(std::type_identity<u64>{});
+        case FieldType::F32: return fn(std::type_identity<float>{});
+        case FieldType::F64: return fn(std::type_identity<double>{});
+        case FieldType::Vec3: return fn(std::type_identity<Vec3>{});
+        case FieldType::DVec3: return fn(std::type_identity<DVec3>{});
+        case FieldType::Quat: return fn(std::type_identity<Quat>{});
+        case FieldType::String: return fn(std::type_identity<std::string>{});
+        case FieldType::Enum: return fn(std::type_identity<u8>{});
+        case FieldType::Ref: return fn(std::type_identity<EntityRef>{});
+        case FieldType::StringList: return fn(std::type_identity<std::vector<std::string>>{});
+        default: return fn(std::type_identity<Json>{});
+    }
+}
+
 std::vector<std::string> closest(std::string_view word, const std::vector<std::string>& options, size_t limit = 3);
 
 }  // namespace ssg

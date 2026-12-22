@@ -152,7 +152,7 @@ One 1280 × 720 screenshot adds under 16 ms to one frame in R3; `fixed` mode may
 ## Build steps
 
 1. [x] M0: Window screenshot, `query.get`, event log.
-2. M1: Separate agent view, camera forms, `query.sample`, `perf.report`.
+2. [x] M1: Separate agent view, camera forms, `query.sample`, `perf.report`.
 3. M2: Debug views, `fixed` mode, image stats and id buffer.
 4. M4: Contact sheets, watches, event chains, Tracy capture.
 

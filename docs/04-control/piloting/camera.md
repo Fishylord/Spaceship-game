@@ -115,7 +115,7 @@ Update under 0.1 ms. Picking over 5,000 shots and 150 ships (R4) under 0.3 ms on
 
 ## Build steps
 
-1. M1: chase, cockpit, free, `set_view` for screenshots.
+1. [x] M1: chase, cockpit, free, `set_view` for screenshots.
 2. M3: turret camera, transitions, picking.
 3. M5: tactical and bridge.
 4. M8: planet up-vector blend.

@@ -1,0 +1,99 @@
+// What the simulation hands to the renderer: a copy of everything that can be seen, made after every tick.
+#pragma once
+#include "access/access.h"
+
+namespace ssg {
+
+struct SceneEngine {
+    Vec3 pos_m, axis;  // axis: the direction it pushes the ship
+    float output_frac{}, force_max_n{};
+    bool thruster{};
+};
+struct SceneShip {
+    u64 id{};
+    std::string path;
+    const ShipType* type{};         // kept alive by the scene's catalogue
+    DVec3 pos0, pos1;               // before and after the newest tick
+    Quat rot0, rot1;
+    DVec3 velocity;                 // of the centre of mass
+    Vec3 spin_radps;                // in system axes
+    Vec3 com_m;
+    bool touched{};                 // hit something this tick, so its path cannot be guessed ahead
+    std::vector<SceneEngine> engines;
+    bool can_fly{};
+    Helm helm;
+    Handling handling;
+};
+struct SceneEvent { std::string type, subject, text; };  // short messages for the player; none is ever skipped
+
+struct Scene {
+    u64 tick{};
+    double made_s = 0, input_s = 0;  // real time: when this was made, and the newest player input in it
+    bool paused{};
+    double speed = 1, achieved = 0;
+    std::shared_ptr<const Catalog> catalog;
+    std::vector<SceneShip> ships;
+    const SceneShip* find(std::string_view path) const {
+        for (const auto& s : ships) if (s.path == path) return &s;
+        return nullptr;
+    }
+};
+
+// Three copies: one being written, one ready, one being drawn. Neither side ever waits for the other.
+template <class T>
+class TripleBuffer {
+public:
+    T& back() { return slots_[back_]; }
+    void publish() { back_ = middle_.exchange(back_ | kFresh) & 3; }
+    bool take() {  // true if there is a newer one
+        if (!(middle_.load() & kFresh)) return false;
+        front_ = middle_.exchange(front_) & 3;
+        return true;
+    }
+    const T& front() const { return slots_[front_]; }
+
+private:
+    static constexpr u32 kFresh = 4;
+    std::array<T, 3> slots_{};
+    u32 back_ = 0, front_ = 2;
+    std::atomic<u32> middle_{1};
+};
+
+struct Pose { DVec3 pos; Quat rot; };
+
+class SceneFeed {
+public:
+    explicit SceneFeed(Access& access);
+    ~SceneFeed();
+    // Drawing side.
+    void begin_frame(double now);                       // takes the newest state and moves the smooth clock on
+    const Scene& scene() const { return buffer_.front(); }
+    Pose pose(const SceneShip& ship, bool ahead) const; // ahead: guessed forward to now, for the ship being flown; else a tick behind, exact
+    std::vector<SceneEvent> take_events();
+
+    // The smooth clock, on its own so that it can be tested. Seconds of simulated time, 0 to 1.5 ticks past the newest state.
+    struct Clock {
+        double at = 0;
+        void advance(double real_dt, double now, double state_s, double made_s, double speed, bool paused);
+    };
+
+private:
+    void write();
+    Access& access_;
+    TripleBuffer<Scene> buffer_;
+    std::unordered_map<u64, std::pair<DVec3, Quat>> before_, now_;  // simulation side: poses of the last two ticks
+    u64 tick_ = ~u64(0), seen_event_ = 0;
+    std::mutex mutex_;
+    std::vector<SceneEvent> events_;
+    Clock clock_;
+    double last_frame_ = 0;
+};
+
+inline Pose guess_ahead(const SceneShip& s, double dt) {
+    const Quat turn = to_float(rotation(to_double(s.spin_radps) * dt));
+    const Quat rot = normalized(turn * s.rot1);
+    const DVec3 com = s.pos1 + rotate(to_double(s.rot1), to_double(s.com_m)) + s.velocity * dt;
+    return {com - rotate(to_double(rot), to_double(s.com_m)), rot};
+}
+
+}  // namespace ssg

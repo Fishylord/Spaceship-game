@@ -63,16 +63,19 @@ At 110°/s a ship turns 1.8° per tick, which needs no substeps.
 
 ### Translation
 
-`sim` owns position and velocity in 64-bit ([D-020](../../00-foundation/decisions.md)) and integrates them with [velocity Verlet](../../03-world/space/gravity-and-orbits.md#integration). Jolt only finds and resolves contacts. Each tick, per body:
+`sim` owns position and velocity in 64-bit ([D-020](../../00-foundation/decisions.md)) and integrates them with [velocity Verlet](../../03-world/space/gravity-and-orbits.md#integration). Jolt only resolves contacts, and only for ships that are close enough to touch this tick.
+
+**Jolt keeps nothing between ticks.** Our own 64-bit broad phase sweeps a sphere round each ship and joins ships that could meet into small groups. Each group gets a fresh Jolt world, placed at its heaviest ship and moving with it. So a saved game holds no Jolt state, it works the same at 1 AU as at the origin, and a fighter beside a moving Star Destroyer is solved in the big ship's own frame. Groups run in parallel on the job system. Each tick, per body in a group:
 
 ```text
 x1, v1 = verlet(x, v, forces)                  64-bit
-Jolt pose     = (x  - region anchor), rotation
-Jolt velocity = (x1 - x) / dt                  32-bit, so Jolt sweeps the same path
+anchor        = the heaviest ship of the group, moving with it
+Jolt pose     = (x  - anchor), rotation
+Jolt velocity = (x1 - x) / dt - anchor velocity     32-bit, so Jolt sweeps the same path
 step Jolt
 no contact:   x = x1, v = v1                   Jolt's own result is ignored
 contact:      dv = v_jolt_after - v_jolt_before
-              v = v1 + dv,  x = region anchor + x_jolt
+              v = v1 + dv,  x = anchor + x_jolt
 ```
 
 A ship moving faster than 50 km/s in its region is taken out of Jolt until it slows. At that speed only the sim's own swept tests against planets and large rocks apply.
@@ -89,8 +92,9 @@ A ship moving faster than 50 km/s in its region is taken out of Jolt until it sl
 | `mAllowSleeping` | false | Ships are always live |
 | `mMotionQuality` | `LinearCast` for bodies under 100 m, else `Discrete` | An X-wing at 420 m/s covers 7 m per tick |
 | Collision steps | 1 | |
+| Warm start, contact cache | off | They would be state carried between ticks |
 
-- **Local origin.** Jolt's broad phase uses 32-bit floats. At 1 AU one float step is 16 km, so Jolt cannot work in star-system coordinates. Each [physics region](../../03-world/space/scale-and-frames.md#physics-regions) is its own Jolt system with a 64-bit anchor, and the sim converts on the way in and out. Near a planet the anchor is the planet's centre, where broad-phase boxes are coarse to about 0.5 m: a few extra tests, no lost accuracy. In open space, keep bodies within 1,000 km of the anchor (step about 0.06 m). Changing region depends only on ship state, never the camera.
+- **Local origin.** Jolt's broad phase uses 32-bit floats. At 1 AU one float step is 16 km, so Jolt cannot work in star-system coordinates. The per-group worlds above avoid this. For planets, each [physics region](../../03-world/space/scale-and-frames.md#physics-regions) is its own Jolt system with a 64-bit anchor, and the sim converts on the way in and out. Near a planet the anchor is the planet's centre, where broad-phase boxes are coarse to about 0.5 m: a few extra tests, no lost accuracy. In open space, keep bodies within 1,000 km of the anchor (step about 0.06 m). Changing region depends only on ship state, never the camera.
 - **Size.** Jolt advises dynamic bodies of 0.1 to 10 m and speeds under 500 m/s. Ships of 150 m to 5 km are outside that. M1 and M5 carry explicit tests, and the fallback for capitals is our own contact handling.
 - **Accumulation.** Forces from all sources are summed by us in 64-bit, in a fixed order, and used by our own integrator. Jolt is never given forces.
 - **Listeners** are called from several threads. Sort contacts by body and sub-shape id before using them.
@@ -204,16 +208,16 @@ In R4 (about 115 ships): mass updates, rotation and force gathering 0.2 ms; Jolt
 | Free spin | X-wing, 1.92 rad/s on mixed axes, 60 s | Energy error under 1e-4, momentum drift under 0.1% |
 | Middle axis | Spin about the middle axis with 1% disturbance | Axis flips at least once in 60 s |
 | Momentum on split | Cut a spinning hull in two | Total linear and angular momentum within 1e-4 |
-| Capital stability | ISD at 120 m/s and 1.5°/s, 300 km from the region anchor, 10 min | No jitter: position noise under 0.01 m |
+| Capital stability | ISD at 120 m/s and 1.5°/s, 300 km and 1 AU from the origin, a fighter beside it | No jitter: position noise under 0.01 m. Measured in M1: under 1e-11 m |
 | Fighter tunnelling | X-wing at 420 m/s into a CR90 wing from 200 angles | No pass-through |
 | Ramming | Two ISDs, 120 m/s each, head on | Stop takes 3 to 10 s; no launch above entry speed |
 | Determinism | Replay of the above | Identical state hash |
 
 ## Build steps
 
-1. M1: Mass sums and tensor from a ship file; query it.
-2. M1: Jolt body with the settings above, force sink, 64-bit translation and the contact read-back.
-3. M1: Midpoint rotation and the free-spin test.
+1. [x] M1: Mass sums and tensor from a ship file; query it.
+2. [x] M1: Jolt body with the settings above, force sink, 64-bit translation and the contact read-back.
+3. [x] M1: Midpoint rotation and the free-spin test.
 4. M4: Recompute on component and fuel change; offset shape.
 5. M5: Zone compounds, split with momentum conservation.
 6. M5: Fighter impacts and the crush model.
@@ -221,7 +225,7 @@ In R4 (about 115 ships): mass updates, rotation and force gathering 0.2 ms; Jolt
 
 ## Open questions
 
-- Does Jolt's continuous collision use relative motion well enough when the capital is also moving at 120 m/s? The tunnelling test must run with both moving.
+- Answered in M1: a fighter at full speed never passed through a moving corvette in 200 tries from different angles.
 - Should crush depth feed back into the collision shape every tick, or only when a zone is gutted?
 
 ## Sources

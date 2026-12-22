@@ -18,6 +18,7 @@ Loop::Loop(Access& access) : access_(access) {
     timer_ = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
     wake_event_ = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     access_.wake_sim = [this] { wake(); };
+    access_.step_until = [this](u64 tick) { if (paused_) steps_until_ = std::max(steps_until_, tick); };
     using K = CommandKind;
     {
         auto c = access_.commands.add<Pause>("sim.pause", K::Session, "Pauses or resumes the simulation.");

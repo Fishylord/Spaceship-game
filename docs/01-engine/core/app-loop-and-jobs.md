@@ -169,8 +169,8 @@ The tick budget of 4 ms average and 8 ms worst is from [conventions](../../00-fo
 
 1. [x] M0: Main and sim threads, fixed tick with accumulator, headless loop.
 2. [x] M0: enkiTS pool with three priorities; parallel loop helper with ordered merge.
-3. M1: Triple-buffered snapshot, event queue, render thread with interpolation.
-4. M1: Own-ship extrapolation, late input read, latency timestamps.
+3. [x] M1: Triple-buffered snapshot, event queue, render thread with interpolation.
+4. [x] M1: Own-ship extrapolation, late input read, latency timestamps.
 5. M2: Jolt job adapter; per-system timing counters.
 6. M6: Load test at 4× and 16×; event merging.
 

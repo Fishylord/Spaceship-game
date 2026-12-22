@@ -1,12 +1,20 @@
 // Shared by every shader.
 
-// Values every view gets. Must match ViewConstants in engine/renderer.cpp.
+// Values every view gets. Must match ViewConstants in engine/renderer.cpp. Everything is relative to the camera.
 struct ViewConstants
 {
+    float4 right;       // w: tangent of half the width of the view
+    float4 up;          // w: tangent of half its height
+    float4 forward;     // w: near distance
+    float4 grid;        // camera place within one grid tile: x, height, z; w: strength
+    float4 dust;        // camera place within one dust box; w: size of the box
+    float4 streak;      // how far things seem to move while the picture is taken
     float2 size_px;
-    float aspect;
-    float unused;
+    float2 unused;
 };
+
+static const float3 sun_direction = normalize(float3(0.55, 0.62, 0.35));
+static const float3 sun_colour = float3(1.0, 0.95, 0.88) * 1.15;
 
 // Turns light amounts into the values a monitor expects.
 float3 to_srgb(float3 c)
@@ -15,9 +23,32 @@ float3 to_srgb(float3 c)
     return select(c <= 0.0031308, c * 12.92, 1.055 * pow(c, 1.0 / 2.4) - 0.055);
 }
 
-float hash21(float2 p)
+float hash11(float n) { return frac(sin(n * 127.1) * 43758.5453); }
+
+float3 hash33(float3 p)
 {
-    p = frac(p * float2(123.34, 456.21));
-    p += dot(p, p + 45.32);
-    return frac(p.x * p.y);
+    p = frac(p * float3(0.1031, 0.1030, 0.0973));
+    p += dot(p, p.yxz + 33.33);
+    return frac((p.xxy + p.yxx) * p.zyx);
+}
+
+// From a place relative to the camera to the screen. Depth is 1 at the near distance and 0 infinitely far away.
+float4 project(ViewConstants v, float3 p)
+{
+    float z = dot(p, v.forward.xyz);
+    return float4(dot(p, v.right.xyz) / v.right.w, dot(p, v.up.xyz) / v.up.w, v.forward.w, z);
+}
+
+struct FullScreen
+{
+    float4 position : SV_Position;
+    float3 ray : TEXCOORD0;
+};
+FullScreen full_screen(ViewConstants v, uint i)
+{
+    float2 uv = float2((i << 1) & 2, i & 2) * float2(2, -2) + float2(-1, 1);
+    FullScreen o;
+    o.position = float4(uv, 0, 1);
+    o.ray = v.forward.xyz + v.right.xyz * uv.x * v.right.w + v.up.xyz * uv.y * v.up.w;
+    return o;
 }

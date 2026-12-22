@@ -1,66 +1,428 @@
 #include "sim/catalog.h"
 #include "base/files.h"
+#include "sim/allocator.h"
 
 namespace ssg {
+namespace {
+
+// Walks one JSON object and remembers which fields were read, so that the rest can be reported as mistakes.
+struct Reader {
+    const Json* j;
+    std::string file, path;
+    std::vector<Error>* errors;
+    std::set<std::string> known;
+
+    Reader(const Json& json, std::string f, std::string p, std::vector<Error>& e) : j(&json), file(std::move(f)), path(std::move(p)), errors(&e) {
+        if (!json.is_object()) { report("E002", "", "should be an object", json); static const Json none = Json::object(); j = &none; }
+    }
+    std::string at(const std::string& key) const { return path.empty() ? key : key.empty() ? path : path + "." + key; }
+    void report(const char* code, const std::string& key, const std::string& what, const Json& value = nullptr) const {
+        Error e{"bad_data", std::format("{} {} {}{} {}.", code, file, at(key), value.is_null() ? "" : " = " + value.dump(), what), {}, {}, {}, {}};
+        e.detail = {{"rule", code}, {"file", file}, {"path", at(key)}};
+        errors->push_back(std::move(e));
+    }
+    const Json* get(const std::string& key, bool need = false) {
+        known.insert(key);
+        const auto it = j->find(key);
+        if (it != j->end()) return &*it;
+        if (need) report("E002", key, "is missing");
+        return nullptr;
+    }
+    double number(const std::string& key, std::optional<double> otherwise = {}, double low = -1e30, double high = 1e30) {
+        const Json* v = get(key, !otherwise);
+        if (!v) return otherwise.value_or(0);
+        if (!v->is_number()) { report("E002", key, "should be a number", *v); return 0; }
+        const double x = v->get<double>();
+        if (!(x >= low && x <= high)) report("E002", key, std::format("should be from {} to {}", low, high), *v);
+        return x;
+    }
+    std::string text(const std::string& key, bool need = true) {
+        const Json* v = get(key, need);
+        if (!v) return {};
+        if (!v->is_string()) { report("E002", key, "should be text", *v); return {}; }
+        return *v;
+    }
+    std::vector<std::string> texts(const std::string& key) {
+        const Json* v = get(key);
+        std::vector<std::string> out;
+        if (!v) return out;
+        if (!v->is_array()) { report("E002", key, "should be a list of texts", *v); return out; }
+        for (const auto& i : *v) if (i.is_string()) out.push_back(i); else report("E002", key, "should be a list of texts", *v);
+        return out;
+    }
+    Reader inside(const std::string& key, bool need = true) {
+        static const Json none = Json::object();
+        const Json* v = get(key, need);
+        return Reader(v ? *v : none, file, at(key), *errors);
+    }
+    Vec3 point(const std::string& key, bool size = false) {  // {right_m, up_m, fwd_m} into engine axes
+        Reader r = inside(key);
+        const Vec3 p{float(r.number("right_m")), float(r.number("up_m")), float(r.number("fwd_m"))};
+        r.finish();
+        return {p.x, p.y, size ? p.z : -p.z};
+    }
+    void finish() const {
+        for (const auto& [key, v] : j->items()) {
+            if (known.contains(key) || key == "note") continue;
+            const auto near = closest(key, {known.begin(), known.end()}, 1);
+            report("E002", key, near.empty() ? "is not a known field" : std::format("is not a known field. Did you mean {}?", near[0]));
+        }
+    }
+};
+
+const std::map<std::string, Vec3> kDirections{{"up", {0, 1, 0}}, {"down", {0, -1, 0}}, {"right", {1, 0, 0}}, {"left", {-1, 0, 0}}, {"fwd", {0, 0, -1}}, {"aft", {0, 0, 1}}};
+
+// A part and its mirror images, with stable names: _s and _p for starboard and port, then _d and _v for dorsal and ventral.
+struct Copy { std::string suffix; Vec3 flip; };
+std::vector<Copy> copies(Reader& r, Vec3 at) {
+    bool right = false, up = false;
+    for (const auto& m : r.texts("mirror")) {
+        if (m == "right") right = true;
+        else if (m == "up") up = true;
+        else r.report("E002", "mirror", "may only hold right and up", m);
+    }
+    std::vector<Copy> out;
+    for (const float x : right ? std::vector{1.f, -1.f} : std::vector{1.f})
+        for (const float y : up ? std::vector{1.f, -1.f} : std::vector{1.f})
+            out.push_back({std::string(right ? (at.x * x >= 0 ? "_s" : "_p") : "") + (up ? (at.y * y >= 0 ? "_d" : "_v") : ""), {x, y, 1}});
+    return out;
+}
+Vec3 flipped(Vec3 v, Vec3 f) { return {v.x * f.x, v.y * f.y, v.z * f.z}; }
+
+struct Build {
+    ShipType t;
+    std::vector<Error> errors;
+
+    std::optional<Json> parse(const std::string& file, const std::string& text) {
+        try {
+            return Json::parse(text, nullptr, true, true);
+        } catch (const nlohmann::json::parse_error& e) {
+            const size_t at = std::min(e.byte, text.size());
+            const auto line = 1 + std::count(text.begin(), text.begin() + std::ptrdiff_t(at), '\n');
+            Error x{"bad_data", std::format("E001 {}:{}: not valid JSON.", file, line), {}, {}, {}, {}};
+            x.detail = {{"rule", "E001"}, {"file", file}, {"line", line}, {"reason", e.what()}};
+            errors.push_back(std::move(x));
+            return std::nullopt;
+        }
+    }
+
+    void layout(const Json& j, const std::string& file) {
+        Reader r(j, file, "", errors);
+        if (r.text("id") != t.id) r.report("E002", "id", "should be the same as its folder name");
+        t.name = r.text("name");
+        {
+            Reader d = r.inside("dimensions");
+            t.length_m = float(d.number("length_m", {}, 0.1));
+            t.width_m = float(d.number("width_m", {}, 0.1));
+            t.height_m = float(d.number("height_m", {}, 0.1));
+        }
+        t.hull_structure = float(r.number("hull_structure", {}, 1e-6));
+        const Json* zones = r.get("zones", true);
+        if (!zones || !zones->is_array() || zones->empty()) { r.report("E002", "zones", "should be a list with at least one zone"); return; }
+        for (size_t i = 0; i < zones->size(); ++i) {
+            Reader z((*zones)[i], file, std::format("zones[{}]", i), errors);
+            ZoneBox b;
+            b.id = z.text("id");
+            z.path = "zones." + b.id;
+            auto span = [&](const char* key, float& low, float& high) {
+                const Json* v = z.get(key, true);
+                if (!v) return;
+                if (!v->is_array() || v->size() != 2 || !(*v)[0].is_number() || !(*v)[1].is_number() || (*v)[0].get<double>() >= (*v)[1].get<double>()) { z.report("E002", key, "should be [from, to], smaller first", *v); return; }
+                low = (*v)[0].get<float>();
+                high = (*v)[1].get<float>();
+            };
+            float from = 0, to = 0;
+            span("right_m", b.low.x, b.high.x);
+            span("up_m", b.low.y, b.high.y);
+            span("fwd_m", from, to);
+            b.low.z = -to;
+            b.high.z = -from;
+            const Vec3 mid = (b.low + b.high) * 0.5f;
+            for (const auto& c : copies(z, mid)) {
+                ZoneBox m = b;
+                m.id = b.id + c.suffix;
+                if (c.flip.x < 0) { m.low.x = -b.high.x; m.high.x = -b.low.x; }
+                if (c.flip.y < 0) { m.low.y = -b.high.y; m.high.y = -b.low.y; }
+                t.zones.push_back(m);
+                const Vec3 far_corner{std::max(std::abs(m.low.x), std::abs(m.high.x)), std::max(std::abs(m.low.y), std::abs(m.high.y)), std::max(std::abs(m.low.z), std::abs(m.high.z))};
+                t.radius_m = std::max(t.radius_m, length(far_corner));
+            }
+        }
+    }
+
+    void ship(const Json& j, const std::string& file) {
+        Reader r(j, file, "", errors);
+        if (r.number("format_version", {}) != 1) r.report("E002", "format_version", "should be 1");
+        if (r.text("id") != t.id) r.report("E002", "id", "should be the same as its folder name");
+        t.name = r.text("name");
+        for (const char* later : {"setting", "class", "layout", "sources", "provenance"}) r.get(later);  // checked from M4
+        Vec3 low{-1e9f, -1e9f, -1e9f}, high{1e9f, 1e9f, 1e9f};
+        if (r.get("dimensions")) {
+            Reader d = r.inside("dimensions");
+            const Vec3 size{float(d.number("width_m")), float(d.number("height_m")), float(d.number("length_m"))};
+            d.finish();
+            if (r.get("bounds")) {
+                Reader b = r.inside("bounds");
+                auto side = [&](const char* key, float& from, float& to, float whole, bool flip) {
+                    const Json* v = b.get(key, true);
+                    if (!v || !v->is_array() || v->size() != 2 || !(*v)[0].is_number() || !(*v)[1].is_number()) { b.report("E002", key, "should be [from, to]"); return; }
+                    from = (*v)[0].get<float>();
+                    to = (*v)[1].get<float>();
+                    if (std::abs(to - from - whole) > whole * 0.02f) b.report("E104", key, std::format("disagrees with dimensions, which say {} m", whole), *v);
+                    if (flip) { std::swap(from, to); from = -from; to = -to; }
+                };
+                side("right_m", low.x, high.x, size.x, false);
+                side("up_m", low.y, high.y, size.y, false);
+                side("fwd_m", low.z, high.z, size.z, true);
+                b.finish();
+            }
+        }
+        static const Json none = Json::object();
+        const Json* templates = r.get("templates");
+        if (!templates) templates = &none;
+
+        // The dry ship is hull boxes plus engines; fuel is added when it is weighed.
+        double engine_kg = 0;
+        auto add_box = [&](double kg, Vec3 centre, Vec3 size) {
+            t.dry_moment = t.dry_moment + to_double(centre) * kg;
+            t.dry_inertia = t.dry_inertia + SymMat3::box(kg, to_double(size)) + SymMat3::point(kg, to_double(centre));
+        };
+        auto check_place = [&](Reader& part, Vec3 at) {
+            const float p[3] = {at.x, at.y, -at.z}, a[3] = {low.x, low.y, -high.z}, b[3] = {high.x, high.y, -low.z};
+            const char* names[3] = {"at.right_m", "at.up_m", "at.fwd_m"};
+            for (int i = 0; i < 3; ++i) if (p[i] < a[i] - 1e-4f || p[i] > b[i] + 1e-4f) part.report("E104", names[i], std::format("is outside bounds [{}, {}]", a[i], b[i]), p[i]);
+        };
+        std::set<std::string> ids;
+        std::vector<size_t> automatic;
+        for (const bool thruster : {false, true}) {
+            const char* list = thruster ? "thrusters" : "engines";
+            const Json* parts = r.get(list);
+            if (!parts) continue;
+            if (!parts->is_array()) { r.report("E002", list, "should be a list"); continue; }
+            for (const auto& own : *parts) {
+                Json whole = own;
+                if (own.is_object() && own.contains("use") && own["use"].is_string()) {
+                    const std::string use = own["use"];
+                    if (!templates->contains(use)) { r.report("E102", list, std::format("uses the template {}, which does not exist", use)); continue; }
+                    whole = (*templates)[use];
+                    whole.update(own);
+                }
+                Reader p(whole, file, list, errors);
+                const std::string id = p.text("id");
+                p.path = std::string(list) + "." + id;
+                if (id.empty() || !std::ranges::all_of(id, [](char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_'; })) p.report("E101", "id", "may only have lowercase letters, digits and _");
+                p.get("use"); p.get("class"); p.get("nozzle_radius_m");
+                const Vec3 at = p.point("at");
+                check_place(p, at);
+                const Json* thrust = p.get("max_thrust_kn", true);
+                const bool automatic_size = thrust && thrust->is_string() && *thrust == "auto";
+                const float force = automatic_size ? 0 : float(p.number("max_thrust_kn", {}, 0) * 1000);
+                std::vector<std::pair<std::string, Vec3>> axes;
+                EngineType e;
+                e.thruster = thruster;
+                double kg = 0, body_length = 0;
+                if (thruster) {
+                    for (const auto& n : p.texts("nozzles")) {
+                        const auto d = kDirections.find(n);
+                        if (d == kDirections.end()) p.report("E002", "nozzles", "may hold up, down, right, left, fwd and aft", n);
+                        else axes.push_back(*d);
+                    }
+                    if (axes.empty()) p.report("E002", "nozzles", "needs at least one direction");
+                } else {
+                    float az = 0, el = 0;
+                    if (p.get("thrust")) { Reader d = p.inside("thrust"); az = float(d.number("az_deg")); el = float(d.number("el_deg")); d.finish(); }
+                    axes.emplace_back("", rotate(from_yaw_pitch_roll(az, el, 0), {0, 0, -1}));
+                    e.gimbal_deg = float(p.number("gimbal_deg", 0, 0, 30));
+                    e.gimbal_dps = float(p.number("gimbal_dps", 20, 0.1, 360));
+                    kg = p.number("mass_kg", 0, 0);
+                    body_length = p.number("length_m", 0, 0);
+                }
+                for (const auto& c : copies(p, at))
+                    for (const auto& [name, axis] : axes) {
+                        EngineType one = e;
+                        one.pos_m = flipped(at, c.flip);
+                        one.axis = flipped(axis, c.flip);
+                        one.force_max_n = force;
+                        std::string shown = name;  // a mirrored nozzle pushes the other way, so it takes that name
+                        for (const auto& [n, d] : kDirections) if (!name.empty() && d == one.axis) shown = n;
+                        one.id = id + c.suffix + (shown.empty() ? "" : "_" + shown);
+                        if (!ids.insert(one.id).second) p.report("E101", "id", std::format("gives the name {} twice", one.id));
+                        if (automatic_size) automatic.push_back(t.engines.size());
+                        t.engines.push_back(one);
+                        if (kg > 0) { add_box(kg, one.pos_m + one.axis * float(body_length / 2), {0.9f, 0.9f, float(body_length)}); engine_kg += kg; }
+                    }
+                p.finish();
+            }
+        }
+        if (r.get("fuel")) {
+            Reader f = r.inside("fuel");
+            t.fuel_kg = f.number("capacity_kg", {}, 0);
+            t.endurance_s = f.number("endurance_s", {}, 1);
+            t.fuel_at = f.point("at");
+            t.fuel_size = f.point("size", true);
+            check_place(f, t.fuel_at);
+            f.finish();
+        }
+        {
+            Reader m = r.inside("mass");
+            t.mass_kg = m.number("total_kg", {}, 1);
+            if (const std::string how = m.text("inertia"); how != "from_zones") m.report("E002", "inertia", "should be from_zones", how);
+            const double hull = t.mass_kg - engine_kg - t.fuel_kg;
+            if (hull <= 0) m.report("E103", "total_kg", "is less than the engines and fuel weigh", t.mass_kg);
+            std::map<std::string, double> own;
+            if (m.get("zone_frac")) {
+                Reader z = m.inside("zone_frac");
+                for (const auto& [name, v] : z.j->items()) {
+                    own[name] = z.number(name, {}, 0, 1);
+                    if (std::ranges::none_of(t.zones, [&](const ZoneBox& b) { return base_name(b.id) == name; })) z.report("E102", name, "is not a zone in the layout");
+                }
+            }
+            double given = 0, rest = 0;
+            auto volume = [](const ZoneBox& b) { const Vec3 s = b.high - b.low; return double(s.x) * s.y * s.z; };
+            for (const auto& b : t.zones) if (const auto it = own.find(base_name(b.id)); it != own.end()) given += it->second; else rest += volume(b);
+            if (given > 1 + 1e-9) m.report("E103", "zone_frac", std::format("adds up to {}, which is more than 1", given));
+            if (rest == 0 && given < 1 - 1e-9) m.report("E103", "zone_frac", std::format("adds up to {}, and no zone is left for the rest", given));
+            for (auto& b : t.zones) {
+                const auto it = own.find(base_name(b.id));
+                b.mass_kg = hull * (it != own.end() ? it->second : (1 - given) * volume(b) / rest);
+                add_box(b.mass_kg, (b.low + b.high) * 0.5f, b.high - b.low);
+            }
+            m.finish();
+        }
+        double torquer_share = 0.15;
+        if (r.get("torquers")) { Reader q = r.inside("torquers"); torquer_share = q.number("share_frac", {}, 0, 10); q.finish(); }
+        if (r.get("handling")) {
+            Reader h = r.inside("handling");
+            Handling v;
+            v.speed_limit_mps = float(h.number("speed_limit_mps", {}, 1));
+            v.pitch_dps = float(h.number("pitch_dps", {}, 0.01, 720));
+            v.yaw_dps = float(h.number("yaw_dps", {}, 0.01, 720));
+            v.roll_dps = float(h.number("roll_dps", {}, 0.01, 720));
+            v.time_to_turn_s = float(h.number("time_to_turn_s", {}, 0.05, 120));
+            v.spool_s = float(h.number("spool_s", {}, 0.01, 60));
+            v.velocity_gain = float(h.number("velocity_gain", {}, 0.01, 20));
+            Reader a = h.inside("accel_mps2");
+            v.fwd_mps2 = float(a.number("fwd", {}, 0));
+            v.rev_mps2 = float(a.number("rev", {}, 0));
+            v.side_mps2 = float(a.number("side", {}, 0));
+            v.up_mps2 = float(a.number("up", {}, 0));
+            v.down_mps2 = float(a.number("down", {}, 0));
+            a.finish();
+            const std::string bank = h.text("bank");
+            if (bank != "flat" && bank != "aircraft" && bank != "level") h.report("E002", "bank", "should be flat, aircraft or level", bank);
+            v.bank = bank == "aircraft" ? BankMode::Aircraft : bank == "level" ? BankMode::Level : BankMode::Flat;
+            v.bank_strength = float(h.number("bank_strength", 1, 0, 1));
+            h.finish();
+            t.handling = v;
+            if (errors.empty()) size_thrusters(r, automatic, torquer_share);
+        }
+        if (const Json* v = r.get("visual")) t.visual = *v;
+        if (const Json* v = r.get("cameras")) t.cameras = *v;
+        r.finish();
+    }
+
+    static std::string base_name(const std::string& id) {
+        for (const char* s : {"_s", "_p"}) if (id.ends_with(s)) return id.substr(0, id.size() - 2);
+        return id;
+    }
+
+    // Thrusters marked "auto" get what the handling profile needs: the hardest push plus the hardest turn at the same time.
+    void size_thrusters(Reader& r, const std::vector<size_t>& automatic, double torquer_share) {
+        const Handling& h = *t.handling;
+        const Mass m = t.mass_with(t.fuel_kg);
+        const double spin = 3.14159265358979 / 180 / h.time_to_turn_s;
+        const DVec3 torque{m.i_pitch_kgm2 * h.pitch_dps * spin, m.i_yaw_kgm2 * h.yaw_dps * spin, m.i_roll_kgm2 * h.roll_dps * spin};
+        t.torquers = {float(torque.x * torquer_share), float(torque.y * torquer_share), float(torque.z * torquer_share), {}};
+        const double f0 = m.mass_kg * h.fwd_mps2, t0 = std::max({torque.x, torque.y, torque.z});
+        std::vector<Actuator> list;
+        for (const auto& e : t.engines) {
+            const bool open = std::ranges::find(automatic, list.size()) != automatic.end();
+            const double f = open ? f0 : e.force_max_n;
+            const DVec3 axis = to_double(e.axis), twist = cross(to_double(e.pos_m) - to_double(m.com_m), axis);
+            list.push_back({{axis.x * f / f0, axis.y * f / f0, axis.z * f / f0, twist.x * f / t0, twist.y * f / t0, twist.z * f / t0}, 0, open ? 100.0 : 1.0, 1});
+        }
+        struct Need { const char* name; int row; double amount; };
+        const double kg = m.mass_kg;
+        std::vector<double> push(list.size()), turn(list.size());
+        for (const Need& n : {Need{"fwd", 2, -kg * h.fwd_mps2}, {"rev", 2, kg * h.rev_mps2}, {"side", 0, kg * h.side_mps2}, {"side", 0, -kg * h.side_mps2}, {"up", 1, kg * h.up_mps2}, {"down", 1, -kg * h.down_mps2},
+                              {"pitch", 3, torque.x}, {"pitch", 3, -torque.x}, {"yaw", 4, torque.y}, {"yaw", 4, -torque.y}, {"roll", 5, torque.z}, {"roll", 5, -torque.z}}) {
+            std::array<double, 6> want{};
+            want[size_t(n.row)] = n.amount / (n.row < 3 ? f0 : t0);
+            ActiveSet set;
+            std::vector<double> u(list.size());
+            allocate(list, want, set, u, 200);
+            double short_by = 0;
+            for (int row = 0; row < 6; ++row) {
+                double got = 0;
+                for (size_t i = 0; i < list.size(); ++i) got += list[i].effect[size_t(row)] * u[i];
+                short_by = std::max(short_by, std::abs(got - want[size_t(row)]));
+            }
+            if (short_by > 0.02 * std::abs(want[size_t(n.row)])) r.report("E108", "handling", std::format("asks for more {} than the engines and thrusters can give where they are ({:.0f}% short)", n.name, 100 * short_by / std::abs(want[size_t(n.row)])));
+            for (size_t i = 0; i < u.size(); ++i) { auto& most = n.row < 3 ? push[i] : turn[i]; most = std::max(most, u[i]); }
+        }
+        for (const size_t i : automatic) t.engines[i].force_max_n = float((push[i] + turn[i]) * 1.05 * f0);
+    }
+};
+
+}  // namespace
+
+float turn_gain(const Handling& h) { return std::min(8.0f, 1 / h.spool_s); }  // 1/(4 x thruster time), which is a quarter of the main engines'
+
+Mass ShipType::mass_with(double fuel) const {
+    Mass m;
+    m.mass_kg = mass_kg - fuel_kg + fuel;
+    const DVec3 moment = dry_moment + to_double(fuel_at) * fuel, com = moment * (1 / m.mass_kg);
+    const SymMat3 about_origin = dry_inertia + SymMat3::box(fuel, to_double(fuel_size)) + SymMat3::point(fuel, to_double(fuel_at));
+    m.com_m = to_float(com);
+    m.set_inertia(about_origin - SymMat3::point(m.mass_kg, com));
+    return m;
+}
 
 Json ShipType::json() const {
-    return {{"id", id}, {"name", name}, {"length_m", length_m}, {"width_m", width_m}, {"height_m", height_m},
-            {"hull_structure", hull_structure}, {"zones", zones}, {"file", file}};
+    Json j = {{"id", id}, {"name", name}, {"length_m", length_m}, {"width_m", width_m}, {"height_m", height_m},
+              {"hull_structure", hull_structure}, {"zones", zones.size()}, {"mass_kg", mass_kg}, {"can_fly", handling.has_value()}, {"file", file}};
+    Json list = Json::object();
+    for (const auto& e : engines) list[e.id] = {{"force_max_n", std::round(e.force_max_n)}, {"thruster", e.thruster}};
+    if (!engines.empty()) j["engines"] = list;
+    return j;
 }
 
-static Result read_ship(const fs::path& file, const std::string& text) {
-    const std::string shown = shown_path(file);
-    Json j;
-    try {
-        j = Json::parse(text, nullptr, true, true);
-    } catch (const nlohmann::json::parse_error& e) {
-        const size_t at = std::min(e.byte, text.size());
-        const auto line = 1 + std::count(text.begin(), text.begin() + std::ptrdiff_t(at), '\n');
-        Result r = fail("bad_data", std::format("{}:{}: not valid JSON.", shown, line));
-        r.error->detail = {{"file", shown}, {"line", line}, {"reason", e.what()}};
-        return r;
-    }
-    auto bad = [&](const char* field, const char* expected) {
-        Result r = fail("bad_data", std::format("{}: '{}' should be {}.", shown, field, expected), field);
-        r.error->detail = {{"file", shown}};
-        return r;
-    };
-    if (!j.is_object() || !j.contains("id") || !j["id"].is_string()) return bad("id", "text");
-    if (j["id"] != file.parent_path().filename().string()) return bad("id", "the same as its folder name");
-    if (!j.contains("name") || !j["name"].is_string()) return bad("name", "text");
-    if (!j.contains("dimensions") || !j["dimensions"].is_object()) return bad("dimensions", "an object");
-    for (const char* key : {"length_m", "width_m", "height_m"})
-        if (!j["dimensions"].contains(key) || !j["dimensions"][key].is_number() || j["dimensions"][key].get<double>() <= 0) return bad(key, "a number above 0");
-    if (!j.contains("hull_structure") || !j["hull_structure"].is_number() || j["hull_structure"].get<double>() <= 0) return bad("hull_structure", "a number above 0");
-    if (!j.contains("zones") || !j["zones"].is_array() || j["zones"].empty()) return bad("zones", "a list with at least one zone");
-    return ok(std::move(j));
-}
-
-CatalogLoad load_catalog(const fs::path& data_folder, const Catalog& previous) {
-    auto next = std::make_shared<Catalog>();
-    CatalogLoad out;
-    std::vector<fs::path> files;
+std::map<std::string, std::string> read_catalog_texts(const fs::path& data_folder) {
+    std::map<std::string, std::string> texts;
     std::error_code ec;
     for (const auto& dir : fs::directory_iterator(data_folder / "ships", ec))
-        if (fs::exists(dir.path() / "layout.json")) files.push_back(dir.path() / "layout.json");
-    std::ranges::sort(files);
-    for (const auto& file : files) {
-        const std::string id = file.parent_path().filename().string();
-        const std::string text = read_text(file).value_or("");
-        Result r = read_ship(file, text);
+        for (const char* name : {"layout.json", "ship.json"})
+            if (auto text = read_text(dir.path() / name)) texts[std::format("ships/{}/{}", dir.path().filename().string(), name)] = std::move(*text);
+    return texts;
+}
+
+CatalogLoad build_catalog(std::map<std::string, std::string> texts, const Catalog& previous) {
+    auto next = std::make_shared<Catalog>();
+    CatalogLoad out;
+    for (const auto& [path, text] : texts) {
+        if (!path.ends_with("/layout.json")) continue;
+        Build b;
+        b.t.id = path.substr(6, path.size() - 6 - 12);
+        const std::string& id = b.t.id;
+        const auto extra = texts.find("ships/" + id + "/ship.json");
+        b.t.file = "data/" + (extra == texts.end() ? path : extra->first);
+        const std::string whole = text + (extra == texts.end() ? "" : "\n" + extra->second);
+        b.t.content_hash = hash_bytes(whole.data(), whole.size());
         const auto old = previous.ships.find(id);
-        if (!r) {
-            out.errors.push_back(*r.error);
+        if (old != previous.ships.end() && old->second.content_hash == b.t.content_hash) { next->ships.insert(*old); continue; }
+        if (const auto j = b.parse("data/" + path, text)) b.layout(*j, "data/" + path);
+        if (b.errors.empty() && extra != texts.end())
+            if (const auto j = b.parse("data/" + extra->first, extra->second)) b.ship(*j, "data/" + extra->first);
+        if (!b.errors.empty()) {
+            out.errors.insert(out.errors.end(), b.errors.begin(), b.errors.end());
             if (old != previous.ships.end()) next->ships.insert(*old);
             continue;
         }
-        const Json& j = r.value;
-        ShipType t{id, j["name"], shown_path(file), j["dimensions"]["length_m"], j["dimensions"]["width_m"], j["dimensions"]["height_m"], j["hull_structure"]};
-        for (const auto& z : j["zones"]) t.zones += z.contains("mirror") ? 2 : 1;
-        t.content_hash = hash_bytes(text.data(), text.size());
-        if (old == previous.ships.end() || old->second.content_hash != t.content_hash) out.changed.push_back(id);
-        next->ships.emplace(id, std::move(t));
+        out.changed.push_back(id);
+        const std::string key = id;
+        next->ships.emplace(key, std::move(b.t));
     }
+    next->texts = std::move(texts);
     out.catalog = std::move(next);
     return out;
 }

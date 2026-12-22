@@ -1,0 +1,61 @@
+// Keys and mouse to commands, through the files in data/input. What gets recorded are the commands, so changing a key
+// never breaks a replay.
+#pragma once
+#include "engine/camera.h"
+#include "engine/window.h"
+
+namespace ssg {
+
+class Input {
+public:
+    Input(Access& access, SceneFeed& feed, Camera& camera);  // adds the input commands and control.take
+
+    void files_changed() { reload_ = true; }                 // any thread
+    void feed(const InputEvent& e);                          // what the panels did not use
+    void lose_focus();                                       // lets go of everything held
+    void update(double dt);                                  // once a frame: turns held keys and mouse movement into commands
+
+    std::string ship;                                        // the one being flown: a path, or empty
+    std::optional<Vec3> aim;                                 // where the player points, in system axes
+    bool mouse_free = false, developer_panels = false;
+    bool drifting() const { return drift_; }
+    bool decoupled() const { return decoupled_; }
+    float throttle() const { return throttle_; }
+
+    // Also checked by a test: every binding names an action, every action a real command, and nothing is bound twice.
+    static std::vector<std::string> problems(const Json& bindings, const Json& actions, const CommandRegistry& commands);
+    static std::string key_name(const InputEvent& e);        // key:w, mouse:left; empty if it has no name
+
+private:
+    struct Held { double since, until_tick; bool injected; };
+    void load();
+    void press(const std::string& input, double time_s);
+    void act(const std::string& name, const Json& action, double time_s);
+    void send(const std::string& cmd, Json args, double time_s);
+    void send_ship(const std::string& cmd, Json args, double time_s);
+    void set_throttle(float v, double time_s);
+    std::string context() const;
+    std::string action_of(const std::string& input) const;
+    float held_sum(const std::string& cmd, const char* field) const;
+
+    Access& access_;
+    SceneFeed& feed_;
+    Camera& camera_;
+    Json bindings_, actions_;
+    std::atomic<bool> reload_{true};
+    std::vector<std::string> problems_;
+    std::map<std::string, Held> held_;
+    std::map<std::string, double> repeat_at_;
+    float mouse_x_ = 0, mouse_y_ = 0;
+    double mouse_s_ = 0;                   // when the mouse last moved
+    float throttle_ = 0;                   // the setting that stays, even while drifting
+    float sent_throttle_ = 0, sent_[3]{};  // last sent: throttle; right, up, roll
+    bool aim_changed_ = false, drift_ = false, decoupled_ = false;
+    double sent_s_ = -1;                   // when we last changed the helm ourselves
+    u64 face_tick_ = 0, throttle_tick_ = 0;
+    float camera_speed_ = 60;
+    struct MouseInject { float x, y; double until_tick; u64 last_tick; };
+    std::vector<MouseInject> mouse_inject_;
+};
+
+}  // namespace ssg

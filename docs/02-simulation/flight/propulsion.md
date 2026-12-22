@@ -30,7 +30,7 @@ u += clamp( (target − u) · dt / τ , −rate · dt , +rate · dt )
 F  = u · F_max · axis(gimbal)
 ```
 
-`τ` is the spool time constant from the [handling profile](handling-profiles.md). Thrusters use a quarter of the main engine `τ`. Gimbal angle slews at 20°/s for fighters and 3°/s for capitals. An engine that was shut down needs a restart time (fighters 2 s, capitals 30 s).
+`τ` is the spool time constant from the [handling profile](handling-profiles.md), so all main engines of a ship share it. Thrusters use a quarter of the main engine `τ`. Gimbal angle slews at 20°/s for fighters and 3°/s for capitals. An engine that was shut down needs a restart time (fighters 2 s, capitals 30 s).
 
 ### Main engine sizes
 
@@ -79,7 +79,7 @@ Torquers supply 15% of the required torque (estimate). A ship with only torquers
 
 ### Gimbal
 
-A gimballed main adds `±F sin δ` sideways. Four X-wing engines at ±5° give 52 kN, about 260 kNm at 5 m behind the centre of mass. It helps but does not replace thrusters.
+A gimballed main adds `±F sin δ` sideways. Four X-wing engines at ±4° give 42 kN, about 190 kNm at 4.6 m behind the centre of mass. It helps but does not replace thrusters.
 
 ### Thrust loss and asymmetry
 
@@ -136,7 +136,7 @@ struct Thruster { Vec3 pos_m, axis; float force_max_n, tau_s, command, output; u
 
 ```json
 { "id": "engine_ul", "kind": "main", "at": { "right_m": -3, "up_m": 1.5, "fwd_m": -5 },
-  "force_kn": 150, "spool_s": 0.1, "gimbal_deg": 5, "power_mw": 15, "plume_m": 20 }
+  "max_thrust_kn": 150, "gimbal_deg": 4, "power_mw": 15, "plume_m": 20 }
 ```
 
 A `thruster_set` entry expands into mirrored thrusters so a ship file does not list each one. Capital thrusters are grouped into at most 24 clusters for control; every cluster member can still be destroyed.
@@ -168,7 +168,7 @@ R4 has about 2,500 actuators. Updating them is under 0.1 ms. Plume tests run eve
 | Test | Setup | Passes when |
 | --- | --- | --- |
 | Baseline acceleration | Each ship, full throttle from rest, assist on | Within 2% of baselines after spool |
-| Engine out, direct mode | X-wing loses upper left engine | Yaw 1.95 and pitch 1.54 rad/s² within 5% |
+| Engine out, direct mode | X-wing loses its upper right engine, gimbals locked | Yaw 1.51 and pitch 1.08 rad/s² within 5% |
 | Engine out, assisted | Same, assist on | Drift under 1°, acceleration 45 m/s² within 5% |
 | Spool | Step command on each ship | 63% of output at τ within one tick |
 | Plume | X-wing 100 m behind an ISD main at full | Destroyed within 3 s |
@@ -176,8 +176,8 @@ R4 has about 2,500 actuators. Updating them is under 0.1 ms. Plume tests run eve
 
 ## Build steps
 
-1. M1: Engine and thruster components, response model, force output.
-2. M1: Torquers and fuel burn with mass update.
+1. [x] M1: Engine and thruster components, response model, force output.
+2. [x] M1: Torquers and fuel burn with mass update.
 3. M4: Health and power limits, restart, thruster sets from ship files.
 4. M5: Capital clusters and auxiliary engines, plumes.
 5. M8: Atmosphere fraction hook.

@@ -37,7 +37,7 @@ roll_error = atan2(a_need.right, a_need.up)
 roll_cmd = bank_strength · k_θ · roll_error          added to the pilot's roll
 ```
 
-It fades out below 20% of the speed limit and when the pilot holds roll. In gravity, `a_need` includes holding against it, so hovering ships sit level.
+It works only in a hard turn at speed: it fades out below 20% of the speed limit forwards, below 90% of the yaw rate (none at 50%), and when the pilot rolls or strafes. Without those limits a plain strafe rolled the ship right over (found in M1). In gravity, `a_need` includes holding against it, so hovering ships sit level.
 
 ### Ponderous capitals
 
@@ -146,7 +146,7 @@ struct HandlingProfile {
 }
 ```
 
-Thruster sizes are generated from `accel_mps2` unless the ship file lists them.
+The block sits in the ship file itself. Accelerations are for a full tank; a lighter ship gets proportionally more. Thruster sizes are generated from `accel_mps2` unless the ship file lists them.
 
 ## Commands
 
@@ -176,8 +176,8 @@ No cost of its own. Derived figures are computed on load and when mass or the en
 
 ## Build steps
 
-1. M1: Profile loading and X-wing values.
-2. M3: TIE profile, aircraft bank mode, handling scenarios.
+1. [x] M1: Profile loading and X-wing values.
+2. M3: TIE profile, tuning of the aircraft bank mode (built in M1), handling scenarios.
 3. M4: CR90 and Falcon, `level` mode.
 4. M5: Star Destroyer.
 5. M9: Fury, Sword, Lunar.

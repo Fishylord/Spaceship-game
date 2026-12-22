@@ -1,4 +1,5 @@
 #include "access/access.h"
+#include "base/bytes.h"
 #include "base/files.h"
 
 namespace ssg {
@@ -15,12 +16,13 @@ Json LoggedCommand::json() const {
 
 Access::Access(World& w, Jobs& j) : world(w), jobs(j) {
     register_ship_commands(commands);
+    register_helm_commands(commands);
     register_core_commands();
     provide("/data/ships", [this](std::string_view rest) -> std::optional<Json> {
         Json all = Json::object();
         for (const auto& [id, t] : world.catalog->ships) {
             if (rest == id) return t.json();
-            all[id] = {{"name", t.name}, {"length_m", t.length_m}, {"zones", t.zones}};
+            all[id] = {{"name", t.name}, {"length_m", t.length_m}, {"zones", t.zones.size()}, {"can_fly", t.handling.has_value()}};
         }
         return rest.empty() ? std::optional(all) : std::nullopt;
     });
@@ -74,8 +76,14 @@ void Access::pump_host() {
     }
     for (auto& w : work) {
         Context ctx{world, nullptr, w.caller, w.dry_run, {}};  // host commands must not touch the world
-        Result r = w.def->check ? w.def->check(ctx, w.args.get()) : ok();
-        if (r && !w.dry_run) r = w.def->apply(ctx, w.args.get());
+        Result r;
+        try {
+            r = w.def->check ? w.def->check(ctx, w.args.get()) : ok();
+            if (r && !w.dry_run) r = w.def->apply(ctx, w.args.get());
+        } catch (const std::exception& e) {  // one bad argument must never close the game
+            log_error("{} failed: {}", w.def->name, e.what());
+            r = fail("internal", std::format("{} failed: {}", w.def->name, e.what()));
+        }
         w.reply(r ? Json{{"ok", true}, {"result", r.value}} : error_reply(*r.error));
     }
 }
@@ -143,13 +151,13 @@ Result Access::invoke(const CommandDef& def, const Json& args, Context& ctx) {
     return def.apply(ctx, a.get());
 }
 
-Json Access::finish(const Json& envelope, const CommandDef* def, Caller caller, Json reply) {
+Json Access::finish(const Json& envelope, const CommandDef* def, Caller caller, Json reply, const std::optional<Json>& log_args) {
     const bool good = reply.value("ok", false);
     const bool dry = envelope.value("dry_run", false);
     if (def && !dry && !reply.contains("pending")) {
         if (seq_tick_ != world.tick) { seq_tick_ = world.tick; seq_ = 0; }
-        LoggedCommand entry{world.tick, seq_, caller, def->name, envelope.value("args", Json::object()), good, good ? "" : reply["error"]["code"].get<std::string>()};
-        entry.replayed = good && def->kind != CommandKind::Session && caller != Caller::Script && caller != Caller::Ai;
+        LoggedCommand entry{world.tick, seq_, caller, def->name, log_args ? *log_args : envelope.value("args", Json::object()), good, good ? "" : reply["error"]["code"].get<std::string>()};
+        entry.replayed = good && def->kind != CommandKind::Session && (caller != Caller::Script || record_scripts) && caller != Caller::Ai;
         if (entry.replayed) { ++seq_; replay_log_.push_back(entry); }
         recent_.push_back(std::move(entry));
         if (recent_.size() > 1000) recent_.pop_front();
@@ -173,6 +181,7 @@ Json Access::run(const Json& envelope, Caller caller, Reply later) {
     const Json args = envelope.value("args", Json::object());
     const bool dry = envelope.value("dry_run", false);
     const CommandDef* def = commands.find(name);
+    if (const auto at = envelope.find("input_s"); at != envelope.end() && at->is_number()) newest_input_s = std::max(newest_input_s, at->get<double>());
     if (!def) {
         if (name.starts_with("render.")) {
             std::scoped_lock lock(mutex_);
@@ -218,9 +227,9 @@ Json Access::run(const Json& envelope, Caller caller, Reply later) {
     if (def->kind != CommandKind::Edit || def->history) {
         const Result r = invoke(*def, args, ctx);
         if (!r) return finish(envelope, def, caller, error_reply(*r.error));
-        Json reply = finish(envelope, def, caller, {{"ok", true}, {"result", r.value}});
+        Json reply = finish(envelope, def, caller, {{"ok", true}, {"result", r.value}}, ctx.log_args);
         if (ctx.reply_at_tick && *ctx.reply_at_tick > world.tick && later && !closing_) {
-            waiting_.push_back({*ctx.reply_at_tick, std::move(later), std::move(reply)});
+            waiting_.push_back({*ctx.reply_at_tick, std::move(later), std::move(reply), std::move(ctx.late_result)});
             return nullptr;
         }
         return reply;
@@ -247,7 +256,7 @@ Json Access::run(const Json& envelope, Caller caller, Reply later) {
         if (stack.size() > kUndoDepth) stack.pop_front();
         redo_[caller].clear();
     }
-    return finish(envelope, def, caller, std::move(reply));
+    return finish(envelope, def, caller, std::move(reply), ctx.log_args);
 }
 
 Result Access::step_history(Caller caller, u32 count, bool undo) {
@@ -292,39 +301,69 @@ void Access::after_tick() {
     }
     world.events.clear();
     while (events_.size() > kEventsKept) events_.pop_front();
+    if (world.tick != last_tick_) {
+        last_tick_ = world.tick;
+        if (world.tick % 60 == 0 && !record_start_.is_null()) record_hashes_.push_back(world.hash());
+        for (size_t i = 0; i < each_tick.size(); ++i) each_tick[i].second();
+        std::erase_if(each_tick, [&](const auto& e) { return e.first <= world.tick; });
+    }
     for (size_t i = 0; i < waiting_.size();) {
         if (waiting_[i].tick > world.tick) { ++i; continue; }
         waiting_[i].value["tick"] = world.tick;
+        if (waiting_[i].late) waiting_[i].value["result"] = waiting_[i].late();
         waiting_[i].reply(std::move(waiting_[i].value));
         waiting_.erase(waiting_.begin() + std::ptrdiff_t(i));
     }
+    on_state();
 }
 
 // ---- snapshots and data
 
-std::string Access::save_snapshot(const std::string& label) {
-    Json s = world.save();
-    for (const auto& [name, fns] : snapshot_extras) s["program"][name] = fns.first();
-    const fs::path file = runs_dir("snapshots") / (label + ".json");
-    return write_text(file, s.dump()) ? shown_path(file) : "";
+std::string Access::save_snapshot(const std::string& label, bool readable) {
+    Json program = Json::object();
+    for (const auto& [name, fns] : snapshot_extras) program[name] = fns.first();
+    const fs::path file = runs_dir("snapshots") / (label + (readable ? ".json" : ".sgsnap"));
+    if (readable) {
+        Json s = world.save();
+        s["program"] = std::move(program);
+        return write_text(file, s.dump()) ? shown_path(file) : "";
+    }
+    ByteWriter w;
+    w.text(program.dump());
+    const std::string state = world.save_bytes();
+    w.raw(state.data(), state.size());
+    return write_text(file, pack(w.data)) ? shown_path(file) : "";
 }
 
 std::optional<Error> Access::load_snapshot(const fs::path& file) {
     const auto text = read_text(file);
     if (!text) return Error{"unknown_target", std::format("Cannot read {}.", shown_path(file)), {}, {}, {}, {}};
-    const Json s = Json::parse(*text, nullptr, false);
-    if (s.is_discarded()) return Error{"bad_snapshot", std::format("{} is not valid JSON.", shown_path(file)), {}, {}, {}, {}};
-    if (auto e = world.load(s)) return e;
+    const Error damaged{"bad_snapshot", std::format("{} is damaged or not a snapshot.", shown_path(file)), {}, {}, {}, {}};
+    Json program;
+    if (file.extension() == ".json") {
+        const Json s = Json::parse(*text, nullptr, false);
+        if (s.is_discarded()) return damaged;
+        if (auto e = world.load(s)) return e;
+        program = s.value("program", Json::object());
+    } else {
+        const auto bytes = unpack(*text);
+        if (!bytes || bytes->size() < 4) return damaged;
+        ByteReader r{*bytes};
+        try { program = Json::parse(r.text()); } catch (const std::exception&) { return damaged; }
+        if (auto e = world.load_bytes(std::string_view(*bytes).substr(r.at))) return e;
+    }
     undo_.clear();
     redo_.clear();
-    if (s.contains("program"))
-        for (const auto& [name, fns] : snapshot_extras) if (s["program"].contains(name)) fns.second(s["program"][name]);
+    for (const auto& [name, fns] : snapshot_extras) if (program.contains(name)) fns.second(program[name]);
+    if (!record_start_.is_null()) start_recording();
     world.emit("sim.restored", 0, {{"file", shown_path(file)}, {"entities", world.ordered().size()}});
     return std::nullopt;
 }
 
-CatalogLoad Access::reload_data() {
-    CatalogLoad load = load_catalog(project_root() / "data", *world.catalog);
+CatalogLoad Access::reload_data() { return use_data(read_catalog_texts(project_root() / "data")); }
+
+CatalogLoad Access::use_data(std::map<std::string, std::string> texts) {
+    CatalogLoad load = build_catalog(std::move(texts), *world.catalog);
     world.catalog = load.catalog;
     for (const auto& e : load.errors) {
         log_error("{}", e.message);
@@ -334,6 +373,27 @@ CatalogLoad Access::reload_data() {
     return load;
 }
 
+// ---- recording
+
+void Access::start_recording() {
+    record_start_ = world.save();
+    record_start_["data"] = world.catalog->texts;
+    record_hashes_.clear();
+    replay_log_.clear();
+}
+
+Json Access::recording() const {
+    Json commands_run = Json::array(), hashes = Json::array();
+    for (const auto& c : replay_log_) commands_run.push_back(c.json());
+    for (const auto& h : record_hashes_) hashes.push_back(h.json());
+    return {{"build", build_id()}, {"start", record_start_}, {"end_tick", world.tick}, {"commands", std::move(commands_run)}, {"hashes", std::move(hashes)}, {"end_hash", world.hash().json()}};
+}
+
+std::string Access::save_replay(const std::string& name) const {
+    const fs::path file = runs_dir("replays") / (name + ".sgreplay");
+    return write_text(file, pack(recording().dump())) ? shown_path(file) : "";
+}
+
 // ---- commands about commands
 
 namespace {
@@ -341,10 +401,12 @@ struct Search { std::string text, domain; u32 limit = 20; };
 struct Names { std::vector<std::string> names; };
 struct Batch { Json items; };
 struct Count { u32 count = 1; };
-struct Label { std::string label = "manual"; };
+struct Label { std::string label = "manual"; bool readable = false; };
+struct ReplayName { std::string name = "last"; };
+struct Sample { std::vector<std::string> paths, fields; u32 ticks = 60, every_ticks = 1; };
 struct FindEvents { std::vector<std::string> types; std::string subject; u64 since_tick = 0; u32 limit = 50; };
 struct GetQuery { std::vector<std::string> paths, fields; std::string where; u32 limit = 100, cursor = 0; };
-struct ReloadData { std::string path = "all"; };
+struct ReloadData { std::string path = "all"; Json files; };
 
 std::vector<std::string> words(std::string_view text) {
     std::vector<std::string> out(1);
@@ -354,6 +416,10 @@ std::vector<std::string> words(std::string_view text) {
     }
     if (out.back().empty()) out.pop_back();
     return out;
+}
+Result file_name(const std::string& name, const char* arg) {
+    const bool good = !name.empty() && name.size() <= 60 && std::ranges::all_of(name, [](unsigned char ch) { return std::isalnum(ch) || ch == '_' || ch == '-'; });
+    return good ? ok() : fail("bad_argument", std::format("'{}' may only have letters, digits, - and _.", arg), arg);
 }
 }  // namespace
 
@@ -482,23 +548,90 @@ void Access::register_core_commands() {
     {
         auto c = commands.add<Label>("sim.snapshot", K::Session, "Saves the whole state under a name in runs/snapshots.");
         c.arg("label", &Label::label).doc("Letters, digits, - and _");
+        c.arg("readable", &Label::readable).doc("As JSON, for reading or editing by hand");
         c.example({{"label", "before_test"}});
-        c.check([](Context&, const Label& a) {
-            const bool good = !a.label.empty() && a.label.size() <= 60 && std::ranges::all_of(a.label, [](unsigned char ch) { return std::isalnum(ch) || ch == '_' || ch == '-'; });
-            return good ? ok() : fail("bad_argument", "'label' may only have letters, digits, - and _.", "label");
-        });
+        c.check([](Context&, const Label& a) { return file_name(a.label, "label"); });
         c.apply([this](Context&, const Label& a) {
-            const std::string file = save_snapshot(a.label);
+            const std::string file = save_snapshot(a.label, a.readable);
             return file.empty() ? fail("failed", "The snapshot could not be written.") : ok({{"file", file}, {"hash", hex(world.hash().total)}});
+        });
+    }
+    {
+        auto c = commands.add<ReplayName>("sim.save_replay", K::Session, "Saves everything since the start in runs/replays: starting state, ship files, commands and hashes.");
+        c.arg("name", &ReplayName::name).doc("Letters, digits, - and _");
+        c.example({{"name", "first_flight"}}).see({"/engine/command_log"});
+        c.check([this](Context&, const ReplayName& a) { return record_start_.is_null() ? fail("precondition_failed", "Nothing is being recorded here.") : file_name(a.name, "name"); });
+        c.apply([this](Context&, const ReplayName& a) {
+            const std::string file = save_replay(a.name);
+            return file.empty() ? fail("failed", "The replay could not be written.") : ok({{"file", file}, {"seconds", double(world.tick - record_start_["tick"].get<u64>()) * kTickSeconds}, {"commands", replay_log_.size()}});
+        });
+    }
+    {
+        auto c = commands.add<Sample>("query.sample", K::Session, "Reads values again and again over the next ticks and returns a table. Steps the simulation if it is paused.");
+        c.arg("paths", &Sample::paths).need().doc("One path or several, such as /ships/red_1/motion");
+        c.arg("fields", &Sample::fields).doc("Only these fields, such as speed_mps");
+        c.arg("ticks", &Sample::ticks).range(1, 36'000).doc("How long to watch; 60 ticks are one second");
+        c.arg("every_ticks", &Sample::every_ticks).range(1, 3'600);
+        c.example({{"paths", "/sim/time"}, {"fields", {"tick"}}, {"ticks", 60}, {"every_ticks", 10}}).see({"/sim/time"});
+        c.check([](Context&, const Sample& a) { return a.ticks / a.every_ticks <= 2'000 ? ok() : fail("bad_argument", "At most 2,000 rows at once. Raise 'every_ticks'.", "every_ticks"); });
+        c.apply([this](Context& x, const Sample& a) {
+            const Json what = {{"paths", a.paths}, {"fields", a.fields}, {"where", ""}, {"limit", 100}, {"cursor", 0}};
+            auto rows = std::make_shared<Json>(Json::array());
+            auto take = [this, what, rows] {
+                const Json r = query(what);
+                Json row = {{"tick", world.tick}};
+                if (r.contains("rows")) for (const auto& m : r["rows"]) row[m["path"].get<std::string>()] = m["value"];
+                rows->push_back(std::move(row));
+            };
+            if (const Json first = query(what); first.contains("error")) return fail(first["error"]["code"], first["error"]["message"], "paths");
+            take();
+            const u64 from = world.tick, until = from + a.ticks;
+            each_tick.emplace_back(until, [this, take, from, every = a.every_ticks] { if ((world.tick - from) % every == 0) take(); });
+            x.reply_at_tick = until;
+            x.late_result = [rows] { return Json{{"rows", *rows}}; };
+            step_until(until);
+            return ok();
+        });
+    }
+    {
+        auto c = commands.add("perf.report", K::Session, "Times of the simulation, the frame and each drawing pass, and memory use.");
+        c.example(Json::object()).see({"/engine/loop", "/render/stats/frame", "/render/stats/passes"});
+        c.apply([this](Context&, const NoArgs&) {
+            Json out = Json::object();
+            if (const auto loop = providers_.find("/engine/loop"); loop != providers_.end()) out["simulation"] = *loop->second({});
+            const auto [groups, bodies] = world.near_groups();
+            out["collisions"] = {{"groups", groups}, {"bodies", bodies}};
+            std::scoped_lock lock(mutex_);
+            for (const auto& [path, value] : published_) if (path.starts_with("/render/stats/")) out[path.substr(14)] = value;
+            return ok(std::move(out));
         });
     }
     {
         auto c = commands.add<ReloadData>("data.reload", K::Edit, "Reads data files again and applies them from the next tick. Saving a file does this by itself.");
         c.arg("path", &ReloadData::path).doc("Only 'all' for now");
+        c.arg("files", &ReloadData::files).doc("Contents by path to use instead of the files on disk; replays do this");
         c.example({{"path", "all"}}).raises({"data.reloaded", "data.load_failed"}).see({"/data/ships"});
-        c.apply([this](Context& x, const ReloadData&) {
+        c.check([](Context&, const ReloadData& a) {
+            if (a.files.is_null()) return ok();
+            const bool good = a.files.is_object() && std::ranges::all_of(a.files, [](const Json& v) { return v.is_string() || v.is_null(); });
+            return good ? ok() : fail("bad_argument", "'files' should be an object of path and text.", "files");
+        });
+        c.apply([this](Context& x, const ReloadData& a) {
             const auto old = world.catalog;
-            const CatalogLoad load = reload_data();
+            std::map<std::string, std::string> texts;
+            if (a.files.is_null()) texts = read_catalog_texts(project_root() / "data");
+            else {
+                texts = old->texts;
+                for (const auto& [path, text] : a.files.items()) if (text.is_null()) texts.erase(path); else texts[path] = text;
+            }
+            // A replay cannot read what was on disk back then, so it is told what changed.
+            Json files = Json::object();
+            for (const auto& [path, text] : texts) if (const auto t = old->texts.find(path); t == old->texts.end() || t->second != text) files[path] = text;
+            for (const auto& [path, text] : old->texts) if (!texts.contains(path)) files[path] = nullptr;
+            x.log_args = Json{{"files", std::move(files)}};
+            const CatalogLoad load = use_data(std::move(texts));
+            for (const auto& [id, e] : std::vector(world.ordered()))
+                if (const Ship* ship = world.get<Ship>(id); ship && std::ranges::find(load.changed, ship->type) != load.changed.end()) fit_out(*x.tx, id, load.catalog->ships.at(ship->type));
             const auto now = world.catalog;
             x.tx->on_undo([old](World& w) { w.catalog = old; }, [now](World& w) { w.catalog = now; });
             Json errors = Json::array();

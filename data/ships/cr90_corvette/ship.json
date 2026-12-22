@@ -1,0 +1,7 @@
+{
+  "format_version": 1,
+  "id": "cr90_corvette",
+  "name": "CR90 corvette",
+  "layout": "layout.json",
+  "mass": {"total_kg": 10000000, "inertia": "from_zones"}
+}

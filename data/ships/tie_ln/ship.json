@@ -1,0 +1,7 @@
+{
+  "format_version": 1,
+  "id": "tie_ln",
+  "name": "TIE fighter",
+  "layout": "layout.json",
+  "mass": {"total_kg": 9000, "inertia": "from_zones"}
+}

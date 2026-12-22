@@ -138,15 +138,15 @@ R4 snapshot: about 2.8 MB by the [itemised estimate](../01-engine/core/determini
 
 ## Build steps
 
-1. M1: pause, step, speed, achieved-speed readout.
-2. M1: command recording and replay with hashes.
+1. [x] M1: pause, step, speed, achieved-speed readout.
+2. [x] M1: command recording and replay with hashes.
 3. M3: snapshot rings, rewind, auto-slow.
 4. M3: branches and rewind bar.
 5. M6: replay viewer; world copies for plan rollouts.
 
 ## Open questions
 
-- Does a Jolt state save and restore stay bit-exact with our custom forces? Test in M1.
+- Answered in M1: Jolt keeps no state between ticks, so nothing needs saving.
 
 ## Sources
 

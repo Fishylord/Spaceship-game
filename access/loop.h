@@ -24,8 +24,9 @@ private:
     void* wake_event_{};
 
     // Simulation thread only.
-    bool paused_ = false;
-    double speed_ = 1.0, debt_s_ = 0.0, achieved_ = 0.0;
+    bool& paused_ = access_.clock.paused;
+    double &speed_ = access_.clock.speed, &achieved_ = access_.clock.achieved;
+    double debt_s_ = 0.0;
     u64 steps_until_ = 0;
     std::deque<float> tick_ms_;
     double window_start_ = 0;

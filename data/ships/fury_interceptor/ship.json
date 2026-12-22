@@ -1,0 +1,7 @@
+{
+  "format_version": 1,
+  "id": "fury_interceptor",
+  "name": "Fury interceptor",
+  "layout": "layout.json",
+  "mass": {"total_kg": 400000, "inertia": "from_zones"}
+}

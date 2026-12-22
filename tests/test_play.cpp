@@ -1,0 +1,119 @@
+// What sits between the player and the simulation, without a graphics card: the smooth clock, guessing ahead, and keys.
+#include "access/loop.h"
+#include "base/files.h"
+#include "engine/input.h"
+
+#include <doctest/doctest.h>
+
+using namespace ssg;
+
+TEST_CASE("three buffers hand over the newest state and never mix two") {
+    TripleBuffer<std::array<u64, 64>> b;
+    std::atomic<bool> done{false};
+    std::thread writer([&] {
+        for (u64 i = 1; i <= 200'000; ++i) { b.back().fill(i); b.publish(); }
+        done = true;
+    });
+    u64 last = 0;
+    bool whole = true, forwards = true;
+    while (!done || b.take()) {
+        b.take();
+        const auto& a = b.front();
+        for (const u64 v : a) whole &= v == a[0];
+        forwards &= a[0] >= last;
+        last = a[0];
+    }
+    writer.join();
+    b.take();
+    CHECK(whole);
+    CHECK(forwards);
+    CHECK(b.front()[0] == 200'000);
+}
+
+TEST_CASE("the smooth clock moves evenly at 144 pictures a second, slows down exactly, and stands still when paused") {
+    for (const double speed : {1.0, 0.25, 4.0}) {
+        CAPTURE(speed);
+        SceneFeed::Clock c;
+        double now = 0, before = 0, worst = 0;
+        for (int i = 0; i < 1500; ++i) {
+            now += 1.0 / 144;
+            const double tick_s = 1.0 / 60 / speed, made = std::floor(now / tick_s) * tick_s;  // newest state, made exactly on time
+            c.advance(1.0 / 144, now, std::floor(now / tick_s) / 60, made, speed, false);
+            if (i > 300) worst = std::max(worst, std::abs(c.at - before - speed / 144));
+            before = c.at;
+        }
+        CHECK(worst < speed / 144 * 0.1);
+        CHECK(std::abs(c.at - now * speed) < 1.6 / 60 * std::max(1.0, speed));
+        const double held = std::floor(now * 60 * speed) / 60;
+        for (int i = 0; i < 100; ++i) c.advance(1.0 / 144, now += 1.0 / 144, held, now, speed, true);
+        const double stopped = c.at;
+        for (int i = 0; i < 100; ++i) c.advance(1.0 / 144, now += 1.0 / 144, held, now, speed, true);
+        CHECK(c.at == doctest::Approx(stopped).epsilon(1e-6));
+    }
+}
+
+TEST_CASE("guessing ahead follows a turning ship") {
+    SceneShip s;
+    s.velocity = {0, 0, -100};
+    s.spin_radps = {0, 1, 0};
+    s.com_m = {0, 0, 2};
+    const Pose p = guess_ahead(s, 0.02);
+    const DVec3 com = p.pos + rotate(to_double(p.rot), DVec3{0, 0, 2});
+    CHECK(com.z == doctest::Approx(0));  // 2 m behind the origin, minus 100 m/s for 0.02 s
+    CHECK(com.x == doctest::Approx(0));
+    CHECK(forward_of(p.rot).x == doctest::Approx(-std::sin(0.02)).epsilon(1e-4));
+}
+
+TEST_CASE("keys fly the ship") {
+    static Jobs jobs(4);
+    World world{1};
+    Access access(world, jobs);
+    access.reload_data();
+    Loop loop(access);
+    SceneFeed feed(access);
+    Camera camera(access, feed);
+    Input input(access, feed, camera);
+    access.open_host();
+    REQUIRE(access.run({{"cmd", "ship.spawn"}, {"args", {{"type", "x_wing_t65b"}, {"id", "a"}}}}, Caller::Test)["ok"] == true);
+    const u64 id = world.id_of("/ships/a");
+    double now = seconds_since_start();
+    auto frames = [&](int n) { for (int i = 0; i < n; ++i) { access.pump_host(); feed.begin_frame(now += 1.0 / 60); input.update(1.0 / 60); access.pump(); loop.tick_once(); } };
+    auto key = [&](int code, bool down) { input.feed({InputEvent::Key, seconds_since_start(), code, 0, 0, down}); };
+    frames(3);
+    CHECK(input.ship == "/ships/a");
+    key('W', true);
+    frames(30);
+    key('W', false);
+    frames(60);
+    CHECK(world.get<Helm>(id)->throttle > 0.2f);  // and it stays after letting go
+    CHECK(world.get<Helm>(id)->throttle == doctest::Approx(input.throttle()));
+    key('D', true);
+    frames(5);
+    CHECK(world.get<Helm>(id)->right == 1);
+    input.lose_focus();  // switching to another window lets go of everything
+    frames(5);
+    CHECK(world.get<Helm>(id)->right == 0);
+
+    input.feed({InputEvent::MouseMove, seconds_since_start(), 0, 200, 0, false});  // 200 counts right is 10 degrees
+    frames(120);
+    const Vec3 nose = forward_of(world.get<Transform>(id)->rot);
+    CHECK(std::atan2(nose.x, -nose.z) * 57.29578f == doctest::Approx(10).epsilon(0.05));
+
+    key('B', true);
+    frames(3);
+    CHECK(!world.get<Helm>(id)->assist_translation);
+    CHECK(world.get<Helm>(id)->throttle == 0);
+    key('B', false);
+    frames(3);
+    CHECK(world.get<Helm>(id)->assist_translation);
+    CHECK(world.get<Helm>(id)->throttle > 0.2f);  // back to the setting from before the drift
+
+    // Mistakes in the key files are named.
+    const Json actions = Json::parse(*read_text(project_root() / "data/input/actions.json"));
+    Json keys = {{"contexts", {{"global", {{"key:p", "pause"}}}, {"fighter", {{"key:p", "throttle_up"}, {"key:hyper", "throttle_up"}, {"key:r", "throtle"}}}}}};
+    const auto p = Input::problems(keys, actions, access.commands);
+    auto has = [&](const char* text) { return std::ranges::any_of(p, [&](const auto& x) { return x.find(text) != std::string::npos; }); };
+    CHECK(has("key:p is already used everywhere"));
+    CHECK(has("no input called key:hyper"));
+    CHECK(has("\"throtle\", which is not in actions.json"));
+}

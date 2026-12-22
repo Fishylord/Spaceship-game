@@ -67,7 +67,7 @@ check("find a command by searching", not bad and r["commands"][0]["name"] == "sh
 bad, r, _ = c.tool("game_describe", names=["ship.spawn"])
 check("describe it", not bad and "type" in json.dumps(r["commands"][0]["args"]), r)
 ships = [{"cmd": "ship.spawn", "args": {"type": "x_wing_t65b", "id": "red_1", "side": "rebel", "velocity": {"fwd_mps": 60}}},
-         {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "alpha_1", "at": {"fwd_m": 500}}},
+         {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "alpha_1", "at": {"fwd_m": 500, "up_m": 50}}},
          {"cmd": "ship.set_kinematics", "args": {"ship": "/ships/alpha_1", "yaw_dps": 33, "pitch_dps": 7}}]
 bad, r, _ = c.tool("game_run", commands=ships)
 check("run it", not bad and r["ok"], r)

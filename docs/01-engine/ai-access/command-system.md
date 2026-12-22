@@ -157,7 +157,7 @@ Parsing and checking one JSON command: under 20 µs. AI intents skip JSON and co
 1. [x] M0: Registry, validation, queue with tick stamping, `cmd.search`, `cmd.describe`.
 2. [x] M0: Errors with suggestions, `dry_run`, batch.
 3. [x] M0: Undo and redo.
-4. M1: Input bindings and UI submit commands.
+4. [x] M1: Input bindings and UI submit commands.
 5. M3: Authority and permission checks.
 
 ## Sources

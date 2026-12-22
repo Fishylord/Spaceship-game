@@ -68,9 +68,9 @@ The first real game: X-wings against TIEs, with weapons, shields, damage and sou
 - [Zones, components and parts](../02-simulation/defence-damage/ship-structure.md)
   - [ ] Fighter zones with structure; gutted zones stop what is inside.
 - [Flight computer](../02-simulation/flight/flight-computer.md)
-  - [ ] Face, match, hold, stop, go to; envelope probing.
+  - [ ] Match, hold, go to; envelope probing. Face and stop were built in M1, since mouse aiming uses them.
 - [Handling profiles](../02-simulation/flight/handling-profiles.md)
-  - [ ] TIE profile, aircraft bank mode, handling scenarios.
+  - [ ] TIE profile, tuning of the aircraft bank mode (built in M1), handling scenarios.
 - [Sensors](../02-simulation/ship-systems/sensors.md)
   - [ ] Perfect tracks behind the `Track` interface, so weapons never read true state.
 - [Guided weapons](../02-simulation/weapons/guided-weapons.md)
@@ -114,7 +114,7 @@ The first real game: X-wings against TIEs, with weapons, shields, damage and sou
   - [ ] reticle, lead, bracket, speed, shields, hull, off-screen arrows, alerts.
   - [ ] situation card and wing state.
 - [UI framework](../04-control/ui/ui-framework.md)
-  - [ ] query and command binding, `/ui/tree`, `ui.click`, marker renderer.
+  - [ ] marker renderer, `ui.set_value`, `ui.drag`. Query and command binding, `/ui/tree` and `ui.click` were built in M1; markers are drawn with ImGui until then.
 
 ### Content
 

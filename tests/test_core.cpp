@@ -4,6 +4,7 @@
 
 #include "access/pipe.h"
 #include "access/replay.h"
+#include "base/bytes.h"
 #include "access/script.h"
 #include "base/files.h"
 #include "base/watch.h"
@@ -31,7 +32,7 @@ void randomise(const FieldDef& f, void* object, u32& n) {
         case FieldType::F64: *static_cast<double*>(p) = real(); break;
         case FieldType::Vec3: *static_cast<Vec3*>(p) = {float(real()), float(real()), roll(n) < 0.2 ? -0.0f : float(real())}; break;
         case FieldType::DVec3: *static_cast<DVec3*>(p) = {real(), real(), roll(n) < 0.2 ? -0.0 : real()}; break;
-        case FieldType::Quat: *static_cast<Quat*>(p) = normalized({float(roll(n)), float(roll(n)), float(roll(n)), float(roll(n)) + 0.1f}); break;
+        case FieldType::Quat: *static_cast<Quat*>(p) = normalized(Quat{float(roll(n)), float(roll(n)), float(roll(n)), float(roll(n)) + 0.1f}); break;
         case FieldType::String: *static_cast<std::string*>(p) = hex(random_bits(1, 2, Stream::Test, 4, n++)).substr(0, size_t(roll(n) * 16)); break;
         case FieldType::Enum: *static_cast<u8*>(p) = u8(roll(n) * double(f.names.size())); break;
         case FieldType::Ref: static_cast<EntityRef*>(p)->id = u64(roll(n) * 1000); break;
@@ -114,11 +115,12 @@ TEST_CASE("directions follow the conventions") {
 
 TEST_CASE("every command is described and its example passes a dry run without changing anything") {
     Game g(pool());
-    REQUIRE(g.run("ship.spawn", {{"type", "cr90_corvette"}, {"id", "red_1"}})["ok"] == true);
+    REQUIRE(g.run("ship.spawn", {{"type", "x_wing_t65b"}, {"id", "red_1"}})["ok"] == true);
     REQUIRE(g.run("ship.despawn", {{"ship", "/ships/red_1"}})["ok"] == true);
     const std::string empty = g.hash();
     REQUIRE(g.run("cmd.undo")["ok"] == true);
     g.run("sim.pause");
+    g.access.start_recording();
     for (const auto& [name, d] : g.access.commands.all()) {
         CAPTURE(name);
         CHECK(!d.help.empty());
@@ -158,7 +160,7 @@ TEST_CASE("10,000 random calls never crash and always answer") {
     fill(g, 3);
     u32 n = 0;
     std::vector<std::string> names;
-    for (const auto& [name, d] : g.access.commands.all()) if (name != "sim.snapshot") names.push_back(name);
+    for (const auto& [name, d] : g.access.commands.all()) if (name != "sim.snapshot" && name != "query.sample") names.push_back(name);
     std::function<Json(int)> junk = [&](int depth) -> Json {
         switch (int(roll(n) * (depth > 2 ? 6 : 8))) {
             case 0: return nullptr;
@@ -268,9 +270,16 @@ TEST_CASE("a snapshot continues exactly where the original went") {
     for (int i = 0; i < 600; ++i) a.loop.tick_once();
     const Json saved = Json::parse(a.world.save().dump());
     REQUIRE(!b.world.load(saved));
+    Game quick(pool(), 1);
+    const std::string bytes = *unpack(pack(a.world.save_bytes()));
+    REQUIRE(!quick.world.load_bytes(bytes));
+    CHECK(a.hash() == quick.hash());
+    for (const size_t cut : {size_t(3), size_t(40), bytes.size() / 2, bytes.size() - 1}) CHECK(quick.world.load_bytes(std::string_view(bytes).substr(0, cut)));
+    CHECK(a.hash() == quick.hash());  // a damaged one changes nothing
     CHECK(a.hash() == b.hash());
-    for (int i = 0; i < 600; ++i) { a.loop.tick_once(); b.loop.tick_once(); }
+    for (int i = 0; i < 600; ++i) { a.loop.tick_once(); b.loop.tick_once(); quick.loop.tick_once(); }
     CHECK(a.hash() == b.hash());
+    CHECK(a.hash() == quick.hash());
     a.run("ship.spawn", {{"type", "tie_ln"}, {"id", "new"}});
     b.run("ship.spawn", {{"type", "tie_ln"}, {"id", "new"}});
     CHECK(a.hash() == b.hash());  // ids go on from the same number
@@ -288,23 +297,26 @@ TEST_CASE("a snapshot continues exactly where the original went") {
 
 TEST_CASE("a replay of the command log matches every hash, and a changed one is caught") {
     Game g(pool(), 3);
-    Recording rec;
-    rec.start = g.world.save();
+    g.access.start_recording();
     for (int i = 0; i < 300; ++i) {
         if (i == 0) fill(g, 10);
         if (i == 70) g.run("ship.set_kinematics", {{"ship", "/ships/s_4"}, {"velocity", {{"up_mps", 12.5}}}}, Json::object(), Caller::Agent);
         if (i == 71) g.run("ship.spawn", {{"type", "tie_ln"}, {"id", "s_4"}});  // refused: must not be recorded
+        if (i == 90) for (const char* cmd : {"helm.set_throttle", "helm.set_turn"}) CHECK(g.run(cmd, cmd[9] == 't' && cmd[10] == 'h' ? Json{{"ship", "/ships/s_0"}, {"value", 1}} : Json{{"ship", "/ships/s_0"}, {"pitch", 0.4}})["ok"] == true);
+        if (i == 120) {  // a ship file saved in mid flight
+            std::string text = g.world.catalog->texts.at("ships/x_wing_t65b/ship.json");
+            text.replace(text.find("\"pitch_dps\": 90"), 15, "\"pitch_dps\": 45");
+            CHECK(g.run("data.reload", {{"files", {{"ships/x_wing_t65b/ship.json", text}}}})["result"]["changed"][0] == "x_wing_t65b");
+            CHECK(g.world.get<Handling>(g.world.id_of("/ships/s_0"))->pitch_dps == 45);
+        }
         if (i == 150) { g.run("ship.despawn", {{"ship", "/ships/s_2"}}); g.run("cmd.undo"); }
         if (i == 160) g.run("ship.spawn", {{"type", "tie_ln"}, {"id", "stamped"}}, {{"at_tick", 200}});
         g.loop.tick_once();
-        if (g.world.tick % 60 == 0) rec.hashes.push_back(g.world.hash());
     }
-    rec.log = g.access.replay_log();
-    rec.end_tick = g.world.tick;
-    const Json file = Json::parse(rec.json().dump());
+    const Json file = *read_replay(project_root() / g.access.save_replay("unit_test"));
     const ReplayResult good = replay(file, pool());
     CHECK_MESSAGE(good.same, good.difference);
-    CHECK(good.checked == 5);
+    CHECK(good.checked == 6);
     Json changed = file;
     for (auto& c : changed["commands"]) if (c["tick"] == 70) c["args"]["velocity"]["up_mps"] = 12.500001;
     CHECK(replay(changed, pool()).difference == "tick 120, Transform");

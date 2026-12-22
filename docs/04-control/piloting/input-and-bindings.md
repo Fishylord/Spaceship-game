@@ -259,7 +259,7 @@ Input is sampled once per frame and turned into one command per changed value pe
 | HOTAS dead zone | 0.03 | 0 to 0.2 | estimate |
 | Stick gamma | 1.6 | 1 to 3 | tuned |
 | Aim reticle limit | 60° | 20 to 120° | tuned |
-| Aim speed | 0.08° per mouse count | 0.01 to 0.3 | estimate |
+| Aim speed | 0.05° per mouse count | 0.01 to 0.3 | estimate |
 | Tap or hold threshold | 0.25 s | 0.15 to 0.5 s | tuned |
 
 ## Data
@@ -267,12 +267,11 @@ Input is sampled once per frame and turned into one command per changed value pe
 `data/input/standard.json`:
 
 ```json
-{ "context": "fighter", "inherits": null,
-  "bindings": [ { "input": "key:lshift", "mode": "hold", "action": "boost" } ],
-  "axes": [ { "input": "pad:rs_x", "action": "aim_x", "dz_frac": 0.1, "gamma": 1.6 } ] }
+{ "contexts": { "global": { "key:p": "pause" }, "fighter": { "mouse:move": "aim", "key:w": "throttle_up" } },
+  "aim": { "deg_per_count": 0.05, "limit_deg": 60, "cockpit_limit_deg": 32 } }
 ```
 
-`data/input/actions.json` maps each action to a command and arguments. User overrides go in `data/input/user/`. All reload live.
+`data/input/actions.json` maps each action to a command and arguments, with a `help` text for the keys screen: `args` sends once, `hold` while pressed, `rate` changes a value per second, `list` with `move` steps through values. A mistake is reported and the last good keys stay. Stick axes get their own block in M3. User overrides go in `data/input/user/`. All reload live.
 
 ## Commands
 
@@ -311,8 +310,8 @@ Under 0.1 ms per frame in any scene. No per-entity work.
 
 ## Build steps
 
-1. M1: actions, bindings files, keyboard and mouse, aim-to-point.
-2. M1: `input.inject` and lint.
+1. [x] M1: actions, bindings files, keyboard and mouse, aim-to-point.
+2. [x] M1: `input.inject` and lint.
 3. M3: full Fighter table, schemes, gamepad.
 4. M5: Capital and Tactical tables.
 5. M6: Planning table; HOTAS capture screen.

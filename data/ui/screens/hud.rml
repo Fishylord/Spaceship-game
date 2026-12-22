@@ -1,0 +1,21 @@
+<rml><head><title>Flight</title><link type="text/rcss" href="../base.rcss"/>
+<style>
+#speed_box { left: 30%; bottom: 40dp; width: 300dp; }
+#state_box { right: 32%; bottom: 40dp; width: 310dp; }
+.big { font-size: 46dp; font-weight: bold; margin-right: 8dp; }
+.bar { width: 100%; margin: 8dp 0dp; }
+</style></head>
+<body data-model="hud" q-source="/ships/{ship}/panel" q-rate="30">
+<div class="panel" id="speed_box" data-if="d.mass_kg > 0">
+  <div><span class="big" id="speed">{{d.speed_mps | round}}</span> <span class="dim">m/s of {{d.limit_mps | round}}</span></div>
+  <div class="bar"><div class="fill" data-style-width="d.throttle_pct + '%'"></div></div>
+  <div class="dim">Throttle <span id="throttle">{{d.throttle_pct | round}}</span>%, fuel {{d.fuel_pct | round}}%</div>
+</div>
+<div class="panel" id="state_box" data-if="d.mass_kg > 0">
+  <div data-if="d.drift_cancel">Drift cancel on</div>
+  <div class="warn" data-if="!d.drift_cancel">Drift cancel off: you coast</div>
+  <div class="dim">{{d.accel_mps2 | round}} m/s², turning {{d.turn_dps | round}}°/s</div>
+  <div class="dim" data-if="!d.short">Engines {{d.alive}} of {{d.engine_count}}</div>
+  <div class="warn" data-if="d.short">Engines {{d.alive}} of {{d.engine_count}}, at their limit</div>
+</div>
+</body></rml>

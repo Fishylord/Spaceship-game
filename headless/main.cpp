@@ -30,7 +30,7 @@ int run_scenarios(const std::string& wanted, Jobs& jobs) {
         const ScenarioResult r = run_scenario(f, jobs);
         failed += !r.passed;
         Json j = {{"name", r.name}, {"passed", r.passed}, {"checks", r.checks}, {"ticks", r.ticks}, {"hash", hex(r.hash.total)}, {"ms", std::round((seconds_since_start() - start) * 1000)}};
-        if (!r.passed) j["message"] = r.message;
+        if (!r.passed) { j["message"] = r.message; j["replay"] = r.replay; }
         list.push_back(std::move(j));
     }
     if (files.empty()) { failed = 1; log_error("no scenario matches '{}'", wanted); }
@@ -57,6 +57,7 @@ int serve(Jobs& jobs, bool paused, const std::string& restore) {
     Loop loop(access);
     if (!restore.empty())
         if (auto e = access.load_snapshot(restore)) { log_error("{}", e->message); return 1; }
+    access.start_recording();
     FileWatcher watcher(project_root() / "data", [&](const auto&) { access.submit({{"cmd", "data.reload"}}, Caller::Player, [](Json) {}); });
     {
         PipeServer pipe(access, {"headless", build_id(), SSG_PRESET}, [&] { std::call_once(once, [&] { ending.set_value(); }); });
@@ -97,9 +98,10 @@ int main(int argc, char** argv) {
         if (dump) return dump_schema(jobs);
         if (server) return serve(jobs, paused, restore);
         if (!replay_file.empty()) {
-            const auto text = read_text(replay_file);
-            if (!text) throw std::runtime_error("cannot read " + replay_file);
-            const ReplayResult r = replay(Json::parse(*text), jobs);
+            const auto recording = read_replay(replay_file);
+            if (!recording) throw std::runtime_error(replay_file + " is missing, damaged or not a replay");
+            if (recording->value("build", "") != build_id()) log_warn("this replay was made by another program or build; it only matches if the simulation code is the same");
+            const ReplayResult r = replay(*recording, jobs);
             std::printf("%s\n", Json{{"same", r.same}, {"hashes_checked", r.checked}, {"difference", r.difference}}.dump(2).c_str());
             return r.same ? 0 : 1;
         }

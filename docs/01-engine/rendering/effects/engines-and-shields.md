@@ -111,7 +111,7 @@ R4: about 100 fighters × 4 nozzles plus capital engines. Small plumes are sprit
 
 ## Build steps
 
-1. M1: Simple additive plume and RCS puffs per thruster.
+1. [x] M1: Simple additive plume and RCS puffs per thruster.
 2. M3: Deflector shield ripples, collapse, damaged engines.
 3. M8: Atmospheric plume behaviour, contrails, re-entry glow.
 4. M9: Void shield layers.

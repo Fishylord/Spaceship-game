@@ -26,6 +26,7 @@ struct Spawn {
     DVec3 velocity;
 };
 struct Target { EntityRef ship; };
+struct SetFuel { EntityRef ship; float fuel_frac = 1; };
 struct SetKinematics {
     EntityRef ship;
     std::optional<DVec3> at;
@@ -39,6 +40,49 @@ bool valid_id(const std::string& id) {
 }
 
 }  // namespace
+
+void fit_out(Tx& tx, u64 id, const ShipType& type) {
+    World& w = tx.world;
+    if (type.mass_kg > 0) {
+        double fuel = type.fuel_kg;
+        if (type.fuel_kg > 0) {
+            const Fuel* old = w.get<Fuel>(id);
+            if (old && old->capacity_kg > 0) fuel = type.fuel_kg * old->mass_kg / old->capacity_kg;
+            double installed = 0;
+            for (const auto& e : type.engines) if (!e.thruster) installed += e.force_max_n;
+            tx.edit<Fuel>(id) = {fuel, type.fuel_kg, installed > 0 ? type.fuel_kg / type.endurance_s : 0, fuel};
+        }
+        tx.edit<Mass>(id) = type.mass_with(fuel);
+    }
+    if (!type.handling || type.engines.empty()) return;
+    tx.edit<Handling>(id) = *type.handling;
+    const Torquers* gyros = w.get<Torquers>(id);
+    const Vec3 output = gyros ? gyros->output_nm : Vec3{};
+    tx.edit<Torquers>(id) = type.torquers;
+    tx.edit<Torquers>(id).output_nm = output;
+    if (!w.get<Helm>(id)) tx.edit<Helm>(id) = {};
+    if (!w.get<FlightComputer>(id)) tx.edit<FlightComputer>(id) = {};
+
+    const std::string base = w.path_of(id);
+    std::set<u64> kept;
+    for (const auto& e : type.engines) {
+        const std::string group = e.thruster ? "thrusters" : "engines";
+        u64 part = w.id_of(base + "/" + group + "/" + e.id);
+        if (!part) part = tx.create(group, e.id, id);
+        kept.insert(part);
+        Engine& engine = tx.edit<Engine>(part);  // a new one is whole; one that was there keeps its damage
+        engine.pos_m = e.pos_m;
+        engine.axis = e.axis;
+        engine.force_max_n = e.force_max_n;
+        engine.thruster = e.thruster;
+        if (e.gimbal_deg > 0) {
+            Gimbal& g = tx.edit<Gimbal>(part);
+            g.max_deg = e.gimbal_deg;
+            g.slew_dps = e.gimbal_dps;
+        }
+    }
+    for (const u64 part : w.children(id)) if (w.get<Engine>(part) && !kept.contains(part)) tx.destroy(part);
+}
 
 void register_ship_commands(CommandRegistry& r) {
     {
@@ -70,6 +114,7 @@ void register_ship_commands(CommandRegistry& r) {
             x.tx->edit<Transform>(id) = {a.at, a.face};
             x.tx->edit<RigidBody>(id) = {a.velocity, {}};
             x.tx->edit<Ship>(id) = {a.type, a.side};
+            fit_out(*x.tx, id, x.world.catalog->ships.at(a.type));
             x.world.emit("ship.spawned", id, {{"type", a.type}, {"side", a.side}});
             return ok({{"path", x.world.path_of(id)}});
         });
@@ -82,6 +127,22 @@ void register_ship_commands(CommandRegistry& r) {
             x.world.emit("ship.despawned", a.ship.id);
             x.tx->destroy(a.ship.id);
             return ok();
+        });
+    }
+    {
+        auto c = r.add<SetFuel>("ship.set_fuel", CommandKind::Edit, "Sets how full the tanks are. For tests and scenarios.");
+        c.arg("ship", &SetFuel::ship).need().has("Fuel");
+        c.arg("fuel_frac", &SetFuel::fuel_frac).need().range(0, 1).doc("1 is full");
+        c.example({{"ship", "/ships/red_1"}, {"fuel_frac", 0.5}}).raises({"ship.mass_changed"}).see({"/ships/<id>/Fuel", "/ships/<id>/Mass"});
+        c.apply([](Context& x, const SetFuel& a) {
+            Fuel& f = x.tx->edit<Fuel>(a.ship.id);
+            f.mass_kg = f.weighed_kg = f.capacity_kg * a.fuel_frac;
+            Mass& m = x.tx->edit<Mass>(a.ship.id);
+            const double before = m.mass_kg;
+            const auto& ships = x.world.catalog->ships;
+            if (const auto type = ships.find(x.world.get<Ship>(a.ship.id)->type); type != ships.end()) m = type->second.mass_with(f.mass_kg);
+            x.world.emit("ship.mass_changed", a.ship.id, {{"before_kg", before}, {"after_kg", m.mass_kg}, {"cause", "fuel"}});
+            return ok({{"mass_kg", m.mass_kg}});
         });
     }
     {

@@ -180,6 +180,27 @@ Json Access::rows_for(std::string_view path, bool& known) const {
         if (std::ranges::any_of(commands.all(), [&](const auto& c) { return "/" + c.second.domain() + "s" == path; })) known = true;  // an empty list such as /ships
     } else if (path.ends_with("/*")) known = true;
 
+    // Values worked out from several parts of an object: /ships/red_1/motion/speed_mps.
+    for (const auto& view : ship_view_names()) {
+        std::string_view owner = path, inner;
+        const size_t at = path.find("/" + view);
+        if (at == std::string_view::npos) continue;
+        const size_t end = at + 1 + view.size();
+        if (end < path.size() && path[end] != '/') continue;
+        owner = path.substr(0, at);
+        if (end < path.size()) inner = path.substr(end + 1);
+        for (const auto& [p, id] : world.paths()) {
+            if (!glob(owner, p)) continue;
+            auto v = ship_view(world, id, view);
+            if (!v) continue;
+            std::string name(inner);
+            std::ranges::replace(name, '/', '.');
+            if (name.empty()) add(p + "/" + view, std::move(*v));
+            else if (const Json* one = find_value(*v, name)) add(p + "/" + view + "/" + std::string(inner), *one);
+        }
+        if (!rows.empty()) return rows;
+    }
+
     // Entities, then a component or field inside one.
     std::string_view entity_part = path, inner;
     for (int depth = 0; depth < 3; ++depth) {

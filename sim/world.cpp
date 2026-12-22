@@ -1,4 +1,5 @@
 #include "sim/world.h"
+#include "base/bytes.h"
 #include "base/files.h"
 
 namespace ssg {
@@ -13,7 +14,10 @@ Json StateHash::json() const {
     return {{"tick", tick}, {"total", hex(total)}, {"sections", s}};
 }
 
-World::World(u64 seed_) : seed(seed_) {}
+World::World(u64 seed_) : seed(seed_) {
+    for (const auto& c : components()) c.prepare(reg);  // jobs may look for a kind of component nobody has yet
+}
+World::~World() = default;
 
 // ---- entities and paths
 
@@ -21,7 +25,7 @@ void World::revive(u64 id) {
     const auto e = reg.create();
     reg.emplace<StableId>(e, id);
     by_id_[id] = e;
-    ordered_stale_ = true;
+    structure_changed();
 }
 
 void World::erase(u64 id) {
@@ -30,7 +34,7 @@ void World::erase(u64 id) {
     unindex(id);
     reg.destroy(it->second);
     by_id_.erase(it);
-    ordered_stale_ = true;
+    structure_changed();
 }
 
 void World::index(u64 id) {
@@ -72,8 +76,10 @@ entt::entity World::find(u64 id) const {
 
 std::vector<u64> World::children(u64 id) const {
     std::vector<u64> out;
-    for (const auto& [key, e] : by_id_)
-        if (const Parent* p = reg.try_get<Parent>(e); p && p->owner.id == id) out.push_back(key);
+    const std::string inside = path_of(id) + "/";
+    for (auto it = paths_.lower_bound(inside); it != paths_.end() && it->first.starts_with(inside); ++it)
+        if (const Parent* p = get<Parent>(it->second); p && p->owner.id == id) out.push_back(it->second);
+    std::ranges::sort(out);
     return out;
 }
 
@@ -105,18 +111,47 @@ void World::emit(std::string type, u64 subject, Json data, u64 cause) {
 
 // ---- one tick
 
+const std::vector<Rig>& World::rigs() {
+    if (!rigs_stale_) return rigs_;
+    rigs_stale_ = false;
+    rigs_.clear();
+    std::unordered_map<u64, size_t> where;
+    for (const auto& [id, e] : ordered()) {  // an owner always has a lower id than what belongs to it
+        if (reg.all_of<Transform, RigidBody>(e)) { where[id] = rigs_.size(); rigs_.push_back({id, e, {}}); }
+        else if (const Parent* p = reg.try_get<Parent>(e); p && reg.all_of<Engine>(e))
+            if (const auto it = where.find(p->owner.id); it != where.end()) rigs_[it->second].engines.push_back(e);
+    }
+    return rigs_;
+}
+
 void World::step(Jobs& jobs) {
-    // M0 has only drifting objects. Forces, engines and contacts arrive in M1 between these lines.
-    const auto& all = ordered();
-    auto moving = reg.view<Transform, const RigidBody>();
+    const auto& all = rigs();
+    moves_.assign(all.size(), {});
+    auto news = jobs.collect<Event>(u32(all.size()), 16, Priority::High, [&](u32 begin, u32 end, std::vector<Event>& out) {
+        for (u32 i = begin; i < end; ++i) {
+            move_alone(*this, all[i], moves_[i], out);
+            if (const Ship* ship = reg.try_get<Ship>(all[i].e))
+                if (const auto type = catalog->ships.find(ship->type); type != catalog->ships.end()) moves_[i].radius_m = type->second.radius_m;
+        }
+    });
+    events.insert(events.end(), std::make_move_iterator(news.begin()), std::make_move_iterator(news.end()));
+
+    if (!contacts_) contacts_ = std::make_unique<Contacts>();
+    for (const Impact& hit : contacts_->resolve(moves_, *this)) {
+        Json data = {{"with", path_of(hit.b)}, {"speed_mps", hit.speed_mps}, {"energy_j", hit.energy_j}};
+        data["at"] = {{"right_m", hit.point.x}, {"up_m", hit.point.y}, {"fwd_m", -hit.point.z}};
+        emit("collision.impact", hit.a, std::move(data));
+    }
+
     jobs.for_chunks(u32(all.size()), 256, Priority::High, [&](u32, u32 begin, u32 end) {
         for (u32 i = begin; i < end; ++i) {
-            const auto e = all[i].second;
-            if (!moving.contains(e)) continue;
-            auto [t, b] = moving.get<Transform, const RigidBody>(e);
-            t.pos_m = t.pos_m + b.velocity_mps * kTickSeconds;
-            const float rate = length(b.turn_rate_radps);
-            if (rate > 0) t.rot = normalized(t.rot * axis_angle(b.turn_rate_radps * (1.0f / rate), rate * float(kTickSeconds)));
+            const Move& m = moves_[i];
+            Transform& t = reg.get<Transform>(m.e);
+            RigidBody& b = reg.get<RigidBody>(m.e);
+            t.rot = to_float(m.rot1);
+            t.pos_m = m.at1 - rotate(normalized(to_double(t.rot)), m.com_m);
+            b.velocity_mps = m.velocity;
+            b.turn_rate_radps = to_float(rotate(conjugate(m.rot1), m.spin));
         }
     });
     ++tick;
@@ -181,6 +216,11 @@ std::optional<Error> World::load(const Json& s) {
     } catch (const nlohmann::json::exception& e) {
         return broken(e.what());
     }
+    become(next);
+    return std::nullopt;
+}
+
+void World::become(World& next) {
     reg = std::move(next.reg);
     by_id_ = std::move(next.by_id_);
     tick = next.tick;
@@ -188,8 +228,80 @@ std::optional<Error> World::load(const Json& s) {
     next_id_ = next.next_id_;
     paths_.clear();
     path_by_id_.clear();
-    ordered_stale_ = true;
+    structure_changed();
     for (const auto& [id, e] : by_id_) index(id);  // an owner always has a lower id than what belongs to it
+}
+
+// Header, ids, then per component type its field names and types, who has one, and the values field by field.
+// Loading matches fields by name, so a saved battle survives a new build that adds or removes some.
+constexpr u32 kSnapshotMagic = 0x53475353;  // "SSGS"
+
+std::string World::save_bytes() const {
+    ByteWriter w;
+    w.value(kSnapshotMagic);
+    w.value(u32(kSnapshotFormat));
+    w.value(tick);
+    w.value(seed);
+    w.value(next_id_);
+    w.value(u32(ordered().size()));
+    for (const auto& [id, e] : ordered()) w.value(id);
+    w.value(u32(components().size()));
+    for (const auto& c : components()) {
+        std::vector<std::pair<u32, const void*>> have;
+        for (u32 i = 0; i < ordered().size(); ++i) if (const void* p = c.get(reg, ordered()[i].second)) have.emplace_back(i, p);
+        w.text(c.type.name);
+        w.value(u32(c.type.fields.size()));
+        for (const auto& f : c.type.fields) { w.text(f.name); w.value(u8(f.type)); }
+        w.value(u32(have.size()));
+        for (const auto& [i, p] : have) w.value(i);
+        ByteWriter values;
+        for (const auto& f : c.type.fields) for (const auto& [i, p] : have) write_field(f, p, values);
+        w.value(u64(values.data.size()));
+        w.raw(values.data.data(), values.data.size());
+    }
+    return std::move(w.data);
+}
+
+std::optional<Error> World::load_bytes(std::string_view bytes) {
+    auto broken = [](std::string why) { return Error{"bad_snapshot", std::move(why), {}, {}, {}, {}}; };
+    World next(1);
+    try {
+        ByteReader r{bytes};
+        if (r.value<u32>() != kSnapshotMagic) return broken("This is not a snapshot.");
+        if (const u32 format = r.value<u32>(); format != kSnapshotFormat) return broken(std::format("Snapshot format {} is not supported.", format));
+        next.tick = r.value<u64>();
+        next.seed = r.value<u64>();
+        next.next_id_ = r.value<u64>();
+        std::vector<entt::entity> entities(r.value<u32>());
+        for (auto& e : entities) { const u64 id = r.value<u64>(); next.revive(id); e = next.find(id); }
+        const u32 kinds = r.value<u32>();
+        for (u32 k = 0; k < kinds; ++k) {
+            const std::string name = r.text();
+            const ComponentDef* c = find_component(name);
+            struct Saved { std::string name; FieldType type; };
+            std::vector<Saved> fields(r.value<u32>());
+            for (auto& f : fields) { f.name = r.text(); f.type = FieldType(r.value<u8>()); }
+            std::vector<void*> have(r.value<u32>());
+            for (auto& p : have) { const u32 i = r.value<u32>(); p = c ? c->make(next.reg, entities.at(i)) : nullptr; }
+            // Making a component may move earlier ones, so look them up again once all are there.
+            if (c) { ByteReader again = r; again.at -= have.size() * sizeof(u32); for (auto& p : have) p = c->make(next.reg, entities[again.value<u32>()]); }
+            const u64 size = r.value<u64>();
+            if (!c) { log_warn("snapshot: component {} no longer exists and was skipped", name); r.raw(size); continue; }
+            for (const auto& f : c->type.fields)
+                if (std::ranges::none_of(fields, [&](const Saved& s) { return s.name == f.name || (!f.old_name.empty() && s.name == f.old_name); })) log_warn("snapshot: {}.{} is new and starts at its default", c->type.name, f.name);
+            for (const auto& s : fields) {
+                const FieldDef* f = nullptr;
+                for (const auto& d : c->type.fields) if ((d.name == s.name || (!d.old_name.empty() && d.old_name == s.name)) && d.type == s.type) f = &d;
+                FieldDef skip;
+                skip.type = s.type;
+                for (void* p : have) read_field_bytes(f ? *f : skip, f ? p : nullptr, r);
+                if (!f) log_warn("snapshot: {}.{} no longer exists and was skipped", name, s.name);
+            }
+        }
+    } catch (const std::exception& e) {
+        return broken(e.what());
+    }
+    become(next);
     return std::nullopt;
 }
 
@@ -218,6 +330,7 @@ void Tx::destroy(u64 id) {
 
 void* Tx::edit(u64 id, const ComponentDef& component) {
     const auto e = world.find(id);
+    if (!component.get(world.reg, e)) world.structure_changed();
     if (std::ranges::none_of(changes_, [&](const Change& c) { return c.id == id && c.component == &component; })) {
         const void* now = component.get(world.reg, e);
         changes_.push_back({id, &component, now ? clone(component.type, now) : nullptr, {}, false, false});
@@ -279,6 +392,7 @@ void Tx::rollback() {
 }
 
 void Tx::put(World& w, const Changes& changes, bool to_before, bool whole) {
+    w.structure_changed();
     for (const auto& c : changes)
         if (!c.component && (to_before ? c.existed : c.exists) && w.find(c.id) == entt::null) w.revive(c.id);
     for (const auto& c : changes) {
@@ -300,8 +414,9 @@ void Tx::put(World& w, const Changes& changes, bool to_before, bool whole) {
     }
     for (const auto& c : changes)
         if (!c.component && !(to_before ? c.existed : c.exists)) w.erase(c.id);
-    for (const auto& c : changes)  // owners first, as in the list
-        if (!c.component && w.find(c.id) != entt::null) w.index(c.id);
+    std::set<u64> here;  // in order of id, so that an owner has its path before what belongs to it
+    for (const auto& c : changes) if (!c.component && w.find(c.id) != entt::null) here.insert(c.id);
+    for (const u64 id : here) w.index(id);
 }
 
 std::optional<Error> Tx::apply(World& w, const Changes& changes, bool to_before) {

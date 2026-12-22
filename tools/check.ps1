@@ -23,7 +23,7 @@ $parts = [ordered]@{
     workers_1 = @("$bin\headless.exe", '--run all --workers 1')
     documents = @('python', '-X utf8 tools/check_docs.py')
 }
-if ($Preset -eq 'dev') { $parts.graphics = @('python', '-X utf8 tools/test_graphics.py') }
+if ($Preset -eq 'dev') { $parts.graphics = @('python', '-X utf8 tools/test_graphics.py'); $parts.flight_replay = @('python', '-X utf8 tools/test_flight_replay.py') }
 function Start-Part($name, $program, $arguments) {
     $p = @{ FilePath = $program; PassThru = $true; NoNewWindow = $true; RedirectStandardOutput = "$out\$name.txt"; RedirectStandardError = "$out\$name.err.txt" }
     if ($arguments) { $p.ArgumentList = $arguments }

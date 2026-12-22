@@ -20,12 +20,13 @@ public:
 
     void begin();
     Tex import(std::string name, nvrhi::ITexture* texture);            // from outside; what is written to it is always needed
-    Tex create(std::string name, u32 width, u32 height, nvrhi::Format format);
+    Tex create(std::string name, u32 width, u32 height, nvrhi::Format format, u32 samples = 1);
     void add(Pass pass);
     void run(nvrhi::ICommandList* cmd, bool timed);
 
     nvrhi::ITexture* texture(Tex t) const { return items_[t].texture; }
-    nvrhi::IFramebuffer* framebuffer(Tex t);
+    const nvrhi::TextureDesc& desc(Tex t) const { return items_[t].desc; }
+    nvrhi::IFramebuffer* framebuffer(Tex colour, std::optional<Tex> depth = {});
 
     void collect_times();                                              // reads timers the card has finished
     Json times() const;                                                // per pass: last, median and 95th percentile
@@ -44,7 +45,7 @@ private:
     std::vector<Item> items_;
     std::vector<Pass> passes_;
     std::vector<Pooled> pool_;
-    std::map<nvrhi::ITexture*, nvrhi::FramebufferHandle> framebuffers_;
+    std::map<std::pair<nvrhi::ITexture*, nvrhi::ITexture*>, nvrhi::FramebufferHandle> framebuffers_;
     std::vector<Timer> timers_;
     std::map<std::string, std::deque<float>> history_;
     Json last_run_;

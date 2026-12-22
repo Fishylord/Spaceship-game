@@ -209,42 +209,21 @@ std::optional<Error> read_field(const FieldDef& f, const Json& v, void* object, 
         case FieldType::Any: *static_cast<Json*>(p) = v; break;
     }
     if (e) return e;
-    if (f.ranged && v.is_number() && !(v.get<double>() >= f.low && v.get<double>() <= f.high))
+    if (mode == JsonMode::People && f.ranged && v.is_number() && !(v.get<double>() >= f.low && v.get<double>() <= f.high))
         return bad(f, std::format("from {} to {}", f.low, f.high), v);
     return std::nullopt;
-}
-
-template <class Fn>
-static auto visit_plain(const FieldDef& f, Fn&& fn) {  // fn(type tag) for every type that can live in the simulation
-    switch (f.type) {
-        case FieldType::Bool: return fn(std::type_identity<bool>{});
-        case FieldType::I32: return fn(std::type_identity<i32>{});
-        case FieldType::U32: return fn(std::type_identity<u32>{});
-        case FieldType::I64: return fn(std::type_identity<i64>{});
-        case FieldType::U64: return fn(std::type_identity<u64>{});
-        case FieldType::F32: return fn(std::type_identity<float>{});
-        case FieldType::F64: return fn(std::type_identity<double>{});
-        case FieldType::Vec3: return fn(std::type_identity<Vec3>{});
-        case FieldType::DVec3: return fn(std::type_identity<DVec3>{});
-        case FieldType::Quat: return fn(std::type_identity<Quat>{});
-        case FieldType::String: return fn(std::type_identity<std::string>{});
-        case FieldType::Enum: return fn(std::type_identity<u8>{});
-        case FieldType::Ref: return fn(std::type_identity<EntityRef>{});
-        case FieldType::StringList: return fn(std::type_identity<std::vector<std::string>>{});
-        default: return fn(std::type_identity<Json>{});
-    }
 }
 
 bool field_equal(const FieldDef& f, const void* a, const void* b) {
     const void *x = f.at(a), *y = f.at(b);
     if (!x || !y) return x == y;
-    return visit_plain(f, [&]<class T>(std::type_identity<T>) { return *static_cast<const T*>(x) == *static_cast<const T*>(y); });
+    return visit_field(f, [&]<class T>(std::type_identity<T>) { return *static_cast<const T*>(x) == *static_cast<const T*>(y); });
 }
 
 void copy_field(const FieldDef& f, void* to, const void* from) {
     const void* x = f.at(from);
     void* y = f.at(to);
-    if (x && y) visit_plain(f, [&]<class T>(std::type_identity<T>) { *static_cast<T*>(y) = *static_cast<const T*>(x); });
+    if (x && y) visit_field(f, [&]<class T>(std::type_identity<T>) { *static_cast<T*>(y) = *static_cast<const T*>(x); });
 }
 
 Json to_json(const TypeDef& t, const void* object, const RefResolver* refs, JsonMode mode) {
@@ -287,7 +266,7 @@ void hash_fields(const TypeDef& t, const void* object, Hasher& h) {
             case FieldType::String: h.text(*static_cast<const std::string*>(p)); break;
             case FieldType::StringList: for (const auto& s : *static_cast<const std::vector<std::string>*>(p)) h.text(s); break;
             case FieldType::Any: h.text(static_cast<const Json*>(p)->dump()); break;
-            default: h.bytes(p, visit_plain(f, []<class T>(std::type_identity<T>) { return sizeof(T); }));
+            default: h.bytes(p, visit_field(f, []<class T>(std::type_identity<T>) { return sizeof(T); }));
         }
     }
 }

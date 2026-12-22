@@ -1,4 +1,6 @@
 // Checks that a library was built the way the design needs it.
+#include "sim/motion.h"
+
 #include <doctest/doctest.h>
 
 #include <Jolt/Jolt.h>
@@ -12,9 +14,7 @@
 
 TEST_CASE("Jolt keeps positions in 64-bit (decision D-004)") {
     static_assert(sizeof(JPH::Real) == 8);
-    JPH::RegisterDefaultAllocator();
-    JPH::Factory::sInstance = new JPH::Factory;
-    JPH::RegisterTypes();
+    ssg::Contacts starts_jolt;
     {
         struct Layers final : JPH::BroadPhaseLayerInterface {
             JPH::uint GetNumBroadPhaseLayers() const override { return 1; }
@@ -38,7 +38,4 @@ TEST_CASE("Jolt keeps positions in 64-bit (decision D-004)") {
         bodies.RemoveBody(id);
         bodies.DestroyBody(id);
     }
-    JPH::UnregisterTypes();
-    delete JPH::Factory::sInstance;
-    JPH::Factory::sInstance = nullptr;
 }

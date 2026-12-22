@@ -56,14 +56,20 @@ def replace(path, old, new):
 folder = tempfile.mkdtemp(prefix="ssg_graphics_")
 try:
     for part in ("data", "shaders"): shutil.copytree(os.path.join(ROOT, part), os.path.join(folder, part))
-    triangle, common = (os.path.join(folder, "shaders", f) for f in ("triangle.slang", "common.slang"))
+    sky, common = (os.path.join(folder, "shaders", f) for f in ("sky.slang", "common.slang"))
 
     if "--window" in sys.argv:
-        start(folder, mode="window")
+        start(folder, "--free-mouse", mode="window")  # so that the test never catches the mouse of whoever is working here
         user32 = ctypes.windll.user32
+        user32.PostMessageW.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_ssize_t]
         user32.FindWindowW.restype = ctypes.c_void_p
         window = ctypes.c_void_p(user32.FindWindowW("ssg_window", None))
         time.sleep(1)
+        check("the starting scene, the flight display and the keys are there", value("/ui")["screens"] == ["hud"] and value("/input")["flying"] == "/ships/red_1" and not value("/input")["problems"], value("/input"))
+        for i in range(60): user32.PostMessageW(window, 0x101 if i % 2 else 0x100, 0x41, 0x1E0001 | (0xC0000000 if i % 2 else 0)); time.sleep(0.031 + 0.0013 * (i % 13))
+        time.sleep(0.6)
+        late = value("/render/stats/input_to_picture")
+        check(f"a key shows in the picture after {late['time']['median_ms']:.1f} ms (95%: {late['time']['p95_ms']:.1f} ms)", late["samples"] >= 25 and late["time"]["p95_ms"] < 30, late)
         for i in range(24): user32.SetWindowPos(window, None, 100, 100, 700 + i * 37, 500 + i * 19, 0x14); time.sleep(0.03)
         time.sleep(0.4)
         size = value("/render/stats/frame")
@@ -81,14 +87,14 @@ try:
 
     game = start(folder)
     good = picture()
-    replace(triangle, "return float4(to_srgb(p.colour), 1);", "return float4(to_srgb(p.color), 1);")
+    replace(sky, "return float4(to_srgb(colour), 1);", "return float4(to_srgb(color), 1);")
     failed, _ = wait(lambda: events("render.shader_failed"))
-    line = [i for i, l in enumerate(open(triangle, encoding="utf-8"), 1) if "p.color)" in l][0]
-    check("a broken shader is reported with file and line", failed and failed[0]["data"]["file"] == "shaders/triangle.slang" and failed[0]["data"]["line"] == line, (failed, line))
+    line = [i for i, l in enumerate(open(sky, encoding="utf-8"), 1) if "(color)" in l][0]
+    check("a broken shader is reported with file and line", failed and failed[0]["data"]["file"] == "shaders/sky.slang" and failed[0]["data"]["line"] == line, (failed, line))
     first = value("/render/stats/frame")["frames"]
     time.sleep(0.4)
     check("frames go on with the old shader", value("/render/stats/frame")["frames"] > first and picture() == good)
-    replace(triangle, "p.color)", "p.colour.bgr * 0.5)")
+    replace(sky, "(color)", "(colour.bgr * 0.5 + 0.1)")
     changed, took = wait(lambda: picture() != good)
     check(f"the corrected shader shows after {took:.2f} s", changed and took < 2)
     count = len(events("render.shader_failed"))
@@ -107,6 +113,19 @@ try:
     check("a broken ship file is reported and the old values stay", failed and value("/data/ships/tie_ln")["name"], failed)
     replace(layout, '"name" oops:', '"name":')
 
+    for screen in ("hud", "inspector", "keys"): run("ui.open", {"screen": screen})
+    run("ship.spawn", {"type": "x_wing_t65b", "id": "red_1"})
+    tree, _ = wait(lambda: (t := value("/ui")["tree"]) and any(e["id"] == "kill_engine_s_d" for e in t) and t)
+    ids = [e["id"] for e in tree or []]
+    check("the screens fill in, with every id used once and no mistakes", tree and len(ids) == len(set(ids)) and not value("/ui")["errors"], (ids, value("/ui")["errors"]))
+    run("ui.close", {"screen": "keys"})
+    r, _ = wait(lambda: run("ui.click", {"element": "kill_engine_s_d"})["ok"])
+    dead, _ = wait(lambda: value("/ships/red_1/panel")["alive"] == 3)
+    check("clicking Destroy in the inspector destroys that engine", r and dead)
+    check("the camera can look at a ship, and a wrong camera is explained", run("render.screenshot", {"camera": {"orbit": "/ships/red_1"}})["ok"] and not run("render.screenshot", {"camera": "red_1"})["ok"])
+    check("every key does something that exists", not value("/input")["problems"], value("/input"))
+
+    picture(); time.sleep(1)  # so that the numbers include every size of picture taken so far
     memory = value("/render/stats/memory")
     for _ in range(40): picture()
     wait(lambda: value("/render/stats/frame")["frames"] > 600, 12)
@@ -114,14 +133,14 @@ try:
     check(f"no memory growth over {stats['frames']} frames and 40 pictures", after["used_mb"] - memory["used_mb"] < 8, (memory, after))
     check("no validation errors", stats["validation_errors"] == 0, stats)
     passes = value("/render/stats/passes")
-    check("every pass is timed", {"background", "triangle", "panels", "total"} <= set(passes), passes)
+    check("every pass is timed", {"sky", "ships", "glow", "resolve", "panels", "total"} <= set(passes), passes)
     server.games.stop(game)
 
     start(folder, "--fail-gpu-after", "1.2")
     lost, _ = wait(lambda: events("render.device_lost"))
     check("a lost graphics card is noticed", lost)
     report = json.load(open(os.path.join(folder, lost[0]["data"]["file"]), encoding="utf-8")) if lost else {}
-    check("the report has the reason, passes and shaders", report.get("reason") and len(report["details"]["passes"]) == 3 and report["details"]["shaders"], report)
+    check("the report has the reason, passes and shaders", report.get("reason") and len(report["details"]["passes"]) == 5 and report["details"]["shaders"], report)
     r = run("render.screenshot")
     check("the game still answers and says what happened", not r["ok"] and r["error"]["code"] == "device_lost", r)
     server.games.stop(server.games.current)

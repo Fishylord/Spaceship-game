@@ -24,6 +24,7 @@ find_package(nlohmann_json CONFIG REQUIRED)
 find_package(EnTT CONFIG REQUIRED)
 find_package(enkiTS CONFIG REQUIRED)
 find_package(xxHash CONFIG REQUIRED)
+find_package(zstd CONFIG REQUIRED)
 find_package(unofficial-luau CONFIG REQUIRED)
 find_package(Jolt CONFIG REQUIRED)
 find_package(doctest CONFIG REQUIRED)
@@ -35,11 +36,11 @@ function(ssg_library name)
 endfunction()
 
 ssg_library(base)
-target_link_libraries(base PUBLIC nlohmann_json::nlohmann_json PRIVATE enkiTS::enkiTS xxHash::xxhash dbghelp)
+target_link_libraries(base PUBLIC nlohmann_json::nlohmann_json PRIVATE enkiTS::enkiTS xxHash::xxhash zstd::libzstd dbghelp)
 target_precompile_headers(base PUBLIC base/base.h)
 
 ssg_library(sim)      # must not use graphics, windows or real time
-target_link_libraries(sim PUBLIC base EnTT::EnTT)
+target_link_libraries(sim PUBLIC base EnTT::EnTT PRIVATE Jolt::Jolt)
 
 ssg_library(access)
 target_link_libraries(access PUBLIC sim PRIVATE unofficial::luau::Luau.Compiler unofficial::luau::Luau.VM winmm advapi32)

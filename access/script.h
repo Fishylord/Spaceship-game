@@ -39,7 +39,7 @@ private:
 };
 
 struct ScenarioResult {
-    std::string name, message;
+    std::string name, message, replay;  // replay: the file, if it failed
     bool passed{};
     u32 checks{};
     u64 ticks{};

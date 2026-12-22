@@ -3,6 +3,7 @@
 #include "base/jobs.h"
 #include "sim/catalog.h"
 #include "sim/components.h"
+#include "sim/motion.h"
 
 namespace ssg {
 
@@ -23,6 +24,7 @@ struct StateHash {
 class World final : public RefResolver {
 public:
     explicit World(u64 seed = 1);
+    ~World();
 
     entt::registry reg;
     u64 tick = 0;  // the tick about to run
@@ -39,6 +41,10 @@ public:
         const auto e = find(id);
         return e == entt::null ? nullptr : reg.try_get<T>(e);
     }
+    template <class T> T* find_part(u64 id) {  // for gameplay commands, which are not undone
+        const auto e = find(id);
+        return e == entt::null ? nullptr : reg.try_get<T>(e);
+    }
     const std::vector<std::pair<u64, entt::entity>>& ordered() const;  // by id: the order every system uses
 
     const std::map<std::string, u64, std::less<>>& paths() const { return paths_; }
@@ -49,10 +55,14 @@ public:
     void emit(std::string type, u64 subject, Json data = nullptr, u64 cause = 0);
 
     void step(Jobs& jobs);
+    const std::vector<Move>& last_moves() const { return moves_; }  // of the tick that just ran
+    std::pair<u32, u32> near_groups() const { return contacts_ ? std::pair(contacts_->groups, contacts_->bodies) : std::pair(0u, 0u); }
     StateHash hash() const;
 
     Json save() const;
     std::optional<Error> load(const Json& snapshot);  // replaces everything, or changes nothing
+    std::string save_bytes() const;                   // the same, small and fast
+    std::optional<Error> load_bytes(std::string_view bytes);
 
 private:
     friend class Tx;
@@ -60,6 +70,7 @@ private:
     void erase(u64 id);
     void index(u64 id);
     void unindex(u64 id);
+    void become(World& next);
 
     u64 next_id_ = 1;
     std::map<u64, entt::entity> by_id_;
@@ -67,6 +78,12 @@ private:
     std::unordered_map<u64, std::string> path_by_id_;
     mutable std::vector<std::pair<u64, entt::entity>> ordered_;
     mutable bool ordered_stale_ = true;
+    const std::vector<Rig>& rigs();
+    void structure_changed() { ordered_stale_ = rigs_stale_ = true; }
+    std::vector<Rig> rigs_;
+    bool rigs_stale_ = true;
+    std::vector<Move> moves_;
+    std::unique_ptr<Contacts> contacts_;  // holds no state between ticks
 };
 
 // One undoable set of edits. Anything not committed is rolled back when it goes away.

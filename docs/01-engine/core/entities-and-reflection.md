@@ -151,7 +151,7 @@ Field walks are only used for tools, snapshots and hashing, never inside physics
 1. [x] M0: Type registry, scalar and vector fields, JSON round trip.
 2. [x] M0: Command registration, schema output, path index, queries.
 3. [x] M0: `Tx` and undo.
-4. M1: Inspector panel from reflection; binary snapshot runs.
+4. [x] M1: Inspector panel from reflection; binary snapshot runs.
 5. M4: Arrays, nested structs, name migration, ship-file loading through the same registry.
 
 ## Sources

@@ -156,7 +156,7 @@ struct FlightComputer { uint8_t assists; float speed_limit_mps; ActiveSet warm;
 | --- | --- | --- |
 | `helm.set_throttle` | ship, value −1 to 1 | Forward speed or force |
 | `helm.set_turn` | ship, pitch, yaw, roll | Turn rate or thruster demand |
-| `helm.set_translation` | ship, right, up, forward | Sideways and vertical demand |
+| `helm.set_translation` | ship, right, up, forward | Sideways and vertical demand. With drift cancel on, full input asks for 25% of the speed limit; with it off, full force |
 | `helm.set_assist` | ship, rotation, translation, limiter | Switches the three assists |
 | `helm.set_speed_limit` | ship, speed_mps | Lowers the cap |
 | `helm.set_reference` | ship, target | Frame for velocity |
@@ -199,9 +199,9 @@ In R4, 115 computers at about 5 µs each is 0.6 ms of single-core work, under 0.
 
 ## Build steps
 
-1. M1: Rate and velocity loops, allocator, throttle and turn commands.
-2. M1: Assist switches and saturation query.
-3. M3: Face, match, hold, stop, go to; envelope probing.
+1. [x] M1: Rate and velocity loops, allocator, throttle and turn commands.
+2. [x] M1: Assist switches and saturation query.
+3. M3: Match, hold, go to; envelope probing. Face and stop were built in M1, since mouse aiming uses them.
 4. M6: Timed arrival, orbit, slot following, avoidance.
 
 ## Open questions

@@ -44,10 +44,10 @@ Each panel declares its sources and actions in the markup. Attributes named `dat
 
 ```html
 <rml><head><link type="text/rcss" href="../base.rcss"/></head>
-<body data-model="groups" q-source="/ships/{seat}/weapon_groups" q-rate="10">
-  <div data-for="g : items" class="row">
+<body data-model="groups" q-source="/ships/{ship}/weapon_groups" q-rate="10">
+  <div data-for="g : d.items" class="row">
     <span>{{g.name}} {{g.bearing}}/{{g.total}}</span>
-    <button id="hold" cmd="weapon.set_mode" cmd-args="{group:'{{g.id}}',mode:'hold'}">Hold</button>
+    <button data-attr-id="'hold_' + g.id" cmd="weapon.set_mode" arg-ship="{ship}" data-attr-arg-group="g.id" arg-mode="hold">Hold</button>
   </div>
 </body></rml>
 ```
@@ -134,8 +134,8 @@ R4 budget: 1.0 ms CPU and 0.8 ms GPU for all UI (estimate). Methods: refresh thr
 ## Build steps
 
 1. [x] M0: ImGui and `render.screenshot`.
-2. M1: NVRHI render interface, basic features; inspector panel.
-3. M3: query and command binding, `/ui/tree`, `ui.click`, marker renderer.
+2. [x] M1: NVRHI render interface, basic features; inspector panel.
+3. M3: marker renderer, `ui.set_value`, `ui.drag`. Query and command binding, `/ui/tree` and `ui.click` were built in M1; markers are drawn with ImGui until then.
 4. M6: layers and filters, themes, scaling, golden images.
 5. M10: HDR composite tuning.
 

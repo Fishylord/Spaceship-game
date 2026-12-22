@@ -281,7 +281,10 @@ ScenarioResult run_scenario(const fs::path& file, Jobs& jobs) {
     Loop loop(access);  // not started: ticks are run from here
     Script script(access);
     ScenarioResult r{file.stem().string()};
-    if (auto e = script.load(file)) { r.message = *e; r.hash = world.hash(); return r; }
+    access.record_scripts = true;  // so that a failure can be watched and debugged as a replay
+    access.start_recording();
+    auto keep_failure = [&] { if (!r.passed) r.replay = access.save_replay("failed_" + r.name); };
+    if (auto e = script.load(file)) { r.message = *e; r.hash = world.hash(); keep_failure(); return r; }
     const u64 limit = u64(script.limit_s / kTickSeconds);
     while (!script.done) {
         script.before_tick();
@@ -295,6 +298,7 @@ ScenarioResult run_scenario(const fs::path& file, Jobs& jobs) {
     r.checks = script.checks;
     r.ticks = world.tick;
     r.hash = world.hash();
+    keep_failure();
     return r;
 }
 

@@ -1,12 +1,15 @@
 #include "access/replay.h"
+#include "base/bytes.h"
+#include "base/files.h"
 
 namespace ssg {
 
-Json Recording::json() const {
-    Json commands = Json::array(), h = Json::array();
-    for (const auto& c : log) commands.push_back(c.json());
-    for (const auto& s : hashes) h.push_back(s.json());
-    return {{"start", start}, {"end_tick", end_tick}, {"commands", commands}, {"hashes", h}};
+std::optional<Json> read_replay(const fs::path& file) {
+    const auto text = read_text(file);
+    const auto bytes = text ? unpack(*text) : std::nullopt;
+    if (!bytes) return std::nullopt;
+    Json j = Json::parse(*bytes, nullptr, false);
+    return j.is_discarded() ? std::nullopt : std::optional(std::move(j));
 }
 
 std::string compare(const std::vector<StateHash>& a, const std::vector<StateHash>& b) {
@@ -24,15 +27,17 @@ ReplayResult replay(const Json& r, Jobs& jobs) {
     World world;
     if (auto e = world.load(r.at("start"))) return {false, 0, e->message};
     Access access(world, jobs);
-    access.reload_data();
+    access.use_data(r.at("start").at("data").get<std::map<std::string, std::string>>());
     access.after_tick();
     Loop loop(access);
     std::vector<StateHash> mine, theirs;
-    for (const auto& h : r.at("hashes")) {
+    auto read_hash = [](const Json& h) {
         StateHash s{h.at("tick"), std::stoull(h.at("total").get<std::string>(), nullptr, 16), {}};
         for (const auto& [name, value] : h.at("sections").items()) s.sections.emplace_back(name, std::stoull(value.get<std::string>(), nullptr, 16));
-        theirs.push_back(std::move(s));
-    }
+        return s;
+    };
+    for (const auto& h : r.at("hashes")) theirs.push_back(read_hash(h));
+    theirs.push_back(read_hash(r.at("end_hash")));
     const auto& commands = r.at("commands");
     size_t next = 0;
     const u64 end = r.at("end_tick");
@@ -48,6 +53,7 @@ ReplayResult replay(const Json& r, Jobs& jobs) {
         loop.tick_once();
         if (world.tick % 60 == 0) mine.push_back(world.hash());
     }
+    mine.push_back(world.hash());
     std::string difference = compare(theirs, mine);
     return {difference.empty(), mine.size(), std::move(difference)};
 }

@@ -33,6 +33,7 @@ Origin is the centre of mass, taken as 5.0 m ahead of the stern. All positions a
 | MG7 torpedo launcher | 2 | ±0.45 | -0.35 | 2.2 | 3 torpedoes each, in the fuselage cheeks |
 | RCS thruster block, nose | 2 | ±0.45 | 0 | 4.8 | 4 nozzles each |
 | RCS thruster block, tail | 2 | ±0.7 | 0 | -3.6 | 4 nozzles each |
+| RCS thruster block, wing | 4 | ±4.9 | ±1.75 | -3 | 3 nozzles each: up, down, aft. They give the roll and the reverse thrust |
 | Reactor (Novaldex 04-Z) | 1 | 0 | 0 | -1.6 | power generator, mid fuselage |
 | Deflector generator (Chempat) | 1 | 0 | 0.25 | -3.9 | rear fuselage |
 | Cockpit and pilot | 1 | 0 | 0.55 | -0.4 | camera eye point 0.2 m higher |
@@ -81,7 +82,7 @@ Balanced and forgiving. Turns well but loses to the TIE at turning; wins by shie
 
 ## Build steps
 
-1. M1: ship file with 4 engines and 8 RCS blocks; box hull with correct mass. Test: remove one engine and the ship yaws and pitches.
+1. [x] M1: ship file with 4 engines and 8 RCS blocks; box hull with correct mass. Test: remove one engine and the ship yaws and pitches.
 2. M2: recipe for the grey hull; preview renders match the proportions above.
 3. M3: cannons with convergence, launchers, shield generator, cockpit camera, astromech repair hook.
 4. M3: S-foil animation and both weapon states.

@@ -1,0 +1,160 @@
+{
+  "format_version": 1,
+  "id": "x_wing_t65b",
+  "name": "T-65B X-wing",
+  "setting": "star_wars",
+  "class": "starfighter",
+  "dimensions": {"length_m": 12.5, "width_m": 11, "height_m": 4.4},
+  "bounds": {"right_m": [-5.5, 5.5], "up_m": [-2.2, 2.2], "fwd_m": [-5, 7.5]},
+  "layout": "layout.json",
+  "sources": {
+    "arch": "https://starwars.archivum.wiki/article/T-65B_X-wing_starfighter",
+    "base": "docs/00-foundation/baselines.md",
+    "handling": "docs/02-simulation/flight/handling-profiles.md"
+  },
+  "provenance": [
+    {"paths": ["**"], "kind": "estimate"},
+    {"paths": ["dimensions.*"], "kind": "listed", "source": "arch"},
+    {"paths": ["mass.total_kg"], "kind": "listed", "source": "base"},
+    {"paths": ["mass.zone_frac.*"], "kind": "tuned", "note": "chosen so that the full ship balances at the origin"},
+    {"paths": ["handling.**"], "kind": "tuned", "source": "handling"},
+    {"paths": ["engines.*.max_thrust_kn"], "kind": "tuned", "source": "base", "note": "10 t x 60 m/s2 / 4 engines"}
+  ],
+  "mass": {
+    "total_kg": 10000,
+    "inertia": "from_zones",
+    "zone_frac": {"nose": 0.23, "forebody": 0.2, "cockpit": 0.08, "belly": 0.12, "core": 0.11, "tail": 0.06, "wing_upper": 0.05, "wing_lower": 0.05}
+  },
+  "handling": {
+    "speed_limit_mps": 400,
+    "pitch_dps": 90,
+    "yaw_dps": 55,
+    "roll_dps": 150,
+    "time_to_turn_s": 0.4,
+    "spool_s": 0.1,
+    "velocity_gain": 3,
+    "accel_mps2": {"fwd": 60, "rev": 30, "side": 30, "up": 120, "down": 30},
+    "bank": "aircraft",
+    "bank_strength": 1.0
+  },
+  "fuel": {"capacity_kg": 1000, "endurance_s": 1800, "at": {"right_m": 0, "up_m": -0.45, "fwd_m": -0.3}, "size": {"right_m": 1.6, "up_m": 0.6, "fwd_m": 1.6}},
+  "torquers": {"share_frac": 0.15},
+  "templates": {
+    "incom_4l4": {
+      "class": "fighter_engine",
+      "thrust": {"az_deg": 0, "el_deg": 0},
+      "max_thrust_kn": 150,
+      "gimbal_deg": 4,
+      "gimbal_dps": 20,
+      "mass_kg": 400,
+      "length_m": 3.0,
+      "nozzle_radius_m": 0.3
+    },
+    "rcs_body": {"class": "fighter_rcs", "max_thrust_kn": "auto", "nozzles": ["up", "down", "right", "left"]},
+    "rcs_wing": {"class": "fighter_rcs", "max_thrust_kn": "auto", "nozzles": ["up", "down", "aft"]}
+  },
+  "engines": [{"id": "engine", "use": "incom_4l4", "at": {"right_m": 1.15, "up_m": 0.7, "fwd_m": -4.6}, "mirror": ["right", "up"]}],
+  "thrusters": [
+    {"id": "rcs_nose", "use": "rcs_body", "at": {"right_m": 0.45, "up_m": 0, "fwd_m": 4.8}, "mirror": ["right"]},
+    {"id": "rcs_tail", "use": "rcs_body", "at": {"right_m": 0.7, "up_m": 0, "fwd_m": -3.6}, "mirror": ["right"]},
+    {"id": "rcs_wing", "use": "rcs_wing", "at": {"right_m": 4.9, "up_m": 1.75, "fwd_m": -3.0}, "mirror": ["right", "up"]}
+  ],
+  "visual": {
+    "blocks": [
+      {
+        "id": "nose",
+        "at": {"right_m": 0, "up_m": 0, "fwd_m": 5.0},
+        "size": {"right_m": 1.3, "up_m": 1.0, "fwd_m": 5.0},
+        "front": {"right": 0.36, "up": 0.42},
+        "colour": "#c9c9c4"
+      },
+      {
+        "id": "nose_stripe",
+        "at": {"right_m": 0, "up_m": 0.02, "fwd_m": 3.2},
+        "size": {"right_m": 1.36, "up_m": 0.9, "fwd_m": 0.5},
+        "front": {"right": 0.93, "up": 0.95},
+        "colour": "#a83226"
+      },
+      {
+        "id": "body",
+        "at": {"right_m": 0, "up_m": 0, "fwd_m": 0.65},
+        "size": {"right_m": 1.6, "up_m": 1.3, "fwd_m": 3.7},
+        "front": {"right": 0.82, "up": 0.78},
+        "colour": "#bfc0bb"
+      },
+      {
+        "id": "canopy",
+        "at": {"right_m": 0, "up_m": 0.8, "fwd_m": -0.2},
+        "size": {"right_m": 0.95, "up_m": 0.75, "fwd_m": 2.2},
+        "front": {"right": 0.6, "up": 0.15},
+        "shift_up": -0.3,
+        "colour": "#26313d"
+      },
+      {
+        "id": "astromech",
+        "at": {"right_m": 0, "up_m": 0.95, "fwd_m": -1.8},
+        "size": {"right_m": 0.55, "up_m": 0.5, "fwd_m": 0.55},
+        "front": {"right": 1, "up": 1},
+        "colour": "#3f6fb0"
+      },
+      {
+        "id": "tail",
+        "at": {"right_m": 0, "up_m": 0.05, "fwd_m": -2.9},
+        "size": {"right_m": 1.7, "up_m": 1.5, "fwd_m": 3.4},
+        "front": {"right": 0.95, "up": 0.9},
+        "colour": "#aeb0ac"
+      },
+      {
+        "id": "wing",
+        "at": {"right_m": 3.1, "up_m": 0.95, "fwd_m": -2.75},
+        "size": {"right_m": 4.5, "up_m": 0.14, "fwd_m": 3.0},
+        "front": {"right": 1, "up": 0.3},
+        "roll_deg": -19,
+        "mirror": ["right", "up"],
+        "colour": "#c4c5c0"
+      },
+      {
+        "id": "wing_stripe",
+        "at": {"right_m": 4.0, "up_m": 1.27, "fwd_m": -2.75},
+        "size": {"right_m": 0.5, "up_m": 0.17, "fwd_m": 2.9},
+        "front": {"right": 1, "up": 0.3},
+        "roll_deg": -19,
+        "mirror": ["right", "up"],
+        "colour": "#a83226"
+      },
+      {
+        "id": "engine",
+        "at": {"right_m": 1.15, "up_m": 0.7, "fwd_m": -3.1},
+        "size": {"right_m": 0.85, "up_m": 0.85, "fwd_m": 2.6},
+        "front": {"right": 1, "up": 1},
+        "mirror": ["right", "up"],
+        "colour": "#8d9092"
+      },
+      {
+        "id": "nozzle",
+        "at": {"right_m": 1.15, "up_m": 0.7, "fwd_m": -4.5},
+        "size": {"right_m": 0.6, "up_m": 0.6, "fwd_m": 0.3},
+        "front": {"right": 1.15, "up": 1.15},
+        "mirror": ["right", "up"],
+        "colour": "#33363a"
+      },
+      {
+        "id": "cannon",
+        "at": {"right_m": 5.3, "up_m": 1.9, "fwd_m": -1.4},
+        "size": {"right_m": 0.16, "up_m": 0.16, "fwd_m": 5.4},
+        "front": {"right": 0.4, "up": 0.4},
+        "mirror": ["right", "up"],
+        "colour": "#77797a"
+      },
+      {
+        "id": "cannon_base",
+        "at": {"right_m": 5.3, "up_m": 1.9, "fwd_m": -3.0},
+        "size": {"right_m": 0.32, "up_m": 0.32, "fwd_m": 1.8},
+        "front": {"right": 0.8, "up": 0.8},
+        "mirror": ["right", "up"],
+        "colour": "#8d9092"
+      }
+    ]
+  },
+  "cameras": [{"id": "cockpit", "kind": "cockpit", "at": {"right_m": 0, "up_m": 1.05, "fwd_m": -0.1}, "az_deg": 0, "el_deg": 0, "fov_deg": 75}]
+}

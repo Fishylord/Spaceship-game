@@ -142,7 +142,7 @@ CPU render thread and jobs: at most 3 ms in R4 (estimate), with no per-object dr
 
 1. [x] M0: Window, device, swapchain, NVRHI validation, Slang compile and hot reload, screenshot readback.
 2. [x] M0: Render graph with markers, timers and the crash JSON.
-3. M1: Simple forward drawing, thrown away in M2: box hulls, a starfield, a distance grid and one directional light, so there is something to fly.
+3. [x] M1: Simple forward drawing, thrown away in M2: box hulls, a starfield, a distance grid and one directional light, so there is something to fly.
 4. M2: Bindless heap, instance buffer, camera-relative transforms, reversed-Z.
 5. M2: Visibility buffer, two-pass cull, material resolve.
 6. M2: TLAS build, ray pass plumbing, Streamline integration.

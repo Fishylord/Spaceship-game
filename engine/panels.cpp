@@ -5,19 +5,17 @@
 #define NOMINMAX
 #include <windows.h>
 #include <imgui.h>
-#include <imgui_impl_win32.h>
 #include <imgui_stdlib.h>
 
 namespace ssg {
 
-Panels::Panels(Gpu& gpu, Shaders& shaders, Access& access, HWND__* window) : gpu_(gpu), shaders_(shaders), access_(access), window_(window) {
+Panels::Panels(Gpu& gpu, Shaders& shaders, Access& access) : gpu_(gpu), shaders_(shaders), access_(access) {
     context_ = ImGui::CreateContext();
     auto& io = ImGui::GetIO();
     io.IniFilename = nullptr;  // panel positions are not worth a hidden file yet
     io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
     io.BackendFlags |= ImGuiBackendFlags_RendererHasVtxOffset | ImGuiBackendFlags_RendererHasTextures;
     io.BackendRendererName = "ssg_nvrhi";
-    if (window_) ImGui_ImplWin32_Init(window_);
     const fs::path font = "C:/Windows/Fonts/segoeui.ttf";
     if (fs::exists(font)) io.Fonts->AddFontFromFileTTF(font.string().c_str(), 18);
     ImGui::StyleColorsDark();
@@ -46,7 +44,6 @@ Panels::Panels(Gpu& gpu, Shaders& shaders, Access& access, HWND__* window) : gpu
 
 Panels::~Panels() {
     for (auto* t : ImGui::GetPlatformIO().Textures) { t->SetTexID(ImTextureID_Invalid); t->SetStatus(ImTextureStatus_Destroyed); }
-    if (window_) ImGui_ImplWin32_Shutdown();
     ImGui::DestroyContext(context_);
 }
 
@@ -57,12 +54,90 @@ void Panels::send(std::string cmd, Json args) {
     });
 }
 
-void Panels::build(double frame_ms, const Json& gpu_times) {
+bool Panels::feed(const InputEvent& e) {
     auto& io = ImGui::GetIO();
-    if (window_) ImGui_ImplWin32_NewFrame();
-    else { io.DisplaySize = ImVec2(float(gpu_.width()), float(gpu_.height())); io.DeltaTime = float(std::clamp(frame_ms / 1000, 1e-4, 0.1)); }
+    switch (e.kind) {
+        case InputEvent::MousePlace: io.AddMousePosEvent(e.x, e.y); return false;
+        case InputEvent::Button: io.AddMouseButtonEvent(e.code, e.down); return io.WantCaptureMouse;
+        case InputEvent::Wheel: io.AddMouseWheelEvent(0, e.y); return io.WantCaptureMouse;
+        case InputEvent::Text: io.AddInputCharacter(u32(e.code)); return io.WantTextInput;
+        case InputEvent::Key: {
+            static const std::map<int, ImGuiKey> keys{{VK_LEFT, ImGuiKey_LeftArrow}, {VK_RIGHT, ImGuiKey_RightArrow}, {VK_UP, ImGuiKey_UpArrow}, {VK_DOWN, ImGuiKey_DownArrow}, {VK_HOME, ImGuiKey_Home}, {VK_END, ImGuiKey_End},
+                {VK_BACK, ImGuiKey_Backspace}, {VK_DELETE, ImGuiKey_Delete}, {VK_RETURN, ImGuiKey_Enter}, {VK_TAB, ImGuiKey_Tab}, {VK_ESCAPE, ImGuiKey_Escape}, {'A', ImGuiKey_A}, {'C', ImGuiKey_C}, {'V', ImGuiKey_V}, {'X', ImGuiKey_X}, {'Z', ImGuiKey_Z}};
+            if (e.code == VK_LCONTROL || e.code == VK_RCONTROL) io.AddKeyEvent(ImGuiMod_Ctrl, e.down);
+            if (e.code == VK_LSHIFT || e.code == VK_RSHIFT) io.AddKeyEvent(ImGuiMod_Shift, e.down);
+            if (const auto k = keys.find(e.code); k != keys.end()) io.AddKeyEvent(k->second, e.down);
+            return io.WantTextInput && e.code != VK_F12;
+        }
+        default: return false;
+    }
+}
+
+void Panels::begin(double frame_ms) {
+    auto& io = ImGui::GetIO();
+    io.DisplaySize = ImVec2(float(std::max(1u, gpu_.width())), float(std::max(1u, gpu_.height())));
+    io.DeltaTime = float(std::clamp(frame_ms / 1000, 1e-4, 0.1));
     ImGui::NewFrame();
-    if (ImGui::IsKeyPressed(ImGuiKey_F1, false)) visible = !visible;
+}
+
+void Panels::ring(float x, float y, float radius, u32 colour, float width) { ImGui::GetBackgroundDrawList()->AddCircle({x, y}, radius, colour, 0, width); }
+void Panels::cross(float x, float y, float size, u32 colour) {
+    auto* d = ImGui::GetBackgroundDrawList();
+    for (const auto& [dx, dy] : {std::pair{1.f, 0.f}, {-1.f, 0.f}, {0.f, 1.f}}) d->AddLine({x + dx * size * 0.4f, y + dy * size * 0.4f}, {x + dx * size, y + dy * size}, colour, 2);
+}
+void Panels::diamond(float x, float y, float size, u32 colour) { ImGui::GetBackgroundDrawList()->AddQuad({x, y - size}, {x + size, y}, {x, y + size}, {x - size, y}, colour, 1.5f); }
+void Panels::label(float x, float y, const std::string& text, u32 colour) {
+    const ImVec2 size = ImGui::CalcTextSize(text.c_str());
+    auto* d = ImGui::GetBackgroundDrawList();
+    d->AddText({x - size.x * 0.5f + 1, y + 1}, colour & 0xff000000u, text.c_str());
+    d->AddText({x - size.x * 0.5f, y}, colour, text.c_str());
+}
+
+// Everything about one ship's engines, straight from the simulation's own copy, with kill buttons.
+void Panels::ship_window(const Scene& scene, const std::string& path) {
+    const SceneShip* s = scene.find(path);
+    if (!s) return;
+    ImGui::SetNextWindowPos(ImVec2(float(gpu_.width()) - 16, 16), ImGuiCond_FirstUseEver, ImVec2(1, 0));
+    ImGui::SetNextWindowSize(ImVec2(430, 520), ImGuiCond_FirstUseEver);
+    if (ImGui::Begin("Ship")) {
+        ImGui::Text("%s, %s, %.0f m/s", path.c_str(), s->type->name.c_str(), length(s->velocity));
+        Json panel;
+        {
+            std::scoped_lock lock(*answer_mutex_);
+            panel = *ship_;
+        }
+        if (ImGui::CollapsingHeader("Engines", ImGuiTreeNodeFlags_DefaultOpen) && ImGui::BeginTable("engines", 3))
+        {
+            for (const char* group : {"engines", "thrusters"})
+                for (const auto& e : panel.value(group, Json::array())) {
+                    const std::string id = e.value("id", "");
+                    const bool alive = e.value("health_pct", 0.0) > 0;
+                    ImGui::TableNextRow();
+                    ImGui::TableNextColumn();
+                    ImGui::TextUnformatted(id.c_str());
+                    ImGui::TableNextColumn();
+                    ImGui::ProgressBar(e.value("output_pct", 0.f) / 100, ImVec2(-1, 0));
+                    ImGui::TableNextColumn();
+                    ImGui::PushID(id.c_str());
+                    if (ImGui::SmallButton(alive ? "Kill" : "Repair")) send("damage.set_component", {{"ship", path}, {"component", id}, {"health_frac", alive ? 0 : 1}});
+                    ImGui::PopID();
+                }
+            ImGui::EndTable();
+        }
+        if (s->can_fly && ImGui::CollapsingHeader("Handling", ImGuiTreeNodeFlags_DefaultOpen)) {
+            for (const auto& f : component_of<Handling>().type.fields) {
+                if (f.type != FieldType::F32) continue;
+                float v = *static_cast<const float*>(f.at(&s->handling));
+                ImGui::SetNextItemWidth(150);
+                if (ImGui::InputFloat(f.name.c_str(), &v, 0, 0, "%.3g", ImGuiInputTextFlags_EnterReturnsTrue)) send("helm.set_profile_value", {{"ship", path}, {"field", f.name}, {"value", v}});
+                if (!f.help.empty() && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", f.help.c_str());
+            }
+        }
+    }
+    ImGui::End();
+}
+
+void Panels::build(double frame_ms, const Json& gpu_times, const Scene& scene, const std::string& ship) {
     frames_.push_back(float(frame_ms));
     if (frames_.size() > 180) frames_.pop_front();
 
@@ -72,6 +147,10 @@ void Panels::build(double frame_ms, const Json& gpu_times) {
             std::scoped_lock lock(*m);
             if (r.value("ok", false)) *t = r["result"]["rows"][0]["value"];
         });
+        if (visible && !ship.empty()) access_.submit({{"cmd", "query.get"}, {"args", {{"paths", ship + "/panel"}}}}, Caller::Player, [m = answer_mutex_, to = ship_](Json r) {
+            std::scoped_lock lock(*m);
+            if (r.value("ok", false)) *to = r["result"]["rows"][0]["value"];
+        });
     }
     Json time;
     {
@@ -80,8 +159,9 @@ void Panels::build(double frame_ms, const Json& gpu_times) {
         answer_ = *last_;
     }
     if (visible) {
+        ship_window(scene, ship);
         ImGui::SetNextWindowPos(ImVec2(16, 16), ImGuiCond_FirstUseEver);
-        if (ImGui::Begin("Engine (F1)", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        if (ImGui::Begin("Engine (F12)", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
             if (time.is_object()) {
                 const bool paused = time.value("paused", false);
                 ImGui::Text("Tick %llu, %.1f s, speed %.2f x", static_cast<unsigned long long>(time.value("tick", u64(0))), time.value("seconds", 0.0), time.value("achieved", 0.0));

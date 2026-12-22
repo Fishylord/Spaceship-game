@@ -21,7 +21,7 @@ This is the player's side only. Forces and limits come from the [flight computer
 - **Drift** (hold `B`) stops the assist correcting velocity, so you can swing the nose onto a target while sliding. Release and assist pulls the velocity back.
 - **Decoupled** (`V`) is drift as a toggle: thrust adds velocity, there is no speed limit, and rotation is free.
 - **Level** (`N`) rolls to the horizon near a planet, or to your fleet's plane in space.
-- **Strafe** is 50% of forward acceleration.
+- **Strafe** is 50% of forward acceleration. With the assist on it settles at 25% of the speed limit, and letting go stops it.
 
 ### Targeting and the lead marker
 
@@ -109,7 +109,7 @@ Lead and prediction are computed for the player's ship and its target only: unde
 
 ## Build steps
 
-1. M1: throttle, strafe, roll, drift, decoupled.
+1. [x] M1: throttle, strafe, roll, drift, decoupled.
 2. M3: targeting, lead marker, power and shield keys, boost.
 3. M6: wing orders, landing corridor, autodock.
 4. M8: height aids, floor hold, heating bar.

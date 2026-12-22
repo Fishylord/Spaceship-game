@@ -166,7 +166,7 @@ Scene R7: frame conversion and clustering under 0.1 ms per tick (under 200 bodie
 
 ## Build steps
 
-1. M1: f64 `Transform`, sim-owned velocity, Jolt defaults overridden.
+1. [x] M1: f64 `Transform`, sim-owned velocity, Jolt defaults overridden.
 2. M2: camera-relative rendering and reversed float depth.
 3. M7: regions, anchors, clustering and coasting.
 4. M8: planet frames, fictitious forces, the surface switch.

@@ -114,7 +114,7 @@ One inspected ship: ISD with 42 zones, about 300 components and 900 parts, most 
 
 ## Build steps
 
-1. M1: developer panel in ImGui listing engines, with kill buttons.
+1. [x] M1: developer panel in ImGui listing engines, with kill buttons.
 2. M4: RmlUi inspector, tree by job and by zone, zone view with cut plane, x-ray, live state, take control.
 3. M4: live file reload and tune panel.
 4. M5: exploded view and overlays for the Star Destroyer.

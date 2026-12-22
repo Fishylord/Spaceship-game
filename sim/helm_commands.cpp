@@ -1,0 +1,299 @@
+// Flying: what a pilot may ask for, and tuning and testing of engines and handling.
+#include "sim/command.h"
+
+namespace ssg {
+namespace {
+
+struct Throttle { EntityRef ship; float value{}; };
+struct Turn { EntityRef ship; std::optional<float> pitch, yaw, roll; };
+struct Translate { EntityRef ship; std::optional<float> right, up, forward; };
+struct Assist { EntityRef ship; std::optional<bool> rotation, translation, limiter; };
+struct SpeedLimit { EntityRef ship; float speed_mps{}; };
+struct Face { EntityRef ship; Vec3 direction{0, 0, -1}; };
+struct OnlyShip { EntityRef ship; };
+struct EngineOn { EntityRef ship; std::string engine; bool on = true; };
+struct EngineOverride { EntityRef ship; std::string engine; std::optional<float> throttle; };
+struct GimbalLock { EntityRef ship; bool locked = true; };
+struct Bank { EntityRef ship; BankMode mode{}; float strength = 1; };
+struct Tune { EntityRef ship; std::string field; float value{}; };
+struct SetHealth { EntityRef ship; std::string component; float health_frac{}; };
+
+Helm& helm_of(Context& x, u64 ship) {
+    Helm& h = *x.world.find_part<Helm>(ship);
+    h.engaged = true;
+    return h;
+}
+
+// The engines meant by a name: one id, or engines, thrusters or all.
+std::vector<u64> engines_named(const World& w, u64 ship, const std::string& name) {
+    std::vector<u64> out;
+    for (const u64 id : w.children(ship)) {
+        const Engine* e = w.get<Engine>(id);
+        if (e && (name == "all" || name == (e->thruster ? "thrusters" : "engines") || name == w.get<Name>(id)->id)) out.push_back(id);
+    }
+    return out;
+}
+Result no_engine(const World& w, u64 ship, const std::string& name, const char* arg) {
+    std::vector<std::string> names{"all", "engines", "thrusters"};
+    for (const u64 id : w.children(ship)) if (w.get<Engine>(id)) names.push_back(w.get<Name>(id)->id);
+    Result r = fail("unknown_target", std::format("{} has no engine called '{}'.", w.path_of(ship), name), arg);
+    r.error->did_you_mean = closest(name, names);
+    return r;
+}
+
+double tidy(double v) { return std::round(v * 1e4) / 1e4; }
+constexpr double kDeg = 180 / 3.14159265358979323846;
+
+}  // namespace
+
+void register_helm_commands(CommandRegistry& r) {
+    using K = CommandKind;
+    {
+        auto c = r.add<Throttle>("helm.set_throttle", K::Intent, "Sets the forward speed as a share of the speed limit. With drift cancel off it sets thrust instead.");
+        c.arg("ship", &Throttle::ship).need().has("Helm");
+        c.arg("value", &Throttle::value).need().range(-1, 1).doc("-1 to 1");
+        c.example({{"ship", "/ships/red_1"}, {"value", 0.8}}).see({"/ships/<id>/Helm", "/ships/<id>/motion"});
+        c.apply([](Context& x, const Throttle& a) { helm_of(x, a.ship.id).throttle = a.value; return ok(); });
+    }
+    {
+        auto c = r.add<Turn>("helm.set_turn", K::Intent, "Asks for a turn rate as a share of the ship's best. Pitch or yaw ends helm.face; roll alone does not.");
+        c.arg("ship", &Turn::ship).need().has("Helm");
+        c.arg("pitch", &Turn::pitch).range(-1, 1).doc("Nose up");
+        c.arg("yaw", &Turn::yaw).range(-1, 1).doc("Nose right");
+        c.arg("roll", &Turn::roll).range(-1, 1).doc("Right wing down");
+        c.example({{"ship", "/ships/red_1"}, {"pitch", 1}, {"yaw", 0}}).see({"/ships/<id>/Helm"});
+        c.apply([](Context& x, const Turn& a) {
+            Helm& h = helm_of(x, a.ship.id);
+            if (a.pitch || a.yaw) h.aiming = false;
+            if (a.pitch) h.pitch = *a.pitch;
+            if (a.yaw) h.yaw = *a.yaw;
+            if (a.roll) h.roll = *a.roll;
+            return ok();
+        });
+    }
+    {
+        auto c = r.add<Translate>("helm.set_translation", K::Intent, "Asks for sideways, vertical and extra forward movement.");
+        c.arg("ship", &Translate::ship).need().has("Helm");
+        c.arg("right", &Translate::right).range(-1, 1);
+        c.arg("up", &Translate::up).range(-1, 1);
+        c.arg("forward", &Translate::forward).range(-1, 1).doc("Added to the throttle");
+        c.example({{"ship", "/ships/red_1"}, {"right", -1}});
+        c.apply([](Context& x, const Translate& a) {
+            Helm& h = helm_of(x, a.ship.id);
+            if (a.right) h.right = *a.right;
+            if (a.up) h.up = *a.up;
+            if (a.forward) h.forward = *a.forward;
+            return ok();
+        });
+    }
+    {
+        auto c = r.add<Face>("helm.face", K::Intent, "Turns the nose to a direction of the star system and holds it there.");
+        c.arg("ship", &Face::ship).need().has("Helm");
+        c.arg("direction", &Face::direction).need().doc("Any length; only the direction counts");
+        c.example({{"ship", "/ships/red_1"}, {"direction", {{"right", 1}, {"up", 0.2}, {"fwd", 1}}}});
+        c.check([](Context&, const Face& a) { const float n = length(a.direction); return n > 1e-6f && n < 1e6f ? ok() : fail("bad_argument", "'direction' needs a length above 0.", "direction"); });
+        c.apply([](Context& x, const Face& a) {
+            Helm& h = helm_of(x, a.ship.id);
+            h.aiming = true;
+            h.aim = normalized(a.direction);
+            h.pitch = h.yaw = 0;
+            return ok();
+        });
+    }
+    {
+        auto c = r.add<Assist>("helm.set_assist", K::Intent, "Switches the flight computer's three helpers.");
+        c.arg("ship", &Assist::ship).need().has("Helm");
+        c.arg("rotation", &Assist::rotation).doc("Holds turn rates and balances engines");
+        c.arg("translation", &Assist::translation).doc("Drift cancel: keeps the ship flying where it points");
+        c.arg("limiter", &Assist::limiter).doc("Holds the speed limit");
+        c.example({{"ship", "/ships/red_1"}, {"translation", false}});
+        c.apply([](Context& x, const Assist& a) {
+            Helm& h = helm_of(x, a.ship.id);
+            if (a.rotation) h.assist_rotation = *a.rotation;
+            if (a.translation) h.assist_translation = *a.translation;
+            if (a.limiter) h.assist_limiter = *a.limiter;
+            return ok({{"rotation", h.assist_rotation}, {"translation", h.assist_translation}, {"limiter", h.assist_limiter}});
+        });
+    }
+    {
+        auto c = r.add<SpeedLimit>("helm.set_speed_limit", K::Intent, "Lowers the top speed. 0 gives back the ship's own limit.");
+        c.arg("ship", &SpeedLimit::ship).need().has("Helm");
+        c.arg("speed_mps", &SpeedLimit::speed_mps).need().range(0, 1e6);
+        c.example({{"ship", "/ships/red_1"}, {"speed_mps", 150}});
+        c.apply([](Context& x, const SpeedLimit& a) { helm_of(x, a.ship.id).speed_limit_mps = a.speed_mps; return ok(); });
+    }
+    {
+        auto c = r.add<OnlyShip>("helm.stop", K::Intent, "Lets go of the stick and brakes to rest.");
+        c.arg("ship", &OnlyShip::ship).need().has("Helm");
+        c.example({{"ship", "/ships/red_1"}});
+        c.apply([](Context& x, const OnlyShip& a) { const bool lock = helm_of(x, a.ship.id).gimbal_lock; Helm h; h.engaged = true; h.gimbal_lock = lock; *x.world.find_part<Helm>(a.ship.id) = h; return ok(); });
+    }
+    {
+        auto c = r.add<EngineOn>("helm.set_engine_enabled", K::Intent, "Shuts engines down or starts them.");
+        c.arg("ship", &EngineOn::ship).need().has("Helm");
+        c.arg("engine", &EngineOn::engine).need().doc("An engine id, or engines, thrusters or all");
+        c.arg("on", &EngineOn::on);
+        c.example({{"ship", "/ships/red_1"}, {"engine", "engines"}, {"on", false}}).raises({"engine.disabled", "engine.restored"}).see({"/ships/<id>/engines/<id>"});
+        c.check([](Context& x, const EngineOn& a) { return x.world.id_of(x.world.path_of(a.ship.id)) && !engines_named(x.world, a.ship.id, a.engine).empty() ? ok() : no_engine(x.world, a.ship.id, a.engine, "engine"); });
+        c.apply([](Context& x, const EngineOn& a) {
+            Json changed = Json::array();
+            for (const u64 id : engines_named(x.world, a.ship.id, a.engine)) {
+                Engine& e = *x.world.find_part<Engine>(id);
+                if (e.enabled == a.on) continue;
+                e.enabled = a.on;
+                x.world.emit(a.on ? "engine.restored" : "engine.disabled", id, {{"cause", "switched"}});
+                changed.push_back(x.world.path_of(id));
+            }
+            return ok({{"changed", changed}});
+        });
+    }
+    {
+        auto c = r.add<EngineOverride>("helm.set_engine_override", K::Intent, "Holds engines at a fixed setting; the flight computer works around them.");
+        c.arg("ship", &EngineOverride::ship).need().has("Helm");
+        c.arg("engine", &EngineOverride::engine).need().doc("An engine id, or engines, thrusters or all");
+        c.arg("throttle", &EngineOverride::throttle).range(0, 1).doc("Leave out to give them back to the flight computer");
+        c.example({{"ship", "/ships/red_1"}, {"engine", "engines"}, {"throttle", 0.5}});
+        c.check([](Context& x, const EngineOverride& a) { return engines_named(x.world, a.ship.id, a.engine).empty() ? no_engine(x.world, a.ship.id, a.engine, "engine") : ok(); });
+        c.apply([](Context& x, const EngineOverride& a) {
+            for (const u64 id : engines_named(x.world, a.ship.id, a.engine)) x.world.find_part<Engine>(id)->override_frac = a.throttle.value_or(-1);
+            return ok();
+        });
+    }
+    {
+        auto c = r.add<GimbalLock>("helm.set_gimbal_lock", K::Intent, "Holds the main engines straight, or lets them swing again.");
+        c.arg("ship", &GimbalLock::ship).need().has("Helm");
+        c.arg("locked", &GimbalLock::locked);
+        c.example({{"ship", "/ships/red_1"}, {"locked", true}});
+        c.apply([](Context& x, const GimbalLock& a) { x.world.find_part<Helm>(a.ship.id)->gimbal_lock = a.locked; return ok(); });
+    }
+    {
+        auto c = r.add<Bank>("helm.set_bank_mode", K::Intent, "Chooses whether the ship rolls into turns.");
+        c.arg("ship", &Bank::ship).need().has("Handling");
+        c.arg("mode", &Bank::mode).need().one_of({"flat", "aircraft", "level"}).doc("level is not built yet and acts as flat");
+        c.arg("strength", &Bank::strength).range(0, 1);
+        c.example({{"ship", "/ships/red_1"}, {"mode", "flat"}});
+        c.apply([](Context& x, const Bank& a) { auto& h = *x.world.find_part<Handling>(a.ship.id); h.bank = a.mode; h.bank_strength = a.strength; return ok(); });
+    }
+    {
+        auto c = r.add<Tune>("helm.set_profile_value", K::Edit, "Changes one handling value of one ship, while it flies. Editing the ship file changes every ship of its type.");
+        c.arg("ship", &Tune::ship).need().has("Handling");
+        c.arg("field", &Tune::field).need().doc("A field of Handling, such as pitch_dps");
+        c.arg("value", &Tune::value).need();
+        c.example({{"ship", "/ships/red_1"}, {"field", "time_to_turn_s"}, {"value", 0.3}}).see({"/types/Handling", "/ships/<id>/Handling"});
+        c.apply([](Context& x, const Tune& a) {
+            const TypeDef& t = component_of<Handling>().type;
+            const FieldDef* f = t.find(a.field);
+            if (!f || f->type != FieldType::F32) {
+                std::vector<std::string> names;
+                for (const auto& d : t.fields) if (d.type == FieldType::F32) names.push_back(d.name);
+                Result e = fail("unknown_target", std::format("Handling has no number called '{}'.", a.field), "field");
+                e.error->did_you_mean = closest(a.field, names);
+                e.error->detail = {{"fields", names}};
+                return e;
+            }
+            if (auto e = read_field(*f, a.value, &x.tx->edit<Handling>(a.ship.id), nullptr, JsonMode::People)) { e->arg = "value"; return Result{std::move(e), {}}; }
+            return ok();
+        });
+    }
+    {
+        auto c = r.add<SetHealth>("damage.set_component", K::Edit, "Sets the health of an engine or thruster. 0 destroys it. For tests and scenarios.");
+        c.arg("ship", &SetHealth::ship).need().has("Ship");
+        c.arg("component", &SetHealth::component).need().doc("An engine id, or engines, thrusters or all");
+        c.arg("health_frac", &SetHealth::health_frac).need().range(0, 1);
+        c.example({{"ship", "/ships/red_1"}, {"component", "engines"}, {"health_frac", 0}}).raises({"engine.disabled", "engine.restored"});
+        c.check([](Context& x, const SetHealth& a) { return engines_named(x.world, a.ship.id, a.component).empty() ? no_engine(x.world, a.ship.id, a.component, "component") : ok(); });
+        c.apply([](Context& x, const SetHealth& a) {
+            for (const u64 id : engines_named(x.world, a.ship.id, a.component)) {
+                Engine& e = x.tx->edit<Engine>(id);
+                if ((e.health_frac > 0) != (a.health_frac > 0)) x.world.emit(a.health_frac > 0 ? "engine.restored" : "engine.disabled", id, {{"cause", a.health_frac > 0 ? "repaired" : "destroyed"}});
+                e.health_frac = a.health_frac;
+            }
+            return ok();
+        });
+    }
+}
+
+const std::vector<std::string>& ship_view_names() {
+    static const std::vector<std::string> names{"motion", "panel", "helm/authority", "helm/envelope", "handling/derived"};
+    return names;
+}
+
+std::optional<Json> ship_view(const World& w, u64 id, std::string_view name) {
+    const Transform* t = w.get<Transform>(id);
+    const RigidBody* b = w.get<RigidBody>(id);
+    if (!t || !b) return std::nullopt;
+    auto axes = [](DVec3 v, const char* unit) { return Json{{std::string("right") + unit, tidy(v.x)}, {std::string("up") + unit, tidy(v.y)}, {std::string("fwd") + unit, tidy(-v.z)}}; };
+    if (name == "motion") {
+        const DQuat to_ship = conjugate(normalized(to_double(t->rot)));
+        const DVec3 own = rotate(to_ship, b->velocity_mps);
+        const Vec3 r = b->turn_rate_radps;
+        Json j = {{"at", axes(t->pos_m, "_m")}, {"speed_mps", tidy(length(b->velocity_mps))}, {"velocity", axes(b->velocity_mps, "_mps")}, {"own_velocity", axes(own, "_mps")},
+                  {"pitch_dps", tidy(r.x * kDeg)}, {"yaw_dps", tidy(-r.y * kDeg)}, {"roll_dps", tidy(-r.z * kDeg)}, {"turn_rate_dps", tidy(length(r) * kDeg)}};
+        j["face"] = field_json(*component_of<Transform>().type.find("rot"), t, nullptr, JsonMode::People);
+        return j;
+    }
+    if (name == "panel") {  // what the player's screens show
+        const Ship* s = w.get<Ship>(id);
+        const Mass* weight = w.get<Mass>(id);
+        const auto type = s ? w.catalog->ships.find(s->type) : w.catalog->ships.end();
+        Json j = {{"id", w.get<Name>(id)->id}, {"name", type == w.catalog->ships.end() ? (s ? s->type : "") : type->second.name}, {"mass_kg", weight ? weight->mass_kg : 0}, {"speed_mps", tidy(length(b->velocity_mps))}};
+        if (const Fuel* f = w.get<Fuel>(id); f && f->capacity_kg > 0) j["fuel_pct"] = tidy(100 * f->mass_kg / f->capacity_kg);
+        const Helm* helm = w.get<Helm>(id);
+        const Handling* feel = w.get<Handling>(id);
+        const FlightComputer* c = w.get<FlightComputer>(id);
+        if (!helm || !feel || !c) return j;
+        j["limit_mps"] = helm->speed_limit_mps > 0 ? std::min(helm->speed_limit_mps, feel->speed_limit_mps) : feel->speed_limit_mps;
+        j["throttle_pct"] = tidy(100 * std::abs(helm->throttle));
+        j["turn_dps"] = tidy(length(b->turn_rate_radps) * kDeg);
+        j["balance"] = helm->assist_rotation;
+        j["drift_cancel"] = helm->assist_translation;
+        j["short"] = c->short_ticks >= 15;
+        DVec3 push;
+        int alive = 0;
+        j["engines"] = Json::array();
+        j["thrusters"] = Json::array();
+        for (const u64 part : w.children(id)) {
+            const Engine* e = w.get<Engine>(part);
+            if (!e) continue;
+            push = push + to_double(e->axis) * (double(e->force_max_n) * e->output_frac);
+            if (!e->thruster) alive += e->health_frac > 0 && e->enabled;
+            j[e->thruster ? "thrusters" : "engines"].push_back({{"id", w.get<Name>(part)->id}, {"health_pct", tidy(100 * e->health_frac)}, {"output_pct", tidy(100 * e->output_frac)}, {"force_kn", tidy(e->force_max_n * e->output_frac / 1000)}});
+        }
+        j["alive"] = alive;
+        j["engine_count"] = j["engines"].size();
+        j["accel_mps2"] = weight ? tidy(length(push) / weight->mass_kg) : 0;
+        return j;
+    }
+    const Mass* m = w.get<Mass>(id);
+    const Handling* h = w.get<Handling>(id);
+    const FlightComputer* fc = w.get<FlightComputer>(id);
+    if (!m || !h || !fc) return std::nullopt;
+    if (name == "helm/authority") {
+        const SymMat3 I = m->inertia();
+        auto turning = [&](Vec3 nm) { return Json{{"pitch_dps2", tidy(nm.x / I.xx * kDeg)}, {"yaw_dps2", tidy(-nm.y / I.yy * kDeg)}, {"roll_dps2", tidy(-nm.z / I.zz * kDeg)}}; };
+        return Json{{"wanted_accel", axes(to_double(fc->wanted_force_n) * (1 / m->mass_kg), "_mps2")}, {"given_accel", axes(to_double(fc->got_force_n) * (1 / m->mass_kg), "_mps2")},
+                    {"wanted_turn", turning(fc->wanted_torque_nm)}, {"given_turn", turning(fc->got_torque_nm)}, {"short_of_force", fc->short_of_force}, {"short_of_torque", fc->short_of_torque}};
+    }
+    if (name == "helm/envelope") {  // the most the engines can push along each axis now, ignoring the turning it causes
+        double most[6]{};
+        const Fuel* fuel = w.get<Fuel>(id);
+        for (const u64 part : w.children(id)) {
+            const Engine* e = w.get<Engine>(part);
+            if (!e || !e->enabled || (fuel && fuel->mass_kg <= 0)) continue;
+            const double f = double(e->force_max_n) * e->health_frac / m->mass_kg;
+            most[0] += std::max(0.f, e->axis.x) * f; most[1] += std::max(0.f, -e->axis.x) * f;
+            most[2] += std::max(0.f, e->axis.y) * f; most[3] += std::max(0.f, -e->axis.y) * f;
+            most[4] += std::max(0.f, -e->axis.z) * f; most[5] += std::max(0.f, e->axis.z) * f;
+        }
+        return Json{{"right_mps2", tidy(most[0])}, {"left_mps2", tidy(most[1])}, {"up_mps2", tidy(most[2])}, {"down_mps2", tidy(most[3])}, {"fwd_mps2", tidy(most[4])}, {"rev_mps2", tidy(most[5])}};
+    }
+    if (name == "handling/derived") {
+        const double limit = h->speed_limit_mps, flip = 180 / h->pitch_dps + h->time_to_turn_s;
+        return Json{{"turn_gain", turn_gain(*h)}, {"to_limit_s", tidy(limit / h->fwd_mps2)}, {"turn_180_s", tidy(flip)}, {"stop_s", tidy(limit / h->rev_mps2)},
+                    {"stop_m", tidy(limit * limit / (2 * h->rev_mps2) + limit * h->spool_s)}, {"flip_and_burn_m", tidy(limit * flip + limit * limit / (2 * h->fwd_mps2))},
+                    {"corner_speed_mps", tidy(h->up_mps2 / (h->pitch_dps / kDeg))}};
+    }
+    return std::nullopt;
+}
+
+}  // namespace ssg

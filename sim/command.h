@@ -15,6 +15,8 @@ struct Context {
     Caller caller{};
     bool dry_run{};
     std::optional<u64> reply_at_tick;  // answer only once the simulation has reached this tick
+    std::function<Json()> late_result; // and then with this result instead
+    std::optional<Json> log_args;      // what a replay should run, if not the arguments as given
 };
 
 using Handler = std::function<Result(Context&, const void* args)>;
@@ -76,5 +78,13 @@ private:
 };
 
 void register_ship_commands(CommandRegistry& r);
+void register_helm_commands(CommandRegistry& r);
+
+// Gives a ship the parts, mass and handling of its type. Used on spawning, and again when the ship file changes.
+void fit_out(Tx& tx, u64 ship, const ShipType& type);
+
+// Values worked out from several parts, such as /ships/red_1/motion. Null if this object has no such view.
+std::optional<Json> ship_view(const World& world, u64 id, std::string_view name);
+const std::vector<std::string>& ship_view_names();
 
 }  // namespace ssg

@@ -61,13 +61,13 @@ Jolt's documentation says the simulation is deterministic when the same binary m
 
 ### State hash
 
-XXH3-64 over the canonical binary form of all non-transient sim components, the Jolt state from `PhysicsSystem::SaveState`, script state and the tick number. Sections are hashed separately (one per component type, plus Jolt and scripts) and then combined, so a mismatch already says where to look. Hashed every 60 ticks, or every tick in tests.
+XXH3-64 over the canonical binary form of all non-transient sim components, script state and the tick number. Jolt keeps nothing between ticks ([why](../../02-simulation/flight/rigid-body-and-inertia.md#translation)), so it adds nothing to the hash. Sections are hashed separately (one per component type, plus scripts) and then combined, so a mismatch already says where to look. Hashed every 60 ticks, or every tick in tests.
 
 ### Command log
 
 Only commands from outside the sim are recorded: player input and UI, and Claude through MCP. Commands from AI and Luau are reproduced by running them again. Session commands (camera, screenshots) are not recorded.
 
-A `.sgreplay` file holds: build id, copies of the data and script files used, world seed, start snapshot, the log, and a hash every 60 ticks.
+A `.sgreplay` file (JSON packed with zstd) holds: build id, copies of the ship files used, start snapshot, the log, and a hash every 60 ticks. The game always records, and writes `runs/replays/last_flight.sgreplay` when it closes. A ship file changed in flight is logged with its text, so the replay still matches. `headless.exe --replay <file> --workers <n>` checks one.
 
 ```json
 {"tick": 5423, "seq": 0, "caller": "player", "cmd": "helm.set_throttle", "args": {"target": "/ships/xwing_01", "throttle_frac": 0.8}}
@@ -75,9 +75,9 @@ A `.sgreplay` file holds: build id, copies of the data and script files used, wo
 
 ### Snapshot format
 
-Until M1 a snapshot is a JSON file in `runs/snapshots/`, exact to the last bit and matched by field name. The binary form below replaces it.
+A `.sgsnap` file in `runs/snapshots/` is compressed with zstd: a small JSON part for program state, then the binary world below. `sim.snapshot` with `readable` writes JSON instead, for looking inside.
 
-A header (magic, format version, build id, tick, seed), a type table (names and field layouts from reflection), then one block per component type: stable ids in packed order, then field runs. Then the Jolt state, script state tables, and pending scheduled commands. Blocks are compressed with zstd when written to disk.
+A header (magic, format version, build id, tick, seed), a type table (names and field layouts from reflection), then one block per component type: stable ids in packed order, then field runs. Then script state tables and pending scheduled commands. Blocks are compressed with zstd when written to disk.
 
 Size estimate for R4:
 
@@ -87,12 +87,11 @@ Size estimate for R4:
 | Shots and missiles | 5,000 × 96 B | 469 KB |
 | Components (subsystems) | 3,700 × 64 B | 231 KB |
 | AI memory | 114 × 2 KB | 228 KB |
-| Jolt state | 814 bodies × 160 B + 200 KB contacts | 327 KB |
 | Weapon mounts | 930 × 200 B | 182 KB |
 | Engines and thrusters | 1,908 × 96 B | 179 KB |
 | [Zones, joints and parts](../../02-simulation/defence-damage/ship-structure.md) | 1,150 × 48 B + 2,300 × 8 B + 11,000 × 8 B | 158 KB |
 | Ship roots and debris | 114 × 1.5 KB + 500 × 128 B | 229 KB |
-| Total | about 12,000 entities | about 2.8 MB |
+| Total | about 12,000 entities | about 2.5 MB |
 
 All per-item sizes are estimates. Tracks dominate, and could be shared per fleet if that grows.
 
@@ -158,7 +157,7 @@ In R4: hashing 2.8 MB about 0.3 ms at 10 GB/s, once a second in play; a snapshot
 ## Build steps
 
 1. [x] M0: Counter-based random, state hash, command log in headless.
-2. M1: Snapshot save and load, including Jolt; replay file; M1 exit test.
+2. [x] M1: Snapshot save and load, including Jolt; replay file; M1 exit test.
 3. M3: In-memory snapshot rings, as time control schedules them.
 4. M5: Bisect tool with per-system hashes.
 5. M6: Script state in snapshots; branching after rewind.

@@ -181,7 +181,7 @@ Scene R4 has about 1,150 zones, 2,300 joints and 11,000 parts, which adds about 
 
 ## Build steps
 
-1. M1: Read zones from the layout file; use them for mass, inertia and collision boxes.
+1. [x] M1: Read zones from the layout file; use them for mass, inertia and collision boxes.
 2. M3: Fighter zones with structure; gutted zones stop what is inside.
 3. M4: Parts for every component class; zone states on the CR90; power routes across joints.
 4. M5: Capital zones, digging, and the fight-length comparison.

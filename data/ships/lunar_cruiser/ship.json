@@ -1,0 +1,7 @@
+{
+  "format_version": 1,
+  "id": "lunar_cruiser",
+  "name": "Lunar-class cruiser",
+  "layout": "layout.json",
+  "mass": {"total_kg": 28000000000, "inertia": "from_zones"}
+}

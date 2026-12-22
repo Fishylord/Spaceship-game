@@ -1,0 +1,16 @@
+{
+  "note": "Where the game starts: your X-wing, some company, and big ships ahead for scale. Each line is a command.",
+  "commands": [
+    {"cmd": "ship.spawn", "args": {"type": "x_wing_t65b", "id": "red_1", "side": "rebel", "at": {"right_m": 0, "up_m": 60, "fwd_m": 0}}},
+    {"cmd": "ship.spawn", "args": {"type": "x_wing_t65b", "id": "red_2", "side": "rebel", "at": {"right_m": 35, "up_m": 58, "fwd_m": 25}}},
+    {"cmd": "ship.spawn", "args": {"type": "x_wing_t65b", "id": "red_3", "side": "rebel", "at": {"right_m": -35, "up_m": 58, "fwd_m": 25}}},
+    {"cmd": "ship.spawn", "args": {"type": "yt1300_falcon", "id": "falcon", "side": "rebel", "at": {"right_m": 120, "up_m": 40, "fwd_m": 320}, "face": {"yaw_deg": -25}}},
+    {"cmd": "ship.spawn", "args": {"type": "cr90_corvette", "id": "corvette", "side": "rebel", "at": {"right_m": -420, "up_m": 90, "fwd_m": 1100}, "face": {"yaw_deg": 40}}},
+    {"cmd": "ship.spawn", "args": {"type": "isd_imperial_1", "id": "destroyer", "side": "empire", "at": {"right_m": 900, "up_m": 350, "fwd_m": 4200}, "face": {"yaw_deg": -140}}},
+    {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "tie_1", "side": "empire", "at": {"right_m": 250, "up_m": 180, "fwd_m": 1900}, "face": {"yaw_deg": 180}}},
+    {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "tie_2", "side": "empire", "at": {"right_m": 290, "up_m": 165, "fwd_m": 1930}, "face": {"yaw_deg": 180}}},
+    {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "tie_3", "side": "empire", "at": {"right_m": 210, "up_m": 165, "fwd_m": 1930}, "face": {"yaw_deg": 180}}},
+    {"cmd": "ship.spawn", "args": {"type": "sword_frigate", "id": "frigate", "side": "imperium", "at": {"right_m": -3200, "up_m": -300, "fwd_m": 5200}, "face": {"yaw_deg": 80}}},
+    {"cmd": "ship.spawn", "args": {"type": "lunar_cruiser", "id": "cruiser", "side": "imperium", "at": {"right_m": -5000, "up_m": 600, "fwd_m": 12500}, "face": {"yaw_deg": 110}}}
+  ]
+}

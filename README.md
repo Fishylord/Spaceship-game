@@ -10,11 +10,19 @@ A private spaceship simulation on its own engine: every engine, gun and turret s
 ```powershell
 tools\bootstrap.ps1            # once on a new PC: fetches the library manager
 tools\dev.ps1                  # builds; the first time also builds the libraries, about 7 minutes
-C:\b\ssg\dev\bin\game.exe      # F1 hides the panels
-tools\check.ps1                # builds, runs every test and prints one summary, about 25 seconds
+C:\b\ssg\dev\bin\game.exe      # fly an X-wing; Alt+F4 closes it
+tools\check.ps1                # builds, runs every test and prints one summary, about a minute
 ```
 
 If PowerShell refuses to run scripts, put `powershell -ExecutionPolicy Bypass -File` in front.
+
+## Flying
+
+The mouse aims and the nose follows. `W` `S` throttle, `A` `D` `Space` `Left Ctrl` strafe, `Q` `E` roll, `B` drift while held, `V` decoupled, `C` cockpit or chase view.
+`P` pauses, `-` and `=` change the speed of time, `F5` opens the ship inspector with a Destroy button for each engine, `Esc` frees the mouse, and `F1` shows every key.
+
+- Handling values are in `data/ships/x_wing_t65b/ship.json` and keys in `data/input/`. Saving either changes the running game.
+- The last flight is kept in `runs/replays/last_flight.sgreplay`. `headless.exe --replay <file>` checks that it still gives the same result.
 
 ## With Claude
 
@@ -27,8 +35,8 @@ Open this folder in Claude Code and approve the `ssg` server when asked. Claude 
 | `base` | Maths, files, jobs, random numbers, reflection |
 | `sim` | The simulated world. No graphics, windows or real time |
 | `access` | Commands, queries, undo, scripts, replay and the pipe that Claude uses |
-| `engine` | Window, Direct3D 12, shaders, panels |
+| `engine` | Window, Direct3D 12, shaders, cameras, keys, screens |
 | `game`, `headless`, `tests` | The three programs |
-| `data`, `shaders` | Ship files, scenarios, shaders |
+| `data`, `shaders` | Ship files, keys, screens, starting scene, scenarios, shaders |
 | `tools` | Build, checks, MCP server |
 | `runs` | Logs, screenshots and snapshots, not in git |
