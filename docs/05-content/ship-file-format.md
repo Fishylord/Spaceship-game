@@ -88,7 +88,7 @@ E104 data/ships/x_wing_t65b/ship.json guns.laser_s_d.at.right_m = 6.3
 | E106 | component outside every zone |
 | E110 | two zones overlap, or a zone touches no other |
 | E107 | consumer on no power bus; bus with no source |
-| E108 | thrust cannot meet the handling profile |
+| E108 | thrusters cannot give the slide or turn the handling profile asks for, where they are |
 | E109 | value with no provenance rule |
 | W201 | turret arc fully blocked by own hull (after occlusion bake) |
 | W202 | two parts overlap by more than half their size |
@@ -120,7 +120,7 @@ Power, heat and damage strengths come from the named classes. Turrets and hangar
   "bounds": {"right_m": [-5.5, 5.5], "up_m": [-2.2, 2.2], "fwd_m": [-5, 7.5]},
   "mass": {"total_kg": 10000, "inertia": "from_zones"},
   "handling": {"speed_limit_mps": 400, "pitch_dps": 90, "yaw_dps": 90, "roll_dps": 150, "time_to_turn_s": 0.4, "spool_s": 0.1,
-    "velocity_gain": 3, "accel_mps2": {"fwd": 60, "rev": 30, "side": 30, "up": 120, "down": 30}, "bank": "aircraft", "bank_strength": 1.0, "thruster_turn_share": 0.1},
+    "velocity_gain": 3, "accel_mps2": {"fwd": 60, "rev": 30, "side": 30, "up": 120, "down": 30}, "bank": "aircraft", "bank_strength": 1.0, "turn_build_s": 0.9, "thruster_turn_share": 0.1},
   "sources": {
     "arch": "https://starwars.archivum.wiki/article/T-65B_X-wing_starfighter",
     "base": "docs/00-foundation/baselines.md"

@@ -76,7 +76,7 @@ Turn rates are the highest allowed. What a ship reaches depends on where its eng
 ### Derived figures
 
 ```text
-T180 (rest to rest)  = 180 / pitch rate + time to turn
+T180 (rest to rest)  = 180 / best rate + time to turn, plus about half of turn_build_s
 stop time            = limit / a_rev
 stop distance        = limit² / (2 a_rev)  + limit · τ
 flip-and-burn        = limit · T180 + limit² / (2 a_fwd)
@@ -144,7 +144,7 @@ struct HandlingProfile {
   "handling": { "speed_limit_mps": 400, "pitch_dps": 90, "yaw_dps": 90, "roll_dps": 150,
     "time_to_turn_s": 0.4, "spool_s": 0.1, "velocity_gain": 3,
     "accel_mps2": { "fwd": 60, "rev": 30, "side": 30, "up": 120, "down": 30 },
-    "bank": "aircraft", "bank_strength": 1.0, "thruster_turn_share": 0.1 }
+    "bank": "aircraft", "bank_strength": 1.0, "turn_build_s": 0.9, "thruster_turn_share": 0.1 }
 }
 ```
 

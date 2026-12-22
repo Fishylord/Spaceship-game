@@ -94,7 +94,7 @@ TEST_CASE("mistakes in a ship file are named by rule, file and field") {
     CHECK(has_text(e, "engines.engine.at.right_m = 11.5"));
     CHECK(has_text(problem("\"use\": \"rcs_body\"", "\"use\": \"rcs_boddy\""), "E102"));
     CHECK(has_text(problem("\"nose\": 0.23", "\"nose\": 0.53"), "E103"));
-    CHECK(has_text(problem("\"max_thrust_kn\": 150", "\"max_thrust_kn\": 50"), "E108"));
+    CHECK(has_text(problem("\"nozzles\": [\"up\", \"down\", \"right\", \"left\"]", "\"nozzles\": [\"up\", \"down\"]"), "E108"));  // nothing left to slide sideways with
 }
 
 TEST_CASE("the thrust solver finds the best answer") {
@@ -187,7 +187,7 @@ TEST_CASE("the X-wing flies as its handling table says") {
     CHECK(length(f.body().velocity_mps) < 0.1);
 
     // From rest the engines sit wider than they are tall, so it yaws better than it pitches. Running engines add to both.
-    // A full stick reaches at least that within 1.2 x 0.4 s, and never passes the highest allowed rate by more than 3%.
+    // A held stick reaches at least that within its build-up plus 0.5 s, and never passes the highest allowed rate by more than 3%.
     CHECK(f.view("turning/yaw/rate_dps") > 1.2 * f.view("turning/pitch/rate_dps"));
     for (const auto& [stick, axis, rate] : {std::tuple{"pitch", 0, 90.0}, std::tuple{"yaw", 1, 90.0}, std::tuple{"roll", 2, 150.0}}) {
         CAPTURE(stick);
@@ -195,7 +195,7 @@ TEST_CASE("the X-wing flies as its handling table says") {
         f.run("helm.set_turn", {{stick, 1}});
         int reached = 0;
         double top = 0;
-        for (int i = 1; i <= 120; ++i) {
+        for (int i = 1; i <= 150; ++i) {
             f.ticks(1);
             const Vec3 w = f.body().turn_rate_radps;
             const double now = (axis == 0 ? w.x : axis == 1 ? -w.y : -w.z) * kDeg;
@@ -203,7 +203,7 @@ TEST_CASE("the X-wing flies as its handling table says") {
             top = std::max(top, now);
         }
         MESSAGE(stick, ": 90% after ", reached / 60.0, " s, top ", top);
-        CHECK(reached / 60.0 <= 0.48);
+        CHECK(reached / 60.0 <= (axis == 2 ? 1.1 : 1.0) * (0.9 + 0.5));
         CHECK(reached > 0);
         CHECK(top < rate * 1.03);
         CHECK(top > rest * 0.98);
@@ -276,6 +276,72 @@ TEST_CASE("a lost engine turns the ship with rotation assist off, and only slows
     CHECK(accel == doctest::Approx(45).epsilon(0.05));
     CHECK(drift < 1);
     CHECK(g.world.get<FlightComputer>(g.id)->short_of_force);
+}
+
+TEST_CASE("a tap nudges, holding builds up to a full turn, and each ship builds up at its own speed") {
+    auto turned = [](Flight& f) { const Vec3 n = rotate(f.place().rot, {0, 0, -1}); return std::atan2(n.x, -n.z) * kDeg; };
+    Flight f(pool());
+    f.run("helm.set_turn", {{"yaw", 1}});
+    f.ticks(6);  // a tenth of a second
+    f.run("helm.set_turn", {{"yaw", 0}});
+    f.ticks(60);
+    MESSAGE("X-wing, a 0.1 s tap: ", turned(f), " degrees");
+    CHECK(turned(f) > 0.1);
+    CHECK(turned(f) < 2);
+
+    std::string steps;
+    double last = 0, biggest = 0;
+    f.run("helm.set_turn", {{"yaw", 1}});
+    for (int i = 1; i <= 8; ++i) {
+        f.ticks(12);
+        const double now = f.view("motion/yaw_dps");
+        steps += std::format("{:.0f} ", now);
+        CHECK(now > last - 2);
+        biggest = std::max(biggest, now - last);
+        last = now;
+    }
+    MESSAGE("X-wing turn rate every 0.2 s while held: ", steps, "degrees/s");
+    CHECK(biggest < 35);  // no jump
+    CHECK(last > 80);
+
+    Flight d(pool(), "isd_imperial_1");
+    d.run("helm.set_turn", {{"yaw", 1}});
+    d.ticks(96);  // the same 1.6 s
+    MESSAGE("Star Destroyer after the same 1.6 s: ", d.view("motion/yaw_dps"), " of ", d.view("turning/yaw/rate_dps"), " degrees/s");
+    CHECK(d.view("motion/yaw_dps") < 0.2 * d.view("turning/yaw/rate_dps"));
+}
+
+TEST_CASE("the nose settles on the aim point quickly and without swinging past") {
+    for (const double angle : {1.0, 10.0, 45.0}) {
+        Flight f(pool());
+        f.run("helm.face", {{"direction", {{"right", std::sin(angle / kDeg)}, {"fwd", std::cos(angle / kDeg)}}}});
+        int there = 0;
+        double furthest = 0;
+        for (int i = 1; i <= 240; ++i) {
+            f.ticks(1);
+            const Vec3 n = rotate(f.place().rot, {0, 0, -1});
+            const double now = std::atan2(n.x, -n.z) * kDeg;
+            furthest = std::max(furthest, now);
+            if (!there && now > angle * 0.9) there = i;
+        }
+        MESSAGE("aim ", angle, " degrees away: 90% there after ", there / 60.0, " s, furthest ", furthest);
+        CHECK(there > 0);
+        CHECK(there / 60.0 < 1.0 + angle / 45);
+        CHECK(furthest < angle * 1.03 + 0.02);
+    }
+}
+
+TEST_CASE("push over mass decides how a ship speeds up and stops") {
+    // The same X-wing at twice the mass, with the same engines, gets half of both.
+    auto texts = read_catalog_texts(project_root() / "data");
+    std::string& ship = texts.at("ships/x_wing_t65b/ship.json");
+    const std::string from = "\"total_kg\": 10000";
+    REQUIRE(ship.find(from) != std::string::npos);
+    ship.replace(ship.find(from), from.size(), "\"total_kg\": 20000");
+    const CatalogLoad heavy = build_catalog(texts, Catalog{});
+    REQUIRE(heavy.errors.empty());
+    CHECK(heavy.catalog->ships.at("x_wing_t65b").handling->fwd_mps2 == doctest::Approx(30).epsilon(0.001));
+    CHECK(heavy.catalog->ships.at("x_wing_t65b").handling->rev_mps2 == doctest::Approx(15).epsilon(0.001));
 }
 
 TEST_CASE("where the engines sit decides how a ship turns") {

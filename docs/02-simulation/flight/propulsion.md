@@ -100,7 +100,21 @@ turn rate  = α · time to turn
 | Star Destroyer, one row ±170 m wide | 1.3 and 0.3°/s | 2.4 and 1.2°/s |
 | X-wing with 3 engines, with none | 53°/s, 18°/s left and right | |
 
-To balance a ship, change in its ship file: `reverse_frac`, `gimbal_deg`, engine positions and thrust, `thruster_turn_share`, `time_to_turn_s`, or the highest rates. `/ships/<id>/turning` and the inspector show what each part adds.
+**Turns build up.** A turn starts at a small first step and grows for as long as it is asked for, reaching the full rate after `turn_build_s`. So a tap makes a small correction and holding on makes a full turn. The mouse aim builds up the same way. Letting go is not held back: the ship stops turning as fast as its engines can stop it.
+
+```text
+built += dt / turn_build_s      starts at 0.15, or at the rate the ship already has
+rate   = full rate · built^1.5
+```
+
+| Ship | `turn_build_s` | Held for 0.2, 0.4, 0.6, 0.8, 1 s | A 0.1 s tap |
+| --- | --- | --- | --- |
+| X-wing | 0.9 | 12, 30, 53, 79, 88°/s | turns 0.9° |
+| Star Destroyer | 10 | 0.03°/s after 1.6 s, of 1.4 | |
+
+**Push over mass** decides speeding up and stopping: the thrust of the working engines over the ship's mass now, and their reverse thrust for braking. The handling values can only ask for less. The same X-wing at twice the mass gets half of both, and turns more slowly because its inertia doubles too.
+
+To balance a ship, change in its ship file: `turn_build_s`, `reverse_frac`, `gimbal_deg`, engine positions and thrust, `thruster_turn_share`, `time_to_turn_s`, or the highest rates. `/ships/<id>/turning` and the inspector show what each part adds.
 
 ### Thrust loss and asymmetry
 

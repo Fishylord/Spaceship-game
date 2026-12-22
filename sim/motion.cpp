@@ -18,6 +18,7 @@ namespace {
 
 constexpr double kRad = 3.14159265358979323846 / 180;
 constexpr double kStrafeShare = 0.25;   // full sideways stick asks for this share of the speed limit
+constexpr double kFirstStep = 0.15;     // a tap starts here on the way to a full turn, so that it always does something
 constexpr double kLead = 4;             // main engines are pushed harder at first, so that small corrections arrive in a quarter of their spool time
 constexpr double kShortLimit = 0.05;    // report when a push or turn falls short by more than this
 
@@ -79,8 +80,20 @@ namespace {
 
 struct Wish { DVec3 force_n, torque_nm; };
 
+// Lets a turn grow while it is held: gently at first, then faster. A tap nudges, holding on gives the full rate. It carries
+// on from the rate the ship already has, and never holds back a turn that is ending.
+double build_up(float& built, double share, double now_share, double build_s) {
+    if (share == 0) { built = 0; return 0; }
+    const double way = share < 0 ? -1 : 1, size = std::min(1.0, std::abs(share));
+    const auto to_built = [](double s) { return std::pow(std::clamp(s, 0.0, 1.0), 2.0 / 3); };
+    const double from = std::max({kFirstStep, way * built, to_built(way * now_share)});
+    const double grown = build_s > 0 ? std::min(1.0, from + kTickSeconds / build_s) : 1, goal = to_built(size);
+    built = float(way * std::min(grown, goal));
+    return grown >= goal ? share : way * std::pow(grown, 1.5);
+}
+
 // What the pilot asks for, as a push and a twist about the ship's own axes.
-Wish read_helm(const Helm& helm, const Handling& profile, const Mass& mass, double full_kg, const TurnPower& power, DQuat rot, DVec3 velocity, DVec3 rate) {
+Wish read_helm(const Helm& helm, const Handling& profile, const Mass& mass, double full_kg, const TurnPower& power, Vec3& build, DQuat rot, DVec3 velocity, DVec3 rate) {
     Handling h = profile;  // accelerations are for a full ship; the same engines push a lighter one harder
     for (float* a : {&h.fwd_mps2, &h.rev_mps2, &h.side_mps2, &h.up_mps2, &h.down_mps2}) *a = float(*a * full_kg / mass.mass_kg);
     const DQuat to_ship = conjugate(rot);
@@ -109,10 +122,10 @@ Wish read_helm(const Helm& helm, const Handling& profile, const Mass& mass, doub
     const DVec3 rate_max = power.rate_max, spin_up = power.most;
     const SymMat3 inertia = mass.inertia();
     if (!helm.assist_rotation) {
-        const DVec3 stick{helm.pitch * spin_up.x, -helm.yaw * spin_up.y, -helm.roll * spin_up.z};
+        const DVec3 stick{build_up(build.x, helm.pitch, 0, h.turn_build_s) * spin_up.x, build_up(build.y, -helm.yaw, 0, h.turn_build_s) * spin_up.y, build_up(build.z, -helm.roll, 0, h.turn_build_s) * spin_up.z};
         return {accel * kg, inertia * stick};
     }
-    const double gain = turn_gain(h), aim_gain = gain / 4;
+    const double gain = turn_gain(h), aim_gain = gain / 3;
     DVec3 turn{helm.pitch * rate_max.x, -helm.yaw * rate_max.y, -helm.roll * rate_max.z};
     if (helm.aiming) {
         const DVec3 to = rotate(to_ship, to_double(helm.aim));
@@ -135,6 +148,10 @@ Wish read_helm(const Helm& helm, const Handling& profile, const Mass& mass, doub
                             * std::clamp((std::hypot(turn.x, turn.y) / std::max(1e-9, rate_max.y) - 0.35) / 0.4, 0.0, 1.0);  // small corrections stay flat
         const double error = std::atan2(missing.x, std::abs(missing.y));
         turn.z = std::clamp(-h.bank_strength * weight * aim_gain * error, -rate_max.z, rate_max.z);
+    }
+    for (int i = 0; i < 3; ++i) {
+        float& built = i == 0 ? build.x : i == 1 ? build.y : build.z;
+        if (const double most = part(rate_max, i); most > 0) part(turn, i) = most * build_up(built, part(turn, i) / most, part(rate, i) / most, h.turn_build_s);
     }
     DVec3 alpha = (turn - rate) * gain;
     for (int i = 0; i < 3; ++i) part(alpha, i) = std::clamp(part(alpha, i), -part(spin_up, i), part(spin_up, i));
@@ -160,7 +177,7 @@ void fly(World& world, const Rig& rig, const Mass& mass, DQuat rot, DVec3 veloci
     engines.reserve(seats.size());
     for (const auto& s : seats) engines.emplace_back(s.engine, s.gimbal);
     const TurnPower power = turn_power(engines, mass, h, torquers, fuel && fuel->mass_kg <= 0, helm.gimbal_lock);
-    const Wish wish = read_helm(helm, h, mass, fuel ? mass.mass_kg - fuel->weighed_kg + fuel->capacity_kg : mass.mass_kg, power, rot, velocity, rate);
+    const Wish wish = read_helm(helm, h, mass, fuel ? mass.mass_kg - fuel->weighed_kg + fuel->capacity_kg : mass.mass_kg, power, fc.build, rot, velocity, rate);
     const SymMat3 inertia = mass.inertia();
     const DVec3 spin_up = DVec3{h.pitch_dps * kRad, h.yaw_dps * kRad, h.roll_dps * kRad} * (1.0 / h.time_to_turn_s);
     const double f0 = std::max(1.0, mass.mass_kg * h.fwd_mps2);

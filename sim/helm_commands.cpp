@@ -301,6 +301,17 @@ std::optional<Json> ship_view(const World& w, u64 id, std::string_view name) {
             }
         }
         j["alive"] = alive;
+        double ahead = 0, back = 0;  // from the engines that still work, over the mass now
+        const Fuel* tank = w.get<Fuel>(id);
+        for (const u64 part : w.children(id))
+            if (const Engine* e = w.get<Engine>(part); e && !e->thruster && e->enabled && !(tank && tank->mass_kg <= 0)) {
+                ahead -= double(e->force_max_n) * e->health_frac * e->axis.z;
+                back -= double(e->force_max_n) * e->health_frac * e->reverse_frac * e->axis.z;
+            }
+        if (weight && ahead > 0 && back > 0) {
+            const double a = ahead / weight->mass_kg, b2 = back / weight->mass_kg, limit = j["limit_mps"];
+            j["push"] = {{"ahead", std::format("{:.{}f} m/s²", a, a < 10 ? 1 : 0)}, {"back", std::format("{:.{}f} m/s²", b2, b2 < 10 ? 1 : 0)}, {"to_limit_s", std::round(limit / a)}, {"stop_s", std::round(limit / b2)}};
+        }
         j["engine_count"] = j["engines"].size();
         j["accel_mps2"] = weight ? tidy(length(push) / weight->mass_kg) : 0;
         return j;
@@ -331,7 +342,7 @@ std::optional<Json> ship_view(const World& w, u64 id, std::string_view name) {
     if (name == "handling/derived") {
         const auto now = turning();
         const double best = now ? std::max((*now)["pitch"]["rate_dps"].get<double>(), (*now)["yaw"]["rate_dps"].get<double>()) : h->pitch_dps;
-        const double limit = h->speed_limit_mps, flip = 180 / std::max(1e-3, best) + h->time_to_turn_s;
+        const double limit = h->speed_limit_mps, flip = 180 / std::max(1e-3, best) + h->time_to_turn_s + 0.5 * h->turn_build_s;
         return Json{{"turn_gain", turn_gain(*h)}, {"to_limit_s", tidy(limit / h->fwd_mps2)}, {"turn_180_s", tidy(flip)}, {"stop_s", tidy(limit / h->rev_mps2)},
                     {"stop_m", tidy(limit * limit / (2 * h->rev_mps2) + limit * h->spool_s)}, {"flip_and_burn_m", tidy(limit * flip + limit * limit / (2 * h->fwd_mps2))},
                     {"corner_speed_mps", tidy(h->up_mps2 / (h->pitch_dps / kDeg))}};

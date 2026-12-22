@@ -372,7 +372,7 @@ void Input::update(double dt) {
         const Vec3 a = rotate(to_ship, aim.value_or(nose));
         aim = normalized(rotate(pose.rot, Vec3{0, a.y, -std::max(0.05f, std::hypot(a.x, a.z))}));
         aim_changed_ = true;
-        turning_ = turn != 0 || std::abs(rotate(to_ship, s->spin_radps).y) > 0.1f * s->handling.yaw_dps * kRadPerDeg;
+        turning_ = turn != 0 || std::abs(rotate(to_ship, s->spin_radps).y) > 0.02f * s->handling.yaw_dps * kRadPerDeg;
         if (turn != turn_) mouse_s_ = newest;
     }
     if (aim_changed_ && aim && scene.tick != face_tick_) {  // at most once a tick; it carries a direction, so the camera does not matter to a replay

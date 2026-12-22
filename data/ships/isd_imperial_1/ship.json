@@ -19,6 +19,7 @@
     "accel_mps2": {"fwd": 8, "rev": 2, "side": 2, "up": 2, "down": 2},
     "bank": "flat",
     "bank_strength": 0,
+    "turn_build_s": 10,
     "thruster_turn_share": 0.1
   },
   "torquers": {"share_frac": 0.1},

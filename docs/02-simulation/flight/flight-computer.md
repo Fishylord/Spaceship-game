@@ -135,7 +135,7 @@ Collision avoidance for go-to and formation modes is a velocity adjustment from 
 | `γ` | 1000 | 100 to 1e6 | tuned |
 | Torque row weight | 3 | 1 to 10 | tuned |
 | Iteration cap | 24 | 8 to 50 | tuned |
-| `k_θ` | k_ω / 4 | k_ω/8 to k_ω/2 | estimate |
+| `k_θ` | k_ω / 3 | k_ω/8 to k_ω/2 | estimate |
 | Braking reserve | 20% | 10 to 40% | estimate |
 | Saturation threshold | 5% | 1 to 20% | estimate |
 | Helm handover blend | 0.5 s | fixed | [architecture](../../00-foundation/architecture.md#who-is-in-control) |

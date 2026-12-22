@@ -31,6 +31,9 @@
   <div class="row"><div style="flex: 1;">Drift cancel</div>
     <button id="translation_off" data-if="d.drift_cancel" cmd="helm.set_assist" arg-ship="{ship}" arg-translation="false">On</button>
     <button id="translation_on" class="danger" data-if="!d.drift_cancel" cmd="helm.set_assist" arg-ship="{ship}" arg-translation="true">Off</button></div>
+  <div class="row group" data-if="d.push.stop_s > 0"><div style="flex: 1;">Push for its mass</div></div>
+  <div class="row" data-if="d.push.stop_s > 0"><div class="name">Ahead</div><div class="num">{{d.push.ahead}}</div><div class="source">top speed in {{d.push.to_limit_s}} s</div></div>
+  <div class="row" data-if="d.push.stop_s > 0"><div class="name">Braking</div><div class="num">{{d.push.back}}</div><div class="source">stops from it in {{d.push.stop_s}} s</div></div>
   <div class="row group"><div style="flex: 1;">Turning now</div><div class="dim">where it comes from</div></div>
   <div class="row"><div class="name">Left, right</div><div class="num">{{d.turning.yaw.rate}}</div><div class="source">engines {{d.turning.yaw.push_pct}}%, nozzles {{d.turning.yaw.swing_pct}}%, rest {{d.turning.yaw.rest_pct}}%</div></div>
   <div class="row"><div class="name">Up, down</div><div class="num">{{d.turning.pitch.rate}}</div><div class="source">engines {{d.turning.pitch.push_pct}}%, nozzles {{d.turning.pitch.swing_pct}}%, rest {{d.turning.pitch.rest_pct}}%</div></div>

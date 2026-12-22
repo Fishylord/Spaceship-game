@@ -110,7 +110,7 @@ TEST_CASE("keys fly the ship") {
 
     // D turns with the engines, and letting go stops the turn where the nose is.
     key('D', true);
-    frames(30);
+    frames(60);
     CHECK(world.get<Helm>(id)->yaw == 1);
     CHECK(world.get<RigidBody>(id)->turn_rate_radps.y < -0.8f);
     key('D', false);

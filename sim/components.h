@@ -37,6 +37,7 @@ struct Handling {  // how the ship feels; from its ship file, and may be tuned p
     float fwd_mps2{}, rev_mps2{}, side_mps2{}, up_mps2{}, down_mps2{};
     BankMode bank{};
     float bank_strength{};
+    float turn_build_s{};         // how long a turn is held before it reaches its full rate
     float thruster_turn_share{};  // of the turn rates above, what the small thrusters add; the rest must come from the engines
 };
 struct Helm {  // what whoever flies the ship wants. Nobody at the helm: engines idle and the ship coasts
@@ -50,6 +51,7 @@ struct Helm {  // what whoever flies the ship wants. Nobody at the helm: engines
 struct FlightComputer {
     Vec3 wanted_force_n, got_force_n, wanted_torque_nm, got_torque_nm;
     u64 at_low{}, at_high{};       // the solver starts from its last answer
+    Vec3 build;                    // how far each turn has built up, -1 to 1: pitch, yaw, roll
     bool short_of_force{}, short_of_torque{};
     u32 short_ticks{};
 };

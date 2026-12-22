@@ -36,6 +36,7 @@
     "accel_mps2": {"fwd": 60, "rev": 30, "side": 30, "up": 120, "down": 30},
     "bank": "aircraft",
     "bank_strength": 1.0,
+    "turn_build_s": 0.9,
     "thruster_turn_share": 0.1
   },
   "fuel": {"capacity_kg": 1000, "endurance_s": 1800, "at": {"right_m": 0, "up_m": -0.45, "fwd_m": -0.3}, "size": {"right_m": 1.6, "up_m": 0.6, "fwd_m": 1.6}},

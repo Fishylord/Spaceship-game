@@ -314,9 +314,15 @@ struct Build {
             if (bank != "flat" && bank != "aircraft" && bank != "level") h.report("E002", "bank", "should be flat, aircraft or level", bank);
             v.bank = bank == "aircraft" ? BankMode::Aircraft : bank == "level" ? BankMode::Level : BankMode::Flat;
             v.bank_strength = float(h.number("bank_strength", 1, 0, 1));
+            v.turn_build_s = float(h.number("turn_build_s", {}, 0, 120));
             v.thruster_turn_share = float(h.number("thruster_turn_share", {}, 0, 1));
             h.finish();
             t.handling = v;
+            // Speeding up and stopping are the engines' push over the ship's mass. The file can only ask for less.
+            double ahead = 0, back = 0;
+            for (const auto& e : t.engines) if (!e.thruster) { ahead -= double(e.force_max_n) * e.axis.z; back -= double(e.force_max_n) * e.reverse_frac * e.axis.z; }
+            if (ahead > 0) t.handling->fwd_mps2 = float(std::min(double(v.fwd_mps2), ahead / t.mass_kg));
+            if (back > 0) t.handling->rev_mps2 = float(std::min(double(v.rev_mps2), back / t.mass_kg));
             if (errors.empty()) size_thrusters(r, automatic, torquer_share);
         }
         if (const Json* v = r.get("visual")) t.visual = *v;
@@ -358,7 +364,7 @@ struct Build {
         struct Need { const char* name; int row; double amount; };
         const double kg = m.mass_kg;
         std::vector<double> push(everything.size()), turn(everything.size());
-        for (const Need& n : {Need{"fwd", 2, -kg * h.fwd_mps2}, {"rev", 2, kg * h.rev_mps2}, {"side", 0, kg * h.side_mps2}, {"side", 0, -kg * h.side_mps2}, {"up", 1, kg * h.up_mps2}, {"down", 1, -kg * h.down_mps2},
+        for (const Need& n : {Need{"side", 0, kg * h.side_mps2}, {"side", 0, -kg * h.side_mps2}, {"up", 1, kg * h.up_mps2}, {"down", 1, -kg * h.down_mps2},
                               {"pitch", 3, torque.x * h.thruster_turn_share}, {"pitch", 3, -torque.x * h.thruster_turn_share}, {"yaw", 4, torque.y * h.thruster_turn_share}, {"yaw", 4, -torque.y * h.thruster_turn_share},
                               {"roll", 5, torque.z}, {"roll", 5, -torque.z}}) {
             if (n.amount == 0) continue;

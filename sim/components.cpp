@@ -114,6 +114,7 @@ std::deque<ComponentDef> build() {
         t.field("down_mps2", &Handling::down_mps2).range(0, 1e5);
         t.field("bank", &Handling::bank).one_of({"flat", "aircraft", "level"});
         t.field("bank_strength", &Handling::bank_strength).range(0, 1);
+        t.field("turn_build_s", &Handling::turn_build_s).range(0, 120).doc("How long a turn is held before it reaches its full rate. Higher feels heavier and makes small corrections easier");
         t.field("thruster_turn_share", &Handling::thruster_turn_share).range(0, 1).doc("What the small thrusters add to a turn, as a share of the highest rates");
         t.check_complete<Handling>();
     }
@@ -142,6 +143,7 @@ std::deque<ComponentDef> build() {
         t.field("got_force_n", &FlightComputer::got_force_n).in("n");
         t.field("wanted_torque_nm", &FlightComputer::wanted_torque_nm).in("nm");
         t.field("got_torque_nm", &FlightComputer::got_torque_nm).in("nm");
+        t.field("build", &FlightComputer::build).doc("How far each turn has built up: pitch, yaw, roll");
         t.field("at_low", &FlightComputer::at_low).is_derived();
         t.field("at_high", &FlightComputer::at_high).is_derived();
         t.field("short_of_force", &FlightComputer::short_of_force).doc("The engines cannot push as hard as asked");
