@@ -26,7 +26,7 @@ Rules: no global binding uses a modifier. Fighter and Free camera use `LShift` a
 | --- | --- | --- |
 | `Esc` | Back, close, menu | `ui` |
 | `Tab` | Toggle tactical view and your seat | `camera`, `ui` |
-| `F1` | Show bindings for this context | `ui` |
+| `F1` | Key menu: every key, in groups | `ui` |
 | `F2` | Return to your seat | `camera` |
 | `F3` | Tactical view | `ui` |
 | `F4` | Planning view | `ui` |
@@ -53,18 +53,18 @@ Rules: no global binding uses a modifier. Fighter and Free camera use `LShift` a
 | `RMB` | Fire secondary | `weapon` |
 | `MMB` | Target under reticle | `weapon` |
 | Wheel | Throttle, fine | `helm` |
-| `W` | Throttle up | `helm` |
-| `S` | Throttle down | `helm` |
+| `LShift` | Faster | `helm` |
+| `LCtrl` | Slower, then backwards | `helm` |
+| `W` | Nose up | `helm` |
+| `S` | Nose down | `helm` |
 | `X` | Throttle zero | `helm` |
 | `Z` | Throttle full | `helm` |
 | `A` | Turn left with the engines | `helm` |
 | `D` | Turn right with the engines | `helm` |
-| Arrow keys | Slide left, right, up, down | `helm` |
-| `Space` | Strafe up | `helm` |
-| `LCtrl` | Strafe down | `helm` |
+| Left and right arrow | Slide left, right | `helm` |
 | `Q` | Roll left | `helm` |
 | `E` | Roll right | `helm` |
-| `LShift` | Boost (hold) | `helm` |
+| `Space` | Boost (hold), from M3 | `helm` |
 | `B` | Drift (hold) | `helm` |
 | `V` | Decoupled toggle | `helm` |
 | `N` | Level to horizon or surface | `helm` |
@@ -92,14 +92,30 @@ Rules: no global binding uses a modifier. Fighter and Free camera use `LShift` a
 | `C` | Cycle cockpit, chase | `camera` |
 | `LAlt` | Free look (hold) | `camera` |
 
+Sliding up and down has no key for now (the user's choice, 2026-12-22). The actions `strafe_up` and `strafe_down` still exist and can be bound.
+
+**Speed keys.** `LShift` and `LCtrl` move the set speed, slowly at first and faster while held. The pace is the same for every ship; how fast the ship then follows depends on its engines and mass. Slowing down waits at zero for a moment before going into reverse, so stopping is easy. The values are under `speed` in `data/input/standard.json`:
+
+| Value | Now | Meaning |
+| --- | --- | --- |
+| `first_per_s` | 0.2 | Change at first, in shares of top speed per second |
+| `most_per_s` | 1.0 | Change once built up |
+| `build_s` | 1.2 | How long that takes |
+| `wait_at_zero_s` | 0.4 | Stop at zero before reverse |
+
+```text
+change per second = first + (most − first) · min(1, held / build)^1.5      0 to 100% in about 1.6 s
+```
+
 ### Scheme differences
 
 | Input | Easy | Standard | Full six-axis |
 | --- | --- | --- | --- |
 | Mouse | Aim point | Aim point | Virtual joystick: pitch and yaw |
-| `W`, `S` | Throttle | Throttle | Thrust forward and back while held |
+| `LShift`, `LCtrl` | Speed | Speed | Thrust forward and back while held |
+| `W`, `S` | Nose up, down | Nose up, down | Nose up, down |
 | Wheel | Throttle | Throttle | Speed limit setpoint |
-| `A`, `D` | Turn assist (yaw) | Strafe | Strafe |
+| `A`, `D` | Turn left, right | Turn left, right | Turn left, right |
 | Roll | Automatic | `Q`, `E` | `Q`, `E` |
 | Assist | On, locked | On, `V` toggles | On, `V` toggles |
 | Extra help | Auto power, auto shields, aim nudge 2° | None | None |
@@ -268,7 +284,7 @@ Input is sampled once per frame and turned into one command per changed value pe
 `data/input/standard.json`:
 
 ```json
-{ "contexts": { "global": { "key:p": "pause" }, "fighter": { "mouse:move": "aim", "key:w": "throttle_up" } },
+{ "contexts": { "global": { "key:p": "pause" }, "fighter": { "mouse:move": "aim", "key:lshift": "throttle_up" } },
   "aim": { "deg_per_count": 0.05, "limit_deg": 60, "cockpit_limit_deg": 32 } }
 ```
 
@@ -306,7 +322,7 @@ Under 0.1 ms per frame in any scene. No per-entity work.
 | No conflicts | Load every shipped file | 0 inputs bound twice in a context; 0 context uses a global input |
 | Every action resolves | Lint `actions.json` against the command registry | 0 unknown commands |
 | Curve | Axis values 0, dz, 0.5, 1 | Outputs match the formula within 0.001 |
-| Inject | `input.inject` for `W` for 60 ticks | Throttle rises and matches the recorded-command replay |
+| Inject | `input.inject` for `LShift` for 60 ticks | Throttle rises and matches the recorded-command replay |
 | Stuck key | Switch context while holding boost | Boost ends within 1 tick |
 
 ## Build steps

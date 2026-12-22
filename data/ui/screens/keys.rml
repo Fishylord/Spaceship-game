@@ -1,15 +1,15 @@
 <rml><head><title>Keys</title><link type="text/rcss" href="../base.rcss"/>
 <style>
-#keys { left: 50%; top: 10%; width: 880dp; margin-left: -440dp; }
-.columns { display: flex; } .columns > div { flex: 1; } .key { flex: 0 0 165dp; color: #58b7ff; } .group { margin-top: 10dp; }
+#keys { left: 50%; top: 6%; width: 1120dp; margin-left: -560dp; }
+.columns { display: flex; } .column { flex: 1; margin-right: 20dp; } .key { flex: 0 0 190dp; color: #58b7ff; }
+.title { font-weight: bold; margin-top: 12dp; padding-bottom: 3dp; border-bottom: 1dp #2d465a; }
 </style></head>
 <body data-model="keys" q-source="/input/bindings" q-rate="2">
 <div class="panel" id="keys">
   <h1>Keys <span class="dim">F1 closes this</span></h1>
   <div class="columns">
-    <div><div class="dim">Flying</div><div class="row" data-for="b : d.fighter"><div class="key">{{b.key}}</div><div>{{b.help}}</div></div></div>
-    <div><div class="dim">Always</div><div class="row" data-for="b : d.global"><div class="key">{{b.key}}</div><div>{{b.help}}</div></div>
-      <div class="dim group">Free camera</div><div class="row" data-for="b : d.free"><div class="key">{{b.key}}</div><div>{{b.help}}</div></div></div>
+    <div class="column"><div data-for="g : d.menu.left"><div class="title">{{g.title}}</div><div class="row" data-for="b : g.rows"><div class="key">{{b.key}}</div><div>{{b.help}}</div></div></div></div>
+    <div class="column"><div data-for="g : d.menu.right"><div class="title">{{g.title}}</div><div class="row" data-for="b : g.rows"><div class="key">{{b.key}}</div><div>{{b.help}}</div></div></div></div>
   </div>
 </div>
 </body></rml>

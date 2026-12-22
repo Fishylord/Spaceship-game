@@ -50,8 +50,9 @@ private:
     float mouse_x_ = 0, mouse_y_ = 0;
     double mouse_s_ = 0;                   // when the mouse last moved
     float throttle_ = 0;                   // the setting that stays, even while drifting
-    float sent_throttle_ = 0, sent_[3]{}, turn_ = 0;  // last sent: throttle; right, up, roll; the turn keys
-    bool aim_changed_ = false, turning_ = false, drift_ = false, decoupled_ = false;
+    float sent_throttle_ = 0, sent_[3]{}, turn_[2]{};  // last sent: throttle; right, up, roll; the turn keys, sideways and up
+    float speed_way_ = 0, speed_held_s_ = 0, zero_wait_s_ = 0;  // the speed keys: which way, for how long, and the stop at zero
+    bool aim_changed_ = false, turning_[2]{}, drift_ = false, decoupled_ = false;
     double sent_s_ = -1;                   // when we last changed the helm ourselves
     u64 face_tick_ = 0, throttle_tick_ = 0;
     float camera_speed_ = 60;

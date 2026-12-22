@@ -163,7 +163,7 @@ struct FlightComputer { uint8_t assists; float speed_limit_mps; ActiveSet warm;
 | `helm.stop` | ship | Brakes to rest in the reference frame |
 | `helm.hold_position` | ship, point | Station keeping |
 | `helm.match_velocity` | ship, target | Matches velocity |
-| `helm.face` | ship, target or direction, lead | Turns and holds |
+| `helm.face` | ship, target or direction, lead; yaw or pitch to turn by key on that axis | Turns and holds |
 | `helm.go_to` | ship, point, end_speed, arrive_tick, heading | Flies there, optionally on time |
 | `helm.orbit` | ship, target, range_m, plane | Circles the target |
 | `helm.follow_slot` | ship, leader, offset | Holds a relative slot |

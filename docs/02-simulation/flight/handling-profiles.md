@@ -37,7 +37,7 @@ roll_error = atan2(a_need.right, a_need.up)
 roll_cmd = bank_strength · k_θ · roll_error          added to the pilot's roll
 ```
 
-It works only in a hard turn at speed: it fades out below 20% of the speed limit forwards, below 75% of the yaw rate (none at 35%), and when the pilot rolls, strafes or holds a turn key. Without those limits a plain strafe rolled the ship right over (found in M1). In gravity, `a_need` includes holding against it, so hovering ships sit level.
+It works only in a hard turn at speed: it fades out below 20% of the speed limit forwards, below 75% of the yaw rate (none at 35%), and when the pilot rolls, strafes or holds a turn key (sideways or up and down). Without those limits a plain strafe rolled the ship right over (found in M1). In gravity, `a_need` includes holding against it, so hovering ships sit level.
 
 ### Ponderous capitals
 

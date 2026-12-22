@@ -25,7 +25,7 @@ try:
     run("sim.set_speed", factor=16)
     broken, repaired = ["engine_s_d", "engine_p_v"], False
     while (tick := run("query.get", paths="/sim/time")["rows"][0]["value"]["tick"]) < end:
-        key = "key:" + dice.choice("w w s a d q e b z x v space lctrl".split())
+        key = "key:" + dice.choice("lshift lshift lctrl w s a d q e b z x v left right".split())
         run("input.inject", input=key, ticks=dice.randint(5, 240))
         run("input.inject", input="mouse:move", value=dice.randint(-900, 900), y=dice.randint(-500, 500), ticks=dice.randint(10, 200))
         inputs += 2

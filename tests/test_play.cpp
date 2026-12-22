@@ -81,9 +81,21 @@ TEST_CASE("keys fly the ship") {
     auto key = [&](int code, bool down) { input.feed({InputEvent::Key, seconds_since_start(), code, 0, 0, down}); };
     frames(3);
     CHECK(input.ship == "/ships/a");
-    key('W', true);
-    frames(30);
-    key('W', false);
+    // Shift changes the set speed slowly at first and faster while held.
+    constexpr int kShift = 0xA0, kCtrl = 0xA2;
+    key(kShift, true);
+    frames(6);
+    const float tap = input.throttle();
+    CHECK(tap > 0.01f);
+    CHECK(tap < 0.04f);
+    float before = tap, step = 0;
+    for (int i = 0; i < 3; ++i) {
+        frames(18);
+        CHECK(input.throttle() - before > step);
+        step = input.throttle() - before;
+        before = input.throttle();
+    }
+    key(kShift, false);
     frames(60);
     CHECK(world.get<Helm>(id)->throttle > 0.2f);  // and it stays after letting go
     CHECK(world.get<Helm>(id)->throttle == doctest::Approx(input.throttle()));
@@ -123,6 +135,53 @@ TEST_CASE("keys fly the ship") {
     MESSAGE("after letting go of D the nose carries on for ", on, " degrees");
     CHECK(on > 0);
     CHECK(on < 25);
+
+    // W lifts the nose and S lowers it, and letting go stops the turn.
+    auto climb = [&] { return std::asin(forward_of(world.get<Transform>(id)->rot).y) * 57.29578f; };
+    const float level = climb();
+    key('W', true);
+    frames(40);
+    CHECK(world.get<Helm>(id)->pitch == 1);
+    key('W', false);
+    frames(90);
+    const float raised = climb();
+    CHECK(raised > level + 8);
+    CHECK(world.get<Helm>(id)->pitch == 0);
+    CHECK(length(world.get<RigidBody>(id)->turn_rate_radps) < 0.02f);
+    key('S', true);
+    frames(40);
+    key('S', false);
+    frames(90);
+    CHECK(climb() < raised - 8);
+
+    // Ctrl slows down, waits at zero, then goes into reverse. The turn keys keep their direction there.
+    key(kCtrl, true);
+    int at_zero = 0;
+    for (int i = 0; i < 240; ++i) { frames(1); at_zero += input.throttle() == 0; }
+    key(kCtrl, false);
+    CHECK(at_zero >= 20);
+    CHECK(at_zero <= 30);
+    CHECK(input.throttle() == -1);
+    frames(300);
+    CHECK(world.get<Helm>(id)->throttle == -1);
+    const DVec3 back = rotate(conjugate(to_double(world.get<Transform>(id)->rot)), world.get<RigidBody>(id)->velocity_mps);
+    CHECK(back.z > 60);
+    key('D', true);
+    frames(60);
+    CHECK(world.get<RigidBody>(id)->turn_rate_radps.y < -0.8f);
+    key('D', false);
+    frames(90);
+    key('W', true);
+    frames(60);
+    CHECK(world.get<RigidBody>(id)->turn_rate_radps.x > 0.8f);
+    key('W', false);
+    frames(90);
+
+    // The wheel stops at zero on its way through.
+    input.feed({InputEvent::Wheel, seconds_since_start(), 0, 0, 19.5f, false});
+    CHECK(input.throttle() == doctest::Approx(-0.025f).epsilon(0.01));
+    input.feed({InputEvent::Wheel, seconds_since_start(), 0, 0, 1, false});
+    CHECK(input.throttle() == 0);
 
     // Mistakes in the key files are named.
     const Json actions = Json::parse(*read_text(project_root() / "data/input/actions.json"));

@@ -10,7 +10,7 @@ struct Turn { EntityRef ship; std::optional<float> pitch, yaw, roll; };
 struct Translate { EntityRef ship; std::optional<float> right, up, forward; };
 struct Assist { EntityRef ship; std::optional<bool> rotation, translation, limiter; };
 struct SpeedLimit { EntityRef ship; float speed_mps{}; };
-struct Face { EntityRef ship; Vec3 direction{0, 0, -1}; float yaw = 0; };
+struct Face { EntityRef ship; Vec3 direction{0, 0, -1}; float yaw = 0, pitch = 0; };
 struct OnlyShip { EntityRef ship; };
 struct EngineOn { EntityRef ship; std::string engine; bool on = true; };
 struct EngineOverride { EntityRef ship; std::string engine; std::optional<float> throttle; };
@@ -98,13 +98,14 @@ void register_helm_commands(CommandRegistry& r) {
         c.arg("ship", &Face::ship).need().has("Helm");
         c.arg("direction", &Face::direction).need().doc("Any length; only the direction counts");
         c.arg("yaw", &Face::yaw).range(-1, 1).doc("Turns sideways at this share of the ship's best instead, while pitch still aims. For the turn keys");
+        c.arg("pitch", &Face::pitch).range(-1, 1).doc("The same for nose up, while sideways still aims");
         c.example({{"ship", "/ships/red_1"}, {"direction", {{"right", 1}, {"up", 0.2}, {"fwd", 1}}}});
         c.check([](Context&, const Face& a) { const float n = length(a.direction); return n > 1e-6f && n < 1e6f ? ok() : fail("bad_argument", "'direction' needs a length above 0.", "direction"); });
         c.apply([](Context& x, const Face& a) {
             Helm& h = helm_of(x, a.ship.id);
             h.aiming = true;
             h.aim = normalized(a.direction);
-            h.pitch = 0;
+            h.pitch = a.pitch;
             h.yaw = a.yaw;
             return ok();
         });
@@ -271,6 +272,10 @@ std::optional<Json> ship_view(const World& w, u64 id, std::string_view name) {
         if (!helm || !feel || !c) return j;
         j["limit_mps"] = helm->speed_limit_mps > 0 ? std::min(helm->speed_limit_mps, feel->speed_limit_mps) : feel->speed_limit_mps;
         j["throttle_pct"] = tidy(100 * std::abs(helm->throttle));
+        j["backwards"] = helm->throttle < 0;
+        j["throttle"] = helm->assist_translation ? std::format("Set to {:.0f} m/s", helm->throttle * j["limit_mps"].get<double>() + 0.0) : std::format("Push {:.0f}%", 100 * helm->throttle + 0.0);
+        const double speed = length(b->velocity_mps), ahead_mps = -rotate(conjugate(to_double(w.get<Transform>(id)->rot)), b->velocity_mps).z;
+        j["shown_mps"] = std::round(ahead_mps < -0.5 * speed ? -speed : speed) + 0.0;  // below zero: flying backwards
         j["turn_dps"] = tidy(length(b->turn_rate_radps) * kDeg);
         j["balance"] = helm->assist_rotation;
         j["drift_cancel"] = helm->assist_translation;

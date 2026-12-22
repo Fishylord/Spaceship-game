@@ -16,13 +16,13 @@ This is the player's side only. Forces and limits come from the [flight computer
 
 ### Movement
 
-- **Throttle** sets a speed from 0 to the assist limit (400 m/s for an X-wing). The setpoint stays when you let go.
+- **Speed** (`LShift` faster, `LCtrl` slower) sets a speed from full reverse to the assist limit (−400 to 400 m/s for an X-wing). It [builds up while held](input-and-bindings.md) and stays when you let go. Below zero the ship flies backwards, and every turn key keeps its direction.
 - **Boost** raises the limit and acceleration while it has charge. Charge refills from engine power.
 - **Drift** (hold `B`) stops the assist correcting velocity, so you can swing the nose onto a target while sliding. Release and assist pulls the velocity back.
 - **Decoupled** (`V`) is drift as a toggle: thrust adds velocity, there is no speed limit, and rotation is free.
 - **Level** (`N`) rolls to the horizon near a planet, or to your fleet's plane in space.
-- **Turning** (`A`, `D`) uses the engines: one side pushes, the other reverses, and the nozzles swing. How well it works depends on [where the engines sit](../../02-simulation/flight/propulsion.md#turning-with-the-engines). The mouse aim uses the same turning. A tap nudges the nose; holding on [builds up](../../02-simulation/flight/propulsion.md#turning-with-the-engines) to a full turn.
-- **Strafe** (arrow keys, `Space`, `LCtrl`) is 50% of forward acceleration. With the assist on it settles at 25% of the speed limit, and letting go stops it.
+- **Turning** (`A`, `D` sideways, `W` nose up, `S` nose down) uses the engines: one side pushes, the other reverses, and the nozzles swing. How well it works depends on [where the engines sit](../../02-simulation/flight/propulsion.md#turning-with-the-engines). The mouse aim uses the same turning. A tap nudges the nose; holding on [builds up](../../02-simulation/flight/propulsion.md#turning-with-the-engines) to a full turn.
+- **Strafe** (left and right arrow; up and down have no key for now) is 50% of forward acceleration. With the assist on it settles at 25% of the speed limit, and letting go stops it.
 
 ### Targeting and the lead marker
 

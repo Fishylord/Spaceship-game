@@ -18,7 +18,7 @@ If PowerShell refuses to run scripts, put `powershell -ExecutionPolicy Bypass -F
 
 ## Flying
 
-The mouse aims and the nose follows. `W` `S` throttle, `A` `D` turn left and right with the engines, arrow keys, `Space` and `Left Ctrl` slide, `Q` `E` roll, `B` drift while held, `V` decoupled, `C` cockpit or chase view.
+The mouse aims and the nose follows. `Left Shift` goes faster, `Left Ctrl` slower and then backwards, `W` `S` nose up and down, `A` `D` turn left and right, left and right arrow slide, `Q` `E` roll, `B` drift while held, `V` decoupled, `C` cockpit or chase view.
 `P` pauses, `-` and `=` change the speed of time, `F7` moves you to the next ship, also the Star Destroyer, `F5` opens the ship inspector with a Destroy button for each engine, `Esc` frees the mouse, and `F1` shows every key.
 
 - Handling values are in `data/ships/x_wing_t65b/ship.json` and keys in `data/input/`. Saving either changes the running game.

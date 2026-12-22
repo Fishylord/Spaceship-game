@@ -55,6 +55,9 @@ std::vector<std::string> Input::problems(const Json& b, const Json& a, const Com
             if (!action.is_string() || !a.contains(action)) out.push_back(std::format("{}: {} is bound to {}, which is not in actions.json", context, input, action.dump()));
             if (context != "global" && global.contains(input)) out.push_back(std::format("{}: {} is already used everywhere", context, input));
         }
+    for (const char* section : {"aim", "speed"})
+        if (b.contains(section)) for (const auto& [field, v] : b[section].items())
+            if (!v.is_number() || v.get<double>() < 0) out.push_back(std::format("{}: {} should be a number, 0 or more", section, field));
     for (const auto& [name, action] : a.items()) {
         if (name == "note") continue;
         if (!action.is_object()) { out.push_back(name + " should be an object"); continue; }
@@ -76,7 +79,7 @@ Input::Input(Access& access, SceneFeed& scenes, Camera& camera) : access_(access
         c.arg("value", &Inject::value).doc("Mouse movement to the right in counts, or wheel notches. For keys, 0 lets go");
         c.arg("y", &Inject::y).doc("Mouse movement down in counts");
         c.arg("ticks", &Inject::ticks).range(1, 36'000).doc("How long to hold it, or to spread the movement over");
-        c.example({{"input", "key:w"}, {"ticks", 60}}).see({"/input"}).on_host();
+        c.example({{"input", "key:lshift"}, {"ticks", 60}}).see({"/input"}).on_host();
         c.check([](Context&, const Inject& a) { return known_input(a.input) ? ok() : fail("bad_argument", std::format("There is no input called '{}'.", a.input), "input"); });
         c.apply([this](Context&, const Inject& a) {
             const double now = seconds_since_start(), until = double(feed_.scene().tick) + a.ticks;
@@ -168,17 +171,39 @@ void Input::load() {
     if (!bindings_.is_object()) bindings_ = Json::object();
     if (!actions_.is_object()) actions_ = Json::object();
     Json shown = Json::object();
+    std::map<std::string, std::vector<std::string>> keys_of;  // by action
     const Json contexts = bindings_.value("contexts", Json::object());
     for (const auto& [context, list] : contexts.items())
         for (const auto& [input, action] : list.items()) {
             static const std::map<std::string, std::string> nicer{{"lctrl", "Left Ctrl"}, {"rctrl", "Right Ctrl"}, {"lshift", "Left Shift"}, {"rshift", "Right Shift"}, {"lalt", "Left Alt"}, {"ralt", "Right Alt"},
-                {"period", ". (full stop)"}, {"comma", ", (comma)"}, {"minus", "- (minus)"}, {"equals", "= (equals)"}, {"backslash", "\\ (backslash)"}, {"move", "Mouse"}, {"wheel", "Mouse wheel"}};
+                {"period", ". (full stop)"}, {"comma", ", (comma)"}, {"minus", "- (minus)"}, {"equals", "= (equals)"}, {"backslash", "\\ (backslash)"}, {"left", "Left arrow"}, {"right", "Right arrow"}, {"up", "Up arrow"}, {"down", "Down arrow"}, {"move", "Mouse"}, {"wheel", "Mouse wheel"}};
             std::string key = input.substr(input.find(':') + 1);
-            if (const auto n = nicer.find(key); n != nicer.end()) key = n->second;
+            if (const auto n = nicer.find(key); n != nicer.end() && input != "mouse:left" && input != "mouse:right") key = n->second;
             else if (input.starts_with("mouse:")) key = "Mouse " + key;
             key[0] = char(std::toupper(key[0]));
+            keys_of[action.get<std::string>()].push_back(key);
             shown[context].push_back({{"key", key}, {"input", input}, {"action", action}, {"help", actions_.value(action.get<std::string>(), Json::object()).value("help", "")}});
         }
+    // The key menu: groups in the order they first appear in actions.json, in two columns of about the same height.
+    std::vector<Json> groups;
+    size_t rows = 0, so_far = 0;
+    for (const auto& [name, action] : actions_.items()) {
+        const auto k = keys_of.find(name);
+        if (k == keys_of.end() || !action.is_object()) continue;
+        const std::string title = action.value("group", "Other");
+        auto g = std::ranges::find_if(groups, [&](const Json& o) { return o["title"] == title; });
+        if (g == groups.end()) { groups.push_back({{"title", title}, {"rows", Json::array()}}); g = groups.end() - 1; rows += 2; }
+        std::string all;
+        for (const auto& one : k->second) all += (all.empty() ? "" : " or ") + one;
+        (*g)["rows"].push_back({{"key", all}, {"help", action.value("help", "")}});
+        ++rows;
+    }
+    shown["menu"] = {{"left", Json::array()}, {"right", Json::array()}};
+    for (auto& g : groups) {
+        const size_t size = g["rows"].size() + 2;
+        shown["menu"][2 * so_far + size <= rows + 2 ? "left" : "right"].push_back(std::move(g));
+        so_far += size;
+    }
     access_.publish("/input/bindings", std::move(shown));
 }
 
@@ -219,7 +244,10 @@ void Input::feed(const InputEvent& e) {
         case InputEvent::Wheel: {
             const std::string name = action_of("mouse:wheel");
             if (name == "camera_speed") camera_speed_ = std::clamp(camera_speed_ * std::pow(1.25f, e.y), 1.f, 1e6f);
-            else if (const Json a = actions_.value(name, Json::object()); a.contains("notch")) set_throttle(throttle_ + e.y * a["notch"].value("value", 0.f), e.time_s);
+            else if (const Json a = actions_.value(name, Json::object()); a.contains("notch")) {
+                const float to = throttle_ + e.y * a["notch"].value("value", 0.f);
+                set_throttle(to * throttle_ < 0 || std::abs(to) < 0.001f ? 0 : to, e.time_s);  // always stops at zero on the way through
+            }
             return;
         }
         default: return;
@@ -237,18 +265,18 @@ void Input::let_go_of_ship() {
     if (feed_.scene().find(ship)) {
         if (sent_[0] != 0 || sent_[1] != 0) send_ship("helm.set_translation", {{"right", 0}, {"up", 0}}, 0);
         if (sent_[2] != 0) send_ship("helm.set_turn", {{"roll", 0}}, 0);
-        if (turn_ != 0) send_ship("helm.set_turn", {{"yaw", 0}}, 0);
+        if (turn_[0] != 0 || turn_[1] != 0) send_ship("helm.set_turn", {{"yaw", 0}, {"pitch", 0}}, 0);
         if (drift_ && !decoupled_) send_ship("helm.set_assist", {{"translation", true}}, 0);
     }
-    sent_[0] = sent_[1] = sent_[2] = turn_ = 0;
-    turning_ = drift_ = aim_changed_ = false;
+    sent_[0] = sent_[1] = sent_[2] = turn_[0] = turn_[1] = 0;
+    turning_[0] = turning_[1] = drift_ = aim_changed_ = false;
     sent_s_ = -1;  // so that the new ship's own settings are read
 }
 
 void Input::lose_focus() { held_.clear(); mouse_x_ = mouse_y_ = 0; }
 
 void Input::set_throttle(float v, double time_s) {
-    throttle_ = std::clamp(v, 0.f, 1.f);
+    throttle_ = std::clamp(v, -1.f, 1.f);
     (void)time_s;
     sent_s_ = seconds_since_start();
 }
@@ -272,7 +300,7 @@ void Input::act(const std::string& name, const Json& a, double time_s) {
         decoupled_ = !decoupled_;
         send_ship(cmd, {{"translation", !decoupled_}, {"limiter", !decoupled_}}, time_s);
         if (decoupled_) throttle_ = 0;  // engines rest until a key is held; coupling again keeps the speed you have
-        else if (const SceneShip* s = scene.find(ship)) throttle_ = std::clamp(float(dot(s->velocity, to_double(forward_of(s->rot1))) / s->handling.speed_limit_mps), 0.f, 1.f);
+        else if (const SceneShip* s = scene.find(ship)) throttle_ = std::clamp(float(dot(s->velocity, to_double(forward_of(s->rot1))) / s->handling.speed_limit_mps), -1.f, 1.f);
     } else if (a.contains("list")) {
         const auto& list = a["list"].begin().value();
         const std::string field = a["list"].begin().key();
@@ -348,7 +376,7 @@ void Input::update(double dt) {
     // Someone else may fly it too: follow what they set, unless we have just set something ourselves.
     if (now - sent_s_ > 0.5 && !drift_) {
         decoupled_ = !s->helm.assist_translation;
-        if (!decoupled_) throttle_ = sent_throttle_ = std::max(0.f, s->helm.throttle);
+        if (!decoupled_) throttle_ = sent_throttle_ = s->helm.throttle;
         if (aim && s->helm.aiming && !aim_changed_) aim = s->helm.aim;
         else if (!s->helm.aiming) aim.reset();
     }
@@ -364,20 +392,25 @@ void Input::update(double dt) {
         aim = normalized(a);
         aim_changed_ = true;
     }
-    // The turn keys steer with the engines. The aim point stays on the nose, up and down as the mouse left it, until the
-    // turn has died down; so letting go stops the turn instead of swinging back.
-    const float turn = held_sum("helm.face", "yaw");
-    const Quat to_ship = conjugate(pose.rot);
-    if (turn != 0 || turning_) {
-        const Vec3 a = rotate(to_ship, aim.value_or(nose));
-        aim = normalized(rotate(pose.rot, Vec3{0, a.y, -std::max(0.05f, std::hypot(a.x, a.z))}));
+    // The turn keys steer with the engines. On the axis being turned the aim point stays on the nose until the turn has
+    // died down, so letting go stops the turn instead of swinging back. The other axis stays as the mouse left it.
+    const float turn[2]{held_sum("helm.face", "yaw"), held_sum("helm.face", "pitch")};
+    if (turn[0] != 0 || turn[1] != 0 || turning_[0] || turning_[1]) {
+        const Quat to_ship = conjugate(pose.rot);
+        const Vec3 spin = rotate(to_ship, s->spin_radps);
+        Vec3 a = rotate(to_ship, aim.value_or(nose));
+        const bool side = turn[0] != 0 || turning_[0], up = turn[1] != 0 || turning_[1];
+        a = {side ? 0 : a.x, up ? 0 : a.y, -std::max(0.05f, std::hypot(side ? a.x : 0, up ? a.y : 0, a.z))};
+        aim = normalized(rotate(pose.rot, a));
         aim_changed_ = true;
-        turning_ = turn != 0 || std::abs(rotate(to_ship, s->spin_radps).y) > 0.02f * s->handling.yaw_dps * kRadPerDeg;
-        if (turn != turn_) mouse_s_ = newest;
+        turning_[0] = turn[0] != 0 || (turning_[0] && std::abs(spin.y) > 0.02f * s->handling.yaw_dps * kRadPerDeg);
+        turning_[1] = turn[1] != 0 || (turning_[1] && std::abs(spin.x) > 0.02f * s->handling.pitch_dps * kRadPerDeg);
+        if (turn[0] != turn_[0] || turn[1] != turn_[1]) mouse_s_ = newest;
     }
     if (aim_changed_ && aim && scene.tick != face_tick_) {  // at most once a tick; it carries a direction, so the camera does not matter to a replay
-        send_ship("helm.face", {{"direction", {{"right", aim->x}, {"up", aim->y}, {"fwd", -aim->z}}}, {"yaw", turn}}, mouse_s_);
-        turn_ = turn;
+        send_ship("helm.face", {{"direction", {{"right", aim->x}, {"up", aim->y}, {"fwd", -aim->z}}}, {"yaw", turn[0]}, {"pitch", turn[1]}}, mouse_s_);
+        turn_[0] = turn[0];
+        turn_[1] = turn[1];
         face_tick_ = scene.tick;
         aim_changed_ = false;
     }
@@ -387,7 +420,23 @@ void Input::update(double dt) {
         drift_ = drift;
         if (!decoupled_) send_ship("helm.set_assist", {{"translation", !drift}}, now);
     }
-    if (rate != 0) { throttle_ = std::clamp(throttle_ + rate * float(dt), 0.f, 1.f); sent_s_ = now; }
+    // The speed keys start gently and grow while held, equally for every ship. Slowing down stops at zero for a moment, so
+    // that stopping is easy; holding on, or pressing again, goes into reverse.
+    const float way = rate > 0 ? 1.f : rate < 0 ? -1.f : 0.f;
+    if (way != speed_way_) { speed_way_ = way; speed_held_s_ = zero_wait_s_ = 0; }
+    if (way != 0 && !drift_ && !decoupled_) {
+        const Json feel = bindings_.value("speed", Json::object());
+        const float first = feel.value("first_per_s", 0.2f), most = feel.value("most_per_s", 1.f), build_s = feel.value("build_s", 1.2f);
+        sent_s_ = now;
+        if (zero_wait_s_ > 0) zero_wait_s_ -= float(dt);
+        else {
+            speed_held_s_ += float(dt);
+            const float grown = build_s > 0 ? std::min(1.f, speed_held_s_ / build_s) : 1.f;
+            const float to = throttle_ + rate * (first + (most - first) * std::pow(grown, 1.5f)) * float(dt);
+            if (throttle_ * to < 0) { throttle_ = speed_held_s_ = 0; zero_wait_s_ = feel.value("wait_at_zero_s", 0.4f); }
+            else throttle_ = std::clamp(to, -1.f, 1.f);
+        }
+    }
     // While drifting or decoupled the throttle keys push only while held.
     const float throttle = drift_ || decoupled_ ? (rate > 0 ? 1.f : rate < 0 ? -1.f : 0.f) : throttle_;
     if (decoupled_) throttle_ = 0;

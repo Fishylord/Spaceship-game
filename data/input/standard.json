@@ -7,8 +7,8 @@
     },
     "fighter": {
       "mouse:move": "aim", "mouse:wheel": "throttle_fine",
-      "key:w": "throttle_up", "key:s": "throttle_down", "key:x": "throttle_zero", "key:z": "throttle_full",
-      "key:a": "turn_left", "key:d": "turn_right", "key:left": "strafe_left", "key:right": "strafe_right", "key:up": "strafe_up", "key:down": "strafe_down", "key:space": "strafe_up", "key:lctrl": "strafe_down",
+      "key:lshift": "throttle_up", "key:lctrl": "throttle_down", "key:x": "throttle_zero", "key:z": "throttle_full",
+      "key:w": "pitch_up", "key:s": "pitch_down", "key:a": "turn_left", "key:d": "turn_right", "key:left": "strafe_left", "key:right": "strafe_right",
       "key:q": "roll_left", "key:e": "roll_right", "key:b": "drift", "key:v": "decoupled", "key:c": "next_camera", "key:lalt": "look_around"
     },
     "free": {
@@ -17,5 +17,6 @@
       "key:space": "camera_up", "key:lctrl": "camera_down", "key:lshift": "camera_fast"
     }
   },
+  "speed": {"first_per_s": 0.2, "most_per_s": 1.0, "build_s": 1.2, "wait_at_zero_s": 0.4},
   "aim": {"deg_per_count": 0.05, "limit_deg": 60, "cockpit_limit_deg": 32}
 }

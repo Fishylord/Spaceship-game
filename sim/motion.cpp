@@ -136,13 +136,13 @@ Wish read_helm(const Helm& helm, const Handling& profile, const Mass& mass, doub
         const double fastest = std::min(ax > 1e-6 ? rate_max.x / ax : 1e9, ay > 1e-6 ? rate_max.y / ay : 1e9);
         const double hardest = std::min(ax > 1e-6 ? spin_up.x / ax : 1e9, ay > 1e-6 ? spin_up.y / ay : 1e9);
         const double speed = std::min({fastest, aim_gain * angle, std::sqrt(1.6 * hardest * angle)});  // slows down in time, with 20% in reserve
-        turn.x = axis.x * speed;
-        turn.y = helm.yaw != 0 ? -helm.yaw * rate_max.y : axis.y * speed;  // a turn key goes before the aim, sideways only
+        turn.x = helm.pitch != 0 ? helm.pitch * rate_max.x : axis.x * speed;  // a turn key goes before the aim, on its own axis only
+        turn.y = helm.yaw != 0 ? -helm.yaw * rate_max.y : axis.y * speed;
     }
     // Banking: the belly thrusters are by far the strongest, so in a turn roll them towards where the path has to bend.
     // Only for hard turns at speed: a strafe, a slow manoeuvre or a small correction must never roll the ship.
     // A held turn key stays flat too, so that left keeps meaning left.
-    if (h.bank == BankMode::Aircraft && helm.assist_translation && helm.roll == 0 && helm.right == 0 && helm.up == 0 && helm.yaw == 0 && h.bank_strength > 0) {
+    if (h.bank == BankMode::Aircraft && helm.assist_translation && helm.roll == 0 && helm.right == 0 && helm.up == 0 && helm.yaw == 0 && helm.pitch == 0 && h.bank_strength > 0) {
         const double sideways_need = std::hypot(missing.x, missing.y) * h.velocity_gain / std::max(1.0f, h.side_mps2);
         const double weight = std::clamp(sideways_need - 0.5, 0.0, 1.0) * std::clamp(-v.z / (0.2 * h.speed_limit_mps), 0.0, 1.0)
                             * std::clamp((std::hypot(turn.x, turn.y) / std::max(1e-9, rate_max.y) - 0.35) / 0.4, 0.0, 1.0);  // small corrections stay flat
