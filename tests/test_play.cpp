@@ -2,6 +2,9 @@
 #include "access/loop.h"
 #include "base/files.h"
 #include "engine/input.h"
+#include "engine/viewer.h"
+
+#include "tests/shared.h"
 
 #include <doctest/doctest.h>
 
@@ -64,10 +67,73 @@ TEST_CASE("guessing ahead follows a turning ship") {
     CHECK(forward_of(p.rot).x == doctest::Approx(-std::sin(0.02)).epsilon(1e-4));
 }
 
+TEST_CASE("in the ship viewer the mouse turns the ship, the wheel moves closer and a click picks the part under it") {
+    static Jobs jobs(4);
+    World world{1};
+    Access access(world, jobs);
+    world.catalog = ready_data();
+    access.reload_data();
+    Loop loop(access);
+    SceneFeed feed(access);
+    Viewer viewer(access, feed);
+    access.open_host();
+    double now = seconds_since_start();
+    auto frames = [&](int n) { for (int i = 0; i < n; ++i) { access.pump_host(); feed.begin_frame(now += 1.0 / 60); viewer.ship(now); viewer.publish(); access.pump(); loop.tick_once(); } };
+    auto run = [&](const char* cmd, Json args) {
+        Json out;
+        access.submit({{"cmd", cmd}, {"args", std::move(args)}}, Caller::Test, [&](Json r) { out = std::move(r); });
+        for (int i = 0; i < 20 && out.is_null(); ++i) frames(1);
+        return out;
+    };
+    auto shown = [&] { frames(2); return run("query.get", {{"paths", "/viewer"}})["result"]["rows"][0]["value"]; };
+    frames(3);
+    CHECK(run("viewer.open", {{"ship", "isd_imperial"}})["error"]["did_you_mean"][0] == "isd_imperial_1");
+    for (const auto& [id, type] : world.catalog->ships) {  // every ship: from every side the middle of the picture shows a part, or a gap
+        REQUIRE(run("viewer.open", {{"ship", id}})["ok"] == true);
+        const Json v = shown();
+        CHECK(v["name"].get<std::string>() == type.name);
+        CHECK(!v["parts"].empty());
+        CHECK(!v["facts"].empty());
+    }
+    REQUIRE(viewer.on);
+    REQUIRE(run("viewer.open", {{"ship", "isd_imperial_1"}})["ok"] == true);
+    REQUIRE(run("viewer.look", {{"az_deg", 0}, {"el_deg", 89}, {"distance", 1}})["ok"] == true);  // straight down on the deck
+    frames(5);
+    auto event = [&](InputEvent::Kind kind, float x, float y, bool down = false) { viewer.feed({kind, now, 0, x, y, down}, 1600, 900); };
+    event(InputEvent::MousePlace, 800, 450);
+    event(InputEvent::Button, 0, 0, true);
+    event(InputEvent::Button, 0, 0, false);
+    const Json picked = shown();
+    MESSAGE("from above, the middle is ", picked["part"].dump(), ", ", picked["about"].dump());
+    CHECK(picked["part"] == "terrace_front");
+    CHECK(viewer.label()->text == picked["about_title"].get<std::string>());
+    const View before = viewer.view();
+    event(InputEvent::Button, 0, 0, true);
+    event(InputEvent::MousePlace, 700, 380);
+    event(InputEvent::Button, 0, 0, false);
+    const View turned = viewer.view();
+    CHECK(length(turned.pos - before.pos) > 100);
+    CHECK(shown()["part"] == "terrace_front");  // a drag picks nothing
+    event(InputEvent::Wheel, 0, 3);
+    frames(60);
+    CHECK(length(viewer.view().pos) < length(turned.pos) * 0.8);
+    // What it colours and what it lists are the same parts.
+    std::vector<PartBox> rows;
+    u32 zones = 0, turrets = 0;
+    viewer.table(rows, zones, turrets);
+    const ShipType& type = world.catalog->ships.at("isd_imperial_1");
+    CHECK(turrets - zones == type.zones.size());
+    CHECK(rows.size() - turrets == type.turrets.size());
+    REQUIRE(run("viewer.close", Json::object())["ok"] == true);
+    CHECK(!viewer.on);
+    CHECK(shown()["open"] == false);
+}
+
 TEST_CASE("keys fly the ship") {
     static Jobs jobs(4);
     World world{1};
     Access access(world, jobs);
+    world.catalog = ready_data();
     access.reload_data();
     Loop loop(access);
     SceneFeed feed(access);

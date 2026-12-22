@@ -195,6 +195,19 @@ std::deque<ComponentDef> build() {
         t.check_complete<Gun>();
     }
     {
+        auto& t = add<Turret>(all, "Turret", "A gun house on the hull. It has health of its own and can be destroyed.");
+        t.field("kind", &Turret::kind).doc("A kind in the ship's layout.json");
+        t.field("index", &Turret::index).is_derived();
+        t.field("pos_m", &Turret::pos_m).in("m").doc("Its foot, in the ship's frame");
+        t.field("up", &Turret::up).doc("Straight up from the hull there");
+        t.field("heading_deg", &Turret::heading_deg);
+        t.field("sway_deg", &Turret::sway_deg).doc("How far it sweeps to each side");
+        t.field("hp_max", &Turret::hp_max);
+        t.field("health_frac", &Turret::health_frac).range(0, 1);
+        t.field("stopped_deg", &Turret::stopped_deg).doc("Where it pointed when it was destroyed");
+        t.check_complete<Turret>();
+    }
+    {
         auto& t = add<FireControl>(all, "FireControl", "The trigger, and the computer that adjusts fire.");
         t.field("firing", &FireControl::firing);
         t.field("adjust", &FireControl::adjust).doc("Fire adjustment. Off: guns fire straight ahead");
@@ -221,6 +234,24 @@ std::deque<ComponentDef> build() {
 }
 
 }  // namespace
+
+float turret_turn(Vec3 at, float heading_deg, float sway_deg, double seconds) {
+    return heading_deg + sway_deg * float(std::sin(std::fmod(seconds * 0.23 + at.x * 0.013 + at.z * 0.0071, 2 * 3.14159265358979323846)));
+}
+float turret_turn(const Turret& t, double seconds) { return t.health_frac <= 0 ? t.stopped_deg : turret_turn(t.pos_m, t.heading_deg, t.sway_deg, seconds); }
+Quat turret_rotation(Vec3 up, float turn_deg) {
+    const Vec3 ahead = normalized(Vec3{0, 0, -1} - up * dot(Vec3{0, 0, -1}, up)), side = cross(ahead, up);
+    const float turn = turn_deg * kRadPerDeg;
+    const Vec3 fwd = ahead * std::cos(turn) + side * (std::sin(turn) * (side.x < 0 ? -1.f : 1.f)), x = cross(fwd, up), y = up, z = fwd * -1.f;
+    // From three axes to a rotation.
+    const float trace = x.x + y.y + z.z;
+    Quat q;
+    if (trace > 0) { const float s = std::sqrt(trace + 1) * 2; q = {(y.z - z.y) / s, (z.x - x.z) / s, (x.y - y.x) / s, s / 4}; }
+    else if (x.x > y.y && x.x > z.z) { const float s = std::sqrt(1 + x.x - y.y - z.z) * 2; q = {s / 4, (y.x + x.y) / s, (z.x + x.z) / s, (y.z - z.y) / s}; }
+    else if (y.y > z.z) { const float s = std::sqrt(1 + y.y - x.x - z.z) * 2; q = {(y.x + x.y) / s, s / 4, (z.y + y.z) / s, (z.x - x.z) / s}; }
+    else { const float s = std::sqrt(1 + z.z - x.x - y.y) * 2; q = {(z.x + x.z) / s, (z.y + y.z) / s, s / 4, (x.y - y.x) / s}; }
+    return normalized(q);
+}
 
 const TypeDef& shot_type() {
     static const TypeDef type = [] {
@@ -267,6 +298,7 @@ template const ComponentDef& component_of<Hull>();
 template const ComponentDef& component_of<Shield>();
 template const ComponentDef& component_of<Zone>();
 template const ComponentDef& component_of<Gun>();
+template const ComponentDef& component_of<Turret>();
 template const ComponentDef& component_of<FireControl>();
 
 }  // namespace ssg

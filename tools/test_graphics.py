@@ -126,6 +126,19 @@ try:
     dead, _ = wait(lambda: value("/ships/red_1/panel")["alive"] == 3)
     check("clicking Destroy in the inspector destroys that engine", r and dead)
     check("the camera can look at a ship, and a wrong camera is explained", run("render.screenshot", {"camera": {"orbit": "/ships/red_1"}})["ok"] and not run("render.screenshot", {"camera": "red_1"})["ok"])
+    run("ui.close", {"screen": "inspector"})
+    run("viewer.open", {"ship": "isd_imperial_1"})
+    there, _ = wait(lambda: any(e["id"] == "part_bridge" for e in value("/ui")["tree"]))
+    run("ui.click", {"element": "part_bridge"})
+    run("ui.click", {"element": "mode_components"})
+    picked, _ = wait(lambda: value("/viewer")["part"] == "bridge" and value("/viewer")["mode"] == "components")
+    ids = [e["id"] for e in value("/ui")["tree"]]
+    check("the ship viewer opens over the game, lists the parts and lets one be picked", there and picked and value("/ui")["screens"] == ["viewer"] and len(ids) == len(set(ids)) and not value("/ui")["errors"], (value("/viewer").get("part"), value("/ui")["screens"], value("/ui")["errors"]))
+    seen = [run("render.screenshot", {"width": 640, "height": 360})["ok"] for mode in ("real", "solid") if run("viewer.set_mode", {"mode": mode})["ok"]]
+    run("viewer.pull_apart", {"share": 1})
+    run("ui.click", {"element": "close_viewer"})
+    back, _ = wait(lambda: value("/ui")["screens"] == ["hud"])
+    check("the viewer draws every view, and closing it brings the flight display back", all(seen) and len(seen) == 2 and back, value("/ui")["screens"])
     check("every key does something that exists", not value("/input")["problems"], value("/input"))
 
     picture(); time.sleep(1)  # so that the numbers include every size of picture taken so far

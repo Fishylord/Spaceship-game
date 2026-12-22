@@ -33,6 +33,7 @@ Rules: no global binding uses a modifier. Fighter and Free camera use `LShift` a
 | `F5` | Ship inspector | `ui` |
 | `F6` | Free camera | `camera` |
 | `F7` | Next ship you can fly (later: next fighter in squadron) | `control` |
+| `F8` | Ship viewer | `viewer.open` |
 | `F9` | Rewind bar | `ui`, `sim` |
 | `F10` | Replay viewer | `sim` |
 | `F12` | Developer panels | `ui` |

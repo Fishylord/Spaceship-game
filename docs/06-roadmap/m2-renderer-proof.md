@@ -43,7 +43,7 @@ A grey, full-size Star Destroyer with 135 turrets, sunlight, ray-traced shadows 
 ## Tasks
 
 <!-- steps:start -->
-10 of 26 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+13 of 29 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
 
 ### Engine
 
@@ -80,20 +80,29 @@ A grey, full-size Star Destroyer with 135 turrets, sunlight, ray-traced shadows 
 
 ### Simulation
 
+- [Zones, components and parts](../02-simulation/defence-damage/ship-structure.md)
+  - [x] Collisions and hits on the solid shape instead of boxes; turrets as parts that can be destroyed.
 - [Fire adjustment](../02-simulation/weapons/fire-adjustment.md)
   - [x] Prediction area, chance, spread of shots, limits, key and markers.
 - [Projectiles](../02-simulation/weapons/projectiles.md)
   - [x] Arrays, straight flight, render snapshot.
 - [Turret aiming and arcs](../02-simulation/weapons/turrets/aiming-and-arcs.md)
-  - [ ] Mount components and servo, driven by a fixed direction, 135 instances. Drawn and sweeping; not yet parts of the simulation. *(being built)*
+  - [ ] Mount components and servo, driven by a fixed direction, 135 instances. They are parts with health that turn the same way for the eye and for hits; the servo and aiming are missing. *(being built)*
 
 ### World
 
 - [Scale and frames](../03-world/space/scale-and-frames.md)
   - [x] camera-relative rendering and reversed float depth.
 
+### Control
+
+- [Ship viewer](../04-control/ui/ship-viewer.md)
+  - [x] Real, component, hit shape and pulled-apart views, part list with values, picking with the mouse, `F8`.
+
 ### Content
 
+- [Adding a ship](../05-content/asset-pipeline/adding-a-ship.md)
+  - [x] One folder per ship, `tools\add_ship.ps1`, automatic solid shape, zones and first numbers.
 - [Blender recipes](../05-content/asset-pipeline/blender-recipes.md)
   - [ ] command-line build, loft, sockets, export, axis test, previews; grey Star Destroyer. All but sockets and previews. *(being built)*
 - [Textures](../05-content/asset-pipeline/textures.md)

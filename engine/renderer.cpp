@@ -7,13 +7,13 @@ namespace ssg {
 namespace {
 
 struct ViewConstants {  // must match shaders/common.slang
-    float right[4], up[4], forward[4], grid[4], dust[4], streak[4], size_px[2], unused[2];
+    float right[4], up[4], forward[4], grid[4], dust[4], streak[4], size_px[2], parts[2];
 };
 struct GlowConstants { float pixel[2], a, b; };  // must match shaders/down.slang and post.slang
 static_assert(sizeof(ViewConstants) <= 128);
 enum Kind : int { kFlame, kRound, kBolt, kDisc, kFire };  // must match shaders/plume.slang
 constexpr float kNear = 0.1f, kDustBox = 160;
-constexpr u32 kDustCount = 1400, kMaxFlames = 32768, kMaxInstances = 16384, kSamples = 4, kGlowSteps = 5;
+constexpr u32 kDustCount = 1400, kMaxFlames = 32768, kMaxInstances = 16384, kMaxParts = 2048, kSamples = 4, kGlowSteps = 5;
 
 ViewConstants constants_of(const View& v, float width, float height, Vec3 streak) {
     ViewConstants c{};
@@ -47,7 +47,7 @@ Json spread(const std::deque<float>& values) {
 
 Renderer::Renderer(Gpu& gpu, Access& access, SceneFeed& feed, Window* window)
     : gpu_(gpu), access_(access), feed_(feed), window_(window), shaders_(gpu, access), graph_(gpu), picture_graph_(gpu), camera_(access, feed), input_(access, feed, camera_), ui_(gpu, shaders_, access),
-      panels_(gpu, shaders_, access), meshes_(gpu) {
+      panels_(gpu, shaders_, access), meshes_(gpu), viewer_(access, feed) {
     auto* d = gpu_.device();
     nvrhi::BindingLayoutDesc l;
     l.visibility = nvrhi::ShaderType::All;
@@ -60,9 +60,16 @@ Renderer::Renderer(Gpu& gpu, Access& access, SceneFeed& feed, Window* window)
     nvrhi::rt::AccelStructDesc rays;
     rays.setTopLevelMaxInstances(kMaxInstances).setDebugName("world_rays");
     world_rays_ = d->createAccelStruct(rays);
-    l.bindings = {nvrhi::BindingLayoutItem::PushConstants(0, sizeof(ViewConstants)), nvrhi::BindingLayoutItem::RayTracingAccelStruct(0)};
+    nvrhi::BufferDesc boxes;
+    boxes.byteSize = kMaxParts * sizeof(PartBox);
+    boxes.structStride = sizeof(PartBox);
+    boxes.debugName = "ship_parts";
+    boxes.initialState = nvrhi::ResourceStates::ShaderResource;
+    boxes.keepInitialState = true;
+    part_buffer_ = d->createBuffer(boxes);
+    l.bindings = {nvrhi::BindingLayoutItem::PushConstants(0, sizeof(ViewConstants)), nvrhi::BindingLayoutItem::RayTracingAccelStruct(0), nvrhi::BindingLayoutItem::StructuredBuffer_SRV(1)};
     ship_layout_ = d->createBindingLayout(l);
-    b.bindings = {nvrhi::BindingSetItem::PushConstants(0, sizeof(ViewConstants)), nvrhi::BindingSetItem::RayTracingAccelStruct(0, world_rays_)};
+    b.bindings = {nvrhi::BindingSetItem::PushConstants(0, sizeof(ViewConstants)), nvrhi::BindingSetItem::RayTracingAccelStruct(0, world_rays_), nvrhi::BindingSetItem::StructuredBuffer_SRV(1, part_buffer_)};
     ship_set_ = d->createBindingSet(b, ship_layout_);
     l.bindings = {nvrhi::BindingLayoutItem::PushConstants(0, sizeof(GlowConstants)), nvrhi::BindingLayoutItem::Texture_SRV(0), nvrhi::BindingLayoutItem::Sampler(0)};
     down_layout_ = d->createBindingLayout(l);
@@ -86,8 +93,11 @@ Renderer::Renderer(Gpu& gpu, Access& access, SceneFeed& feed, Window* window)
     shaders_.add({"grid", "grid.slang", [glow](nvrhi::GraphicsPipelineDesc& p, nvrhi::IDevice*, nvrhi::IShader*) { glow(p); }});
     shaders_.add({"dust", "dust.slang", [glow](nvrhi::GraphicsPipelineDesc& p, nvrhi::IDevice*, nvrhi::IShader*) { glow(p); p.primType = nvrhi::PrimitiveType::TriangleStrip; }});
     const auto attribute = [](const char* name, nvrhi::Format f, size_t offset, size_t stride) { return nvrhi::VertexAttributeDesc().setName(name).setFormat(f).setOffset(u32(offset)).setElementStride(u32(stride)); };
-    shaders_.add({"ship", "ship.slang", [this, behind, attribute](nvrhi::GraphicsPipelineDesc& p, nvrhi::IDevice* dev, nvrhi::IShader* vs) {
-        behind(p, true);
+    // Ships are drawn twice: first only their depth, then their light where nothing is in front. Light costs rays, so it pays to work it out once.
+    for (const bool light : {false, true}) shaders_.add({light ? "ship" : "ship_depth", "ship.slang", [this, behind, attribute, light](nvrhi::GraphicsPipelineDesc& p, nvrhi::IDevice* dev, nvrhi::IShader* vs) {
+        behind(p, !light);
+        if (light) p.renderState.depthStencilState.depthFunc = nvrhi::ComparisonFunc::GreaterOrEqual;
+        else { p.PS = nullptr; p.renderState.blendState.targets[0].setColorWriteMask(nvrhi::ColorMask(0)); }
         p.bindingLayouts = {ship_layout_};
         const nvrhi::VertexAttributeDesc a[] = {attribute("POSITION", nvrhi::Format::RGB32_FLOAT, offsetof(MeshVertex, position), sizeof(MeshVertex)), attribute("NORMAL", nvrhi::Format::RGBA8_SNORM, offsetof(MeshVertex, normal), sizeof(MeshVertex)),
                                                 attribute("COLOR", nvrhi::Format::RGBA8_UNORM, offsetof(MeshVertex, colour), sizeof(MeshVertex)).setArraySize(2),
@@ -122,6 +132,8 @@ Renderer::Renderer(Gpu& gpu, Access& access, SceneFeed& feed, Window* window)
     gpu_.let_go_of_screen = [this] { graph_.begin(); };
     access_.publish("/render/device", gpu_.adapter());
 
+    viewer_.model_facts = [this](const std::string& id) { const Json all = meshes_.list(); return all.contains(id) ? all[id] : Json::object(); };
+    viewer_.opened = [this] { input_.lose_focus(); };
     using K = CommandKind;
     {
         auto c = access_.commands.add<Screenshot>("render.screenshot", K::Session, "Draws one picture, saves it as a PNG and returns its path with brightness numbers. The player's view is untouched.");
@@ -137,6 +149,7 @@ Renderer::Renderer(Gpu& gpu, Access& access, SceneFeed& feed, Window* window)
         });
         c.apply([this](Context&, const Screenshot& a) {
             const double start = seconds_since_start();
+            viewer_picture_ = a.camera.is_null() || a.camera.empty() || a.camera.contains("player");
             if (Result r = camera_.view_for(a.camera, float(a.width) / float(a.height)); !r) return r;
             const auto image = take_picture(a.width, a.height, a.ui, camera_.made);
             if (!image) return fail("device_lost", "The graphics card stopped working. See /render/crash/last.");
@@ -170,8 +183,7 @@ Renderer::Renderer(Gpu& gpu, Access& access, SceneFeed& feed, Window* window)
 }
 
 // Lists what to draw, one entry per part of a model with all its copies, and what shadow rays can hit.
-void Renderer::add_ships(const View& view, float height_px, float tan_x, float tan_y, std::vector<Draw>& draws) {
-    const Scene& scene = feed_.scene();
+void Renderer::add_ships(const View& view, const SceneShip* shown, float height_px, float tan_x, float tan_y, std::vector<Draw>& draws) {
     const Vec3 right = rotate(view.rot, {1, 0, 0}), up = rotate(view.rot, {0, 1, 0}), forward = forward_of(view.rot);
     const float wide = std::sqrt(1 + tan_x * tan_x), tall = std::sqrt(1 + tan_y * tan_y);
     auto pixels = [&](Vec3 at, float radius) { return radius / std::max(length(at), 0.1f) * height_px / tan_y; };  // across, on the screen
@@ -185,7 +197,7 @@ void Renderer::add_ships(const View& view, float height_px, float tan_x, float t
     ray_instances_.clear();
     auto add = [&](const Meshes::Mesh& mesh, u32 part, Vec3 x, Vec3 y, Vec3 z, Vec3 at, const float (&look)[4], bool visible) {
         One o{&mesh, part, {{{x.x, y.x, z.x, at.x}, {x.y, y.y, z.y, at.y}, {x.z, y.z, z.z, at.z}}, {look[0], look[1], look[2], look[3]}}};
-        if (ray_instances_.size() < kMaxInstances) {
+        if (ray_instances_.size() < kMaxInstances && !(shown && viewer_.apart() > 0)) {  // a ship pulled apart throws no shadows on itself
             static_assert(sizeof(nvrhi::rt::AffineTransform) == sizeof o.instance.rows);
             nvrhi::rt::InstanceDesc r;
             std::memcpy(&r.transform, o.instance.rows, sizeof o.instance.rows);
@@ -195,31 +207,39 @@ void Renderer::add_ships(const View& view, float height_px, float tan_x, float t
         if (visible && all.size() < kMaxInstances) all.push_back(o);
     };
     const double now = feed_.now();
-    for (const SceneShip& s : scene.ships) {
-        const Pose p = feed_.pose(s, s.path == input_.ship);
+    auto draw = [&](const SceneShip& s, const Pose& p) {
         const Vec3 at = to_float(p.pos - view.pos);
         const float radius = s.type->radius_m, size = pixels(at, radius);
-        if (size < 0.6f) continue;
+        if (size < 0.6f) return;
         const Vec3 x = rotate(p.rot, {1, 0, 0}), y = rotate(p.rot, {0, 1, 0}), z = rotate(p.rot, {0, 0, 1});
         const Meshes::Ship& model = meshes_.of(*s.type, cmd_);
-        const bool detailed = model.detailed && size > 14, visible = s.path != view.hide && seen(at, radius * 1.1f);
-        const Meshes::Mesh& mesh = detailed ? model.close : model.distant;
-        const float look[4] = {s.destroyed ? 0.28f : 1.f, s.destroyed ? 0.f : 1.f, 0.25f * std::pow(radius, 0.75f), float(s.id % 97)};
+        // From far away the solid shape will do; the more triangles a model has, the sooner.
+        const bool solid = shown && viewer_.mode == Viewer::Solid, detailed = model.detailed && !solid && size > std::max(14.f, std::sqrt(float(model.triangles)) / 40), visible = s.path != view.hide && seen(at, radius * (shown ? 2.5f : 1.1f));
+        const Meshes::Mesh& mesh = detailed ? model.close : model.solid;
+        if (mesh.parts[0].indices == 0) return;
+        // The last number says how to colour it: 0 as painted, 1 by the boxes of its parts, 3 by the zone of each body, 10 and up one box's colour.
+        const float reach_m = 0.25f * std::pow(radius, 0.75f);
+        const float look[4] = {s.destroyed ? 0.28f : 1.f, s.destroyed ? 0.f : 1.f, reach_m, !shown ? 0.f : solid ? 3.f : 1.f};
         add(mesh, 0, x, y, z, at, look, visible);
-        for (const Meshes::Placed& t : mesh.placed) {
-            const Meshes::Part& part = mesh.parts[t.part];
-            const Vec3 place = at + x * t.at.x + y * t.at.y + z * t.at.z;
+        for (const SceneTurret& t : s.turrets) {
+            const TurretType& u = s.type->turrets[t.index];
+            const u32 part_index = mesh.of_kind[u.kind];
+            const Meshes::Part& part = mesh.parts[part_index];
+            const bool dead = t.health_frac <= 0;
+            const Vec3 moved = u.pos_m + (shown ? viewer_.pulled(u.zone) : Vec3{});
+            const Vec3 foot = dead ? moved - u.up * (part.high.y * 0.16f) : moved;  // a wreck has sunk into its seat
+            const Vec3 place = at + rotate(p.rot, foot);
             const float reach = std::max(length(part.low), length(part.high));
-            if (pixels(place, reach) < 1.5f) continue;
-            // Stands on the hull, looks along the ship, then turned by its heading. Until turrets aim (M3) they sweep to and fro.
-            const Vec3 ahead = normalized(Vec3{0, 0, -1} - t.up * dot(Vec3{0, 0, -1}, t.up)), side = cross(ahead, t.up);
-            const float beat = float(std::fmod(now * 0.23 + t.at.x * 0.013 + t.at.z * 0.0071, 2 * std::numbers::pi));
-            const float turn = (t.heading_deg + (s.destroyed ? 0.f : t.sway_deg * std::sin(beat))) * kRadPerDeg;
-            const Vec3 fwd = ahead * std::cos(turn) + side * (std::sin(turn) * (side.x < 0 ? -1.f : 1.f)), out = cross(fwd, t.up);
-            auto turned = [&](Vec3 v) { return x * v.x + y * v.y + z * v.z; };
-            add(mesh, t.part, turned(out), turned(t.up), turned(fwd * -1.f), place, look, visible && seen(place, reach));
+            if (!part_index || pixels(place, reach) < 1.5f) continue;
+            Quat turn = turret_rotation(u.up, dead ? t.stopped_deg : turret_turn(u.pos_m, u.heading_deg, u.sway_deg, now));
+            if (dead) turn = normalized(turn * from_yaw_pitch_roll(0, -7.f - float(t.index % 5), float(t.index % 7) - 3));
+            const float own[4] = {dead ? 0.22f : look[0], dead ? 0.f : look[1], look[2], shown ? 10.f + float(first_turret_ + t.index) : 0.f};
+            auto turned = [&](Vec3 v) { return rotate(p.rot, rotate(turn, v)); };
+            add(mesh, part_index, turned({1, 0, 0}), turned({0, 1, 0}), turned({0, 0, 1}), place, own, visible && seen(place, reach));
         }
-    }
+    };
+    if (shown) draw(*shown, {});
+    else for (const SceneShip& s : feed_.scene().ships) draw(s, feed_.pose(s, s.path == input_.ship));
     std::ranges::stable_sort(all, [](const One& a, const One& b) { return std::pair{a.mesh, a.part} < std::pair{b.mesh, b.part}; });
     for (const One& o : all) {
         if (draws.empty() || draws.back().mesh != o.mesh || draws.back().part != o.part) draws.push_back({o.mesh, o.part, u32(instances_.size()), 0});
@@ -249,6 +269,15 @@ void Renderer::add_effects(const View& view, std::vector<Flame>& flames) {
             const Vec3 c = (e.thruster ? Vec3{0.45f, 0.6f, 0.85f} : e.output_frac > 0 ? Vec3{1.f, 0.30f, 0.12f} : Vec3{0.35f, 0.6f, 1.f}) * glow;
             put(kFlame, place, radius, out * reach, c);
             put(kRound, place, radius * (e.thruster ? 1.5f : 1.9f), {}, c * (e.thruster ? 1.f : 0.8f));
+        }
+        for (const SceneTurret& t : s.turrets) {  // wrecks go on burning
+            if (t.health_frac > 0 || s.destroyed) continue;
+            const TurretType& u = s.type->turrets[t.index];
+            const float size = s.type->turret_kinds[u.kind].reach_m * 0.35f, beat = float(std::fmod(feed_.now() * 0.55 + t.index * 0.37, 1.0));
+            const Vec3 place = at + rotate(p.rot, u.pos_m + u.up * (size * (0.5f + beat)));
+            if (size / std::max(1.f, length(place)) < 0.002f) continue;
+            put(kFire, place, size * (0.6f + 0.6f * beat), rotate(p.rot, u.up), Vec3{1.f, 0.5f, 0.2f} * 1.6f, float(t.index % 64) + std::min(0.99f, 0.15f + 0.85f * beat));
+            put(kRound, at + rotate(p.rot, u.pos_m + u.up * (size * 0.4f)), size * 0.7f, {}, Vec3{1.f, 0.32f, 0.08f} * (0.7f + 0.3f * std::sin(float(std::fmod(feed_.now(), 100.0)) * 9 + float(t.index))));
         }
     }
 
@@ -330,7 +359,7 @@ void Renderer::add_effects(const View& view, std::vector<Flame>& flames) {
     }
 }
 
-void Renderer::add_scene(Graph& graph, Tex target, const View& view, std::vector<Flame>& flames) {
+void Renderer::add_scene(Graph& graph, Tex target, const View& view, bool viewer, std::vector<Flame>& flames) {
     const nvrhi::TextureDesc desc = graph.texture(target) ? graph.texture(target)->getDesc() : graph.desc(target);  // a copy: the list grows below
     const float w = float(desc.width), h = float(desc.height);
     const Scene& scene = feed_.scene();
@@ -343,12 +372,23 @@ void Renderer::add_scene(Graph& graph, Tex target, const View& view, std::vector
 
     // The dust streaks with the speed of the ship we ride on.
     Vec3 streak;
-    if (const SceneShip* s = scene.find(input_.ship); s && !scene.paused && camera_.mode != CameraMode::Free) streak = to_float(s->velocity * (-1.0 / 90));
-    const ViewConstants v = constants_of(view, w, h, streak);
+    if (const SceneShip* s = scene.find(input_.ship); s && !viewer && !scene.paused && camera_.mode != CameraMode::Free) streak = to_float(s->velocity * (-1.0 / 90));
+    ViewConstants v = constants_of(view, w, h, streak);
+    const SceneShip* shown = viewer ? viewer_.ship(seconds_since_start()) : nullptr;
+    if (shown) {
+        viewer_.table(part_boxes_, first_zone_, first_turret_);
+        if (part_boxes_.size() > kMaxParts) part_boxes_.resize(kMaxParts);
+        if (!part_boxes_.empty()) cmd_->writeBuffer(part_buffer_, part_boxes_.data(), part_boxes_.size() * sizeof(PartBox));
+        v.parts[0] = float(first_zone_);
+        v.parts[1] = float(first_turret_);
+        v.grid[3] = 0;
+        v.streak[3] = viewer_.apart();
+    }
 
     auto draws = std::make_shared<std::vector<Draw>>();
-    add_ships(view, h, v.right[3], v.up[3], *draws);
-    add_effects(view, flames);
+    if (!viewer || shown) add_ships(view, shown, h, v.right[3], v.up[3], *draws);
+    else { instances_.clear(); ray_instances_.clear(); }
+    if (!viewer) add_effects(view, flames);
     if (!instances_.empty()) cmd_->writeBuffer(instance_buffer_, instances_.data(), instances_.size() * sizeof(Instance));
     if (!flames.empty()) cmd_->writeBuffer(flame_buffer_, flames.data(), flames.size() * sizeof(Flame));
 
@@ -367,9 +407,9 @@ void Renderer::add_scene(Graph& graph, Tex target, const View& view, std::vector
     graph.add({"ships", {colour}, {colour, depth}, [=, this, &graph](nvrhi::ICommandList* cmd) {
         cmd->clearDepthStencilTexture(graph.texture(depth), nvrhi::AllSubresources, true, 0, false, 0);
         auto* frame = graph.framebuffer(colour, depth);
-        for (const Draw& i : *draws) {
+        for (const char* pass : {"ship_depth", "ship"}) for (const Draw& i : *draws) {
             nvrhi::GraphicsState state;
-            state.pipeline = shaders_.pipeline("ship", frame);
+            state.pipeline = shaders_.pipeline(pass, frame);
             state.framebuffer = frame;
             state.bindings = {ship_set_};
             state.vertexBuffers = {{i.mesh->vertices, 0, 0}, {instance_buffer_, 1, 0}};
@@ -382,6 +422,7 @@ void Renderer::add_scene(Graph& graph, Tex target, const View& view, std::vector
         }
     }});
     graph.add({"glow", {colour, depth}, {colour}, [=, this, count = u32(flames.size())](nvrhi::ICommandList* cmd) {
+        if (viewer) return;
         start(cmd, "grid", true);
         cmd->setPushConstants(&v, sizeof v);
         cmd->draw(nvrhi::DrawArguments().setVertexCount(3));
@@ -424,7 +465,18 @@ void Renderer::add_scene(Graph& graph, Tex target, const View& view, std::vector
 }
 
 void Renderer::handle_input(double dt) {
-    if (window_) {
+    if (window_ && viewer_.on) {
+        window_->hold_mouse(false);
+        for (const InputEvent& e : window_->take_events()) {
+            if (e.kind == InputEvent::Key) {  // only the keys that open screens, and Esc to go back
+                if (e.down && e.code == 0x1b) access_.submit({{"cmd", "viewer.close"}, {"args", Json::object()}}, Caller::Player, [](Json) {});
+                else if (e.code >= 0x70 && e.code <= 0x7b) input_.feed(e);
+                continue;
+            }
+            const bool used = ui_.feed(e);
+            if (!used || (e.kind == InputEvent::Button && !e.down)) viewer_.feed(e, float(gpu_.width()), float(gpu_.height()));
+        }
+    } else if (window_) {
         const bool hold = !input_.mouse_free && window_->focused();
         window_->hold_mouse(hold);
         for (const InputEvent& e : window_->take_events()) {
@@ -437,20 +489,28 @@ void Renderer::handle_input(double dt) {
         }
     }
     input_.update(dt);
-    panels_.visible = input_.developer_panels;
+    panels_.visible = input_.developer_panels && !viewer_.on;
     ui_.ship = input_.ship;
 }
 
 // The aim point, the nose and where the ship is really going. Drawn each frame from the newest mouse position.
 void Renderer::draw_markers() {
     const Scene& scene = feed_.scene();
-    const View& view = camera_.view();
+    const View view = viewer_.on ? viewer_.view() : camera_.view();
     const float w = float(gpu_.width()), h = float(gpu_.height()), tan_y = std::tan(view.fov_deg * 0.5f * kRadPerDeg), s = h / 1080;
     auto on_screen = [&](Vec3 d) -> std::optional<std::pair<float, float>> {
         const Vec3 p = rotate(conjugate(view.rot), d);
         if (p.z > -0.01f * length(d)) return std::nullopt;
         return std::pair{w * 0.5f + p.x / -p.z / tan_y * h * 0.5f, h * 0.5f - p.y / -p.z / tan_y * h * 0.5f};
     };
+    if (viewer_.on) {
+        if (const auto l = viewer_.label())
+            if (const auto at = on_screen(to_float(to_double(l->at) - view.pos))) {
+                panels_.ring(at->first, at->second, 7 * s, 0xff47b3ff, 2 * s);
+                panels_.label(at->first, at->second - 34 * s, l->text, 0xffffffff);
+            }
+        return;
+    }
     const SceneShip* own = scene.find(input_.ship);
     if (own && camera_.mode != CameraMode::Free) {
         const Pose p = feed_.pose(*own, true);
@@ -488,16 +548,35 @@ void Renderer::draw_markers() {
         const float far = length(d), size = o.type->radius_m / far / tan_y * h * 0.5f;
         const std::string distance = far < 1000 ? std::format("{:.0f} m", far) : std::format("{:.1f} km", far / 1000);
         const bool target = own && own->has_guns && own->fire.target.id == o.id;
-        if (target) {  // corners round the target
-            const float r = std::clamp(size, 16 * s, h * 0.4f), k = r * 0.35f;
-            for (const auto& [sx, sy] : {std::pair{-1.f, -1.f}, {1.f, -1.f}, {1.f, 1.f}, {-1.f, 1.f}})
-                panels_.path({{at->first + sx * r, at->second + sy * (r - k)}, {at->first + sx * r, at->second + sy * r}, {at->first + sx * (r - k), at->second + sy * r}}, 0xff4a62ff, 1.5f * s, false);
+        float low = at->second + std::max(std::min(size * 0.35f, h * 0.3f), 10 * s), middle = at->first;
+        if (target) {  // corners round what can be seen of the target
+            const Pose p = feed_.pose(o, false);
+            const Vec3 place = to_float(p.pos - view.pos);
+            float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
+            bool whole = true;
+            for (const Vec3& point : o.type->outermost) {
+                const auto q = on_screen(place + rotate(p.rot, point));
+                if (!q) { whole = false; break; }
+                x0 = std::min(x0, q->first); x1 = std::max(x1, q->first); y0 = std::min(y0, q->second); y1 = std::max(y1, q->second);
+            }
+            if (whole) {
+                const float cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, rx = std::max((x1 - x0) / 2 + 4 * s, 14 * s), ry = std::max((y1 - y0) / 2 + 4 * s, 14 * s), k = std::min(rx, ry) * 0.4f;
+                for (const auto& [sx, sy] : {std::pair{-1.f, -1.f}, {1.f, -1.f}, {1.f, 1.f}, {-1.f, 1.f}})
+                    panels_.path({{cx + sx * rx, cy + sy * (ry - k)}, {cx + sx * rx, cy + sy * ry}, {cx + sx * (rx - k), cy + sy * ry}}, 0xff4a62ff, 1.5f * s, false);
+                middle = std::clamp(cx, 120 * s, w - 120 * s);
+                low = cy + ry;
+            } else { middle = w * 0.5f; low = h * 0.05f; }  // too close to go round it: its name moves to the top
+            low = std::min(low, h - 60 * s);
         } else if (size < 10 * s) panels_.ring(at->first, at->second, 10 * s, 0x90dbe6f0, 1);
-        const float y = at->second + (target ? std::clamp(size, 16 * s, h * 0.4f) : std::max(std::min(size * 0.35f, h * 0.3f), 10 * s)) + 6 * s;
-        if (std::ranges::any_of(taken, [&](const auto& t) { return std::abs(t.first - at->first) < 110 * s && std::abs(t.second - y) < 20 * s; })) continue;
-        taken.emplace_back(at->first, y);
-        panels_.label(at->first, y, std::format("{}  {}", o.path.substr(o.path.rfind('/') + 1), distance), target ? 0xffdbe6f0 : 0xb0dbe6f0);
-        if (target) panels_.label(at->first, y + 18 * s, o.destroyed ? "destroyed" : std::format("shield {:.0f}%  hull {:.0f}%", 100 * o.shield_frac, 100 * o.hull_frac), 0xffdbe6f0);
+        const float y = low + 6 * s;
+        if (std::ranges::any_of(taken, [&](const auto& t) { return std::abs(t.first - middle) < 110 * s && std::abs(t.second - y) < 20 * s; })) continue;
+        taken.emplace_back(middle, y);
+        panels_.label(middle, y, std::format("{}  {}", o.path.substr(o.path.rfind('/') + 1), distance), target ? 0xffdbe6f0 : 0xb0dbe6f0);
+        if (target) {
+            std::string state = o.destroyed ? "destroyed" : std::format("shield {:.0f}%  hull {:.0f}%", 100 * o.shield_frac, 100 * o.hull_frac);
+            if (!o.destroyed && !o.turrets.empty()) state += std::format("  turrets {} of {}", std::ranges::count_if(o.turrets, [](const SceneTurret& t) { return t.health_frac > 0; }), o.turrets.size());
+            panels_.label(middle, y + 18 * s, state, 0xffdbe6f0);
+        }
     }
     std::string clock;
     if (scene.paused) clock = "Paused";
@@ -549,7 +628,8 @@ void Renderer::draw_frame() {
     panels_.upload(cmd_);
     ui_.upload(cmd_);
     std::vector<Flame> flames;
-    add_scene(graph_, target, camera_.view(), flames);
+    add_scene(graph_, target, viewer_.on ? viewer_.view() : camera_.view(), viewer_.on, flames);
+    if (viewer_.on) viewer_.publish();
     graph_.add({"panels", {target}, {target}, [&](nvrhi::ICommandList* c) { panels_.draw(c, graph_.framebuffer(target)); ui_.draw(c, graph_.framebuffer(target)); }, back == nullptr});
     graph_.run(cmd_, true);
     cmd_->close();
@@ -578,6 +658,7 @@ void Renderer::publish() {
     access_.publish("/render/graph", graph_.list());
     access_.publish("/render/shaders", shaders_.list());
     access_.publish("/render/models", meshes_.list());
+    if (!viewer_.on) viewer_.publish();
 }
 
 std::optional<Image> Renderer::draw_picture(u32 width, u32 height, bool ui, const View& view) {
@@ -595,7 +676,8 @@ std::optional<Image> Renderer::draw_picture(u32 width, u32 height, bool ui, cons
     }
     cmd_->open();
     std::vector<Flame> flames;
-    add_scene(picture_graph_, target, view, flames);
+    const bool viewer = viewer_.on && viewer_picture_;
+    add_scene(picture_graph_, target, viewer ? viewer_.view() : view, viewer, flames);
     if (ui) picture_graph_.add({"panels", {target}, {target}, [&](nvrhi::ICommandList* c) { panels_.draw(c, picture_graph_.framebuffer(target)); ui_.draw(c, picture_graph_.framebuffer(target)); }});
     picture_graph_.add({"read_back", {target}, {}, [&](nvrhi::ICommandList* c) { c->copyTexture(staging, nvrhi::TextureSlice(), picture_graph_.texture(target), nvrhi::TextureSlice()); }, true});
     picture_graph_.run(cmd_, false);

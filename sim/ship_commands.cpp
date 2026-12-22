@@ -41,7 +41,7 @@ bool valid_id(const std::string& id) {
 
 }  // namespace
 
-// Zones, shields and guns. What was there keeps its damage, as a share.
+// Zones, shields, guns and turrets. What was there keeps its damage, as a share.
 static void fit_battle(Tx& tx, u64 id, const ShipType& type) {
     World& w = tx.world;
     const std::string base = w.path_of(id);
@@ -79,8 +79,14 @@ static void fit_battle(Tx& tx, u64 id, const ShipType& type) {
         const bool fits = old.weapon == g.weapon || std::ranges::find(g.can_fit, old.weapon) != g.can_fit.end();
         tx.edit<Gun>(p) = {g.pos_m, fits ? old.weapon : g.weapon, type.gun_hp > 0 ? type.gun_hp : 1, old.health_frac, old.wait_s};
     }
+    for (u32 i = 0; i < type.turrets.size(); ++i) {
+        const TurretType& u = type.turrets[i];
+        const u64 p = part("turrets", u.id);
+        const Turret old = w.get<Turret>(p) ? *w.get<Turret>(p) : Turret{};
+        tx.edit<Turret>(p) = {type.turret_kinds[u.kind].id, i, u.pos_m, u.up, u.heading_deg, u.sway_deg, type.turret_kinds[u.kind].hp, old.health_frac, old.stopped_deg};
+    }
     if (!type.guns.empty() && !w.get<FireControl>(id)) tx.edit<FireControl>(id) = {};
-    for (const u64 p : w.children(id)) if ((w.get<Zone>(p) || w.get<Gun>(p)) && !kept.contains(p)) tx.destroy(p);
+    for (const u64 p : w.children(id)) if ((w.get<Zone>(p) || w.get<Gun>(p) || w.get<Turret>(p)) && !kept.contains(p)) tx.destroy(p);
 }
 
 void fit_out(Tx& tx, u64 id, const ShipType& type) {

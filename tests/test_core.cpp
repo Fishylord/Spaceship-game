@@ -1,5 +1,7 @@
 // Unit tests for the foundation: reflection, commands, undo, repeatability, jobs, scripts and the pipe.
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
+#include "tests/shared.h"
+
 #include <doctest/doctest.h>
 
 #include "access/pipe.h"
@@ -45,7 +47,7 @@ struct Game {
     World world;
     Access access{world, jobs};
     Loop loop{access};
-    explicit Game(Jobs& j, u64 seed = 1) : jobs(j), world(seed) { access.reload_data(); access.after_tick(); }
+    explicit Game(Jobs& j, u64 seed = 1) : jobs(j), world(seed) { world.catalog = ready_data(); access.reload_data(); access.after_tick(); }
     Json run(std::string cmd, Json args = Json::object(), Json extra = Json::object(), Caller who = Caller::Test) {
         Json e = {{"cmd", std::move(cmd)}, {"args", std::move(args)}};
         for (const auto& [k, v] : extra.items()) e[k] = v;

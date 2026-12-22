@@ -53,6 +53,7 @@ void SceneFeed::write() {  // simulation thread
             o.com_m = m ? m->com_m : Vec3{};
             o.touched = touched.contains(id);
             o.engines.clear();
+            o.turrets.clear();
             const Helm* helm = w.reg.try_get<Helm>(e);
             o.can_fly = helm && w.reg.all_of<Handling>(e);
             const FireControl* fire = w.reg.try_get<FireControl>(e);
@@ -67,6 +68,9 @@ void SceneFeed::write() {  // simulation thread
                 o.shield_frac = *std::min_element(all, all + std::clamp(sh->facings, 1u, 6u)) / sh->strength;
             }
             if (o.can_fly) { o.helm = *helm; o.handling = w.reg.get<Handling>(e); }
+        } else if (const Turret* turret = w.reg.try_get<Turret>(e)) {
+            const auto owner = where.find(w.reg.get<Parent>(e).owner.id);
+            if (owner != where.end() && turret->index < s.ships[owner->second].type->turrets.size()) s.ships[owner->second].turrets.push_back({turret->index, turret->health_frac, turret->stopped_deg});
         } else if (const Engine* engine = w.reg.try_get<Engine>(e)) {
             const auto owner = where.find(w.reg.get<Parent>(e).owner.id);
             const Gimbal* gimbal = w.reg.try_get<Gimbal>(e);
@@ -89,6 +93,13 @@ void SceneFeed::write() {  // simulation thread
         else if (e->type == "engine.disabled") text = e->subject.substr(e->subject.rfind('/') + 1) + (e->data.value("cause", "") == "destroyed" ? " destroyed" : " off");
         else if (e->type == "engine.restored") text = e->subject.substr(e->subject.rfind('/') + 1) + " back";
         else if (e->type == "shield.down") text = "Shield down: " + e->data.value("facing", "");
+        else if (e->type == "turret.destroyed") {
+            text = "Turret destroyed: " + e->data.value("turret", "");
+            const u64 id = w.id_of(e->subject);
+            if (const Ship* ship = id ? w.get<Ship>(id) : nullptr)
+                if (const auto type = w.catalog->ships.find(ship->type); type != w.catalog->ships.end())
+                    for (const auto& k : type->second.turret_kinds) if (k.id == e->data.value("kind", "")) text = k.name + " destroyed";
+        }
         else if (e->type == "ship.destroyed") text = e->subject.substr(e->subject.rfind('/') + 1) + " destroyed";
         else if (e->type == "engine.fuel_empty") text = "Out of fuel";
         else if (e->type == "helm.saturated") text = "The engines cannot give what you ask";

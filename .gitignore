@@ -26,3 +26,9 @@ __pycache__/
 
 # Progress board, rebuilt by tools/check_docs.py --write
 /board/
+
+# Built from the recipe in the same folder: tools/models.ps1
+/data/ships/*/model.mesh
+
+# A ship model in .obj form is source, not a build output
+!/data/ships/*/source.obj

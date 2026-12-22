@@ -7,6 +7,7 @@
 #include "engine/meshes.h"
 #include "engine/panels.h"
 #include "engine/ui.h"
+#include "engine/viewer.h"
 
 namespace ssg {
 
@@ -26,8 +27,8 @@ private:
     void handle_input(double dt);
     void draw_frame();
     std::optional<Image> draw_picture(u32 width, u32 height, bool ui, const View& view);
-    void add_scene(Graph& graph, Tex target, const View& view, std::vector<Flame>& flames);
-    void add_ships(const View& view, float height_px, float tan_x, float tan_y, std::vector<Draw>& draws);
+    void add_scene(Graph& graph, Tex target, const View& view, bool viewer, std::vector<Flame>& flames);
+    void add_ships(const View& view, const SceneShip* shown, float height_px, float tan_x, float tan_y, std::vector<Draw>& draws);
     void add_effects(const View& view, std::vector<Flame>& flames);
     void draw_markers();
     void publish();
@@ -43,6 +44,10 @@ private:
     Ui ui_;
     Panels panels_;
     Meshes meshes_;
+    Viewer viewer_;
+    nvrhi::BufferHandle part_buffer_;                        // what the viewer colours: boxes in the ship's frame
+    std::vector<PartBox> part_boxes_;
+    u32 first_zone_ = 0, first_turret_ = 0;
     nvrhi::BindingLayoutHandle view_layout_;
     nvrhi::BindingSetHandle view_set_;
     nvrhi::BindingLayoutHandle ship_layout_, down_layout_, post_layout_;
@@ -54,6 +59,7 @@ private:
     std::vector<SceneFlash> effects_;
     nvrhi::BufferHandle flame_buffer_, instance_buffer_;
     nvrhi::CommandListHandle cmd_;
+    bool viewer_picture_ = false;                            // the next picture shows what the player sees, viewer included
     double last_ = seconds_since_start(), next_publish_ = 0;
     std::deque<float> frame_ms_, cpu_ms_, input_ms_;
     double shown_input_s_ = 0;

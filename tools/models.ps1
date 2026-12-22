@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 $folder = Join-Path (Split-Path $PSScriptRoot) 'tools\blender'
 $blender = 'C:\b\ssg\tools\blender\blender.exe'
 if (-not (Test-Path $blender)) { throw "Blender is missing: unpack the portable version named in tools\blender\version.txt to C:\b\ssg\tools\blender." }
-if (-not $Ships) { $Ships = Get-ChildItem (Join-Path (Split-Path $PSScriptRoot) 'data\ships') -Directory | Where-Object { Test-Path (Join-Path $folder "$($_.Name).py") } | ForEach-Object Name }
+if (-not $Ships) { $Ships = Get-ChildItem (Join-Path (Split-Path $PSScriptRoot) 'data\ships') -Directory | Where-Object { Test-Path "$($_.FullName)\*" -Include model.py, source.* } | ForEach-Object Name }
 $logs = Join-Path $env:TEMP 'ssg_models'
 New-Item -ItemType Directory -Force $logs | Out-Null
 $running = foreach ($s in $Ships) {

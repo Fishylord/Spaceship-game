@@ -1,4 +1,4 @@
-"""Lunar-class cruiser, 5,000 m. Run by tools/blender/build.py inside Blender."""
+"""Lunar-class cruiser, 5,000 m. Built by tools/models.ps1."""
 from gothic import *
 
 

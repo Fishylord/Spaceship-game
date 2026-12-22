@@ -1,4 +1,4 @@
-"""T-65B X-wing. Run by tools/blender/build.py inside Blender."""
+"""T-65B X-wing. Built by tools/models.ps1."""
 import numpy as np
 from shape import *
 
@@ -171,8 +171,6 @@ def build():
     for x in (1, -1):
         for y in (1, -1): ship.merge(corner, flip=(x, y, 1))
     openness(ship)
-    save("x_wing_t65b", {"hull": ship})
-
     skin = Skin()
     round8 = np.arange(8) / 8 + 1 / 16
     skin.hull([body(np.full(8, z), round8) for z in (7.45, 6.2, 3.0, .6, -1.6, -4.75)])
@@ -185,4 +183,4 @@ def build():
             tube = lambda c, r, z: [((np.array(c) + [r * np.cos(a), r * np.sin(a), z]) * f).tolist() for a in np.arange(6) * np.pi / 3]
             skin.hull([tube([1.15, .72, 0], .46, -1.45), tube([1.15, .72, 0], .36, -4.6)])
             skin.hull([tube([5.3, 1.9, 0], .13, -4.4), tube([5.3, 1.9, 0], .05, 1.35)])
-    skin.save("x_wing_t65b")
+    finish("x_wing_t65b", {"hull": ship}, skin)

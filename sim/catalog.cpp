@@ -134,12 +134,21 @@ struct Build {
             t.gun_hp = float(p.number("gun_hp", {}, 0.1));
             p.finish();
         }
+        if (const Json* kinds = r.get("turrets")) {
+            if (!kinds->is_object()) r.report("E002", "turrets", "should name kinds of turret");
+            else for (const auto& [name, v] : kinds->items()) {
+                Reader k(v, file, "turrets." + name, errors);
+                t.turret_kinds.push_back({name, k.text("name"), float(k.number("hp", {}, 0.1)), 0, {}, {}});
+                k.finish();
+            }
+        }
         const Json* zones = r.get("zones", true);
         if (!zones || !zones->is_array() || zones->empty()) { r.report("E002", "zones", "should be a list with at least one zone"); return; }
         for (size_t i = 0; i < zones->size(); ++i) {
             Reader z((*zones)[i], file, std::format("zones[{}]", i), errors);
             ZoneBox b;
             b.id = z.text("id");
+            if (const Json* h = z.get("holds"); h && h->is_string()) b.holds = h->get<std::string>();
             z.path = "zones." + b.id;
             auto span = [&](const char* key, float& low, float& high) {
                 const Json* v = z.get(key, true);
@@ -162,8 +171,6 @@ struct Build {
                 if (c.flip.x < 0) { m.low.x = -b.high.x; m.high.x = -b.low.x; }
                 if (c.flip.y < 0) { m.low.y = -b.high.y; m.high.y = -b.low.y; }
                 t.zones.push_back(m);
-                const Vec3 far_corner{std::max(std::abs(m.low.x), std::abs(m.high.x)), std::max(std::abs(m.low.y), std::abs(m.high.y)), std::max(std::abs(m.low.z), std::abs(m.high.z))};
-                t.radius_m = std::max(t.radius_m, length(far_corner));
             }
         }
         // The hull number is what loses the ship; the zones together hold more. Half goes by size, half is shared equally.
@@ -176,27 +183,88 @@ struct Build {
 
     void box_skin() {
         static constexpr int f[12][3] = {{0, 1, 3}, {0, 3, 2}, {4, 7, 5}, {4, 6, 7}, {0, 5, 1}, {0, 4, 5}, {2, 3, 7}, {2, 7, 6}, {0, 2, 6}, {0, 6, 4}, {1, 5, 7}, {1, 7, 3}};
-        for (const auto& b : t.zones) {
+        for (u32 z = 0; z < t.zones.size(); ++z) {
+            const ZoneBox& b = t.zones[z];
             Vec3 c[8];
             for (int i = 0; i < 8; ++i) c[i] = {i & 1 ? b.high.x : b.low.x, i & 2 ? b.high.y : b.low.y, i & 4 ? b.high.z : b.low.z};
-            for (const auto& k : f) t.skin.push_back({c[k[0]], c[k[1]], c[k[2]]});
+            for (const auto& k : f) t.shape.add(c[k[0]], c[k[1]], c[k[2]], z);
+            t.bodies.push_back({z, {c, c + 8}});
+        }
+    }
+    void measure() {
+        t.shape.build();
+        t.radius_m = 0;
+        t.low = {1e30f, 1e30f, 1e30f};
+        t.high = t.low * -1.f;
+        for (const auto& b : t.bodies)
+            for (const Vec3& p : b.points) {
+                t.radius_m = std::max(t.radius_m, length(p));
+                t.low = {std::min(t.low.x, p.x), std::min(t.low.y, p.y), std::min(t.low.z, p.z)};
+                t.high = {std::max(t.high.x, p.x), std::max(t.high.y, p.y), std::max(t.high.z, p.z)};
+            }
+        for (const auto& u : t.turrets) t.radius_m = std::max(t.radius_m, length(u.pos_m) + t.turret_kinds[u.kind].reach_m);
+        t.outermost.clear();
+        constexpr int kWays = 400;
+        for (int i = 0; i < kWays; ++i) {
+            const float y = 1 - 2 * (float(i) + 0.5f) / kWays, r = std::sqrt(1 - y * y), a = float(i) * 2.399963f;
+            const Vec3 way{r * std::cos(a), y, r * std::sin(a)};
+            Vec3 best;
+            float far = -1e30f;
+            for (const auto& b : t.bodies) for (const Vec3& p : b.points) if (const float d = dot(p, way); d > far) { far = d; best = p; }
+            if (std::ranges::none_of(t.outermost, [&](const Vec3& p) { return length(p - best) < 1e-4f * t.length_m; })) t.outermost.push_back(best);
         }
     }
 
-    // The simple outer shape that tools/blender makes with the detailed model, in engine axes.
-    void hull(const Json& j, const std::string& file) {
+    // The solid shape and the places of the turrets, made together with the detailed model. In engine axes.
+    void shape(const Json& j, const std::string& file) {
         Reader r(j, file, "", errors);
         r.get("made_by");
-        const Json *v = r.get("vertices", true), *k = r.get("triangles", true);
+        if (const Json* f = r.get("fit")) t.fit = *f;
+        const Json *pieces = r.get("pieces", true), *kinds = r.get("turret_shapes"), *turrets = r.get("turrets");
         r.finish();
-        if (!v || !k) return;
+        if (!pieces) return;
+        auto body = [](const Json& b, u32 zone, HitShape& to) {
+            SolidBody out{zone, {}};
+            for (const auto& p : b.at("points")) out.points.push_back({p.at(0).get<float>(), p.at(1).get<float>(), p.at(2).get<float>()});
+            for (const auto& i : b.at("faces")) to.add(out.points.at(i.at(0).get<size_t>()), out.points.at(i.at(1).get<size_t>()), out.points.at(i.at(2).get<size_t>()), zone);
+            return out;
+        };
         try {
-            std::vector<Vec3> at;
-            for (const auto& p : *v) at.push_back({p.at(0).get<float>(), p.at(1).get<float>(), p.at(2).get<float>()});
-            t.skin.clear();
-            for (const auto& i : *k) t.skin.push_back({at.at(i.at(0).get<size_t>()), at.at(i.at(1).get<size_t>()), at.at(i.at(2).get<size_t>())});
-        } catch (const std::exception& e) { r.report("E002", "", std::format("is not a list of points and triangles: {}", e.what())); }
-        for (const auto& i : t.skin) for (const Vec3& p : {i.a, i.b, i.c}) t.radius_m = std::max(t.radius_m, length(p));
+            t.shape = {};
+            t.bodies.clear();
+            for (const auto& p : *pieces) {
+                const std::string name = p.at("zone");
+                const auto z = std::ranges::find(t.zones, name, &ZoneBox::id);
+                if (z == t.zones.end()) { r.report("E102", "pieces", std::format("names the zone {}, which is not in layout.json. Build the model again with tools/models.ps1 {}", name, t.id)); return; }
+                t.bodies.push_back(body(p, u32(z - t.zones.begin()), t.shape));
+            }
+            if (!turrets) return;
+            for (auto& k : t.turret_kinds) {
+                if (!kinds || !kinds->contains(k.id)) { r.report("E102", "turret_shapes", std::format("has no {}, which layout.json names", k.id)); return; }
+                for (const auto& p : (*kinds)[k.id]) {
+                    k.house.push_back(body(p, 0, k.shape));
+                    for (const Vec3& q : k.house.back().points) k.reach_m = std::max(k.reach_m, length(q));
+                }
+                if (k.house.size() > 2) k.house.resize(2);  // foot and house; the rest are barrels
+                k.shape.build();
+            }
+            for (const auto& u : *turrets) {
+                const std::string kind = u.at("kind");
+                const auto k = std::ranges::find(t.turret_kinds, kind, &TurretKind::id);
+                if (k == t.turret_kinds.end()) { r.report("E102", "turrets", std::format("uses the kind {}, which layout.json does not name", kind)); return; }
+                auto vec = [&](const char* key) { const Json& v = u.at(key); return Vec3{v.at(0).get<float>(), v.at(1).get<float>(), v.at(2).get<float>()}; };
+                TurretType one{u.at("id"), u32(k - t.turret_kinds.begin()), 0, vec("at"), normalized(vec("up")), u.value("heading_deg", 0.f), u.value("sway_deg", 0.f)};
+                // It stands on the zone just below its foot.
+                const Vec3 foot = one.pos_m - one.up * (t.length_m * 0.002f);
+                float nearest = 1e30f;
+                for (u32 i = 0; i < t.zones.size(); ++i) {
+                    const Vec3 a = t.zones[i].low - foot, b = foot - t.zones[i].high;
+                    const float d = length(Vec3{std::max({a.x, b.x, 0.f}), std::max({a.y, b.y, 0.f}), std::max({a.z, b.z, 0.f})});
+                    if (d < nearest) { nearest = d; one.zone = i; }
+                }
+                t.turrets.push_back(one);
+            }
+        } catch (const std::exception& e) { r.report("E002", "", std::format("is not a shape this version can read: {}", e.what())); }
     }
 
     void ship(const Json& j, const std::string& file) {
@@ -260,7 +328,8 @@ struct Build {
                 const std::string id = p.text("id");
                 p.path = std::string(list) + "." + id;
                 if (id.empty() || !std::ranges::all_of(id, [](char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_'; })) p.report("E101", "id", "may only have lowercase letters, digits and _");
-                p.get("use"); p.get("class"); p.get("nozzle_radius_m");
+                p.get("use"); p.get("class");
+                const double nozzle_m = p.number("nozzle_radius_m", 0, 0);
                 const Vec3 at = p.point("at");
                 check_place(p, at);
                 const Json* thrust = p.get("max_thrust_kn", true);
@@ -269,6 +338,7 @@ struct Build {
                 std::vector<std::pair<std::string, Vec3>> axes;
                 EngineType e;
                 e.thruster = thruster;
+                e.radius_m = float(nozzle_m);
                 double kg = 0, body_length = 0;
                 if (thruster) {
                     for (const auto& n : p.texts("nozzles")) {
@@ -286,6 +356,7 @@ struct Build {
                     e.reverse_frac = float(p.number("reverse_frac", 0, 0, 1));
                     kg = p.number("mass_kg", 0, 0);
                     body_length = p.number("length_m", 0, 0);
+                    e.length_m = float(body_length);
                 }
                 for (const auto& c : copies(p, at))
                     for (const auto& [name, axis] : axes) {
@@ -538,7 +609,7 @@ Mass ShipType::mass_with(double fuel) const {
 
 Json ShipType::json() const {
     Json j = {{"id", id}, {"name", name}, {"length_m", length_m}, {"width_m", width_m}, {"height_m", height_m},
-              {"hull_structure", hull_structure}, {"zones", zones.size()}, {"mass_kg", mass_kg}, {"can_fly", handling.has_value()}, {"file", file}};
+              {"hull_structure", hull_structure}, {"zones", zones.size()}, {"turrets", turrets.size()}, {"solid_bodies", bodies.size()}, {"fit", fit}, {"mass_kg", mass_kg}, {"can_fly", handling.has_value()}, {"file", file}};
     Json list = Json::object();
     for (const auto& e : engines) list[e.id] = {{"force_max_n", std::round(e.force_max_n)}, {"thruster", e.thruster}};
     if (!engines.empty()) j["engines"] = list;
@@ -549,7 +620,7 @@ std::map<std::string, std::string> read_catalog_texts(const fs::path& data_folde
     std::map<std::string, std::string> texts;
     std::error_code ec;
     for (const auto& dir : fs::directory_iterator(data_folder / "ships", ec))
-        for (const char* name : {"layout.json", "ship.json", "hull.json"})
+        for (const char* name : {"layout.json", "ship.json", "shape.json"})
             if (auto text = read_text(dir.path() / name)) texts[std::format("ships/{}/{}", dir.path().filename().string(), name)] = std::move(*text);
     if (auto text = read_text(data_folder / "weapons.json")) texts["weapons.json"] = std::move(*text);
     return texts;
@@ -574,7 +645,7 @@ CatalogLoad build_catalog(std::map<std::string, std::string> texts, const Catalo
         b.t.id = path.substr(6, path.size() - 6 - 12);
         const std::string& id = b.t.id;
         const auto extra = texts.find("ships/" + id + "/ship.json");
-        const auto shape = texts.find("ships/" + id + "/hull.json");
+        const auto shape = texts.find("ships/" + id + "/shape.json");
         b.t.file = "data/" + (extra == texts.end() ? path : extra->first);
         const std::string whole = text + (extra == texts.end() ? "" : "\n" + extra->second) + (shape == texts.end() ? "" : "\n" + shape->second);
         b.t.content_hash = hash_bytes(whole.data(), whole.size());
@@ -582,7 +653,8 @@ CatalogLoad build_catalog(std::map<std::string, std::string> texts, const Catalo
         if (old != previous.ships.end() && old->second.content_hash == b.t.content_hash) { next->ships.insert(*old); continue; }
         if (const auto j = b.parse("data/" + path, text)) b.layout(*j, "data/" + path);
         if (b.errors.empty() && shape != texts.end())
-            if (const auto j = b.parse("data/" + shape->first, shape->second)) b.hull(*j, "data/" + shape->first);
+            if (const auto j = b.parse("data/" + shape->first, shape->second)) b.shape(*j, "data/" + shape->first);
+        if (b.errors.empty()) b.measure();
         if (b.errors.empty() && extra != texts.end())
             if (const auto j = b.parse("data/" + extra->first, extra->second)) b.ship(*j, "data/" + extra->first);
         if (!b.errors.empty()) {

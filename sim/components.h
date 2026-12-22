@@ -67,6 +67,18 @@ struct Gun {
     float hp_max{}, health_frac = 1;
     float wait_s{};
 };
+struct Turret {  // a gun house that turns on the hull and can be shot off
+    std::string kind;       // a kind in the ship's layout.json
+    u32 index{};            // in ShipType::turrets
+    Vec3 pos_m, up;
+    float heading_deg{}, sway_deg{};
+    float hp_max{}, health_frac = 1;
+    float stopped_deg{};    // where it was pointing when it was destroyed
+};
+float turret_turn(Vec3 pos_m, float heading_deg, float sway_deg, double seconds);  // of one that works
+float turret_turn(const Turret& t, double seconds);           // degrees from straight ahead. Until turrets aim (M3) they sweep to and fro
+Quat turret_rotation(Vec3 up, float turn_deg);                // in the ship's frame
+
 struct FireControl {
     bool firing{};
     bool adjust = true;        // the computer leads the target; off: the guns fire straight ahead

@@ -1,4 +1,4 @@
-"""Fury interceptor, 65 m. Run by tools/blender/build.py inside Blender."""
+"""Fury interceptor, 65 m. Built by tools/models.ps1."""
 import numpy as np
 from shape import *
 from kit import *
@@ -63,5 +63,4 @@ def build():
             p.boxes([[s * (.5 + 1.3 * np.cos(a) * (1 - i * .05)), 6.16, -3 + 1.9 * np.sin(a) - i * .35]], [[1.3 - i * .1, .07, .16]], (s * np.cos(a), 0, np.sin(a)), (0, 1, 0), (-s * np.sin(a), 0, np.cos(a)), BONE, .8, rough=.45, metal=.4)
     p.box((0, 6.18, -3.2), (.7, .16, 2.4), BONE, .05, rough=.45, metal=.4)
     openness(p, 16, 5)
-    save("fury_interceptor", {"hull": p})
-    skin.save("fury_interceptor")
+    finish("fury_interceptor", {"hull": p}, skin)

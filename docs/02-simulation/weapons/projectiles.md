@@ -81,7 +81,7 @@ Built early, in M2, at the user's wish. Every weapon has one type and up to thre
 
 *2026-12-22: a plasma cannon on a TIE.*
 
-Shots are tested against the triangles in `data/ships/<id>/hull.json`, a simple shape that the [recipe](../../05-content/asset-pipeline/blender-recipes.md) writes, or against the zone boxes if there is none.
+Shots are tested against the solid shape in `data/ships/<id>/shape.json`, which is [built with the model and measured against it](../../05-content/asset-pipeline/blender-recipes.md#one-solid-shape), through a search tree. The triangle that is hit says which zone it belongs to. Turrets that still stand are tested first, each in the direction it points at that tick, and take the whole blow. On a ship over 60 m in radius the fire computer works with the spot the pilot points at, not with the middle of the ship.
 
 ## Parameters
 

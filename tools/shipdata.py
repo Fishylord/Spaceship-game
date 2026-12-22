@@ -121,6 +121,7 @@ def load_all():
     ships = []
     for path in sorted((ROOT / "data" / "ships").glob("*/layout.json")):
         layout = json.loads(path.read_text(encoding="utf-8"))
+        if "page" not in layout: continue  # added with tools/add_ship.ps1; it has no design page
         page = ROOT / layout["page"]
         zones = expand_zones(layout)
         ships.append({"path": path, "layout": layout, "page": page, "zones": zones, "joints": joints(zones),

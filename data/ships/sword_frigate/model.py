@@ -1,4 +1,4 @@
-"""Sword-class frigate, 1,600 m. Run by tools/blender/build.py inside Blender."""
+"""Sword-class frigate, 1,600 m. Built by tools/models.ps1."""
 from gothic import *
 
 

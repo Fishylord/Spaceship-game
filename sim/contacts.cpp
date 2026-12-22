@@ -9,6 +9,7 @@
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Collision/ContactListener.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
+#include <Jolt/Physics/Collision/Shape/ConvexHullShape.h>
 #include <Jolt/Physics/Collision/Shape/OffsetCenterOfMassShape.h>
 #include <Jolt/Physics/Collision/Shape/StaticCompoundShape.h>
 #include <Jolt/Physics/PhysicsSystem.h>
@@ -63,11 +64,37 @@ struct Contacts::Impl {
         auto& s = shapes[t.content_hash];
         if (s) return s;
         JPH::StaticCompoundShapeSettings all;
-        for (const auto& z : t.zones) {
-            const Vec3 half = (z.high - z.low) * 0.5f, mid = (z.high + z.low) * 0.5f;
-            const float smallest = std::min({half.x, half.y, half.z});
-            all.AddShape({mid.x, mid.y, mid.z}, JPH::Quat::sIdentity(), new JPH::BoxShape({half.x, half.y, half.z}, std::min(0.05f, smallest * 0.5f)));
+        auto add = [&](const SolidBody& body, Vec3 at, Quat turn) {
+            JPH::Array<JPH::Vec3> points;
+            Vec3 low{1e30f, 1e30f, 1e30f}, high = low * -1.f;
+            for (const Vec3& p : body.points) {
+                points.push_back({p.x, p.y, p.z});
+                low = {std::min(low.x, p.x), std::min(low.y, p.y), std::min(low.z, p.z)};
+                high = {std::max(high.x, p.x), std::max(high.y, p.y), std::max(high.z, p.z)};
+            }
+            const Vec3 half = (high - low) * 0.5f, mid = (high + low) * 0.5f;
+            const float round = std::min(0.05f, std::min({half.x, half.y, half.z}) * 0.2f);
+            const auto made = JPH::ConvexHullShapeSettings(points, round).Create();
+            const JPH::Quat q(turn.x, turn.y, turn.z, turn.w);
+            if (!made.HasError()) { all.AddShape({at.x, at.y, at.z}, q, made.Get()); return; }
+            // Too thin for a hull: a box round it.
+            const Vec3 least{std::max(half.x, 0.01f), std::max(half.y, 0.01f), std::max(half.z, 0.01f)}, place = at + rotate(turn, mid);
+            all.AddShape({place.x, place.y, place.z}, q, new JPH::BoxShape({least.x, least.y, least.z}, std::min(0.05f, std::min({least.x, least.y, least.z}) * 0.5f)));
+        };
+        // Small gear is bumped into in clusters: one body round the pieces of a zone that lie close together. Shots still tell them apart.
+        const float small = std::max(2.5f, t.length_m * 0.045f), cell = small * 2;
+        std::map<std::array<int, 4>, SolidBody> clusters;
+        for (const auto& b : t.bodies) {
+            Vec3 low{1e30f, 1e30f, 1e30f}, high = low * -1.f;
+            for (const Vec3& p : b.points) { low = {std::min(low.x, p.x), std::min(low.y, p.y), std::min(low.z, p.z)}; high = {std::max(high.x, p.x), std::max(high.y, p.y), std::max(high.z, p.z)}; }
+            const Vec3 size = high - low, mid = (high + low) * 0.5f;
+            if (std::max({size.x, size.y, size.z}) > small) { add(b, {}, {}); continue; }
+            auto& c = clusters[{int(b.zone), int(std::floor(mid.x / cell)), int(std::floor(mid.y / cell)), int(std::floor(mid.z / cell))}];
+            c.zone = b.zone;
+            c.points.insert(c.points.end(), b.points.begin(), b.points.end());
         }
+        for (const auto& [key, c] : clusters) add(c, {}, {});
+        for (const auto& u : t.turrets) for (const auto& b : t.turret_kinds[u.kind].house) add(b, u.pos_m, turret_rotation(u.up, u.heading_deg));
         const auto made = all.Create();
         if (made.HasError()) { log_error("collision shape of {}: {}", t.id, made.GetError().c_str()); return nullptr; }
         return s = made.Get();

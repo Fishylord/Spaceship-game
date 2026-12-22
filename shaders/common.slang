@@ -10,7 +10,7 @@ struct ViewConstants
     float4 dust;        // camera place within one dust box; w: size of the box
     float4 streak;      // how far things seem to move while the picture is taken
     float2 size_px;
-    float2 unused;
+    float2 parts;       // the ship viewer: first row of the zones in its table of parts, and first row after them
 };
 
 static const float3 sun_direction = normalize(float3(0.55, 0.62, 0.35));

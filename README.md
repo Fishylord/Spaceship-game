@@ -11,7 +11,8 @@ A private spaceship simulation on its own engine: every engine, gun and turret s
 tools\bootstrap.ps1            # once on a new PC: fetches the library manager
 tools\dev.ps1                  # builds; the first time also builds the libraries, about 7 minutes
 C:\b\ssg\dev\bin\game.exe      # fly an X-wing on the second monitor (--main-screen for the main one); Alt+F4 closes it
-tools\models.ps1               # builds the ship models with Blender, about 15 seconds
+tools\models.ps1               # builds the ship models with Blender, about 40 seconds
+tools\add_ship.ps1 -Model my.glb -Id my_ship -LengthM 20    # makes a ship out of a 3D model
 tools\check.ps1                # builds, runs every test and prints one summary, about a minute
 ```
 
@@ -20,8 +21,9 @@ If PowerShell refuses to run scripts, put `powershell -ExecutionPolicy Bypass -F
 ## Flying
 
 The mouse aims and the nose follows. `Left Shift` goes faster, `Left Ctrl` slower and then backwards, `W` `S` nose up and down, `A` `D` turn left and right, left and right arrow slide, `Q` `E` roll, left mouse button fires, `K` switches fire adjustment, `G` takes the next weapon, `B` drift while held, `V` decoupled, `C` cockpit or chase view.
-`P` pauses, `-` and `=` change the speed of time, `F7` moves you to the next ship, also the Star Destroyer, `F5` opens the ship inspector with a Destroy button for each engine, `Esc` frees the mouse, and `F1` shows every key.
+`P` pauses, `-` and `=` change the speed of time, `F7` moves you to the next ship, also the Star Destroyer, `F5` opens the ship inspector with a Destroy button for each engine, `F8` opens the ship viewer (real view, components, hit shape), `Esc` frees the mouse, and `F1` shows every key.
 
+- Each ship is one folder in `data/ships`: [adding a ship](docs/05-content/asset-pipeline/adding-a-ship.md).
 - Weapons, damage types, heat and fire adjustment are in `data/weapons.json`.
 - Handling values are in `data/ships/x_wing_t65b/ship.json` and keys in `data/input/`. Saving either changes the running game.
 - The last flight is kept in `runs/replays/last_flight.sgreplay`. `headless.exe --replay <file>` checks that it still gives the same result.

@@ -4,6 +4,8 @@
 #include "base/files.h"
 #include "sim/allocator.h"
 
+#include "tests/shared.h"
+
 #include <doctest/doctest.h>
 
 using namespace ssg;
@@ -18,6 +20,7 @@ struct Flight {
     Loop loop{access};
     u64 id{};
     explicit Flight(Jobs& jobs, const char* type = "x_wing_t65b") : access(world, jobs) {
+        world.catalog = ready_data();
         const CatalogLoad load = access.reload_data();
         for (const auto& e : load.errors) FAIL_CHECK(e.message);
         run("ship.spawn", {{"type", type}, {"id", "a"}});

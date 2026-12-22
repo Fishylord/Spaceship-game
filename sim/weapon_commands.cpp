@@ -76,9 +76,9 @@ void register_weapon_commands(CommandRegistry& r) {
         });
     }
     {
-        auto c = r.add<Whole>("damage.repair", K::Edit, "Makes a ship whole again: hull, armour, shields, engines and guns.");
+        auto c = r.add<Whole>("damage.repair", K::Edit, "Makes a ship whole again: hull, armour, shields, engines, guns and turrets.");
         c.arg("ship", &Whole::ship).need().has("Ship");
-        c.example({{"ship", "/ships/red_1"}}).raises({"engine.restored"});
+        c.example({{"ship", "/ships/red_1"}}).raises({"engine.restored", "turret.restored"});
         c.apply([](Context& x, const Whole& a) {
             World& w = x.world;
             if (w.get<Hull>(a.ship.id)) { Hull& h = x.tx->edit<Hull>(a.ship.id); h.structure = h.structure_max; h.destroyed = false; }
@@ -91,6 +91,10 @@ void register_weapon_commands(CommandRegistry& r) {
             for (const u64 p : w.children(a.ship.id)) {
                 if (w.get<Zone>(p)) { Zone& z = x.tx->edit<Zone>(p); z.structure = z.structure_max; z.armour_mm = z.armour_max_mm; z.temperature_k = 300; }
                 else if (w.get<Gun>(p)) x.tx->edit<Gun>(p).health_frac = 1;
+                else if (const Turret* t = w.get<Turret>(p); t && t->health_frac < 1) {
+                    if (t->health_frac <= 0) w.emit("turret.restored", a.ship.id, {{"turret", w.get<Name>(p)->id}, {"kind", t->kind}});
+                    x.tx->edit<Turret>(p).health_frac = 1;
+                }
                 else if (const Engine* e = w.get<Engine>(p); e && e->health_frac < 1) {
                     if (e->health_frac <= 0) w.emit("engine.restored", p, {{"cause", "repaired"}});
                     x.tx->edit<Engine>(p).health_frac = 1;

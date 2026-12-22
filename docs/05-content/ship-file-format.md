@@ -8,7 +8,7 @@ status: draft
 
 ## Summary
 
-One JSON file per ship, `data/ships/<id>/ship.json`, lists every part and where it sits. Behaviour and strength values live in shared rules files that parts name by `class` or `weapon`, so a ship file is mostly placement. Arrays, mirroring, templates and inheritance keep large ships short, and the loader reports mistakes by path.
+Each ship is one [folder](asset-pipeline/adding-a-ship.md). Its `ship.json` lists every part and where it sits. Behaviour and strength values live in shared rules files that parts name by `class` or `weapon`, so a ship file is mostly placement. Arrays, mirroring, templates and inheritance keep large ships short, and the loader reports mistakes by path.
 
 ## Design
 

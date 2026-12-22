@@ -3,6 +3,8 @@ import common;
 
 [[vk::push_constant]] ConstantBuffer<ViewConstants> view : register(b0);
 RaytracingAccelerationStructure world : register(t0);
+struct PartBox { float4 low, high, colour; };       // colour.w: how much it covers the paint
+StructuredBuffer<PartBox> parts : register(t1);     // the ship viewer's parts: engines and guns, zones, turrets
 
 struct Vertex
 {
@@ -13,11 +15,11 @@ struct Vertex
     float4 row0 : TEXCOORD0;      // from here on per ship or turret: its axes and place, seen from the camera
     float4 row1 : TEXCOORD1;
     float4 row2 : TEXCOORD2;
-    float4 look : TEXCOORD3;      // brightness of the paint, brightness of its lamps, reach of corner shading in metres, a seed
+    float4 look : TEXCOORD3;      // brightness of the paint, brightness of its lamps, reach of corner shading in metres, how to colour it (see add_ships)
 };
 struct Pixel
 {
-    float4 position : SV_Position;
+    precise float4 position : SV_Position;  // the depth pass must land on the very same depths
     centroid float3 place : TEXCOORD0;
     centroid float3 local : TEXCOORD1;
     nointerpolation float4 look : TEXCOORD2;
@@ -25,12 +27,21 @@ struct Pixel
     float3 local_normal : TEXCOORD3;
     float4 colour : COLOR0;
     float4 surface : COLOR1;
+    nointerpolation int zone : TEXCOORD4;
+    float zone_mix : TEXCOORD5;   // the same as zone if all three corners are in one zone
 };
 
 [shader("vertex")]
 Pixel vs_main(Vertex v)
 {
     float4 p = float4(v.position, 1);
+    if (v.look.w == 3)  // solid shapes: every body belongs to a zone, and moves with it when the ship is pulled apart
+    {
+        int row = int(view.parts.x) + int(round(v.normal.w * 127));
+        float3 middle = (parts[row].low.xyz + parts[row].high.xyz) * 0.5;
+        p.xyz += middle * float3(1, 1.6, 1) * view.streak.w;
+        v.look.w = 10 + row;
+    }
     Pixel o;
     o.place = float3(dot(v.row0, p), dot(v.row1, p), dot(v.row2, p));
     o.normal = float3(dot(v.row0.xyz, v.normal.xyz), dot(v.row1.xyz, v.normal.xyz), dot(v.row2.xyz, v.normal.xyz));
@@ -40,6 +51,8 @@ Pixel vs_main(Vertex v)
     o.colour = float4(pow(v.colour.rgb, 2.2), v.colour.a);
     o.surface = v.surface;
     o.look = v.look;
+    o.zone = int(round(v.normal.w * 127));
+    o.zone_mix = v.normal.w * 127;
     return o;
 }
 
@@ -96,6 +109,36 @@ void plates(float3 at, float3 n, float unit, float pixel, inout float tone, inou
     }
 }
 
+// How far a point is from a box; negative inside, counted from the nearest side.
+float to_box(PartBox b, float3 at)
+{
+    float3 d = max(b.low.xyz - at, at - b.high.xyz);
+    return max(d.x, max(d.y, d.z)) > 0 ? length(max(d, 0)) : max(d.x, max(d.y, d.z));
+}
+
+// The colour of the part a point belongs to: an engine or gun if it is inside its box, else the zone its triangle belongs to.
+// A triangle that lies in several zones changes colour where their boxes meet.
+float4 part_colour(float3 at, float pixel, int zone, bool whole, float3 n)
+{
+    int first = int(view.parts.x), end = int(view.parts.y);
+    for (int i = 0; i < first; ++i)
+        if (all(at >= parts[i].low.xyz) && all(at <= parts[i].high.xyz) && parts[i].colour.w > 0) return parts[i].colour;
+    int mine = min(first + zone, end - 1);
+    float best = to_box(parts[mine], at), second = 1e30;
+    bool settled = whole || best <= 0;
+    for (int k = first; k < end; ++k)
+    {
+        if (k == mine) continue;
+        float far = to_box(parts[k], at);
+        if (!settled && max(far, 0) < max(best, 0) - pixel * 0.1) { second = best; best = far; mine = k; } else second = min(second, far);
+    }
+    float4 colour = parts[mine].colour;
+    float3 side = max(parts[mine].low.xyz - at, at - parts[mine].high.xyz) - step(0.8, abs(n)) * 1e6;  // a surface that lies along a side of its box is no border
+    best = max(side.x, max(side.y, side.z));
+    if (colour.w > 0.75 && best > -pixel * 1.5 && second < pixel * 1.5 && second > -pixel * 1.5) colour.rgb *= 0.25;  // a dark line along the border
+    return colour;
+}
+
 [shader("fragment")]
 float4 ps_main(Pixel p) : SV_Target
 {
@@ -114,6 +157,14 @@ float4 ps_main(Pixel p) : SV_Target
     tone *= 1 - 0.45 * scuff;
     rough = clamp(rough + (dirt - 0.5) * 0.15, 0.05, 1);
     float3 paint = p.colour.rgb * tone * p.look.x;
+    float plain = 0;
+    if (p.look.w > 0)
+    {
+        float4 c = p.look.w >= 10 ? parts[int(p.look.w) - 10].colour : part_colour(p.local, pixel, p.zone, abs(p.zone_mix - p.zone) < 0.01, p.local_normal);
+        plain = c.w;
+        paint = lerp(paint, c.rgb * c.rgb * lerp(0.55, 1.1, saturate(dot(paint, 0.7))), c.w);
+        metal *= 1 - c.w;
+    }
 
     // Random but fixed for each pixel, so that a still picture stays still.
     float turn = frac(52.9829189 * frac(dot(floor(p.position.xy), float2(0.06711056, 0.00583715)))) * 6.2831853;
@@ -148,6 +199,7 @@ float4 ps_main(Pixel p) : SV_Target
     // What little light space gives: the sky, light thrown back by the hull itself, and a weak rim so that shapes stay readable.
     float3 rest = float3(0.065, 0.078, 0.108) * (0.8 + 0.2 * n.y) + sun_colour * 0.08 * saturate(0.4 - 0.6 * facing);
     light += (matt + dark * 0.6) * rest * open;
+    light += paint * plain * 0.35 * (0.35 + 0.65 * open) * (0.75 + 0.25 * dot(n, to_eye));  // coloured parts stay readable in the shade
     light += dark * pow(1 - nv, 4) * 0.05 * open;
     light += p.colour.rgb * p.surface.z * 9 * p.look.y * saturate(p.look.z * 0.035 / pixel);  // lamps far smaller than a pixel would only sparkle
     return float4(all(isfinite(light)) ? clamp(light, 0, 40) : 0, 1);

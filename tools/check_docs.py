@@ -52,6 +52,7 @@ OWNERS = {
     "ai": ["04-control/ai"],
     "camera": ["04-control"],
     "ui": ["04-control"],
+    "viewer": ["04-control"],
     "input": ["04-control"],
     "render": ["01-engine"],
     "audio": ["01-engine/audio"],

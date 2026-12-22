@@ -38,18 +38,21 @@ public:
 
 private:
     struct Body { const Rig* rig; const Move* move; const ShipType* type; DVec3 at0, at1; DQuat rot0, rot1; };
-    struct Strike { u32 shot{}, body{}; double when{}; DVec3 at, along; Vec3 normal; bool early{}; };
+    struct Touch { double when{}; Vec3 normal; u32 zone{}; entt::entity turret = entt::null; };
+    struct Strike { u32 shot{}, body{}; Touch touch; DVec3 at, along; bool early{}; };
     struct Blow { DamageType type; float pierce, blast, heat, penetration_mm, depth_m, radius_m, fuse_depth_m, shield; u32 colour; };
 
-    std::optional<std::pair<double, Vec3>> touch(const Body& body, DVec3 from, DVec3 to) const;
+    std::optional<Touch> touch(const Body& body, DVec3 from, DVec3 to) const;
     void strike(const Strike& hit, std::vector<u8>& gone);
     enum class Outcome { Stopped, Shielded, Glanced };
-    Outcome hurt(const Body& body, DVec3 at, DVec3 along, Vec3 normal, Blow blow, u64 cause);
+    Outcome hurt(const Body& body, DVec3 at, DVec3 along, const Touch& touch, Blow blow, u64 cause);
     float through_shield(const Body& body, DVec3 at, const Blow& blow, float amount);
     void burst(const Body* by, DVec3 at, DVec3 velocity, const WeaponType& weapon, const Shot& shot, float scale);
     void wound(const Body& body, entt::entity zone, float amount);
     void hurt_part(const Body& body, entt::entity part, float amount);
+    void hurt_turret(const Body& body, entt::entity turret, float amount);
     entt::entity zone_at(const Body& body, Vec3 p) const;
+    entt::entity zone_of(const Body& body, u32 index) const;
     void recover();
     void shoot();
 

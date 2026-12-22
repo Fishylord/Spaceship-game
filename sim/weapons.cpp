@@ -98,7 +98,7 @@ void Battle::run() {
                 const WeaponType* weapon = w_.catalog->weapon(s.weapon);
                 if (!weapon) continue;
                 Strike best;
-                best.when = 2;
+                best.touch.when = 2;
                 for (u32 b = 0; b < bodies_.size(); ++b) {
                     const Body& o = bodies_[b];
                     if (o.rig->id == s.owner.id && (s.age < kOwnerSafeTicks || weapon->proximity_m > 0)) continue;
@@ -108,19 +108,19 @@ void Battle::run() {
                     const double miss = length(from + path * closest), ball = o.type->radius_m;
                     if (miss > ball + weapon->proximity_m) continue;
                     const auto hit = touch(o, from, to);
-                    if (hit && hit->first < best.when) best = {i, b, hit->first, from + path * hit->first, normalized(path), hit->second, false};
+                    if (hit && hit->when < best.touch.when) best = {i, b, *hit, from + path * hit->when, normalized(path), false};
                     if (weapon->proximity_m > 0 && ball < 60) {  // a fuse that looks ahead: bursts in front of the target, so that the cone covers it
                         const double r = weapon->proximity_m + 0.3 * ball, half = dot(from, path), c = dot(from, from) - r * r, inner = half * half - long2 * c;
                         const double when = c <= 0 ? 0 : inner > 0 && long2 > 0 ? (-half - std::sqrt(inner)) / long2 : 2;
-                        if (when >= 0 && when <= 1 && when < best.when && half <= 0) best = {i, b, when, from + path * when, normalized(path), {}, true};
+                        if (when >= 0 && when <= 1 && when < best.touch.when && half <= 0) best = {i, b, {when, {}, 0}, from + path * when, normalized(path), true};
                     }
                 }
-                if (best.when <= 1) out.push_back(best);
+                if (best.touch.when <= 1) out.push_back(best);
             }
         });
         std::vector<u8> gone(w_.shots.size());
         std::vector<Strike> in_time = strikes;
-        std::ranges::stable_sort(in_time, [](const Strike& a, const Strike& b) { return a.when < b.when; });
+        std::ranges::stable_sort(in_time, [](const Strike& a, const Strike& b) { return a.touch.when < b.touch.when; });
         for (const Strike& s : in_time) { gone[s.shot] = 1; strike(s, gone); }
         size_t kept = 0;
         for (size_t i = 0; i < w_.shots.size(); ++i) {
@@ -140,23 +140,23 @@ void Battle::run() {
     shoot();
 }
 
-// First triangle of the hull that the path crosses, from outside or inside.
-std::optional<std::pair<double, Vec3>> Battle::touch(const Body& body, DVec3 from, DVec3 to) const {
-    const DVec3 d = to - from;
-    std::optional<std::pair<double, Vec3>> best;
-    for (const Triangle& t : body.type->skin) {
-        const DVec3 a = to_double(t.a), e1 = to_double(t.b) - a, e2 = to_double(t.c) - a, p = cross(d, e2);
-        const double det = dot(e1, p);
-        if (std::abs(det) < 1e-12) continue;
-        const DVec3 s = from - a;
-        const double u = dot(s, p) / det;
-        if (u < 0 || u > 1) continue;
-        const DVec3 q = cross(s, e1);
-        const double v = dot(d, q) / det, when = dot(e2, q) / det;
-        if (v < 0 || u + v > 1 || when < 0 || when > 1 || (best && when >= best->first)) continue;
-        DVec3 n = normalized(cross(e1, e2));
-        if (dot(n, d) > 0) n = n * -1.0;
-        best = std::pair{when, to_float(n)};
+// The first thing the path meets: a turret that still stands, or the hull.
+std::optional<Battle::Touch> Battle::touch(const Body& body, DVec3 from, DVec3 to) const {
+    std::optional<Touch> best;
+    if (const auto hull = body.type->shape.first(from, to)) best = Touch{hull->when, hull->normal, hull->zone};
+    const DVec3 path = to - from;
+    const double long2 = std::max(1e-12, dot(path, path));
+    for (const auto e : body.rig->turrets) {
+        const Turret& t = w_.reg.get<Turret>(e);
+        if (t.health_frac <= 0 || t.index >= body.type->turrets.size()) continue;
+        const TurretType& type = body.type->turrets[t.index];
+        const TurretKind& kind = body.type->turret_kinds[type.kind];
+        const DVec3 to_it = to_double(t.pos_m) - from;
+        const DVec3 off = to_it - path * std::clamp(dot(to_it, path) / long2, 0.0, 1.0);
+        if (dot(off, off) > double(kind.reach_m) * kind.reach_m) continue;
+        const DQuat turn = normalized(to_double(turret_rotation(t.up, turret_turn(t, double(w_.tick) * kDt)))), back = conjugate(turn);
+        const auto hit = kind.shape.first(rotate(back, from - to_double(t.pos_m)), rotate(back, to - to_double(t.pos_m)));
+        if (hit && (!best || hit->when < best->when)) best = Touch{hit->when, to_float(rotate(turn, to_double(hit->normal))), type.zone, e};
     }
     return best;
 }
@@ -168,12 +168,12 @@ void Battle::strike(const Strike& hit, std::vector<u8>& gone) {
     const double flown = s.age * kDt * t.speed_mps;
     const float scale = float(flown <= t.range_m ? 1 : std::max(0.5, 2 - flown / t.range_m));
     if (FireControl* f = w_.find_part<FireControl>(s.owner.id)) ++f->hits;
-    const DVec3 place = body.at0 + (body.at1 - body.at0) * hit.when + rotate(body.rot1, hit.at);
+    const DVec3 place = body.at0 + (body.at1 - body.at0) * hit.touch.when + rotate(body.rot1, hit.at);
     if (hit.early || t.fragments) { burst(&body, place, s.velocity_mps, t, s, scale); return; }
 
     const Blow blow{t.type, t.pierce * scale, t.blast * scale, t.heat * scale, t.penetration_mm * scale, t.depth_m, t.blast_radius_m, t.fuse_depth_m, w_.catalog->rules.types[size_t(t.type)].shield, t.colour};
-    if (hurt(body, hit.at, hit.along, hit.normal, blow, s.owner.id) == Outcome::Glanced) {
-        const DVec3 n = rotate(body.rot1, to_double(hit.normal)), surface = body.move->velocity, v = s.velocity_mps - surface;
+    if (hurt(body, hit.at, hit.along, hit.touch, blow, s.owner.id) == Outcome::Glanced) {
+        const DVec3 n = rotate(body.rot1, to_double(hit.touch.normal)), surface = body.move->velocity, v = s.velocity_mps - surface;
         s.velocity_mps = surface + (v - n * (2 * dot(v, n))) * 0.5;
         s.pos_m = place + n * 0.05;
         s.owner = {};  // it can hit anyone now
@@ -214,6 +214,27 @@ entt::entity Battle::zone_at(const Body& body, Vec3 p) const {
     return best;
 }
 
+entt::entity Battle::zone_of(const Body& body, u32 index) const {
+    const auto& zones = body.rig->zones;
+    if (index >= body.type->zones.size()) return entt::null;
+    const std::string& id = body.type->zones[index].id;
+    if (index < zones.size() && w_.reg.get<Name>(zones[index]).id == id) return zones[index];
+    for (const auto z : zones) if (w_.reg.get<Name>(z).id == id) return z;
+    return entt::null;
+}
+
+void Battle::hurt_turret(const Body& body, entt::entity turret, float amount) {
+    Turret& t = w_.reg.get<Turret>(turret);
+    if (t.health_frac <= 0 || amount <= 0) return;
+    const float turn = turret_turn(t, double(w_.tick) * kDt);
+    t.health_frac = std::max(0.f, t.health_frac - amount / std::max(0.1f, t.hp_max));
+    if (t.health_frac > 0) return;
+    t.stopped_deg = turn;
+    const float size = t.index < body.type->turrets.size() ? body.type->turret_kinds[body.type->turrets[t.index].kind].reach_m : 1;
+    w_.flashes.push_back({Flash::Burst, body.rig->id, to_double(t.pos_m + t.up * (size * 0.3f)), t.up, {}, size * 0.8f, 1, 0xffa050});
+    w_.emit("turret.destroyed", body.rig->id, {{"turret", w_.reg.get<Name>(turret).id}, {"kind", t.kind}});
+}
+
 void Battle::hurt_part(const Body& body, entt::entity part, float amount) {
     const float hp = std::max(0.1f, body.type->engine_hp);
     if (Engine* e = w_.reg.try_get<Engine>(part)) {
@@ -237,6 +258,10 @@ void Battle::wound(const Body& body, entt::entity zone, float amount) {
                 const Engine* e = w_.reg.try_get<Engine>(p);
                 if (distance_to_box(e ? e->pos_m : w_.reg.get<Gun>(p).pos_m, z.low, z.high) < 0.02 * body.type->length_m && zone_at(body, e ? e->pos_m : w_.reg.get<Gun>(p).pos_m) == zone) hurt_part(body, p, 1e9f);
             }
+        for (const auto p : body.rig->turrets) {
+            const Turret& t = w_.reg.get<Turret>(p);
+            if (t.index < body.type->turrets.size() && zone_of(body, body.type->turrets[t.index].zone) == zone) hurt_turret(body, p, 1e9f);
+        }
     }
     if (hull.structure <= 0 && !hull.destroyed) {
         hull.destroyed = true;
@@ -244,13 +269,19 @@ void Battle::wound(const Body& body, entt::entity zone, float amount) {
             if (Engine* e = w_.reg.try_get<Engine>(p)) e->health_frac = 0;
             else w_.reg.get<Gun>(p).health_frac = 0;
         }
+        for (const auto p : body.rig->turrets) {
+            Turret& t = w_.reg.get<Turret>(p);
+            if (t.health_frac > 0) t.stopped_deg = turret_turn(t, double(w_.tick) * kDt);
+            t.health_frac = 0;
+        }
         w_.emit("ship.destroyed", body.rig->id);
         w_.flashes.push_back({Flash::Lost, body.rig->id, {}, {}, {}, body.type->radius_m, 1, 0xffa050});
     }
 }
 
 // One hit on the hull at a point of the ship's frame. `along` is the direction of flight as the ship sees it.
-Battle::Outcome Battle::hurt(const Body& body, DVec3 at, DVec3 along, Vec3 normal, Blow b, u64 cause) {
+Battle::Outcome Battle::hurt(const Body& body, DVec3 at, DVec3 along, const Touch& touch, Blow b, u64 cause) {
+    const Vec3 normal = touch.normal;
     const WeaponRules& rules = w_.catalog->rules;
     const float whole = b.pierce + b.blast + b.heat;
     auto flash = [&](Flash::Kind kind, float size, float heat) { w_.flashes.push_back({kind, body.rig->id, at, normal, {}, size, heat, b.colour}); };
@@ -262,7 +293,14 @@ Battle::Outcome Battle::hurt(const Body& body, DVec3 at, DVec3 along, Vec3 norma
     b.blast *= share;
     b.heat *= share;
 
-    const entt::entity hit = zone_at(body, to_float(at + along * 0.01));
+    if (touch.turret != entt::null) {  // it takes the whole blow: nothing behind it is touched
+        flash(Flash::Hull, size, std::clamp((b.heat * 2 + whole * 0.3f) / 10, 0.2f, 3.f));
+        hurt_turret(body, touch.turret, b.pierce + b.blast + b.heat);
+        w_.emit("weapon.hit", body.rig->id, {{"by", cause ? w_.path_of(cause) : ""}, {"type", damage_type_names()[size_t(b.type)]}, {"zone", body.type->zones[touch.zone].id}, {"turret", w_.reg.get<Name>(touch.turret).id},
+                                             {"health_frac", w_.reg.get<Turret>(touch.turret).health_frac}});
+        return Outcome::Stopped;
+    }
+    const entt::entity hit = zone_of(body, touch.zone);
     if (hit == entt::null) return Outcome::Stopped;
     Zone& z = w_.reg.get<Zone>(hit);
 
@@ -323,6 +361,10 @@ Battle::Outcome Battle::hurt(const Body& body, DVec3 at, DVec3 along, Vec3 norma
                 const float close = 1 - float(length(to_double(e ? e->pos_m : w_.reg.get<Gun>(p).pos_m) - centre)) / b.radius_m;
                 if (close > 0) hurt_part(body, p, power * close * 0.5f);
             }
+        for (const auto p : body.rig->turrets) {
+            const float close = 1 - float(length(to_double(w_.reg.get<Turret>(p).pos_m) - centre)) / b.radius_m;
+            if (close > 0) hurt_turret(body, p, power * close * 0.5f);
+        }
         w_.flashes.push_back({Flash::Burst, body.rig->id, at, normal, {}, b.radius_m * 0.6f, 1, b.colour});
     }
     w_.emit("weapon.hit", body.rig->id, {{"by", cause ? w_.path_of(cause) : ""}, {"type", damage_type_names()[size_t(b.type)]}, {"zone", w_.reg.get<Name>(hit).id}, {"through", std::round(f * 100) / 100},
@@ -348,8 +390,8 @@ void Battle::burst(const Body* by, DVec3 at, DVec3 velocity, const WeaponType& t
             if (nearest < t.blast_radius_m && length(local) > 0) {
                 const DVec3 inwards = local * (-1 / length(local));
                 const auto wall = touch(o, local, local + inwards * (o.type->radius_m + t.blast_radius_m));
-                const DVec3 where = wall ? local + inwards * (wall->first * (o.type->radius_m + t.blast_radius_m)) : local;
-                hurt(o, where, inwards, wall ? wall->second : to_float(inwards * -1.0), {t.type, 0, t.blast * scale * float(1 - nearest / t.blast_radius_m), 0, t.penetration_mm, 0, t.blast_radius_m, 0, shield, t.colour}, shot.owner.id);
+                const DVec3 where = wall ? local + inwards * (wall->when * (o.type->radius_m + t.blast_radius_m)) : local;
+                hurt(o, where, inwards, wall ? *wall : Touch{0, to_float(inwards * -1.0), 0}, {t.type, 0, t.blast * scale * float(1 - nearest / t.blast_radius_m), 0, t.penetration_mm, 0, t.blast_radius_m, 0, shield, t.colour}, shot.owner.id);
             }
         }
         for (u32 i = 0; i < t.fragments; ++i) {
@@ -360,7 +402,7 @@ void Battle::burst(const Body* by, DVec3 at, DVec3 velocity, const WeaponType& t
             const double closest = std::max(0.0, -dot(local, way));
             if (length(local + way * closest) > o.type->radius_m) continue;
             if (const auto wall = touch(o, local, local + way * reach))
-                hurt(o, local + way * (wall->first * reach), way, wall->second, {DamageType::Flak, t.fragment_damage * scale, 0, 0, t.fragment_mm, 1, 0, 0, shield, t.colour}, shot.owner.id);
+                hurt(o, local + way * (wall->when * reach), way, *wall, {DamageType::Flak, t.fragment_damage * scale, 0, 0, t.fragment_mm, 1, 0, 0, shield, t.colour}, shot.owner.id);
         }
     }
 }
@@ -449,7 +491,14 @@ void Battle::shoot() {
             DVec3 reach;
             if (const Handling* h = w_.reg.try_get<Handling>(target->rig->e)) reach = {h->side_mps2, std::max(h->up_mps2, h->down_mps2), std::max(h->fwd_mps2, h->rev_mps2)};
             const ShipType& t = *target->type;
-            guess = predict({target->move->at1 - me.move->at1, v - own_v, to_double(fc->seen_accel), reach, target->rot1, {t.width_m, t.height_m, t.length_m}, length(me.move->spin), fc->track_s}, *weapon, rules);
+            // On a big ship the computer works with the spot the pilot points at, not with the middle of the ship.
+            DVec3 spot;
+            if (t.radius_m > 60) {
+                const double far = length(target->move->at1 - me.move->at1) + t.radius_m, time = far / weapon->speed_mps;
+                const DVec3 from = rotate(conjugate(target->rot1), me.move->at1 - target->at1), ray = rotate(conjugate(target->rot1), nose * far - (v - own_v) * time);
+                if (const auto hull = touch(*target, from, from + ray)) spot = target->at1 + rotate(target->rot1, from + ray * hull->when) - target->move->at1;
+            }
+            guess = predict({target->move->at1 + spot - me.move->at1, v - own_v, to_double(fc->seen_accel), reach, target->rot1, {t.width_m, t.height_m, t.length_m}, length(me.move->spin), fc->track_s}, *weapon, rules);
             fc->solved = guess->flight_s * weapon->speed_mps <= 1.5 * weapon->range_m;
             fc->lead = to_float(guess->at);
             fc->flight_s = float(guess->flight_s);

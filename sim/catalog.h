@@ -1,13 +1,14 @@
-// Ship types as read from data/ships/<id>/layout.json (3D zones) and ship.json (mass, engines, handling).
+// Ship types as read from data/ships/<id>/: layout.json (3D zones), ship.json (mass, engines, handling) and shape.json (what can be hit).
 // A catalogue depends only on the texts it was made from, so a replay can carry its own.
 #pragma once
 #include "base/reflect.h"
 #include "sim/components.h"
+#include "sim/shape.h"
 
 namespace ssg {
 
 struct ZoneBox {  // one 3D block of the hull, in engine axes
-    std::string id;
+    std::string id, holds;
     Vec3 low, high;
     double mass_kg{};
     float strength = 1, structure{};
@@ -16,6 +17,7 @@ struct EngineType {
     std::string id;
     Vec3 pos_m, axis;
     float force_max_n{}, gimbal_deg{}, gimbal_dps{}, reverse_frac{};
+    float radius_m{}, length_m{};  // for pictures only
     bool thruster{};
 };
 
@@ -24,7 +26,13 @@ struct GunType {
     Vec3 pos_m;
     std::vector<std::string> can_fit;  // what the pilot can switch to
 };
-struct Triangle { Vec3 a, b, c; };
+struct TurretKind {
+    std::string id, name;
+    float hp{}, reach_m{};         // reach_m: of a ball round its foot that holds it
+    HitShape shape;                // looking forward, standing on its -y side
+    std::vector<SolidBody> house;  // without the barrels: what ships bump into
+};
+struct TurretType { std::string id; u32 kind{}, zone{}; Vec3 pos_m, up; float heading_deg{}, sway_deg{}; };
 
 // What a shot does when it arrives. A weapon may combine all of them; the type decides shields and ricochets.
 enum class DamageType : u8 { Plasma, Piercing, PiercingExplosive, Explosive, Flak };
@@ -69,7 +77,13 @@ struct ShipType {
     std::vector<GunType> guns;
     float armour_mm{}, engine_hp{}, gun_hp{};
     Shield shield;                 // strength 0: none
-    std::vector<Triangle> skin;    // what shots hit: hull.json, or the zone boxes
+    HitShape shape;                // what shots hit: shape.json, or the zone boxes
+    std::vector<SolidBody> bodies; // the same as convex bodies, for collisions
+    Vec3 low, high;                // the box that holds the hull
+    std::vector<Vec3> outermost;   // the points of the hull that stick out furthest, looking from any side
+    Json fit;                      // how closely the shape follows the model, as measured when it was built
+    std::vector<TurretKind> turret_kinds;
+    std::vector<TurretType> turrets;
     Json visual, cameras;          // for the renderer
     float radius_m{};              // of a ball around the origin that holds the whole hull
     u64 content_hash{};

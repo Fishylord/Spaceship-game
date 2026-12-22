@@ -20,28 +20,30 @@ Pin **Blender 5.2 LTS** (released 14 July 2026, supported to July 2028), with it
 
 ```text
 blender --background --factory-startup --python-exit-code 1 ^
-        --python tools/blender/build_ship.py -- --ship x_wing_t65b --previews
+        --python tools/blender/build.py -- x_wing_t65b
 ```
 
 `--background` runs without a window, `--factory-startup` ignores user settings, `--python-exit-code` makes script errors fail the build, and everything after `--` belongs to the script. The recipe uses `bpy.data` and `bmesh`; `bpy.ops` only where nothing else exists (export, render), because operators depend on editor context.
 
 ### As built in M2
 
-`tools\models.ps1 [ship ...]` runs the portable Blender 5.2.6 in `C:\b\ssg\tools\blender`, all ships at the same time: 13 seconds for eight. A running game picks up a new model within a second.
+`tools\models.ps1 [ship ...]` runs the portable Blender 5.2.6 in `C:\b\ssg\tools\blender`, all ships at the same time: 36 seconds for eight. A running game picks up a new model within a second.
 
 | File | Holds |
 | --- | --- |
-| `tools/blender/shape.py` | Plates, boxes, turned shapes, smooth sheets, openness, saving |
+| `tools/blender/shape.py` | Plates, boxes, rods, wedges, turned shapes, smooth sheets, openness, saving |
+| `tools/blender/solid.py` | The solid shape: convex bodies, cut along the zones, and how well they fit |
+| `tools/blender/foreign.py` | [Models made elsewhere](adding-a-ship.md) |
 | `tools/blender/kit.py`, `gothic.py` | Parts shared by many ships: plated faces, windows, nozzles, turrets; buttresses, cathedrals, pinnacles |
-| `tools/blender/<ship>.py` | One recipe per ship |
-| `C:\b\ssg\assets\<ship>.mesh` | The model: parts, turret places, corners, triangles. Not in the repository, since a recipe rebuilds it |
-| `data/ships/<ship>/hull.json` | A few hundred triangles that shots hit |
+| `data/ships/<ship>/model.py` | The recipe of a ship |
+| `data/ships/<ship>/model.mesh` | The model: hull and kinds of turret, corners, triangles. Not in the repository, since a recipe rebuilds it |
+| `data/ships/<ship>/shape.json` | The solid shape by zone, the shapes and places of the turrets, and the measured fit |
 
 Our own file replaces glTF ([D-027](../../00-foundation/decisions.md)). A corner takes 24 bytes and carries colour, openness, roughness, metal, glow and the size of the fine plate pattern that the shader adds up close.
 
 | Ship | Triangles | Turrets drawn |
 | --- | --- | --- |
-| Imperial I Star Destroyer | 623,000 | 135 |
+| Imperial I Star Destroyer | 2,680,000 | 135 |
 | Lunar cruiser | 293,000 | 86 |
 | T-65B X-wing | 112,000 | — |
 | Sword frigate | 108,000 | 54 |
@@ -60,9 +62,24 @@ Our own file replaces glTF ([D-027](../../00-foundation/decisions.md)). A corner
 
 The sections below describe the full plan; sockets, zone cuts and trim sheets are not built yet.
 
+### One solid shape
+
+While a recipe adds visible plates, it also gives its `Skin` the plain body under them. The build cuts these bodies along the borders of the zones, adds bodies for masts, spires and other gear that still sticks out, and then looks at the ship from 4,000 random directions, comparing the visible model with the solid shape both ways. The result is stored in `shape.json`, shown in the [ship viewer](../../04-control/ui/ship-viewer.md), and tested.
+
+| Ship | Bodies | 95% of the model lies within |
+| --- | --- | --- |
+| X-wing | 174 | 0.09 m |
+| TIE fighter | 61 | 0.11 m |
+| Millennium Falcon | 696 | 0.15 m |
+| Fury interceptor | 488 | 0.24 m |
+| CR90 corvette | 200 | 0.46 m |
+| Star Destroyer | 330 | 3.6 m of 1,600 |
+| Sword frigate | 359 | 4.4 m of 1,600 |
+| Lunar cruiser | 414 | 15 m of 5,000 |
+
 ### Recipe layout
 
-`data/ships/<id>/hull.py` calls a shared library in `tools/blender/lib/`. It reads dimensions and part positions from `ship.json`, so a mount and its hole never disagree.
+`data/ships/<id>/model.py` calls the shared library in `tools/blender`. It reads dimensions and part positions from `ship.json`, so a mount and its hole never disagree.
 
 Stages, in order:
 

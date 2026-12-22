@@ -1,4 +1,4 @@
-"""CR90 corvette, 150 m. Run by tools/blender/build.py inside Blender."""
+"""CR90 corvette, 150 m. Built by tools/models.ps1."""
 import numpy as np
 from shape import *
 from kit import *
@@ -58,8 +58,7 @@ def build():
     gun = turret(4.2, 2, 5.6, 1.3, hull=WHITE, steel=STEEL, pale=GREY)
     small = turret(2, 1, 3, 0, hull=WHITE, steel=STEEL, pale=GREY)
     guns = [("twin", (0, y * 10.9, 10), (0, y, 0), 0, 55) for y in (1, -1)] + [("small", (s * 6, 10.0 if y > 0 else -6.0, 68), (0, y, 0), s * 30, 40) for s in (1, -1) for y in (1, -1)]
-    save("cr90_corvette", {"hull": p, "twin": gun, "small": small}, guns)
-    skin.save("cr90_corvette")
+    finish("cr90_corvette", {"hull": p, "twin": gun, "small": small}, skin, guns)
 
 
 def engine(p, skin, x, y, k=1.0):

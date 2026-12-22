@@ -206,14 +206,38 @@ void register_helm_commands(CommandRegistry& r) {
         });
     }
     {
-        auto c = r.add<SetHealth>("damage.set_component", K::Edit, "Sets the health of an engine or thruster. 0 destroys it. For tests and scenarios.");
+        auto c = r.add<SetHealth>("damage.set_component", K::Edit, "Sets the health of an engine, thruster, gun or turret. 0 destroys it. For tests and scenarios.");
         c.arg("ship", &SetHealth::ship).need().has("Ship");
-        c.arg("component", &SetHealth::component).need().doc("An engine id, or engines, thrusters or all");
+        c.arg("component", &SetHealth::component).need().doc("The id of a part, or engines, thrusters, guns, turrets or all");
         c.arg("health_frac", &SetHealth::health_frac).need().range(0, 1);
-        c.example({{"ship", "/ships/red_1"}, {"component", "engines"}, {"health_frac", 0}}).raises({"engine.disabled", "engine.restored"});
-        c.check([](Context& x, const SetHealth& a) { return engines_named(x.world, a.ship.id, a.component).empty() ? no_engine(x.world, a.ship.id, a.component, "component") : ok(); });
+        c.example({{"ship", "/ships/red_1"}, {"component", "engines"}, {"health_frac", 0}}).raises({"engine.disabled", "engine.restored", "turret.destroyed", "turret.restored"});
+        static const auto named = [](const World& w, const SetHealth& a) {
+            std::vector<u64> out = engines_named(w, a.ship.id, a.component);
+            for (const u64 id : w.children(a.ship.id)) {
+                const char* group = w.get<Gun>(id) ? "guns" : w.get<Turret>(id) ? "turrets" : nullptr;
+                if (group && (a.component == "all" || a.component == group || a.component == w.get<Name>(id)->id)) out.push_back(id);
+            }
+            return out;
+        };
+        c.check([](Context& x, const SetHealth& a) {
+            if (!named(x.world, a).empty()) return ok();
+            std::vector<std::string> names{"all", "engines", "thrusters", "guns", "turrets"};
+            for (const u64 id : x.world.children(a.ship.id)) if (x.world.get<Engine>(id) || x.world.get<Gun>(id) || x.world.get<Turret>(id)) names.push_back(x.world.get<Name>(id)->id);
+            Result e = fail("unknown_target", std::format("{} has no part called '{}'.", x.world.path_of(a.ship.id), a.component), "component");
+            e.error->did_you_mean = closest(a.component, names);
+            return e;
+        });
         c.apply([](Context& x, const SetHealth& a) {
-            for (const u64 id : engines_named(x.world, a.ship.id, a.component)) {
+            for (const u64 id : named(x.world, a)) {
+                if (x.world.get<Gun>(id)) { x.tx->edit<Gun>(id).health_frac = a.health_frac; continue; }
+                if (x.world.get<Turret>(id)) {
+                    Turret& t = x.tx->edit<Turret>(id);
+                    const bool stood = t.health_frac > 0;
+                    if (stood && a.health_frac <= 0) t.stopped_deg = turret_turn(t, double(x.world.tick) * kTickSeconds);
+                    t.health_frac = a.health_frac;
+                    if (stood != (a.health_frac > 0)) x.world.emit(stood ? "turret.destroyed" : "turret.restored", a.ship.id, {{"turret", x.world.get<Name>(id)->id}, {"kind", t.kind}});
+                    continue;
+                }
                 Engine& e = x.tx->edit<Engine>(id);
                 if ((e.health_frac > 0) != (a.health_frac > 0)) x.world.emit(a.health_frac > 0 ? "engine.restored" : "engine.disabled", id, {{"cause", a.health_frac > 0 ? "repaired" : "destroyed"}});
                 e.health_frac = a.health_frac;
@@ -273,6 +297,18 @@ std::optional<Json> ship_view(const World& w, u64 id, std::string_view name) {
         }
         return j;
     }
+    auto turret_groups = [&] {  // per kind: how many still stand
+        const Ship* s = w.get<Ship>(id);
+        const auto type = s ? w.catalog->ships.find(s->type) : w.catalog->ships.end();
+        Json out = Json::array();
+        if (type == w.catalog->ships.end()) return out;
+        for (const TurretKind& k : type->second.turret_kinds) {
+            int all = 0, stand = 0;
+            for (const u64 p : w.children(id)) if (const Turret* u = w.get<Turret>(p); u && u->kind == k.id) { ++all; stand += u->health_frac > 0; }
+            if (all) out.push_back({{"kind", k.id}, {"name", k.name}, {"count", all}, {"working", stand}, {"pct", tidy(100.0 * stand / all)}});
+        }
+        return out;
+    };
     if (name == "damage") {
         const Hull* h = w.get<Hull>(id);
         if (!h) return std::nullopt;
@@ -283,6 +319,8 @@ std::optional<Json> ship_view(const World& w, u64 id, std::string_view name) {
             j["shield_heat_pct"] = tidy(100 * s->heat);
         }
         for (const u64 p : w.children(id)) if (const Zone* z = w.get<Zone>(p)) j["zones"][w.get<Name>(p)->id] = {{"structure_pct", tidy(100 * z->structure / z->structure_max)}, {"armour_mm", tidy(z->armour_mm)}, {"temperature_k", tidy(z->temperature_k)}};
+        j["turrets"] = turret_groups();
+        for (const u64 p : w.children(id)) if (const Turret* u = w.get<Turret>(p); u && u->health_frac < 1) j["damaged_turrets"][w.get<Name>(p)->id] = tidy(100 * u->health_frac);
         return j;
     }
     if (name == "panel") {  // what the player's screens show
@@ -291,6 +329,7 @@ std::optional<Json> ship_view(const World& w, u64 id, std::string_view name) {
         const auto type = s ? w.catalog->ships.find(s->type) : w.catalog->ships.end();
         Json j = {{"id", w.get<Name>(id)->id}, {"name", type == w.catalog->ships.end() ? (s ? s->type : "") : type->second.name}, {"mass_kg", weight ? weight->mass_kg : 0}, {"mass", mass_text(weight ? weight->mass_kg : 0)}, {"speed_mps", tidy(length(b->velocity_mps))}};
         if (const Fuel* f = w.get<Fuel>(id); f && f->capacity_kg > 0) j["fuel_pct"] = tidy(100 * f->mass_kg / f->capacity_kg);
+        j["turrets"] = turret_groups();
         const Helm* helm = w.get<Helm>(id);
         const Handling* feel = w.get<Handling>(id);
         const FlightComputer* c = w.get<FlightComputer>(id);

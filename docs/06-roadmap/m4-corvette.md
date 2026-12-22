@@ -32,7 +32,7 @@ The first ship with crewed turrets, a power network, heat, sensors and internal 
 ## Tasks
 
 <!-- steps:start -->
-0 of 48 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+0 of 50 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
 
 ### Engine
 
@@ -111,9 +111,13 @@ The first ship with crewed turrets, a power network, heat, sensors and internal 
 - [Ship inspector](../04-control/ui/ship-inspector.md)
   - [ ] RmlUi inspector, tree by job and by zone, zone view with cut plane, x-ray, live state, take control.
   - [ ] live file reload and tune panel.
+- [Ship viewer](../04-control/ui/ship-viewer.md)
+  - [ ] Parts inside turrets and engines, armour thickness as colours.
 
 ### Content
 
+- [Adding a ship](../05-content/asset-pipeline/adding-a-ship.md)
+  - [ ] Turrets and engines taken from named objects in the model.
 - [Blender recipes](../05-content/asset-pipeline/blender-recipes.md)
   - [ ] panels, kit, trim UVs, zone cuts and collision; CR90.
 - [Textures](../05-content/asset-pipeline/textures.md)

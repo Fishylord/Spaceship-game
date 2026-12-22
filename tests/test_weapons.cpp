@@ -2,6 +2,8 @@
 #include "access/loop.h"
 #include "base/files.h"
 
+#include "tests/shared.h"
+
 #include <doctest/doctest.h>
 
 using namespace ssg;
@@ -15,7 +17,7 @@ struct Range {
     World world{1};
     Access access;
     Loop loop{access};
-    explicit Range(Jobs& jobs = pool()) : access(world, jobs) { for (const auto& e : access.reload_data().errors) FAIL_CHECK(e.message); }
+    explicit Range(Jobs& jobs = pool()) : access(world, jobs) { world.catalog = ready_data(); for (const auto& e : access.reload_data().errors) FAIL_CHECK(e.message); }
     Json run(std::string cmd, Json args) {
         const Json r = access.run({{"cmd", cmd}, {"args", args}}, Caller::Test);
         REQUIRE_MESSAGE(r["ok"] == true, r.dump());
@@ -109,7 +111,7 @@ TEST_CASE("armour stops light guns, a shallow hit glances off, and shields take 
     const u64 x = r.ship("isd_imperial_1", "x", "empire", {5000, 0, 0});
     r.coast(x);
     r.no_shield(x);
-    r.shot("autocannon_ap", {5170, 140, -1100}, {0, -60, 2000});
+    r.shot("autocannon_ap", {5060, 53, -1100}, {0, -60, 2000});
     bool glanced = false;
     for (int i = 0; i < 60; ++i) { r.ticks(1); for (const Flash& f : r.world.flashes) glanced |= f.kind == Flash::Ricochet; }
     CHECK(glanced);
@@ -120,6 +122,90 @@ TEST_CASE("armour stops light guns, a shallow hit glances off, and shields take 
     r.ticks(30);
     CHECK(r.get<Shield>("/ships/s").fore == doctest::Approx(80 - 12.5));  // 10 x 1.25 for plasma
     CHECK(r.get<Hull>("/ships/s").structure == r.get<Hull>("/ships/s").structure_max);
+}
+
+TEST_CASE("the search tree of a hull finds the same hit as trying every triangle") {
+    const CatalogLoad load = load_catalog(project_root() / "data", Catalog{});
+    int hits = 0;
+    for (const auto& [id, type] : load.catalog->ships)
+        for (u32 i = 0; i < 300; ++i) {
+            auto dice = [&](u32 n) { return random_unit(7, i, Stream::Spread, 0, n) * 2 - 1; };
+            const double r = type.radius_m;
+            const DVec3 from{dice(0) * r * 1.5, dice(1) * r, dice(2) * r * 1.5}, to{dice(3) * r, dice(4) * r * 0.5, dice(5) * r};
+            double first = 2;
+            for (const auto& t : type.shape.triangles()) {
+                const DVec3 d = to - from, a = to_double(t.a), e1 = to_double(t.b) - a, e2 = to_double(t.c) - a, p = cross(d, e2), s = from - a, q = cross(s, e1);
+                const double det = dot(e1, p), u = dot(s, p) / det, v = dot(d, q) / det, when = dot(e2, q) / det;
+                if (std::abs(det) > 1e-12 && u >= 0 && v >= 0 && u + v <= 1 && when >= 0 && when <= 1) first = std::min(first, when);
+            }
+            const auto hit = type.shape.first(from, to);
+            CHECK_MESSAGE(hit.has_value() == (first <= 1), id);
+            if (hit && first <= 1) { ++hits; CHECK(hit->when == doctest::Approx(first).epsilon(1e-6)); }
+        }
+    CHECK(hits > 300);
+}
+
+TEST_CASE("the solid shape of every ship lies close to its model") {
+    const CatalogLoad load = load_catalog(project_root() / "data", Catalog{});
+    for (const auto& [id, t] : load.catalog->ships) {
+        REQUIRE_MESSAGE(t.fit.is_object(), id);
+        const double allowed = std::max(0.25, t.length_m * 0.006);  // for 95 of 100 looks at the ship, from every side
+        MESSAGE(id, ": ", t.bodies.size(), " bodies, model to shape ", t.fit["model"].dump(), ", shape to model ", t.fit["shape"].dump());
+        CHECK(t.fit["model"]["p95_m"].get<double>() < allowed);
+        // The model stores its zones by number, in the order the game knows them: the bodies come in that order too.
+        CHECK(std::ranges::is_sorted(t.bodies, {}, &SolidBody::zone));
+        CHECK(t.fit["shape"]["p95_m"].get<double>() < allowed);
+    }
+}
+
+TEST_CASE("empty space beside a slanted hull is empty: no hits and no bumps") {
+    Range r;
+    const u64 d = r.ship("isd_imperial_1", "d", "empire", {});
+    r.coast(d);
+    r.no_shield(d);
+    // Inside the box of the zone fore_flank_upper, 40 m above the wedge.
+    const u64 x = r.ship("x_wing_t65b", "x", "rebel", {240, 62, -440});
+    r.coast(x);
+    r.shot("autocannon_ap", {270, 60, -700}, {0, 0, 1200});
+    r.ticks(20);
+    CHECK(r.get<Hull>("/ships/d").structure == r.get<Hull>("/ships/d").structure_max);
+    CHECK(length(r.get<RigidBody>("/ships/x").velocity_mps) < 0.01);
+}
+
+TEST_CASE("a turret is a part of its own: it can be shot off, and then no longer shields the hull below it") {
+    Range r;
+    const u64 d = r.ship("isd_imperial_1", "d", "empire", {});
+    r.coast(d);
+    r.no_shield(d);
+    const auto& t = r.get<Turret>("/ships/d/turrets/heavy_dual_01");
+    const DVec3 at = to_double(t.pos_m), above = at + to_double(t.up) * 300, down = to_double(t.up) * -1500;
+    const float hull = r.get<Hull>("/ships/d").structure;
+    r.shot("autocannon_ap", above, down);
+    r.ticks(20);
+    CHECK(r.get<Turret>("/ships/d/turrets/heavy_dual_01").health_frac < 1);
+    CHECK(r.get<Turret>("/ships/d/turrets/heavy_dual_02").health_frac == 1);
+    CHECK(r.get<Hull>("/ships/d").structure == hull);
+    r.run("damage.set_component", {{"ship", "/ships/d"}, {"component", "heavy_dual_01"}, {"health_frac", 0.0001}});
+    r.shot("autocannon_ap", above, down);
+    r.ticks(20);
+    CHECK(r.get<Turret>("/ships/d/turrets/heavy_dual_01").health_frac == 0);
+    r.shot("autocannon_aphe", above, down);
+    r.ticks(20);
+    CHECK(r.get<Hull>("/ships/d").structure < hull);
+    // When the hull under it is gutted, everything standing on it goes too.
+    u32 before = 0, after = 0;
+    for (const u64 p : r.world.children(d)) if (const Turret* u = r.world.get<Turret>(p)) before += u->health_frac > 0;
+    for (const u64 p : r.world.children(d)) if (r.world.get<Name>(p)->id == "mid_core_upper") { Zone& z = *r.world.find_part<Zone>(p); z.structure = 0.01f; z.armour_mm = 0; }
+    r.shot("autocannon_aphe", {30, 300, -150}, {0, -1500, 0});
+    r.ticks(20);
+    for (const u64 p : r.world.children(d)) if (const Turret* u = r.world.get<Turret>(p)) after += u->health_frac > 0;
+    MESSAGE("turrets standing: ", before, " then ", after);
+    CHECK(before == 134);
+    CHECK(after < before);
+    r.run("damage.repair", {{"ship", "/ships/d"}});
+    u32 again = 0;
+    for (const u64 p : r.world.children(d)) if (const Turret* u = r.world.get<Turret>(p)) again += u->health_frac == 1;
+    CHECK(again == 135);
 }
 
 TEST_CASE("a flak shell bursts in front of its target and throws a cone forwards") {

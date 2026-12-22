@@ -102,7 +102,7 @@ A ship moving faster than 50 km/s in its region is taken out of Jolt until it sl
 
 ### Collision shapes
 
-Each hull zone is one to four convex hulls in a `StaticCompoundShape`; sub-shape user data is the zone id. Mesh shapes are not used on ships: Jolt cannot collide two meshes and cannot compute their mass. A break rebuilds the compound on a job. A fighter is 1 to 3 hulls; a capital is at most 200.
+The shape is the same [solid shape](../../05-content/asset-pipeline/blender-recipes.md#one-solid-shape) that shots hit: its convex bodies and the turret houses in a `StaticCompoundShape`. Mesh shapes are not used on ships: Jolt cannot collide two meshes and cannot compute their mass. A break rebuilds the compound on a job. Pieces smaller than 2.5 m, or 4.5% of the ship's length, are joined into clusters first, which leaves 37 bodies for a TIE and 60 for an X-wing: 24 X-wings jammed together with a corvette then take 1.3 ms a tick.
 
 ### Fighter against capital ship
 

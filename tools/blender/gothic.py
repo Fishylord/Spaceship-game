@@ -78,5 +78,4 @@ class Yard:
         for x, y, f, up in spots: self.p.turned(np.array([x, y, f], float), (0, up, 0), [(0, h * .03), (h * .1, h * .025), (h * .12, h * .012), (h * .9, h * .004), (h, 0)], IRON, 10, rough=.4, metal=.7)
 
     def done(self, name, parts):
-        save(name, {"hull": self.p, **parts}, self.guns)
-        self.skin.save(name)
+        finish(name, {"hull": self.p, **parts}, self.skin, self.guns)

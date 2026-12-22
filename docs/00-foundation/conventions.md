@@ -58,6 +58,7 @@ Ids are lowercase with underscores and never change: `isd_01`, `red_squadron`, `
 | `ship` | Spawning, ship-wide state | 02-simulation/ship-systems |
 | `power`, `heat` | Allocation, cooling | 02-simulation/ship-systems |
 | `sensor` | Scans, tracks, target lists | 02-simulation/ship-systems |
+| `viewer` | The ship viewer | 04-control/ui |
 | `weapon` | Fire, target, groups, fire modes | 02-simulation/weapons |
 | `shield`, `damage` | Facings, layers, repair, test damage | 02-simulation/defence-damage |
 | `world` | Systems, planets, asteroids, gravity | 03-world |

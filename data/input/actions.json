@@ -31,6 +31,7 @@
   "look_around": {"help": "Look around (hold)", "group": "Ships and view", "special": "look_around"},
   "free_mouse": {"help": "Free or catch the mouse", "group": "Ships and view", "special": "free_mouse"},
   "inspector": {"help": "Ship inspector", "group": "Ships and view", "cmd": "ui.open", "args": {"screen": "inspector", "toggle": true}},
+  "ship_viewer": {"help": "Ship viewer: look at every ship and its parts", "group": "Ships and view", "cmd": "viewer.open", "args": {"toggle": true}},
   "show_keys": {"help": "This key menu", "group": "Ships and view", "cmd": "ui.open", "args": {"screen": "keys", "toggle": true}},
   "developer_panels": {"help": "Developer panels", "group": "Ships and view", "special": "developer_panels"},
 

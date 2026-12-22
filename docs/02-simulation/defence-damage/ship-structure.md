@@ -1,7 +1,7 @@
 ---
 title: Zones, components and parts
 area: 02-simulation/defence-damage
-milestones: [M1, M3, M4, M5, M9]
+milestones: [M1, M2, M3, M4, M5, M9]
 depends_on: [05-content/ship-file-format.md, 02-simulation/flight/rigid-body-and-inertia.md]
 status: draft
 ---
@@ -85,6 +85,19 @@ So firing at one spot digs a hole through the ship, while spreading fire wears t
 ### Components
 
 A component is a box that does one job, placed in the ship file. [Component damage](component-damage.md) covers hits, chain effects and repair. A zone lists what it holds only by position, so moving a turret in the file moves it to the right zone.
+
+### Turrets
+
+Every turret is a part of the ship with its own shape and health. A direct hit that gets through the shield damages the turret and not the hull behind it. A blast close by hurts it too. At zero it stops where it points, sinks into its seat and burns; later hits go through to the hull. When the zone it stands on is gutted, or the ship is lost, its turrets go with it. Repair brings them back. Kinds and health are in `turrets` in `layout.json`:
+
+| Ship | Turrets (health each) |
+| --- | --- |
+| Star Destroyer | 60 heavy batteries (1,500), 60 ion cannons (1,200), 6 twin heavy (6,000), 2 twin ion (5,000), 2 quad heavy (5,000), 5 medium (3,000) |
+| Lunar cruiser | 86 lances and defence turrets (25,000 and 1,200) |
+| Sword frigate | 54 batteries and defence turrets (4,000 and 600) |
+| CR90 corvette | 2 twin turrets (120), 4 small ones (60) |
+
+All values are estimates. The turrets do not shoot yet.
 
 ### Parts
 
@@ -182,10 +195,11 @@ Scene R4 has about 1,150 zones, 2,300 joints and 11,000 parts, which adds about 
 ## Build steps
 
 1. [x] M1: Read zones from the layout file; use them for mass, inertia and collision boxes.
-2. M3: Fighter zones with structure; gutted zones stop what is inside.
-3. M4: Parts for every component class; zone states on the CR90; power routes across joints.
-4. M5: Capital zones, digging, and the fight-length comparison.
-5. M9: Zones for the three Warhammer ships.
+2. [x] M2: Collisions and hits on the solid shape instead of boxes; turrets as parts that can be destroyed.
+3. M3: Fighter zones with structure; gutted zones stop what is inside.
+4. M4: Parts for every component class; zone states on the CR90; power routes across joints.
+5. M5: Capital zones, digging, and the fight-length comparison.
+6. M9: Zones for the three Warhammer ships.
 
 ## Open questions
 

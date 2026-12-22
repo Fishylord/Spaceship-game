@@ -5,9 +5,11 @@ glow and the size of the fine panel pattern the shader adds up close.
 """
 import json, os, struct
 import numpy as np
+import solid
+from solid import Skin
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-OUT = os.path.join("C:/b/ssg", "assets")
+SHIPS = os.path.join(ROOT, "data", "ships")
 
 
 def rgb(text):
@@ -90,6 +92,58 @@ class Part:
                         n = np.zeros(3); n[axis], n[u] = s, r
                         self.quads(e[None] + c, colour, outward=n[None], **k)
 
+    def rods(self, a, b, r, colour, segments=8, **k):
+        """Many round bars from a to b, closed at both ends."""
+        a, b = (np.asarray(x, float).reshape(-1, 3) for x in (a, b))
+        n = len(a)
+        if n == 0: return
+        r = np.broadcast_to(np.asarray(r, float).reshape(-1), n)[:, None, None]
+        axis = b - a
+        axis = axis / np.maximum(np.linalg.norm(axis, axis=1, keepdims=True), 1e-9)
+        side = np.cross(axis, np.where(np.abs(axis[:, 1:2]) < .9, [[0, 1.0, 0]], [[1.0, 0, 0]]))
+        side /= np.maximum(np.linalg.norm(side, axis=1, keepdims=True), 1e-9)
+        up = np.cross(axis, side)
+        q = np.arange(segments) * 2 * np.pi / segments
+        d = np.cos(q)[None, :, None] * side[:, None] + np.sin(q)[None, :, None] * up[:, None]
+        start, end = a[:, None] + d * r, b[:, None] + d * r
+        colour = np.broadcast_to(np.asarray(colour, float).reshape(-1, 3), (n, 3))
+        full = np.repeat(colour, segments * 2, axis=0)
+        j = np.arange(segments); i = (j + 1) % segments
+        one = np.concatenate([np.stack([j, i, i + segments], 1), np.stack([j, i + segments, j + segments], 1)])
+        self.add(np.concatenate([start, end], 1), np.concatenate([d, d], 1), one[None] + np.arange(n)[:, None, None] * segments * 2, full, .75, **k)
+        cap = np.stack([np.zeros(segments - 2, int), np.arange(1, segments - 1), np.arange(2, segments)], 1)
+        for ring, way in ((start, -axis), (end, axis)):
+            self.add(ring, np.repeat(way, segments, axis=0), cap[None] + np.arange(n)[:, None, None] * segments, np.repeat(colour, segments, axis=0), .8, **k)
+
+    def wedges(self, centre, half, x, y, z, colour, lean=.5, **k):
+        """Boxes on their -y side whose top is shorter towards +z, like a sloping cover."""
+        centre = np.asarray(centre, float).reshape(-1, 3)
+        n = len(centre)
+        if n == 0: return
+        half = np.broadcast_to(np.asarray(half, float).reshape(-1, 3), (n, 3))
+        x, y, z = (np.broadcast_to(np.asarray(a, float).reshape(-1, 3), (n, 3)) for a in (x, y, z))
+        X, Y, Z = x * half[:, :1], y * half[:, 1:2], z * half[:, 2:]
+        lean = np.broadcast_to(np.asarray(lean, float).reshape(-1), n)[:, None]
+        low = [centre - Y + a * X + b * Z for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        top = [centre + Y - X * .92 - Z, centre + Y + X * .92 - Z, centre + Y + X * .92 + Z * (1 - 2 * lean), centre + Y - X * .92 + Z * (1 - 2 * lean)]
+        f = [(top[0], top[1], top[2], top[3], y), (low[0], low[1], top[1], top[0], -z), (low[3], low[2], top[2], top[3], z + y * .2), (low[1], low[2], top[2], top[1], x), (low[0], low[3], top[3], top[0], -x)]
+        colour = np.broadcast_to(np.asarray(colour, float).reshape(-1, 3), (n, 3))
+        self.quads(np.concatenate([np.stack(q[:4], 1) for q in f]), np.tile(colour, (5, 1)), .8, outward=np.concatenate([q[4] for q in f]), **k)
+
+    def plates(self, polygons, normal, lift, colour, **k):
+        """Raised plates of any convex outline, each a (corners, 3) array."""
+        n = np.asarray(normal, float)
+        lift, colour = np.broadcast_to(lift, len(polygons)), np.broadcast_to(np.asarray(colour, float).reshape(-1, 3), (len(polygons), 3))
+        tops, sides, out, tone, rim = [], [], [], [], []
+        for q, h, c in zip(polygons, lift, colour):
+            t = q + n * h
+            for i in range(1, len(q) - 1, 2): tops.append([t[0], t[i], t[i + 1], t[min(i + 2, len(q) - 1)]]); tone.append(c)
+            m, r = q.mean(0), np.roll(t, -1, 0)
+            sides.append(np.stack([t, r, np.roll(q, -1, 0), q], 1)); out.append((q + np.roll(q, -1, 0)) / 2 - m); rim.append(np.repeat(c[None] * .9, len(q), 0))
+        if not tops: return
+        self.quads(tops, np.array(tone), 1, outward=n[None], **k)
+        self.quads(np.concatenate(sides), np.concatenate(rim), .7, outward=np.concatenate(out), **k)
+
     def turned(self, start, axis, profile, colour, segments=32, flat=False, **k):
         """Turns a profile of (along, radius) round an axis. colour: one, or one per ring gap."""
         axis = np.asarray(axis, float) / np.linalg.norm(axis)
@@ -157,6 +211,50 @@ def rects(rng, u0, u1, v0, v1, big, small, stop=0.25):
     return np.array(done)
 
 
+def clip(poly, border):
+    """The part of a convex polygon inside another one, both (n, 2) and counter-clockwise."""
+    out = [np.asarray(q, float) for q in poly]
+    border = np.asarray(border, float)
+    for a, b in zip(border, np.roll(border, -1, 0)):
+        if not out: break
+        e = b - a
+        d = [e[0] * (q[1] - a[1]) - e[1] * (q[0] - a[0]) for q in out]
+        new = []
+        for i in range(len(out)):
+            j = (i + 1) % len(out)
+            if d[i] >= 0: new.append(out[i])
+            if d[i] * d[j] < 0: new.append(out[i] + (out[j] - out[i]) * d[i] / (d[i] - d[j]))
+        out = new
+    return np.array(out)
+
+
+def turn_left(poly):
+    p = np.asarray(poly, float)
+    q = np.roll(p, -1, 0)
+    return p if np.sum(p[:, 0] * q[:, 1] - q[:, 0] * p[:, 1]) > 0 else p[::-1]
+
+
+def area(poly):
+    if len(poly) < 3: return 0.0
+    q = np.roll(poly, -1, 0)
+    return abs(np.sum(poly[:, 0] * q[:, 1] - q[:, 0] * poly[:, 1])) / 2
+
+
+def shrink(poly, by):
+    """Moves every edge of a convex polygon inwards."""
+    poly = turn_left(poly)
+    out = poly
+    for a, b in zip(poly, np.roll(poly, -1, 0)):
+        e = b - a
+        l = np.linalg.norm(e)
+        if l < 1e-9: continue
+        n = np.array([-e[1], e[0]]) / l * by
+        far = e / l * 1e5
+        if len(out) < 3: return out
+        out = clip(out, np.array([a + n - far, a + n + far, a + n + far + n / abs(by) * 1e5, a + n - far + n / abs(by) * 1e5]))
+    return out
+
+
 def openness(part, rays=20, reach=None, rng=None):
     """How much of the sky each vertex sees, by rays through Blender's own search tree."""
     from mathutils.bvhtree import BVHTree
@@ -186,17 +284,27 @@ def openness(part, rays=20, reach=None, rng=None):
     part.v, part.n, part.c, part.m, part.t = [v], [n], [c], [m], [t]
 
 
-def save(ship, parts, instances=()):
-    """parts: {name: Part}; the first is the ship itself. instances: (part, place, normal, heading_deg, sway_deg)."""
-    os.makedirs(OUT, exist_ok=True)
-    names = list(parts)
-    head, blobs, first_v, first_t = [], [], 0, 0
+def finish(ship, parts, skin, turrets=(), made_by=None):
+    """Writes both files of a ship: model.mesh to look at, and shape.json to hit. parts: {name: Part}; the first is the ship itself,
+    the others are turrets, which need a skin of their own. turrets: (part, place, normal, heading_deg, sway_deg)."""
+    names, head, blobs, first_v, first_t = list(parts), [], [], 0, 0
+    folder = os.path.join(SHIPS, ship)
+    with open(os.path.join(folder, "layout.json"), encoding="utf-8") as f: layout = json.load(f)
+    v, _, _, _, t = parts[names[0]].arrays()
+    long = layout["dimensions"]["length_m"]
+    if skin is None: skin = solid.automatic(v, t, layout)
+    added = solid.complete(v, t, skin, max(.13, long * .005), max(1.0, long * .03))
+    pieces = skin.pieces(layout)
+    zone = solid.zone_of(v, pieces, layout)
+    fitted = solid.fit(v, t, pieces)
     for name in names:
         v, n, c, m, t = parts[name].arrays()
+        t = t[np.linalg.norm(np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]), axis=1) > 1e-9]
         flip = np.array([1, 1, -1.0])
         row = np.zeros(len(v), dtype=[("p", "<f4", 3), ("n", "i1", 4), ("c", "u1", 4), ("m", "u1", 4)])
         row["p"] = v * flip
         row["n"][:, :3] = np.round(np.clip(n * flip, -1, 1) * 127)
+        if name == names[0]: row["n"][:, 3] = np.minimum(zone, 127)  # for the component view
         row["c"] = np.round(np.clip(c, 0, 1) * 255)
         row["m"] = np.round(np.clip(m, 0, 1) * 255)
         t = t[:, ::-1].astype("<u4")  # turning one axis round turns triangles inside out
@@ -205,33 +313,13 @@ def save(ship, parts, instances=()):
         blobs.append((row.tobytes(), t.tobytes()))
         first_v += len(v); first_t += len(t)
         print(f"  {name}: {len(t):,} triangles, {len(v):,} corners, size {np.round(high - low, 2).tolist()}")
-    rows = b"".join(struct.pack("<I3f3f2f", names.index(p), at[0], at[1], -at[2], up[0], up[1], -up[2], heading, sway) for p, at, up, heading, sway in instances)
-    path = os.path.join(OUT, ship + ".mesh")
+    path = os.path.join(folder, "model.mesh")
     with open(path + ".new", "wb") as f:
-        f.write(struct.pack("<4s5I", b"SSGM", 1, len(names), first_v, first_t * 3, len(instances)))
-        f.write(b"".join(head) + rows + b"".join(b[0] for b in blobs) + b"".join(b[1] for b in blobs))
+        f.write(struct.pack("<4s4I", b"SSGM", 2, len(names), first_v, first_t * 3))
+        f.write(b"".join(head) + b"".join(b[0] for b in blobs) + b"".join(b[1] for b in blobs))
+    kinds = {}
+    for k in names[1:]: kinds[k] = [b for b, _ in parts[k].skin.bodies]
+    solid.write(os.path.join(folder, "shape.json"), made_by or f"data/ships/{ship}/model.py", pieces, kinds, turrets, fitted)
     os.replace(path + ".new", path)
-    print(f"  {len(instances)} instances, {os.path.getsize(path) / 1e6:.1f} MB: {path}")
-
-
-class Skin:
-    """The simple shape that shots hit."""
-    def __init__(self): self.v, self.t = [], []
-
-    def hull(self, rings, caps=True):
-        """Joins rings of points (same number each) into a closed body."""
-        k, base = len(rings[0]), len(self.v)
-        for r in rings: self.v += [list(map(float, p)) for p in r]
-        for i in range(len(rings) - 1):
-            for j in range(k):
-                a, b = base + i * k + j, base + i * k + (j + 1) % k
-                self.t += [[a, b, b + k], [a, b + k, a + k]]
-        if caps:
-            for start in (base, base + (len(rings) - 1) * k):
-                self.t += [[start, start + j, start + j + 1] for j in range(1, k - 1)]
-
-    def save(self, ship):
-        v = [[round(p[0], 3), round(p[1], 3), round(-p[2], 3)] for p in self.v]
-        with open(os.path.join(ROOT, "data", "ships", ship, "hull.json"), "w", encoding="utf-8", newline="\n") as f:
-            f.write('{\n  "made_by": "tools/blender/%s.py",\n  "vertices": %s,\n  "triangles": %s\n}\n' % (ship, json.dumps(v), json.dumps(self.t)))
-        print(f"  shape for hits: {len(self.t)} triangles")
+    print(f"  {len(turrets)} turrets, {os.path.getsize(path) / 1e6:.1f} MB; solid shape: {len(pieces)} bodies ({added} added for small gear), {sum(len(b[1]) for _, b in pieces):,} triangles")
+    print(f"  fit: model to shape {fitted['model']}, shape to model {fitted['shape']}")

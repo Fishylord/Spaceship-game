@@ -1,0 +1,44 @@
+<rml><head><title>Ship viewer</title><link type="text/rcss" href="../base.rcss"/>
+<style>
+#ships { left: 24dp; top: 24dp; width: 330dp; max-height: 92%; overflow-y: auto; }
+#parts { right: 24dp; top: 24dp; width: 520dp; bottom: 24dp; }
+#modes { left: 50%; bottom: 24dp; width: 1010dp; margin-left: -505dp; display: flex; align-items: center; padding: 12dp; }
+#modes button { flex: 1; margin: 0dp 5dp; padding: 7dp 0dp; }
+button.pick { display: block; text-align: left; margin: 3dp 0dp; padding: 6dp 12dp; background-color: #14212d; border-color: #14212d; }
+button.pick:hover { background-color: #2f5069; }
+button.on, button.pick.on { background-color: #2d6da3; border-color: #58b7ff; }
+.tabs { display: flex; margin-bottom: 10dp; } .tabs button { flex: 1; margin-right: 6dp; padding: 4dp 0dp; font-size: 21dp; }
+.list { overflow-y: auto; height: 560dp; }
+.dot { display: inline-block; width: 16dp; height: 16dp; border-radius: 8dp; margin-right: 12dp; vertical-align: middle; }
+.k { flex: 0 0 165dp; color: #8ea3b5; } .v { flex: 1; }
+.facts { margin-top: 14dp; padding-top: 10dp; border-top: 1dp #2d465a; font-size: 21dp; }
+.facts .k { flex: 0 0 135dp; }
+.about { margin-top: 12dp; padding-top: 10dp; border-top: 1dp #2d465a; }
+.row { align-items: flex-start; }
+</style></head>
+<body data-model="viewer" q-source="/viewer" q-rate="15">
+<div class="panel" id="ships" data-if="d.open">
+  <h1>Ships</h1>
+  <button class="pick" data-for="s : d.ships" data-class-on="s.on" data-attr-id="'ship_' + s.id" cmd="viewer.open" data-attr-arg-ship="s.id">{{s.name}}</button>
+  <div class="facts"><div class="row" data-for="f : d.facts"><div class="k">{{f.k}}</div><div class="v">{{f.v}}</div></div></div>
+</div>
+<div class="panel" id="parts" data-if="d.open">
+  <h1>{{d.name}}</h1>
+  <div class="tabs"><button data-for="g : d.groups" data-class-on="g.on" data-attr-id="'group_' + g.id" cmd="viewer.list" data-attr-arg-group="g.id">{{g.title}}</button></div>
+  <div class="list">
+    <button class="pick" data-for="p : d.parts" data-class-on="p.on" data-attr-id="'part_' + p.id" cmd="viewer.select" data-attr-arg-part="p.id"><span class="dot" data-style-background-color="p.colour"></span>{{p.title}}</button>
+  </div>
+  <div class="about" data-if="d.part != ''">
+    <h1>{{d.about_title}}</h1>
+    <div class="row" data-for="f : d.about"><div class="k">{{f.k}}</div><div class="v">{{f.v}}</div></div>
+  </div>
+  <div class="about dim" data-if="d.part == ''">Click a part of the ship, or a name in the list.</div>
+</div>
+<div class="panel" id="modes" data-if="d.open">
+  <button id="mode_real" cmd="viewer.set_mode" arg-mode="real" data-class-on="d.mode == 'real'">Real ship</button>
+  <button id="mode_components" cmd="viewer.set_mode" arg-mode="components" data-class-on="d.mode == 'components'">Components</button>
+  <button id="mode_solid" cmd="viewer.set_mode" arg-mode="solid" data-class-on="d.mode == 'solid' && !d.apart">Hit shape</button>
+  <button id="pull_apart" cmd="viewer.pull_apart" data-class-on="d.apart">Pull apart</button>
+  <button id="close_viewer" cmd="viewer.close">Back to flying</button>
+</div>
+</body></rml>

@@ -1,0 +1,32 @@
+// The solid shape of a ship: convex bodies, each belonging to one zone. Shots, collisions, aiming and the component view
+// all use it, so what is hit is what is seen. Made with the model by tools/models.ps1 and kept in the ship's shape.json.
+#pragma once
+#include "base/base.h"
+
+namespace ssg {
+
+struct ShapeHit {
+    double when{};      // share of the path, 0 to 1
+    Vec3 normal;        // against the path
+    u32 zone{};         // index in ShipType::zones
+};
+
+class HitShape {
+public:
+    void add(Vec3 a, Vec3 b, Vec3 c, u32 zone) { triangles_.push_back({a, b, c, zone}); }
+    void build();       // after the last add
+    std::optional<ShapeHit> first(DVec3 from, DVec3 to) const;  // the first surface a path crosses
+    bool empty() const { return triangles_.empty(); }
+    struct Triangle { Vec3 a, b, c; u32 zone; };
+    const std::vector<Triangle>& triangles() const { return triangles_; }
+
+private:
+    struct Node { Vec3 low, high; u32 first{}, count{}; };  // count 0: two nodes, at first and first + 1
+    void split(u32 node, u32 begin, u32 end);
+    std::vector<Triangle> triangles_;
+    std::vector<Node> nodes_;
+};
+
+struct SolidBody { u32 zone{}; std::vector<Vec3> points; };  // convex
+
+}  // namespace ssg

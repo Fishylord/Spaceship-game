@@ -1,4 +1,4 @@
-"""YT-1300 freighter, 34.75 m. Run by tools/blender/build.py inside Blender."""
+"""YT-1300 freighter, 34.75 m. Built by tools/models.ps1."""
 import numpy as np
 from shape import *
 from kit import *
@@ -106,7 +106,6 @@ def build():
         p.quads(np.stack([A[:-1], A[1:], B[1:], B[:-1]], 1), STEEL, .7, outward=np.array([[0, float(s), 0]]), rough=.45, metal=.4)
     for i in range(0, 41, 4): p.box((arc(13.0, 0)[i]), (.10, 1.3, .5), STEEL, .02, rough=.4, metal=.6)
     openness(p, 16, 2.5)
-    save("yt1300_falcon", {"hull": p})
     a12 = np.arange(12) * np.pi / 6
     skin.hull([[(r * np.cos(a), y, MID + r * np.sin(a)) for a in a12] for y, r in ((-3.9, 1.5), (-3.2, 3.5), (-2.4, 8), (-.95, R), (.95, R), (2.4, 8), (3.2, 3.5), (3.9, 1.5))])
-    skin.save("yt1300_falcon")
+    finish("yt1300_falcon", {"hull": p}, skin)

@@ -10,6 +10,7 @@ struct SceneEngine {
     float output_frac{}, force_max_n{};
     bool thruster{};
 };
+struct SceneTurret { u32 index{}; float health_frac = 1, stopped_deg{}; };
 struct SceneShip {
     u64 id{};
     std::string path;
@@ -21,6 +22,7 @@ struct SceneShip {
     Vec3 com_m;
     bool touched{};                 // hit something this tick, so its path cannot be guessed ahead
     std::vector<SceneEngine> engines;
+    std::vector<SceneTurret> turrets;
     bool can_fly{};
     Helm helm;
     Handling handling;

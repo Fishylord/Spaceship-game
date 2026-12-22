@@ -1,4 +1,4 @@
-"""TIE fighter. Run by tools/blender/build.py inside Blender."""
+"""TIE fighter. Built by tools/models.ps1."""
 import numpy as np
 from shape import *
 
@@ -94,11 +94,10 @@ def build():
     cockpit(ship); side(one)
     for s in (1, -1): ship.merge(one, flip=(s, 1, 1))
     openness(ship)
-    save("tie_ln", {"hull": ship})
     skin = Skin()
     a8 = np.arange(8) * np.pi / 4
     skin.hull([[(r * np.cos(a), r * np.sin(a), z) for a in a8] for z, r in ((1.62, .8), (.9, 1.45), (0, 1.62), (-.9, 1.35), (-1.45, .8))])
     for s in (1, -1):
         skin.hull([[(s * x, r * np.cos(a), r * np.sin(a)) for a in np.arange(6) * np.pi / 3] for x, r in ((1.4, .8), (2.2, .5), (3.05, .8))])
         skin.hull([[(s * x, u, z) for u, z in ((4.4, 1.9), (4.4, -1.9), (0, -3.6), (-4.4, -1.9), (-4.4, 1.9), (0, 3.6))] for x in (3.05, 3.35)])
-    skin.save("tie_ln")
+    finish("tie_ln", {"hull": ship}, skin)
