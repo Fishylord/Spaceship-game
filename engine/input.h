@@ -57,6 +57,7 @@ private:
     float speed_way_ = 0, speed_held_s_ = 0, zero_wait_s_ = 0;  // the speed keys: which way, for how long, and the stop at zero
     bool firing_ = false, aim_changed_ = false, turning_[2]{}, drift_ = false, decoupled_ = false, gunner_ = false;
     std::optional<Vec3> look_sent_;        // the last spot given to the turrets
+    float sight_zoom_ = 0;                 // how much the gunsight magnifies; the wheel changes it while the sight is up
     u64 look_tick_ = 0;
     double sent_s_ = -1;                   // when we last changed the helm ourselves
     u64 face_tick_ = 0, throttle_tick_ = 0;

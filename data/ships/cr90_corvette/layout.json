@@ -5,7 +5,7 @@
   "dimensions": { "length_m": 150, "width_m": 48.6, "height_m": 32.6 },
   "hull_structure": 53000,
   "armour_mm": 20,
-  "shield": { "facings": 6, "strength": 8000, "recharge_per_s": 360, "delay_s": 3 },
+  "shield": { "facings": 6, "strength": 8000, "recharge_per_s": 360, "delay_s": 6, "per_m2": 2.5 },
   "parts": { "engine_hp": 1500, "gun_hp": 800 },
   "turrets": {
     "twin": {"name": "Double turbolaser turret", "hp": 120, "weapon": "turbolaser_light", "turn_dps": 40, "turn_dps2": 80, "raise_dps": 30, "lowest_deg": -6, "highest_deg": 80},

@@ -20,9 +20,9 @@
     "speed_error": 0.01, "own_turn_error": 0.02, "accel_smooth_s": 0.2, "silhouette_fill": 0.23
   },
   "shield_net": {
-    "note": "A shield is a net. Energy drains per side; strain builds where shots land. strain += energy x rip / (hold x strength^hold_power x (weak_hold + (1 - weak_hold) x energy left)). Above 1 the net rips; at open_strain the middle is fully open. Hole radius = hole_m x ship radius^hole_power x sqrt(strain). A hit straining less than start_strain leaves no mark. It heals by heal_per_s x sqrt(strain) after heal_wait_s of quiet. See docs/02-simulation/defence-damage/shields/shield-net.md.",
-    "hold": 2.1, "hold_power": 0.67, "weak_hold": 0.35, "hole_m": 0.5, "hole_power": 0.65, "open_strain": 2.5, "most_strain": 16, "edge_rip": 0.35, "start_strain": 0.002,
-    "heal_per_s": 0.12, "heal_wait_s": 0.6, "heal_cost": 0.3
+    "note": "A shield is a honeycomb of patches over the hull. A patch holds per_m2 (in each ship's layout.json) x its area x (weak_hold + (1 - weak_hold) x energy left of its side). A broken patch lets shots through. cell_m x ship radius^cell_power: width of a patch. share: how much of a hit the six neighbours carry. thin: below this much left, a patch already leaks. edge_rip, edge_reach: how much a shot through a hole tears a whole neighbour, and how near its border (in patches). section_cells: patches within this distance of a hit stop healing. heal_wait_s: for how long. heal_per_s: how fast a patch grows back when all its neighbours are whole. heal_cost: energy it takes. See docs/02-simulation/defence-damage/shields/shield-net.md.",
+    "cell_m": 0.35, "cell_power": 0.5, "weak_hold": 0.35, "share": 0.4, "thin": 0.3, "edge_rip": 0.35, "edge_reach": 0.35,
+    "section_cells": 3, "heal_wait_s": 6, "heal_per_s": 0.08, "heal_cost": 0.3
   },
   "turrets": {
     "note": "on_target_deg: how close the barrels must point before a turret fires. choose_s: how often one that picks its own targets looks round. lock_range_factor: a locked target is kept up to this many times the gun's range.",

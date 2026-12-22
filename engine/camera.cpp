@@ -99,6 +99,7 @@ Camera::Camera(Access& access, SceneFeed& feed) : feed_(feed) {
 void Camera::orbit(bool on, Vec3 nose) {
     if (on && !orbit_) { free_yaw_ = std::atan2(nose.x, -nose.z) / kRadPerDeg; free_pitch_ = std::asin(std::clamp(nose.y, -1.f, 1.f)) / kRadPerDeg; }
     if (!on && orbit_) free_yaw_ = free_pitch_ = 0;
+    if (!on) sighted_ = false;
     orbit_ = on;
 }
 
@@ -115,13 +116,19 @@ void Camera::toggle_free() {
 
 void Camera::move(Vec3 own) { if (mode == CameraMode::Free) view_.pos = view_.pos + to_double(rotate(view_.rot, own)); }
 
+void Camera::step_distance(float notches) { distance_goal_ = std::clamp(distance_goal_ * std::pow(0.85f, notches), 0.12f, 6.f); }
+
 View Camera::chase(const SceneShip& s, const Pose& p) const {
     // The camera turns with the ship, a little late, and partly towards where the player aims.
-    const float d = std::max(chase_lengths * s.type->length_m, 6.f);
+    const float d = std::max({chase_lengths * s.type->length_m * distance_, 6.f, orbit_ ? 0.f : s.type->length_m});
     View v;
     v.fov_deg = fov_deg;
     v.rot = orbit_ ? from_yaw_pitch_roll(free_yaw_, free_pitch_, 0) : normalized(chase_rot_ * from_yaw_pitch_roll(looking_ ? free_yaw_ : 0, looking_ ? free_pitch_ : 0, 0));
-    v.pos = p.pos + to_double(rotate(v.rot, {0, d * 0.22f, d}));
+    if (sighted_) v.pos = p.pos + to_double(forward_of(v.rot)) * double(s.type->radius_m * 1.02f);
+    else if (orbit_) {  // up close the view rides above the hull instead of inside it
+        const float near = std::clamp(1.4f - d / (1.6f * s.type->length_m), 0.f, 1.f);
+        v.pos = p.pos + to_double(rotate(p.rot, {0, s.type->height_m * 0.62f * near, 0}) + rotate(v.rot, {0, d * 0.22f, d}));
+    } else v.pos = p.pos + to_double(rotate(v.rot, {0, d * 0.22f, d}));
     return v;
 }
 
@@ -143,8 +150,17 @@ void Camera::update(double dt, std::optional<Vec3> aim) {
     if (!s) { view_.pos = {0, 30, 120}; view_.rot = {}; view_.fov_deg = fov_deg; return; }
     const Pose p = feed_.pose(*s, true);
     zoomed_ += (zoom - zoomed_) * float(1 - std::exp(-dt * 14));
+    distance_ += (distance_goal_ - distance_) * float(1 - std::exp(-dt * 10));
     auto narrow = [&] { view_.fov_deg = 2 * std::atan(std::tan(view_.fov_deg * 0.5f * kRadPerDeg) / zoomed_) / kRadPerDeg; };
-    if (mode == CameraMode::Cockpit) {
+    if (sighted() && !orbit_) {
+        const Vec3 nose = forward_of(p.rot);
+        view_.fov_deg = fov_deg;
+        view_.rot = facing(aim.value_or(nose), rotate(p.rot, {0, 1, 0}));
+        view_.pos = p.pos + to_double(nose) * double(s->type->radius_m * 1.05f);
+        narrow();
+        return;
+    }
+    if (mode == CameraMode::Cockpit && !(orbit_ && sighted())) {
         Vec3 eye{0, s->type->height_m * 0.25f, 0};
         view_.fov_deg = fov_deg;
         if (s->type->cameras.is_array())
@@ -163,6 +179,16 @@ void Camera::update(double dt, std::optional<Vec3> aim) {
     }
     if (chased_ != s->path) { chased_ = s->path; chase_rot_ = goal; }
     chase_rot_ = slerp(chase_rot_, goal, lag_s > 0 ? float(1 - std::exp(-dt / lag_s)) : 1.f);
+    if (const bool on = sighted() && orbit_; on != sighted_) {  // the reticle stays on the same spot when the eye moves to the sight and back
+        const View old = chase(*s, p);
+        const DVec3 spot = old.pos + to_double(forward_of(old.rot)) * spot_m_;
+        sighted_ = on;
+        for (int i = 0; i < 4; ++i) {
+            const Vec3 way = to_float(normalized(spot - chase(*s, p).pos));
+            free_yaw_ = std::atan2(way.x, -way.z) / kRadPerDeg;
+            free_pitch_ = std::asin(std::clamp(way.y, -1.f, 1.f)) / kRadPerDeg;
+        }
+    }
     view_ = chase(*s, p);
     narrow();
 }

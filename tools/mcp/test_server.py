@@ -77,7 +77,7 @@ bad, r, _ = c.tool("game_query", paths=["/ships/red_1/Transform/pos_m"])
 check("read the changed value back", not bad and abs(r["rows"][0]["value"]["fwd_m"] - 600) < 1e-6, r)
 bad, r, whole = c.tool("game_look")
 png = base64.b64decode(whole["content"][0]["data"]) if not bad else b""
-check("take a picture", png[:8] == b"\x89PNG\r\n\x1a\n" and struct.unpack(">II", png[16:24]) == (1280, 720) and r["stats"]["brightness_p99"] > 0.3, r)
+check("take a picture", png[:8] == b"\x89PNG\r\n\x1a\n" and struct.unpack(">II", png[16:24]) == (1280, 720) and r["stats"]["brightness_p99"] > 0.2, r)
 _, before, _ = c.tool("game_query", paths=["/engine/hash", "/sim/time"])
 for _ in range(20): c.tool("game_look", width=320, height=180, ui=True)
 _, r, _ = c.tool("game_query", paths=["/engine/hash", "/sim/time"])

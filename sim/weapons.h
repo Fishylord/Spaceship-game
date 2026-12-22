@@ -46,9 +46,12 @@ private:
     void strike(const Strike& hit, std::vector<u8>& gone);
     enum class Outcome { Stopped, Shielded, Glanced };
     Outcome hurt(const Body& body, DVec3 at, DVec3 along, const Touch& touch, Blow blow, u64 cause);
-    float through_shield(const Body& body, DVec3 at, Vec3 normal, const Blow& blow, float amount);
-    float* facing_of(const Body& body, Shield& shield, DVec3 at, const char** name) const;
-    float hold_of(const Shield& shield, float energy) const;
+    float through_shield(const Body& body, DVec3 at, DVec3 along, Vec3 normal, const Blow& blow, float amount);
+    u32 facing_of(const Body& body, const Shield& shield, DVec3 at) const;
+    NetCell* patch(u64 ship, i32 side, i32 q, i32 r);
+    NetCell* patch_or_new(const Body& body, i32 side, i32 q, i32 r, float cell_m, Vec3 near);
+    i32 net_side(const Body& body, DVec3 at, DVec3 along, Vec3 normal, float cell_m);
+    void grow_net();
     void burst(const Body* by, DVec3 at, DVec3 velocity, const WeaponType& weapon, const Shot& shot, float scale);
     void wound(const Body& body, entt::entity zone, float amount);
     void hurt_part(const Body& body, entt::entity part, float amount);

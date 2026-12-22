@@ -81,7 +81,7 @@ A grey, full-size Star Destroyer with 135 turrets, sunlight, ray-traced shadows 
 ### Simulation
 
 - [The shield as a net](../02-simulation/defence-damage/shields/shield-net.md)
-  - [x] Strain, holes, healing, values in the data file, the torn net on screen.
+  - [x] Patches by area, holes, healing from the rim, waiting sections and sides, the net on screen.
 - [Zones, components and parts](../02-simulation/defence-damage/ship-structure.md)
   - [x] Collisions and hits on the solid shape instead of boxes; turrets as parts that can be destroyed.
 - [Fire adjustment](../02-simulation/weapons/fire-adjustment.md)
@@ -101,7 +101,7 @@ A grey, full-size Star Destroyer with 135 turrets, sunlight, ray-traced shadows 
 ### Control
 
 - [HUD](../04-control/ui/hud.md)
-  - [x] turret rings, reload, weapon list, lock corners.
+  - [x] turret ring, reload, weapon list, lock corners, gunsight.
 - [Ship viewer](../04-control/ui/ship-viewer.md)
   - [x] Real, component, hit shape and pulled-apart views, part list with values, picking with the mouse, `F8`.
 

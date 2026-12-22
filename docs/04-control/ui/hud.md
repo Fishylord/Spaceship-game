@@ -41,20 +41,25 @@ The HUD shows what needs action now, near the centre, and everything else at the
 
 The [bridge layout](../piloting/flying-capital-ships.md#bridge-screen): top line heading, roll and speed with time to reach; bottom strip shields, weapon groups, damage list and threat timers; 3D view above with ghost, salvo tracks and turret pips.
 
-### Turret rings (built)
+### Turrets: one ring (built)
 
-On a ship with turrets every turret shows where its barrels point **now**, at the distance it is aiming for, so the rings slide towards the cross as the turrets turn.
+On a ship with turrets one ring round the reticle shows all of them. It has a part for each kind of gun, the biggest first, clockwise from the top. With 135 turrets, a ring for each one hid the target.
 
 | Mark | Meaning |
 | --- | --- |
-| Green ring | On target: it hits what the cross is on |
-| Amber ring | Still turning |
-| Small red cross | Its own hull is in the way |
-| Grey ring | The mark is out of range |
-| Bright arc on the ring | Reload: empty after a shot, a full circle when loaded |
-| Number | Turrets sharing this ring, when they aim at one spot |
+| Part filled all round | Loaded; it empties with a shot and fills again |
+| Green | At least 9 in 10 of those that can reach the mark point at it |
+| Amber | Still turning |
+| Dim red | The own hull is in the way for all of them |
+| Grey | The mark is out of range |
+| Small amber dots | Turrets on their way, where their barrels point now |
+| "87 of 135" | How many are on target |
 
-Each kind of gun has its own ring size, so rings on one spot nest. A line under the cross counts the blocked turrets. The box at the lower left lists every weapon with its reload and how many turrets are on target. Corners with "Locked" mark the locked ship, and the small ring beside it is where to aim. The idea of one marker per turret follows naval games.
+With `G` only the chosen kind is shown. The box at the lower left lists every weapon with its reload and how many turrets are on target. Corners with "Locked" mark the locked ship, and the small ring beside it is where to aim.
+
+### Gunsight (built)
+
+Holding the right mouse button looks along the line of fire from just outside the hull, so the own ship is never in the way. The wheel then magnifies 2 to 30 times, and the mouse slows down to match. The reticle stays on the same spot when the sight goes up or down.
 
 ### 3D markers
 
@@ -130,7 +135,7 @@ R4: up to 300 markers in one instanced draw; 0.3 ms CPU and 0.2 ms GPU (estimate
 
 ## Build steps
 
-1. [x] M2: turret rings, reload, weapon list, lock corners.
+1. [x] M2: turret ring, reload, weapon list, lock corners, gunsight.
 2. M3: reticle, lead, bracket, speed, shields, hull, off-screen arrows, alerts.
 3. M3: situation card and wing state.
 4. M4: part schematic and message log.
@@ -138,5 +143,5 @@ R4: up to 300 markers in one instanced draw; 0.3 ms CPU and 0.2 ms GPU (estimate
 
 ## Sources
 
-- [World of Warships: gunnery and aiming](https://wiki.wargaming.net/en/Ship:Gunnery_and_Aiming): marks for each turret, locking a target. Ideas only.
+- [World of Warships: gunnery and aiming](https://wiki.wargaming.net/en/Ship:Gunnery_and_Aiming): marks for turrets, locking a target. Ideas only.
 - The rest of the layout follows common space-sim practice (from memory).

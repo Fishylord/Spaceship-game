@@ -186,10 +186,10 @@ StateHash World::hash() const {
         h.sections.emplace_back("shots", section.digest());
         total.value(h.sections.back().second);
     }
-    if (!tears.empty()) {
+    if (!net.empty()) {
         Hasher section;
-        for (const Tear& t : tears) hash_fields(tear_type(), &t, section);
-        h.sections.emplace_back("tears", section.digest());
+        for (const NetCell& t : net) hash_fields(net_cell_type(), &t, section);
+        h.sections.emplace_back("net", section.digest());
         total.value(h.sections.back().second);
     }
     h.total = total.digest();
@@ -209,8 +209,8 @@ Json World::save() const {
     Json flying = Json::array();
     for (const Shot& s : shots) flying.push_back(to_json(shot_type(), &s, this, JsonMode::Exact));
     Json torn = Json::array();
-    for (const Tear& t : tears) torn.push_back(to_json(tear_type(), &t, this, JsonMode::Exact));
-    return {{"format", kSnapshotFormat}, {"tick", tick}, {"seed", seed}, {"next_id", next_id_}, {"entities", std::move(list)}, {"next_shot", next_shot_}, {"shots", std::move(flying)}, {"tears", std::move(torn)}};
+    for (const NetCell& t : net) torn.push_back(to_json(net_cell_type(), &t, this, JsonMode::Exact));
+    return {{"format", kSnapshotFormat}, {"tick", tick}, {"seed", seed}, {"next_id", next_id_}, {"entities", std::move(list)}, {"next_shot", next_shot_}, {"shots", std::move(flying)}, {"net", std::move(torn)}};
 }
 
 std::optional<Error> World::load(const Json& s) {
@@ -238,7 +238,7 @@ std::optional<Error> World::load(const Json& s) {
         next.next_id_ = s.at("next_id");
         next.next_shot_ = s.value("next_shot", u64(1));
         for (const auto& v : s.value("shots", Json::array())) if (auto e = from_json(shot_type(), v, &next.shots.emplace_back(), nullptr, JsonMode::Exact)) return e;
-        for (const auto& v : s.value("tears", Json::array())) if (auto e = from_json(tear_type(), v, &next.tears.emplace_back(), nullptr, JsonMode::Exact)) return e;
+        for (const auto& v : s.value("net", Json::array())) if (auto e = from_json(net_cell_type(), v, &next.net.emplace_back(), nullptr, JsonMode::Exact)) return e;
     } catch (const nlohmann::json::exception& e) {
         return broken(e.what());
     }
@@ -254,7 +254,7 @@ void World::become(World& next) {
     next_id_ = next.next_id_;
     next_shot_ = next.next_shot_;
     shots = std::move(next.shots);
-    tears = std::move(next.tears);
+    net = std::move(next.net);
     flashes.clear();
     paths_.clear();
     path_by_id_.clear();
@@ -293,9 +293,9 @@ std::string World::save_bytes() const {
     w.value(u32(shot_type().fields.size()));
     w.value(u32(shots.size()));
     for (const auto& f : shot_type().fields) for (const Shot& s : shots) write_field(f, &s, w);
-    w.value(u32(tear_type().fields.size()));
-    w.value(u32(tears.size()));
-    for (const auto& f : tear_type().fields) for (const Tear& t : tears) write_field(f, &t, w);
+    w.value(u32(net_cell_type().fields.size()));
+    w.value(u32(net.size()));
+    for (const auto& f : net_cell_type().fields) for (const NetCell& t : net) write_field(f, &t, w);
     return std::move(w.data);
 }
 
@@ -342,9 +342,9 @@ std::optional<Error> World::load_bytes(std::string_view bytes) {
                 for (const auto& f : shot_type().fields) for (Shot& s : next.shots) read_field_bytes(f, &s, r);
             } else log_warn("snapshot: shots in flight are from another version and were left out");
         }
-        if (r.at < r.data.size() && r.value<u32>() == tear_type().fields.size()) {
-            next.tears.resize(r.value<u32>());
-            for (const auto& f : tear_type().fields) for (Tear& t : next.tears) read_field_bytes(f, &t, r);
+        if (r.at < r.data.size() && r.value<u32>() == net_cell_type().fields.size()) {
+            next.net.resize(r.value<u32>());
+            for (const auto& f : net_cell_type().fields) for (NetCell& t : next.net) read_field_bytes(f, &t, r);
         }
     } catch (const std::exception& e) {
         return broken(e.what());

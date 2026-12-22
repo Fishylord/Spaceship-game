@@ -243,7 +243,9 @@ void Input::feed(const InputEvent& e) {
         case InputEvent::MouseMove: mouse_x_ += e.x; mouse_y_ += e.y; mouse_s_ = e.time_s; return;
         case InputEvent::Wheel: {
             const std::string name = action_of("mouse:wheel");
-            if (name == "camera_speed") camera_speed_ = std::clamp(camera_speed_ * std::pow(1.25f, e.y), 1.f, 1e6f);
+            if (camera_.sight) sight_zoom_ = std::clamp(sight_zoom_ * std::pow(1.25f, e.y), 2.f, 30.f);
+            else if (gunner_ && camera_.mode == CameraMode::Chase) camera_.step_distance(e.y);
+            else if (name == "camera_speed") camera_speed_ = std::clamp(camera_speed_ * std::pow(1.25f, e.y), 1.f, 1e6f);
             else if (const Json a = actions_.value(name, Json::object()); a.contains("notch")) {
                 const float to = throttle_ + e.y * a["notch"].value("value", 0.f);
                 set_throttle(to * throttle_ < 0 || std::abs(to) < 0.001f ? 0 : to, e.time_s);  // always stops at zero on the way through
@@ -374,6 +376,7 @@ void Input::point_turrets(const SceneShip& s) {
         if (const auto hit = o.type->shape.first(rotate(to, d * -1.0), rotate(to, way * most - d))) nearest = std::min(nearest, hit->when * most);
     }
     if (nearest < most) reach = nearest;
+    camera_.reticle_on(reach);
     const Vec3 spot = to_float(view.pos + way * reach - s.pos1);
     if (look_sent_ && s.fire.looking && length(spot - *look_sent_) < 3e-4f * length(spot)) return;
     look_sent_ = spot;
@@ -412,7 +415,9 @@ void Input::update(double dt) {
         if (const SceneShip* s = scene.find(ship); s && s->has_guns) { send_ship("weapon.fire", {{"on", fire}}, newest); firing_ = fire; }
 
     camera_.look_around(doing.contains("look_around"));
-    camera_.zoom = doing.contains("zoom") ? bindings_.value("aim", Json::object()).value("zoom", 5.f) : 1.f;
+    if (sight_zoom_ <= 0) sight_zoom_ = bindings_.value("aim", Json::object()).value("zoom", 5.f);
+    camera_.sight = doing.contains("zoom") && camera_.mode != CameraMode::Free && camera_.mode != CameraMode::Fixed;
+    camera_.zoom = camera_.sight ? sight_zoom_ : 1.f;
     const float per_count = 1 / camera_.zoom * bindings_.value("aim", Json::object()).value("deg_per_count", 0.05f) * bindings_.value("aim", Json::object()).value("sensitivity", 1.f);
     const float turn_right = mouse_x_ * per_count, turn_up = -mouse_y_ * per_count;
     mouse_x_ = mouse_y_ = 0;

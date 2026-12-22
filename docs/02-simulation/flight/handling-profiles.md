@@ -66,7 +66,7 @@ Acceleration in m/s². All ships keep baseline forward acceleration, speed limit
 | Fury | 45, 25, 70 | 0.8 | 0.35 | 1.5 | 2.8 | aircraft, 1.0 |
 | CR90 | 12, 10, 20 | 3 | 0.8 | 0.5 | 1.25 | level |
 | Sword | 2, 1.6, 3 | 8 | 2.5 | 0.25 | 0.42 | level |
-| ISD | 1.5, 2.4, 2 | 12 | 3 | 0.2 | 0.33 | level |
+| ISD | 2.1, 3.4, 2.8 | 12 | 3 | 0.2 | 0.33 | level |
 | Lunar | 0.6, 0.5, 1 | 20 | 4 | 0.15 | 0.25 | level |
 
 Turn rates are the highest allowed. What a ship reaches depends on where its engines sit and whether they run: see [turning with the engines](propulsion.md#turning-with-the-engines). The table is right for a ship under power.
@@ -102,10 +102,10 @@ path rate at speed v = min(pitch rate, a_up / v)
 | Fury | 76 | 9.8 | 2,047 | 19.6 | 512 |
 | CR90 | 48 | 2.3 | 6,250 | 4.6 | 1,563 |
 | Sword | 72 | 0.8 | 12,960 | 1.6 | 3,240 |
-| ISD | 76 | 1.0 | 7,200 | 1.5 | 1,800 |
+| ISD | 55 | 1.0 | 7,200 | 1.9 | 1,800 |
 | Lunar | 119 | 0.6 | 8,000 | 0.6 | 2,000 |
 
-What this means in play: fighters have to slow down to turn tight; only TIE and X-wing gain by flipping to brake; a Star Destroyer takes over two minutes to reverse its heading, so facing is a decision made early.
+What this means in play: fighters have to slow down to turn tight; only TIE and X-wing gain by flipping to brake; a Star Destroyer takes over a minute to reverse its heading, so facing is a decision made early.
 
 ### Tuning method
 

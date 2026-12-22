@@ -46,7 +46,7 @@ Warhammer 40k ships join: the Lunar cruiser, Sword frigate and Fury interceptor,
 - [Hull break-up](../02-simulation/defence-damage/hull-breakup.md)
   - [ ] Warhammer ships, and breaks driven by reactor explosions.
 - [The shield as a net](../02-simulation/defence-damage/shields/shield-net.md)
-  - [ ] How tears act on stacked void layers.
+  - [ ] How holes act on stacked void layers.
 - [Void shields](../02-simulation/defence-damage/shields/void.md)
   - [ ] Layers, absorb, dissipation, re-raise, events.
   - [ ] Pass-through, generator damage, venting.

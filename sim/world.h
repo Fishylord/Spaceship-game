@@ -33,7 +33,7 @@ public:
     std::shared_ptr<const Catalog> catalog = std::make_shared<Catalog>();
     std::vector<Event> events;  // since they were last collected
     std::vector<Shot> shots;    // in the order they were fired
-    std::vector<Tear> tears;    // weak spots in shields, oldest first
+    std::vector<NetCell> net;   // worn and broken patches of shields, ordered by ship, side, r and q
     std::vector<Flash> flashes; // what the last tick's hits and bursts look like; not part of the state
 
     // Entities are known outside by a stable id that is never reused.

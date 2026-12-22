@@ -31,8 +31,12 @@ public:
         else if (looking_ && !on) free_yaw_ = free_pitch_ = 0;
         looking_ = on;
     }
+    void reticle_on(double away_m) { spot_m_ = away_m; }
     void orbit(bool on, Vec3 nose);  // for ships with turrets: the view stays where the mouse left it while the ship turns
     float zoom = 1;                  // how much closer things look
+    bool sight = false;              // the gunsight: look from just outside the hull along the line of fire, so that the own ship is never in the way
+    bool sighted() const { return sight && !looking_ && (mode == CameraMode::Chase || mode == CameraMode::Cockpit); }
+    void step_distance(float notches);  // closer to the followed ship or farther away
     Json json() const;
 
     // For screenshots: {"follow": path}, {"orbit": path, "distance_m", "az_deg", "el_deg"}, {"frame": [paths]}, {"player": true}.
@@ -46,7 +50,9 @@ private:
     Quat chase_rot_;
     std::string chased_;
     CameraMode before_free_ = CameraMode::Chase;
-    float free_yaw_ = 0, free_pitch_ = 0, zoomed_ = 1, kept_[2]{};
+    float free_yaw_ = 0, free_pitch_ = 0, zoomed_ = 1, kept_[2]{}, distance_ = 1, distance_goal_ = 1;
+    bool sighted_ = false;
+    double spot_m_ = 8000;           // how far away what the reticle lies on is
     bool looking_ = false, orbit_ = false;
     std::optional<View> fixed_;
     std::string fixed_anchor_;

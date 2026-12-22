@@ -3,7 +3,7 @@ import common;
 
 [[vk::push_constant]] ConstantBuffer<ViewConstants> view : register(b0);
 
-static const int kFlame = 0, kRound = 1, kBolt = 2, kDisc = 3, kFire = 4, kTear = 5;
+static const int kFlame = 0, kRound = 1, kBolt = 2, kDisc = 3, kFire = 4, kNet = 5;
 
 struct Pixel
 {
@@ -22,10 +22,15 @@ Pixel vs_main(uint i : SV_VertexID, float4 place : POSITION, float4 along : TEXC
     float3 to_eye = -place.xyz / far, p;
     float light = 1;
     if (kind == kRound || kind == kFire) p = place.xyz + (view.right.xyz * c.x + view.up.xyz * c.y) * place.w + to_eye * place.w * 0.4;
-    else if (kind == kDisc || kind == kTear)
+    else if (kind == kDisc)
     {
         float3 n = normalize(along.xyz), s = normalize(cross(n, abs(n.y) < 0.9 ? float3(0, 1, 0) : float3(1, 0, 0)));
         p = place.xyz + (s * c.x + cross(n, s) * c.y) * place.w + n * place.w * 0.06 + to_eye * place.w * 0.05;
+    }
+    else if (kind == kNet)  // colour.rgb: the direction of its first neighbour, times its glow
+    {
+        float3 n = normalize(along.xyz), s = normalize(colour.rgb - n * dot(n, colour.rgb));
+        p = place.xyz + (s * c.x + cross(n, s) * c.y) * place.w * 1.16 + to_eye * place.w * 0.1;
     }
     else
     {
@@ -80,19 +85,29 @@ float4 ps_main(Pixel p) : SV_Target
         float ring = exp(-pow((r - p.colour.w) * 9, 2)), web = 0.5 + 0.5 * step(0.8, max(frac(c.x * 6), frac(c.y * 6 + 0.5 * step(0.5, frac(c.x * 3)))));
         light = saturate(1 - r) * (ring * 1.4 + saturate(1 - r / max(0.1, p.colour.w)) * 0.35 * web);
     }
-    else if (p.kind == kTear)  // the shield net round a weak spot. colour.w: how far it is open, 0 to 1, plus a number that makes each one different
+    else if (p.kind == kNet)  // one patch of the shield net. colour.w: how whole it is, plus which neighbours are holes and a number of its own
     {
-        float open = frac(p.colour.w), seed = floor(p.colour.w), a = atan2(c.y, c.x);
-        float2 g = c * 7;
-        float2 h0 = g - float2(1, 1.732) * round(g / float2(1, 1.732)), g1 = g - float2(0.5, 0.866), h1 = g1 - float2(1, 1.732) * round(g1 / float2(1, 1.732));
-        float2 h = dot(h0, h0) < dot(h1, h1) ? h0 : h1;
-        float cell = 0.5 - max(abs(h.x), dot(abs(h), float2(0.5, 0.866))), wide = fwidth(cell);  // hexagons
-        float net = smoothstep(0.05 + wide, 0.02, cell) * saturate(0.09 / max(wide, 0.001));
-        float torn = 0.53 * sqrt(open) * (1 + 0.16 * sin(a * 5 + seed) + 0.10 * sin(a * 11 + seed * 2.3) + 0.06 * sin(a * 23 + seed));  // a ragged hole
-        float past = r - torn, fade = pow(saturate(1 - r), 1.2);
-        float rim = open > 0.01 ? exp(-abs(past) * 26) : 0;
-        light = (past > 0 ? fade * (net * 1.6 + 0.10) : 0) + rim * 2.2;
-        colour = lerp(colour, dot(colour, 0.6) * float3(1.6, 0.75, 0.35), rim * 0.7);  // frayed and hot at the edge
+        float whole = frac(p.colour.w) / 0.98, glow = length(p.colour.rgb);
+        int bits = int(p.colour.w), torn = bits & 63, seed = bits >> 6;
+        float2 h = c * 1.16;  // the border is at 1
+        float border = 1 - max(abs(h.x), dot(abs(h), float2(0.5, 0.8660254))), wide = max(fwidth(h.x), 1e-4);
+        float inside = smoothstep(-wide, 0, border), line = smoothstep(0.07 + wide * 1.5, 0.01, border) * saturate(0.16 / wide + 0.15);
+        float turn = atan2(h.y, h.x) / 6.2831853 * 6;
+        int edge = int(floor(turn + 0.5) + 6) % 6;
+        // Threads snap one by one as the patch wears down, always the same ones first.
+        float snapped = step(hash33(float3(edge, seed, 3)).x * 0.9 + 0.05, 1 - whole);
+        float fray = 0;
+        if ((torn >> edge & 1) != 0)
+        {
+            float along_edge = frac(turn + 0.5), strand = hash33(float3(floor(along_edge * 9), edge, seed)).x;
+            float bite = 0.10 + 0.38 * strand * (1 - 0.4 * whole);
+            fray = smoothstep(bite + 0.10 + wide, bite, border) * smoothstep(bite - 0.14 - wide, bite, border) * 1.6 + smoothstep(bite, bite + 0.5, border) * 0.12;
+            line = 0;
+            if (border < bite - 0.12) { fray = 0; }
+        }
+        float3 blue = float3(0.12, 0.42, 1.0), hot = float3(1.5, 0.62, 0.22);
+        light = inside * glow;
+        colour = blue * (line * (1 - 0.75 * snapped) * 1.5 + 0.10 * whole) + lerp(blue * 1.5, hot, saturate(glow)) * fray;
     }
     else  // fire: a ball that boils and breaks up as colour.w goes from 0 to 1
     {

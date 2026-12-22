@@ -71,12 +71,9 @@ struct WeaponRules {
         float find_deg = 15, keep_deg = 22, range_factor = 1.2f, manoeuvre_memory_s = 1.2f, evasion_calm = 0.12f, evasion_jinking = 0.45f, track_error_mrad = 6, track_floor = 0.2f, track_settle_s = 1,
               speed_error = 0.01f, own_turn_error = 0.02f, accel_smooth_s = 0.2f, silhouette_fill = 0.23f;
     } aim;
-    struct {  // how a shield tears where it is hit, and heals. See docs/02-simulation/defence-damage/shields/shield-net.md
-        float hold = 2.1f, hold_power = 0.67f, weak_hold = 0.35f, hole_m = 0.5f, hole_power = 0.65f, open_strain = 2.5f, most_strain = 16, edge_rip = 0.35f, start_strain = 0.002f, heal_per_s = 0.12f, heal_wait_s = 0.6f, heal_cost = 0.3f;
-        float hole_radius(float ship_radius_m, float strain) const { return hole_m * std::pow(ship_radius_m, hole_power) * std::sqrt(strain); }
-        float opening(float strain) const { const float a = std::clamp((strain - 1) / (open_strain - 1), 0.f, 1.f); return a * a * (3 - 2 * a); }
-        // What share of a hit gets through a tear, this far from its middle.
-        float leak(float ship_radius_m, float strain, float off_m) const { const float r = hole_radius(ship_radius_m, strain); return strain <= 1 ? 0.f : opening(strain) * std::clamp((r - off_m) / (0.35f * r), 0.f, 1.f); }
+    struct {  // how a shield breaks where it is hit, and grows back. See docs/02-simulation/defence-damage/shields/shield-net.md
+        float cell_m = 0.35f, cell_power = 0.5f, weak_hold = 0.35f, share = 0.4f, thin = 0.3f, edge_rip = 0.35f, edge_reach = 0.35f, section_cells = 3, heal_per_s = 0.08f, heal_wait_s = 6, heal_cost = 0.3f;
+        float cell_size(float ship_radius_m) const { return cell_m * std::pow(ship_radius_m, cell_power); }
     } net;
     struct { float on_target_deg = 0.6f, choose_s = 0.5f, lock_range_factor = 3; } turrets;
 };

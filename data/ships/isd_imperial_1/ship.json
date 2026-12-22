@@ -10,21 +10,21 @@
   "mass": {"total_kg": 40000000000, "inertia": "from_zones"},
   "handling": {
     "speed_limit_mps": 120,
-    "pitch_dps": 1.5,
-    "yaw_dps": 2.4,
-    "roll_dps": 2,
+    "pitch_dps": 2.1,
+    "yaw_dps": 3.4,
+    "roll_dps": 2.8,
     "time_to_turn_s": 12,
     "spool_s": 3,
     "velocity_gain": 0.2,
     "accel_mps2": {"fwd": 8, "rev": 2, "side": 2, "up": 2, "down": 2},
     "bank": "flat",
     "bank_strength": 0,
-    "turn_build_s": 10,
+    "turn_build_s": 7,
     "thruster_turn_share": 0.1
   },
   "torquers": {"share_frac": 0.1},
   "templates": {
-    "destroyer_1": {"class": "capital_engine", "max_thrust_kn": 100000000, "reverse_frac": 0.25, "gimbal_deg": 3, "gimbal_dps": 3, "nozzle_radius_m": 58},
+    "destroyer_1": {"class": "capital_engine", "max_thrust_kn": 100000000, "reverse_frac": 0.36, "gimbal_deg": 3, "gimbal_dps": 3, "nozzle_radius_m": 58},
     "gemon_4": {"class": "capital_engine", "max_thrust_kn": 5000000, "reverse_frac": 0.25, "gimbal_deg": 3, "gimbal_dps": 3, "nozzle_radius_m": 27},
     "rcs": {"class": "capital_rcs", "max_thrust_kn": "auto", "nozzles": ["up", "down", "right", "left"]}
   },

@@ -51,11 +51,13 @@ struct Helm {  // what whoever flies the ship wants. Nobody at the helm: engines
 struct Hull { float structure{}, structure_max{}; bool destroyed{}; };
 struct Shield {  // energy per facing; ships with two facings use fore and aft, with one only fore
     u32 facings{};
-    float strength{}, recharge_per_s{}, delay_s{};
+    float strength{}, recharge_per_s{}, delay_s{}, per_m2 = 2.5f;
     float fore{}, aft{}, port{}, starboard{}, dorsal{}, ventral{};
-    float quiet_s{};  // since the last hit
+    float fore_quiet_s{}, aft_quiet_s{}, port_quiet_s{}, starboard_quiet_s{}, dorsal_quiet_s{}, ventral_quiet_s{};  // since the last hit on that side
+    static constexpr float Shield::*kEnergy[6]{&Shield::fore, &Shield::aft, &Shield::port, &Shield::starboard, &Shield::dorsal, &Shield::ventral};
+    static constexpr float Shield::*kQuiet[6]{&Shield::fore_quiet_s, &Shield::aft_quiet_s, &Shield::port_quiet_s, &Shield::starboard_quiet_s, &Shield::dorsal_quiet_s, &Shield::ventral_quiet_s};
     float heat{};     // 0 to 1, from plasma: a hot shield recharges slower
-    bool mend{};      // closes every tear in the net at the next tick
+    bool mend{};      // makes the whole net new at the next tick
 };
 struct Zone {  // one 3D block of the hull with the armour in front of it
     Vec3 low, high;
@@ -115,13 +117,20 @@ struct Shot {  // a bolt or shell in flight. Not an entity: thousands live in on
     DVec3 pos_m, velocity_mps;
 };
 const TypeDef& shot_type();
-struct Tear {  // a weak spot in a ship's shield, where its net was hit. Not an entity either
+// One worn or broken patch of a ship's shield. The net is a honeycomb laid over the hull from six sides; patches that are whole are not stored.
+struct NetCell {
     EntityRef ship;
-    Vec3 at, normal;   // on the hull, in the ship's frame
-    float strain{};    // 1: the net rips. The hole widens from there on
-    float quiet_s{};   // since the last hit here
+    i32 side{}, q{}, r{};  // which patch: see net_frame and net_index
+    Vec3 at, normal;       // on the hull, in the ship's frame
+    float whole = 1;       // 1: as new, 0: a hole
+    float quiet_s{};       // since the last hit in this section
 };
-const TypeDef& tear_type();
+const TypeDef& net_cell_type();
+struct NetFrame { Vec3 out, u, v; };  // u x v = out
+const NetFrame& net_frame(i32 side);  // as Shield::kEnergy: fore, aft, port, starboard, dorsal, ventral
+inline constexpr i32 kNetWays[6][2]{{1, 0}, {0, 1}, {-1, 1}, {-1, 0}, {0, -1}, {1, -1}};  // neighbours, 60 degrees apart, from u towards v
+std::pair<i32, i32> net_index(i32 side, Vec3 at, float cell_m);
+Vec3 net_middle(i32 side, i32 q, i32 r, float cell_m);  // in the plane through the ship's origin
 
 struct FlightComputer {
     Vec3 wanted_force_n, got_force_n, wanted_torque_nm, got_torque_nm;

@@ -4,7 +4,7 @@ Two kinds, chosen per ship file, and one rule for both: a shield rips where it i
 
 | Document | Covers |
 | --- | --- |
-| [The shield as a net](shield-net.md) | Tears where fire lands, holes, healing, every balance value |
+| [The shield as a net](shield-net.md) | Patches by area, holes where fire lands, healing from the rim, every balance value |
 | [Deflector](deflector.md) | Facings with energy pools, recharge, shifting (Star Wars) |
 | [Void](void.md) | Stacked layers that collapse and re-raise (Warhammer) |
 

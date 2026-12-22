@@ -5,7 +5,7 @@
   "dimensions": { "length_m": 1600, "width_m": 300, "height_m": 500 },
   "hull_structure": 200000,
   "armour_mm": 400,
-  "shield": { "facings": 1, "strength": 60000, "recharge_per_s": 200, "delay_s": 0 },
+  "shield": { "facings": 1, "strength": 60000, "recharge_per_s": 200, "delay_s": 8, "per_m2": 2.5 },
   "parts": { "engine_hp": 10000, "gun_hp": 3000 },
   "turrets": {
     "battery": {"name": "Laser battery", "hp": 4000, "weapon": "laser_battery", "turn_dps": 18, "turn_dps2": 24, "raise_dps": 14, "lowest_deg": -4, "highest_deg": 75},

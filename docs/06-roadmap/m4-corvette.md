@@ -64,7 +64,7 @@ The first ship with crewed turrets, a power network, heat, sensors and internal 
 - [Deflector shields](../02-simulation/defence-damage/shields/deflector.md)
   - [ ] Six facings, distribution, shift, ion, generators.
 - [The shield as a net](../02-simulation/defence-damage/shields/shield-net.md)
-  - [ ] Generators: a lost dome weakens the hold on its sides; crews choose what to mend first.
+  - [ ] Generators: a lost dome weakens the patches on its sides; crews choose what to mend first.
 - [Zones, components and parts](../02-simulation/defence-damage/ship-structure.md)
   - [ ] Parts for every component class; zone states on the CR90; power routes across joints.
 - [Handling profiles](../02-simulation/flight/handling-profiles.md)

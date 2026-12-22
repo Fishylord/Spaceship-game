@@ -64,7 +64,7 @@ static void fit_battle(Tx& tx, u64 id, const ShipType& type) {
         s.fore = s.strength * share(old.fore, old.strength);
         if (six || two) s.aft = s.strength * share(old.aft, old.strength);
         if (six) for (auto f : {&Shield::port, &Shield::starboard, &Shield::dorsal, &Shield::ventral}) s.*f = s.strength * share(old.*f, old.strength);
-        s.quiet_s = old.strength > 0 ? old.quiet_s : 1e3f;
+        for (const auto f : Shield::kQuiet) s.*f = old.strength > 0 ? old.*f : 1e3f;
         s.heat = old.heat;
         s.mend = old.mend;
         tx.edit<Shield>(id) = s;

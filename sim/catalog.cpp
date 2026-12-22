@@ -126,6 +126,7 @@ struct Build {
             t.shield.strength = float(s.number("strength", {}, 0));
             t.shield.recharge_per_s = float(s.number("recharge_per_s", {}, 0));
             t.shield.delay_s = float(s.number("delay_s", {}, 0));
+            t.shield.per_m2 = float(s.number("per_m2", {}, 1e-3));
             s.finish();
         }
         if (r.get("parts")) {
@@ -589,9 +590,10 @@ static void read_weapons(const Json& j, Catalog& to, std::vector<Error>& errors)
                              {"track_error_mrad", &a.track_error_mrad}, {"track_floor", &a.track_floor}, {"track_settle_s", &a.track_settle_s}, {"speed_error", &a.speed_error}, {"own_turn_error", &a.own_turn_error},
                              {"accel_smooth_s", &a.accel_smooth_s}, {"silhouette_fill", &a.silhouette_fill}});
     auto& n = to.rules.net;
-    numbers("shield_net", {{"hold", &n.hold}, {"hold_power", &n.hold_power}, {"weak_hold", &n.weak_hold}, {"hole_m", &n.hole_m}, {"hole_power", &n.hole_power}, {"open_strain", &n.open_strain}, {"most_strain", &n.most_strain},
-                           {"edge_rip", &n.edge_rip}, {"start_strain", &n.start_strain}, {"heal_per_s", &n.heal_per_s}, {"heal_wait_s", &n.heal_wait_s}, {"heal_cost", &n.heal_cost}});
-    if (n.open_strain <= 1 || n.most_strain < n.open_strain) r.report("E002", "shield_net.open_strain", "should be above 1 and not above most_strain");
+    numbers("shield_net", {{"cell_m", &n.cell_m}, {"cell_power", &n.cell_power}, {"weak_hold", &n.weak_hold}, {"share", &n.share}, {"thin", &n.thin}, {"edge_rip", &n.edge_rip}, {"edge_reach", &n.edge_reach},
+                           {"section_cells", &n.section_cells}, {"heal_per_s", &n.heal_per_s}, {"heal_wait_s", &n.heal_wait_s}, {"heal_cost", &n.heal_cost}});
+    if (n.cell_m <= 0) r.report("E002", "shield_net.cell_m", "should be above 0");
+    if (n.share > 1 || n.thin > 1 || n.weak_hold > 1) r.report("E002", "shield_net", "share, thin and weak_hold should be from 0 to 1");
     numbers("turrets", {{"on_target_deg", &to.rules.turrets.on_target_deg}, {"choose_s", &to.rules.turrets.choose_s}, {"lock_range_factor", &to.rules.turrets.lock_range_factor}});
     Reader list = r.inside("weapons");
     for (const auto& [id, v] : list.j->items()) {

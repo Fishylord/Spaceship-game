@@ -5,7 +5,7 @@
   "dimensions": { "length_m": 5000, "width_m": 800, "height_m": 1400 },
   "hull_structure": 700000,
   "armour_mm": 700,
-  "shield": { "facings": 1, "strength": 200000, "recharge_per_s": 300, "delay_s": 0 },
+  "shield": { "facings": 1, "strength": 200000, "recharge_per_s": 300, "delay_s": 10, "per_m2": 2.5 },
   "parts": { "engine_hp": 20000, "gun_hp": 5000 },
   "turrets": {
     "lance": {"name": "Lance turret", "hp": 25000, "weapon": "lance", "turn_dps": 8, "turn_dps2": 8, "raise_dps": 6, "lowest_deg": -3, "highest_deg": 65},

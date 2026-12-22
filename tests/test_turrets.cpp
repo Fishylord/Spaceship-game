@@ -37,7 +37,8 @@ struct Deck {
         for (const u64 p : world.children(ship)) if (const Turret* t = world.get<Turret>(p)) f(*t, type.turrets[t->index], type.turret_kinds[type.turrets[t->index].kind], type);
     }
     float shield(u64 id) { const Shield& s = *world.get<Shield>(id); return s.fore + (s.facings > 1 ? s.aft + s.port + s.starboard + s.dorsal + s.ventral : 0); }
-    float worst(u64 id) { float w = 0; for (const Tear& t : world.tears) if (t.ship.id == id) w = std::max(w, t.strain); return w; }
+    size_t holes(u64 id) { size_t n = 0; for (const NetCell& c : world.net) n += c.ship.id == id && c.whole < 0.3f; return n; }
+    float cell(u64 id) { return world.catalog->rules.net.cell_size(world.catalog->ships.at(world.get<Ship>(id)->type).radius_m); }
 };
 
 }  // namespace
@@ -174,8 +175,8 @@ TEST_CASE("turrets that choose for themselves take what their side can reach") {
     CHECK(d.world.get<FireControl>(s)->hits > 0);
 }
 
-TEST_CASE("a shield is a net: fire on one spot tears it, the same fire spread out drains it") {
-    // 40 heavy bolts on the side of a Star Destroyer, all on one spot or all over the flank. The armour is looked at, not the energy.
+TEST_CASE("a shield is a net: fire on one spot breaks through it, the same fire spread out drains it") {
+    // Bolts on the deck of a Star Destroyer, all on one spot or all over it. The armour is looked at, not the energy.
     auto salvo = [](double wide, const char* weapon, int count) {
         Deck d;
         const u64 s = d.ship("isd_imperial_1", "d", "empire", {});
@@ -186,39 +187,81 @@ TEST_CASE("a shield is a net: fire on one spot tears it, the same fire spread ou
             d.ticks(4);
         }
         d.ticks(20);
-        struct Out { float drained, hurt, worst; size_t tears; } out{full - d.shield(s), hull - d.world.get<Hull>(s)->structure, d.worst(s), d.world.tears.size()};
+        struct Out { float drained, hurt; size_t holes; } out{full - d.shield(s), hull - d.world.get<Hull>(s)->structure, d.holes(s)};
         return out;
     };
     const auto spot = salvo(5, "turbolaser_heavy", 40), spread = salvo(900, "turbolaser_heavy", 40);
-    MESSAGE("one spot: drained ", spot.drained, ", hull lost ", spot.hurt, ", strain ", spot.worst, " in ", spot.tears, "; spread: drained ", spread.drained, ", hull lost ", spread.hurt, ", strain ", spread.worst, " in ", spread.tears);
-    CHECK(spot.worst > 2);
+    MESSAGE("heavy, one spot: drained ", spot.drained, ", hull lost ", spot.hurt, ", holes ", spot.holes, "; spread: drained ", spread.drained, ", hull lost ", spread.hurt, ", holes ", spread.holes);
     CHECK(spot.hurt > 0);
-    CHECK(spread.hurt < 0.2f * spot.hurt);
-    CHECK(spread.drained > spot.drained);
-    CHECK(spread.tears > spot.tears);
-    // Many small guns tear it as well, as long as they stay on one spot.
-    const auto small = salvo(5, "turbolaser_battery", 300), scattered = salvo(900, "turbolaser_battery", 300);
-    MESSAGE("small guns, one spot: strain ", small.worst, ", hull lost ", small.hurt, "; spread: strain ", scattered.worst, ", hull lost ", scattered.hurt);
-    CHECK(small.worst > 2);
+    CHECK(spread.hurt < 0.35f * spot.hurt);
+    CHECK(spread.drained > 2 * spot.drained);
+    CHECK(spread.holes > 4 * spot.holes);
+    const auto small = salvo(5, "turbolaser_battery", 60), scattered = salvo(900, "turbolaser_battery", 60);
+    MESSAGE("batteries, one spot: hull lost ", small.hurt, ", holes ", small.holes, "; spread: hull lost ", scattered.hurt, ", holes ", scattered.holes);
+    CHECK(small.holes >= 1);
     CHECK(small.hurt > 0);
     CHECK(scattered.hurt == 0);
-    // Fighters scratch at it without ever getting through.
-    const auto tiny = salvo(5, "fighter_laser", 40);
-    CHECK(tiny.worst < 0.5f);
-    CHECK(tiny.hurt == 0);
 }
 
-TEST_CASE("a torn shield heals when it is left alone, faster with energy than without, and survives saving") {
+TEST_CASE("a fighter can open a hole in a Star Destroyer's shield; it keeps its size under fire and closes after it") {
+    Deck d;
+    const u64 s = d.ship("isd_imperial_1", "d", "empire", {});
+    // Four lasers, 16 bolts a second, within 2 m.
+    int opened = -1;
+    size_t early = 0;
+    for (int tick = 0; tick < 60 * 40; ++tick) {
+        if (tick % 4 == 0) {
+            const double u = random_unit(5, u64(tick), Stream::Spread, 0, 0) - 0.5, v = random_unit(5, u64(tick), Stream::Spread, 0, 1) - 0.5;
+            d.shot("fighter_laser", {200 + 4 * u, 300, 100 + 4 * v}, {0, -1500, 0});
+        }
+        d.ticks(1);
+        if (opened < 0 && d.holes(s)) opened = tick;
+        if (opened >= 0 && tick == opened + 300) early = d.holes(s);
+    }
+    MESSAGE("one patch is ", d.cell(s), " m wide; open after ", opened / 60.0, " s; holes 5 s later ", early, ", after 40 s ", d.holes(s));
+    REQUIRE(opened > 0);
+    CHECK(opened < 60 * 8);
+    CHECK(early >= 1);
+    CHECK(d.holes(s) >= early);      // never closes under fire
+    CHECK(d.holes(s) <= early + 6);  // and does not run away
+    const float side = d.world.get<Shield>(s)->dorsal;
+    int n = 0;
+    while (d.holes(s) && n < 60 * 120) { d.ticks(1); ++n; if (n == 60 * 5) CHECK(d.holes(s) >= early); }
+    MESSAGE("closed ", n / 60.0, " s after the last shot; that side had ", side);
+    CHECK(d.holes(s) == 0);
+}
+
+TEST_CASE("a side of a shield recharges only after it has been left alone, whatever happens to the others") {
+    Deck d;
+    const u64 s = d.ship("isd_imperial_1", "d", "empire", {});
+    Shield& sh = *d.world.find_part<Shield>(s);
+    sh.dorsal = sh.ventral = 100000;
+    auto hit = [&] { d.shot("turbolaser_battery", {200, 600, 100}, {0, -3000, 0}); };
+    hit();
+    d.ticks(30);
+    const float dorsal = sh.dorsal, ventral = sh.ventral;
+    CHECK(ventral > 100000);
+    for (int i = 0; i < 20; ++i) { hit(); d.ticks(30); }
+    CHECK(sh.dorsal < dorsal);
+    CHECK(sh.ventral > ventral);
+    const float low = sh.dorsal;
+    d.ticks(int(60 * (sh.delay_s - 2)));
+    CHECK(sh.dorsal <= low);
+    d.ticks(60 * 4);
+    CHECK(sh.dorsal > low);
+}
+
+TEST_CASE("a torn shield grows back from its rim, faster with energy than without, and survives saving") {
     auto heal = [](float left, bool through_file) {
         Deck d;
         const u64 s = d.ship("isd_imperial_1", "d", "empire", {});
-        for (int i = 0; i < 25; ++i) { d.shot("turbolaser_heavy", {200, 600, 100}, {0, -3000, 0}); d.ticks(3); }
+        for (int i = 0; i < 6; ++i) { d.shot("turbolaser_heavy", {200, 600, 100}, {0, -3000, 0}); d.ticks(3); }
         d.ticks(20);
         Shield& sh = *d.world.find_part<Shield>(s);
-        for (float Shield::*f : {&Shield::fore, &Shield::aft, &Shield::port, &Shield::starboard, &Shield::dorsal, &Shield::ventral}) sh.*f = sh.strength * left;
+        for (const auto f : Shield::kEnergy) sh.*f = sh.strength * left;
         sh.recharge_per_s = 0;
         sh.heat = 0;
-        CHECK(d.worst(s) > 1.5f);
+        CHECK(d.holes(s) > 0);
         if (through_file) {
             const StateHash h = d.world.hash();
             World other(1), third(1);
@@ -228,12 +271,12 @@ TEST_CASE("a torn shield heals when it is left alone, faster with energy than wi
             CHECK(third.hash().total == h.total);
         }
         int n = 0;
-        while (n < 6000 && d.worst(s) > 0) { d.ticks(10); n += 10; }
+        while (d.holes(s) && n < 60 * 300) { d.ticks(1); ++n; }
+        CHECK(sh.dorsal < sh.strength * left);  // healing costs energy
         return n / 60.0;
     };
-    const double strong = heal(1, true), weak = heal(0.2f, false);
-    MESSAGE("healed in ", strong, " s at full energy, ", weak, " s at a fifth");
-    CHECK(strong > 3);
-    CHECK(strong < 60);
-    CHECK(weak > 1.5 * strong);
+    const double full = heal(1, true), low = heal(0.2f, false);
+    MESSAGE("closes in ", full, " s with full energy, ", low, " s with a fifth");
+    CHECK(full < low);
+    CHECK(low < 250);
 }

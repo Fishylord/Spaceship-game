@@ -84,8 +84,19 @@ void SceneFeed::write() {  // simulation thread
     s.ships.resize(n);
     s.shots.clear();
     for (const Shot& one : w.shots) if (const WeaponType* t = w.catalog->weapon(one.weapon)) s.shots.push_back({one.pos_m, one.velocity_mps, t->colour, t->length_m, t->width_m, float(one.age * kTickSeconds)});
-    s.tears.clear();
-    for (const Tear& t : w.tears) s.tears.push_back({t.ship.id, t.at, t.normal, t.strain, t.quiet_s});
+    s.net.clear();
+    auto key = [](const NetCell& c) { return std::tuple(c.ship.id, c.side, c.r, c.q); };
+    const float thin = w.catalog ? w.catalog->rules.net.thin : 0.f;
+    for (const NetCell& c : w.net) {
+        u32 torn = 0;
+        if (c.whole >= thin)
+            for (int i = 0; i < 6; ++i) {
+                const auto want = std::tuple(c.ship.id, c.side, c.r + kNetWays[i][1], c.q + kNetWays[i][0]);
+                const auto next = std::ranges::lower_bound(w.net, want, {}, key);
+                if (next != w.net.end() && key(*next) == want && next->whole < thin) torn |= 1u << i;
+            }
+        s.net.push_back({c.ship.id, c.side, c.at, c.normal, c.whole, c.quiet_s, torn, (u32(c.q) * 7u + u32(c.r) * 13u) & 31u});
+    }
     if (ticked && !w.flashes.empty()) {
         std::scoped_lock lock(mutex_);
         for (const Flash& f : w.flashes) if (flashes_.size() < 20000) flashes_.push_back({f, double(w.tick) * kTickSeconds, flash_count_++});

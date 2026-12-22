@@ -5,7 +5,7 @@
   "dimensions": { "length_m": 34.75, "width_m": 25.61, "height_m": 7.8 },
   "hull_structure": 1200,
   "armour_mm": 12,
-  "shield": { "facings": 2, "strength": 600, "recharge_per_s": 12, "delay_s": 5 },
+  "shield": { "facings": 2, "strength": 600, "recharge_per_s": 12, "delay_s": 8, "per_m2": 2.5 },
   "parts": { "engine_hp": 200, "gun_hp": 100 },
   "zones": [
     {"id": "mandible", "right_m": [1.2, 6.5], "up_m": [-1.2, 1.2], "fwd_m": [5.5, 19.0], "mirror": ["right"], "strength": 0.8, "holds": "Forward shield generator, thrusters"},

@@ -3,7 +3,7 @@
 
   "throttle_up": {"help": "Faster (hold for more)", "group": "Speed", "cmd": "helm.set_throttle", "rate": {"value": 1}},
   "throttle_down": {"help": "Slower, then backwards", "group": "Speed", "cmd": "helm.set_throttle", "rate": {"value": -1}},
-  "throttle_fine": {"help": "Speed in small steps", "group": "Speed", "cmd": "helm.set_throttle", "notch": {"value": 0.05}},
+  "throttle_fine": {"help": "Speed in small steps; on great ships, view closer or farther; in the gunsight, magnify", "group": "Speed", "cmd": "helm.set_throttle", "notch": {"value": 0.05}},
   "throttle_zero": {"help": "Stop", "group": "Speed", "cmd": "helm.set_throttle", "args": {"value": 0}},
   "throttle_full": {"help": "Full speed", "group": "Speed", "cmd": "helm.set_throttle", "args": {"value": 1}},
 
@@ -20,7 +20,7 @@
   "next_weapon": {"help": "Next weapon, or which turrets follow you", "group": "Guns", "cmd": "weapon.select", "special": "next_weapon"},
   "lock_target": {"help": "Lock the target you point at, or let go", "group": "Guns", "cmd": "weapon.set_target", "special": "lock_target"},
   "self_choose": {"help": "Other turrets pick targets themselves", "group": "Guns", "cmd": "weapon.set_self_choose", "special": "self_choose"},
-  "zoom": {"help": "Look closer (hold)", "group": "Guns", "special": "zoom"},
+  "zoom": {"help": "Gunsight (hold); wheel magnifies", "group": "Guns", "special": "zoom"},
 
   "strafe_left": {"help": "Slide left", "group": "Sliding and drifting", "cmd": "helm.set_translation", "hold": {"right": -1}},
   "strafe_right": {"help": "Slide right", "group": "Sliding and drifting", "cmd": "helm.set_translation", "hold": {"right": 1}},

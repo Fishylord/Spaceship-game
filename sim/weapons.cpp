@@ -4,7 +4,7 @@ namespace ssg {
 namespace {
 
 constexpr double kDt = kTickSeconds, kPi = 3.14159265358979323846, kRad = kPi / 180;
-constexpr u32 kMostShots = 32768, kOwnerSafeTicks = 6, kLookTicks = 12, kMostTears = 40;
+constexpr u32 kMostShots = 32768, kOwnerSafeTicks = 6, kLookTicks = 12, kMostPatches = 6000, kHealTicks = 6;
 
 DVec3 flat(DVec3 v, DVec3 along) { return v - along * dot(v, along); }
 double distance_to_box(Vec3 p, Vec3 low, Vec3 high) {
@@ -196,72 +196,164 @@ void Battle::strike(const Strike& hit, std::vector<u8>& gone) {
     }
 }
 
-float* Battle::facing_of(const Body& body, Shield& s, DVec3 at, const char** name) const {
-    float Shield::*side = &Shield::fore;
-    const char* called = "fore";
-    auto pick = [&](float Shield::*f, const char* n) { side = f; called = n; };
+// Which side of the shield covers a place: an index into Shield::kEnergy.
+u32 Battle::facing_of(const Body& body, const Shield& s, DVec3 at) const {
     const double x = at.x / body.type->width_m, y = at.y / body.type->height_m, z = at.z / body.type->length_m;
-    if (s.facings == 2) { if (z >= 0) pick(&Shield::aft, "aft"); }
-    else if (s.facings >= 6) {
-        if (std::abs(z) >= std::max(std::abs(x), std::abs(y))) { if (z >= 0) pick(&Shield::aft, "aft"); }
-        else if (std::abs(x) >= std::abs(y)) { if (x > 0) pick(&Shield::starboard, "starboard"); else pick(&Shield::port, "port"); }
-        else if (y > 0) pick(&Shield::dorsal, "dorsal");
-        else pick(&Shield::ventral, "ventral");
+    if (s.facings == 2) return z >= 0;
+    if (s.facings < 6) return 0;
+    if (std::abs(z) >= std::max(std::abs(x), std::abs(y))) return z >= 0;
+    return std::abs(x) >= std::abs(y) ? (x > 0 ? 3 : 2) : y > 0 ? 4 : 5;
+}
+
+// ---- the net: a honeycomb of patches over the hull. Only worn and broken ones are kept, in order, so that finding one is quick.
+
+namespace {
+auto net_key(const NetCell& c) { return std::tuple(c.ship.id, c.side, c.r, c.q); }
+constexpr const char* kSides[6]{"fore", "aft", "port", "starboard", "dorsal", "ventral"};
+}  // namespace
+
+NetCell* Battle::patch(u64 ship, i32 side, i32 q, i32 r) {
+    const auto key = std::tuple(ship, side, r, q);
+    const auto c = std::ranges::lower_bound(w_.net, key, {}, net_key);
+    return c != w_.net.end() && net_key(*c) == key ? &*c : nullptr;
+}
+
+// The patch, stored from now on. Nothing where there is no hull under it: the net ends there. Other pointers into the net are void afterwards.
+NetCell* Battle::patch_or_new(const Body& body, i32 side, i32 q, i32 r, float cell_m, Vec3 near) {
+    if (NetCell* c = patch(body.rig->id, side, q, r)) return c;
+    const NetFrame& f = net_frame(side);
+    const Vec3 middle = net_middle(side, q, r, cell_m) + f.out * dot(near, f.out), reach = f.out * (cell_m * 3);
+    const auto hull = body.type->shape.first(to_double(middle + reach), to_double(middle - reach));
+    if (!hull) return nullptr;
+    const auto lies = [&](const NetCell& c) { return c.ship.id == body.rig->id; };
+    if (w_.net.size() >= kMostPatches && std::ranges::count_if(w_.net, lies) >= i64(kMostPatches)) return nullptr;
+    const NetCell made{{body.rig->id}, side, q, r, middle + reach * float(1 - 2 * hull->when), hull->normal, 1, 0};
+    return &*w_.net.insert(std::ranges::lower_bound(w_.net, net_key(made), {}, net_key), made);
+}
+
+// From which side the net is laid where a shot lands. Close to patches that are worn already it is theirs, so that small gear on
+// the hull does not split a hole; elsewhere the hull around the spot decides.
+i32 Battle::net_side(const Body& body, DVec3 at, DVec3 along, Vec3 normal, float cell_m) {
+    const Vec3 spot = to_float(at);
+    i32 best = -1;
+    float nearest = 1.6f * cell_m;
+    for (i32 side = 0; side < 6; ++side) {
+        const auto [q, r] = net_index(side, spot, cell_m);
+        for (i32 i = -1; i < 6; ++i)
+            if (const NetCell* c = patch(body.rig->id, side, q + (i < 0 ? 0 : kNetWays[i][0]), r + (i < 0 ? 0 : kNetWays[i][1])))
+                if (const float d = length(c->at - spot); d < nearest) { nearest = d; best = side; }
     }
-    if (name) *name = called;
-    return &(s.*side);
+    if (best >= 0) return best;
+    const DVec3 across = normalized(cross(along, std::abs(along.y) < 0.9 ? DVec3{0, 1, 0} : DVec3{1, 0, 0})), up = cross(across, along);
+    Vec3 sum = normal;
+    for (const auto& [x, y] : {std::pair{1.0, 0.0}, {-1.0, 0.0}, {0.0, 1.0}, {0.0, -1.0}}) {
+        const DVec3 a = at + (across * x + up * y) * double(cell_m);
+        if (const auto hull = body.type->shape.first(a - along * (2.0 * cell_m), a + along * (2.0 * cell_m))) sum = sum + hull->normal;
+    }
+    float most = -1e9f;
+    for (i32 side = 0; side < 6; ++side) if (const float d = dot(sum, net_frame(side).out); d > most) { most = d; best = side; }
+    return best;
 }
 
-// How much energy the net takes in one place before it rips. It scales with the ship, and falls as the facing runs out.
-float Battle::hold_of(const Shield& s, float energy) const {
-    const auto& net = w_.catalog->rules.net;
-    return net.hold * std::pow(s.strength, net.hold_power) * (net.weak_hold + (1 - net.weak_hold) * energy / s.strength);
-}
-
-// A shield is a net. Every facing has its energy, and every hit strains the net where it lands. Strained too much in one place
-// it rips, and what comes through the hole meets the armour, however much energy is left. Returns the share that gets through.
-float Battle::through_shield(const Body& body, DVec3 at, Vec3 normal, const Blow& blow, float amount) {
+// A shield is a net. Its sides have their energy, and every patch holds only so much for its area. A patch that is worn through is a hole:
+// shots fly through it to the armour, however much energy is left. Returns the share that gets through.
+float Battle::through_shield(const Body& body, DVec3 at, DVec3 along, Vec3 normal, const Blow& blow, float amount) {
     Shield* s = w_.reg.try_get<Shield>(body.rig->e);
     if (!s || s->strength <= 0 || amount <= 0) return 1;
-    const char* name = "";
-    float& energy = *facing_of(body, *s, at, &name);
-    s->quiet_s = 0;
+    const u32 facing = facing_of(body, *s, at);
+    float& energy = s->*Shield::kEnergy[facing];
+    s->*Shield::kQuiet[facing] = 0;
     if (energy <= 0) return 1;
     const auto& net = w_.catalog->rules.net;
-    const float size = body.type->radius_m, hold = hold_of(*s, energy);
-    float leak = 0, nearest = 1e30f;
-    Tear* here = nullptr;
-    size_t count = 0;
-    for (Tear& t : w_.tears) {
-        if (t.ship.id != body.rig->id) continue;
-        ++count;
-        const float off = float(length(to_double(t.at) - at)), reach = net.hole_radius(size, std::max(1.f, t.strain));
-        leak = std::max(leak, net.leak(size, t.strain, off));
-        if (off < reach && off / reach < nearest) { nearest = off / reach; here = &t; }
-    }
-    const float drain = amount * (1 - leak) * blow.shield, taken = std::min(energy, drain);
-    energy -= taken;
-    if (blow.heat > 0) s->heat = std::min(1.f, s->heat + w_.catalog->rules.heat.shield_heat * blow.heat * (1 - leak) * blow.shield / s->strength);
-    // What the net holds strains it; what flies through a hole frays its edge.
-    const float strain = (taken + net.edge_rip * amount * leak * blow.shield) * blow.rip / hold;
-    if (!here && strain > net.start_strain) {
-        if (count >= kMostTears) {  // the faintest one makes room
-            auto faint = w_.tears.end();
-            for (auto t = w_.tears.begin(); t != w_.tears.end(); ++t) if (t->ship.id == body.rig->id && (faint == w_.tears.end() || t->strain < faint->strain)) faint = t;
-            w_.tears.erase(faint);
+    const u64 ship = body.rig->id;
+    const float cell = net.cell_size(body.type->radius_m), holds = s->per_m2 * 0.8660254f * cell * cell * (net.weak_hold + (1 - net.weak_hold) * energy / s->strength);
+    const Vec3 spot = to_float(at);
+    const i32 side = net_side(body, at, along, normal, cell);
+    const auto [q0, r0] = net_index(side, spot, cell);
+    const NetCell* here = patch(ship, side, q0, r0);
+    const float left = here ? here->whole : 1, leak = std::clamp(1 - left / std::max(0.01f, net.thin), 0.f, 1.f);
+
+    const bool old_hole = std::ranges::any_of(w_.net, [&](const NetCell& c) { return c.ship.id == ship && c.whole <= 0 && length(c.at - spot) < 12 * cell; });
+
+    // Wears one patch down and returns what it could not hold.
+    bool torn = false;
+    auto pull = [&](i32 q, i32 r, float load) {
+        if (load <= 0) return 0.f;
+        NetCell* c = patch_or_new(body, side, q, r, cell, spot);
+        if (!c || c->whole <= 0) return load;
+        c->quiet_s = 0;
+        const float taken = std::min(load, c->whole * holds);
+        c->whole -= taken / holds;
+        if (c->whole < 0.02f) { c->whole = 0; torn = true; }
+        return load - taken;
+    };
+    float drain = amount * (1 - leak) * blow.shield, taken = std::min(energy, drain);
+    if (leak < 1) {
+        energy -= taken;
+        if (blow.heat > 0) s->heat = std::min(1.f, s->heat + w_.catalog->rules.heat.shield_heat * blow.heat * (1 - leak) * blow.shield / s->strength);
+        // The patch that is hit carries most of it and its neighbours the rest. What breaks passes its load outwards, ring by ring, as far as there is net.
+        const float load = taken * blow.rip;
+        float rest = pull(q0, r0, load * (1 - net.share)) + load * net.share;
+        for (i32 ring = 1; ring <= 16 && rest > 0; ++ring) {
+            std::vector<std::pair<i32, i32>> live;
+            i32 q = q0 + kNetWays[4][0] * ring, r = r0 + kNetWays[4][1] * ring;
+            for (const auto& way : kNetWays) for (i32 i = 0; i < ring; ++i, q += way[0], r += way[1]) if (const NetCell* c = patch_or_new(body, side, q, r, cell, spot); c && c->whole > 0) live.emplace_back(q, r);
+            float on = 0;
+            for (const auto& [a, b] : live) on += pull(a, b, rest / float(live.size()));
+            if (!live.empty()) rest = on;
+            else if (ring == 1 && !torn) { rest = 0; break; }  // a speck of hull: nothing to share it with
         }
-        w_.tears.push_back({{body.rig->id}, to_float(at), normal, 0, 0});
-        here = &w_.tears.back();
     }
-    if (here) {
-        const float before = here->strain;
-        here->strain = std::min(net.most_strain, here->strain + strain);
-        here->at = here->at + (to_float(at) - here->at) * (strain / std::max(1e-6f, before + strain));  // it creeps towards where the fire lands
-        here->quiet_s = 0;
-        if (before <= 1 && here->strain > 1) w_.emit("shield.torn", body.rig->id, {{"facing", name}, {"right_m", std::round(here->at.x)}, {"up_m", std::round(here->at.y)}, {"fwd_m", std::round(-here->at.z)}});
+    if (leak > 0)  // what flies through close to the rim catches on it
+        for (const auto& way : kNetWays) {
+            const Vec3 to = net_middle(side, q0 + way[0], r0 + way[1], cell) - net_middle(side, q0, r0, cell);
+            const float border = 0.5f - dot(spot - net_middle(side, q0, r0, cell), to) / (cell * cell);
+            pull(q0 + way[0], r0 + way[1], amount * leak * blow.shield * blow.rip * net.edge_rip * std::clamp(1 - border / std::max(0.01f, net.edge_reach), 0.f, 1.f));
+        }
+
+    // The whole section waits before it heals. That is what keeps a hole open under steady fire.
+    const i32 wide = std::clamp(i32(net.section_cells), 0, 12);
+    for (i32 r = -wide; r <= wide; ++r) {
+        const i32 from = std::max(-wide, -r - wide), to = std::min(wide, -r + wide);
+        for (auto c = std::ranges::lower_bound(w_.net, std::tuple(ship, side, r0 + r, q0 + from), {}, net_key); c != w_.net.end() && net_key(*c) <= std::tuple(ship, side, r0 + r, q0 + to); ++c) c->quiet_s = 0;
     }
-    if (energy <= 0) w_.emit("shield.down", body.rig->id, {{"facing", name}});
+    if (torn && !old_hole) w_.emit("shield.torn", ship, {{"facing", kSides[side]}, {"right_m", std::round(spot.x)}, {"up_m", std::round(spot.y)}, {"fwd_m", std::round(-spot.z)}});
+    if (energy <= 0) w_.emit("shield.down", ship, {{"facing", kSides[facing]}});
     return drain > 0 ? leak + (1 - leak) * (1 - taken / drain) : leak;
+}
+
+// Torn cloth grows back from its rim: a patch heals only as far as its neighbours hold it, so wide holes close ring by ring.
+void Battle::grow_net() {
+    if (w_.net.empty()) return;
+    const auto& net = w_.catalog->rules.net;
+    constexpr float dt = float(kDt) * kHealTicks;
+    std::vector<float> healed(w_.net.size());
+    std::vector<u8> gone(w_.net.size());
+    const Body* body = nullptr;
+    for (size_t i = 0; i < w_.net.size(); ++i) {
+        NetCell& c = w_.net[i];
+        if (!body || body->rig->id != c.ship.id) { const auto o = std::ranges::find_if(bodies_, [&](const Body& b) { return b.rig->id == c.ship.id; }); body = o == bodies_.end() ? nullptr : &*o; }
+        Shield* s = body ? w_.reg.try_get<Shield>(body->rig->e) : nullptr;
+        if (!s || s->strength <= 0 || s->mend) { gone[i] = 1; continue; }
+        if ((w_.tick + c.ship.id) % kHealTicks) continue;
+        c.quiet_s += dt;
+        float& energy = s->*Shield::kEnergy[facing_of(*body, *s, to_double(c.at))];
+        if (c.quiet_s < net.heal_wait_s || energy <= 0) continue;
+        float held = 0;
+        for (const auto& way : kNetWays) { const NetCell* n = patch(c.ship.id, c.side, c.q + way[0], c.r + way[1]); held += !n || n->whole >= 0.5f; }
+        const float rate = net.heal_per_s * std::max({0.02f, held / 6, c.whole}) * (1 - 0.7f * s->heat) * std::sqrt(energy / s->strength);
+        healed[i] = std::min(1 - c.whole, rate * dt);
+        const float cell = net.cell_size(body->type->radius_m);
+        energy = std::max(0.f, energy - healed[i] * s->per_m2 * 0.8660254f * cell * cell * net.heal_cost);
+    }
+    size_t kept = 0;
+    for (size_t i = 0; i < w_.net.size(); ++i) {
+        w_.net[i].whole += healed[i];
+        if (gone[i] || w_.net[i].whole >= 0.9999f) continue;
+        if (kept != i) w_.net[kept] = w_.net[i];
+        ++kept;
+    }
+    w_.net.resize(kept);
 }
 
 entt::entity Battle::zone_at(const Body& body, Vec3 p) const {
@@ -342,7 +434,7 @@ Battle::Outcome Battle::hurt(const Body& body, DVec3 at, DVec3 along, const Touc
     const float whole = b.pierce + b.blast + b.heat;
     auto flash = [&](Flash::Kind kind, float size, float heat) { w_.flashes.push_back({kind, body.rig->id, at, normal, {}, size, heat, b.colour}); };
     const float size = std::cbrt(std::max(0.2f, whole) / 10) * 0.8f;
-    const float share = through_shield(body, at, normal, b, whole);
+    const float share = through_shield(body, at, along, normal, b, whole);
     if (share < 1) flash(Flash::Shield, size * 2.5f, 0);
     if (share <= 0.001f) return Outcome::Shielded;
     b.pierce *= share;
@@ -465,25 +557,7 @@ void Battle::burst(const Body* by, DVec3 at, DVec3 velocity, const WeaponType& t
 
 void Battle::recover() {
     const auto& heat = w_.catalog->rules.heat;
-    if (!w_.tears.empty()) {
-        // A tear heals from its edge inwards, so a wide one closes in more time but not in proportion. Closing it costs the facing energy.
-        const auto& net = w_.catalog->rules.net;
-        std::unordered_map<u64, const Body*> by_id;
-        for (const Body& o : bodies_) by_id.emplace(o.rig->id, &o);
-        std::erase_if(w_.tears, [&](Tear& t) {
-            const auto o = by_id.find(t.ship.id);
-            Shield* s = o == by_id.end() ? nullptr : w_.reg.try_get<Shield>(o->second->rig->e);
-            if (!s || s->strength <= 0) return true;
-            t.quiet_s += float(kDt);
-            float& energy = *facing_of(*o->second, *s, to_double(t.at), nullptr);
-            if (t.quiet_s < net.heal_wait_s) return false;
-            if (energy <= 0) return t.quiet_s > 5;  // no net is left there to be torn
-            const float healed = std::min(t.strain, net.heal_per_s * std::sqrt(std::max(0.05f, t.strain)) * (1 - 0.7f * s->heat) * std::sqrt(energy / s->strength) * float(kDt));
-            energy = std::max(0.f, energy - healed * hold_of(*s, s->strength) * net.heal_cost);
-            t.strain -= healed;
-            return t.strain <= 0;
-        });
-    }
+    grow_net();
     for (const Body& o : bodies_) {
         for (const auto e : o.rig->zones) {
             Zone& z = w_.reg.get<Zone>(e);
@@ -493,14 +567,16 @@ void Battle::recover() {
         }
         Shield* s = w_.reg.try_get<Shield>(o.rig->e);
         if (!s) continue;
-        s->quiet_s = std::min(1e3f, s->quiet_s + float(kDt));
         s->heat = std::max(0.f, s->heat - float(kDt) / heat.shield_cool_s);
-        if (s->mend) { std::erase_if(w_.tears, [&](const Tear& t) { return t.ship.id == o.rig->id; }); s->mend = false; }
+        s->mend = false;
         const Hull* hull = w_.reg.try_get<Hull>(o.rig->e);
-        if (s->quiet_s < s->delay_s || (hull && hull->destroyed)) continue;
-        std::vector<float*> low;
-        const std::array<float*, 6> all{&s->fore, &s->aft, &s->port, &s->starboard, &s->dorsal, &s->ventral};
-        for (u32 i = 0; i < std::min(6u, s->facings); ++i) if (*all[i] < s->strength) low.push_back(all[i]);
+        std::vector<float*> low;  // only sides that have been left alone for a while
+        for (u32 i = 0; i < std::min(6u, s->facings); ++i) {
+            float& quiet = s->*Shield::kQuiet[i];
+            quiet = std::min(1e3f, quiet + float(kDt));
+            if (quiet >= s->delay_s && s->*Shield::kEnergy[i] < s->strength) low.push_back(&(s->*Shield::kEnergy[i]));
+        }
+        if (hull && hull->destroyed) continue;
         for (float* f : low) *f = std::min(s->strength, *f + s->recharge_per_s * (1 - s->heat) * float(kDt) / float(low.size()));
     }
 }

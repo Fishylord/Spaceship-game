@@ -308,6 +308,7 @@ void Access::after_tick() {
         for (size_t i = 0; i < each_tick.size(); ++i) each_tick[i].second();
         std::erase_if(each_tick, [&](const auto& e) { return e.first <= world.tick; });
     }
+    on_state();  // before anyone is told that a wait is over, so that a picture taken next shows it
     for (size_t i = 0; i < waiting_.size();) {
         if (waiting_[i].tick > world.tick) { ++i; continue; }
         waiting_[i].value["tick"] = world.tick;
@@ -315,7 +316,6 @@ void Access::after_tick() {
         waiting_[i].reply(std::move(waiting_[i].value));
         waiting_.erase(waiting_.begin() + std::ptrdiff_t(i));
     }
-    on_state();
 }
 
 // ---- snapshots and data

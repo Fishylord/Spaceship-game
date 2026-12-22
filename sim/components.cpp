@@ -162,17 +162,23 @@ std::deque<ComponentDef> build() {
         auto& t = add<Shield>(all, "Shield", "Deflector energy per facing.");
         t.field("facings", &Shield::facings).doc("6; or 2: fore and aft; or 1: only fore, for all round");
         t.field("strength", &Shield::strength).doc("Full energy of each facing");
-        t.field("recharge_per_s", &Shield::recharge_per_s).doc("Shared by the facings that are not full");
-        t.field("delay_s", &Shield::delay_s).doc("Quiet time after a hit before it recharges");
+        t.field("recharge_per_s", &Shield::recharge_per_s).doc("Shared by the sides that are not full and have been quiet for delay_s");
+        t.field("delay_s", &Shield::delay_s).doc("Quiet time after a hit on a side before that side recharges");
+        t.field("per_m2", &Shield::per_m2).doc("What a square metre of the net holds before it breaks");
         t.field("fore", &Shield::fore);
         t.field("aft", &Shield::aft);
         t.field("port", &Shield::port);
         t.field("starboard", &Shield::starboard);
         t.field("dorsal", &Shield::dorsal);
         t.field("ventral", &Shield::ventral);
-        t.field("quiet_s", &Shield::quiet_s);
+        t.field("fore_quiet_s", &Shield::fore_quiet_s).doc("Since the last hit on this side");
+        t.field("aft_quiet_s", &Shield::aft_quiet_s);
+        t.field("port_quiet_s", &Shield::port_quiet_s);
+        t.field("starboard_quiet_s", &Shield::starboard_quiet_s);
+        t.field("dorsal_quiet_s", &Shield::dorsal_quiet_s);
+        t.field("ventral_quiet_s", &Shield::ventral_quiet_s);
         t.field("heat", &Shield::heat).range(0, 1).doc("From plasma. A hot shield recharges slower");
-        t.field("mend", &Shield::mend).doc("Closes every tear in the net at the next tick");
+        t.field("mend", &Shield::mend).doc("Makes the whole net new at the next tick");
         t.check_complete<Shield>();
     }
     {
@@ -265,18 +271,41 @@ Quat turret_rotation(Vec3 up, float turn_deg) {
     return normalized(q);
 }
 
-const TypeDef& tear_type() {
+const TypeDef& net_cell_type() {
     static const TypeDef type = [] {
-        TypeDef t = describe<Tear>("Tear", "A weak spot in a ship's shield.");
-        t.field("ship", &Tear::ship);
-        t.field("at", &Tear::at).in("m");
-        t.field("normal", &Tear::normal);
-        t.field("strain", &Tear::strain).doc("1: the net rips there");
-        t.field("quiet_s", &Tear::quiet_s);
-        t.check_complete<Tear>();
+        TypeDef t = describe<NetCell>("NetCell", "A worn or broken patch of a ship's shield.");
+        t.field("ship", &NetCell::ship);
+        t.field("side", &NetCell::side);
+        t.field("q", &NetCell::q);
+        t.field("r", &NetCell::r);
+        t.field("at", &NetCell::at).in("m");
+        t.field("normal", &NetCell::normal);
+        t.field("whole", &NetCell::whole).doc("0: a hole");
+        t.field("quiet_s", &NetCell::quiet_s);
+        t.check_complete<NetCell>();
         return t;
     }();
     return type;
+}
+
+const NetFrame& net_frame(i32 side) {
+    static const NetFrame all[6]{{{0, 0, -1}, {-1, 0, 0}, {0, 1, 0}}, {{0, 0, 1}, {1, 0, 0}, {0, 1, 0}}, {{-1, 0, 0}, {0, 0, 1}, {0, 1, 0}},
+                                 {{1, 0, 0}, {0, 0, -1}, {0, 1, 0}}, {{0, 1, 0}, {1, 0, 0}, {0, 0, -1}}, {{0, -1, 0}, {1, 0, 0}, {0, 0, 1}}};
+    return all[std::clamp(side, 0, 5)];
+}
+
+std::pair<i32, i32> net_index(i32 side, Vec3 at, float cell_m) {
+    const NetFrame& f = net_frame(side);
+    const float r = dot(at, f.v) / (cell_m * 0.8660254f), q = dot(at, f.u) / cell_m - r * 0.5f, s = -q - r;
+    float a = std::round(q), b = std::round(r);
+    const float c = std::round(s), da = std::abs(a - q), db = std::abs(b - r), dc = std::abs(c - s);
+    if (da > db && da > dc) a = -b - c; else if (db > dc) b = -a - c;
+    return {i32(a), i32(b)};
+}
+
+Vec3 net_middle(i32 side, i32 q, i32 r, float cell_m) {
+    const NetFrame& f = net_frame(side);
+    return f.u * (cell_m * (float(q) + float(r) * 0.5f)) + f.v * (cell_m * 0.8660254f * float(r));
 }
 const TypeDef& shot_type() {
     static const TypeDef type = [] {

@@ -34,7 +34,7 @@ passed_share = 1 - taken / drain
 ### Recharge and shifting
 
 - The generator has one output in damage units per second (ISD 2,000/s), divided among facings below capacity by the distribution weights.
-- A facing does not recharge for `delay` seconds after a hit (fighters 10 s, corvettes 3 s, capitals 0 s: a capital under fire keeps regenerating). Ion hits add to the delay, capped at 5 s.
+- A facing does not recharge for `delay_s` after a hit on it (fighters 10 s, corvettes 6 s, capitals 8 to 10 s). The other facings go on recharging. Ion hits add to the delay, capped at 5 s.
 - **Shift** moves stored energy from the other facings into one, at a limited rate (ISD 1,000/s). It creates nothing, so shifting forward leaves the rear thin.
 - Output scales with the power given to shields by [power allocation](../../ship-systems/power-and-heat.md): 0 to 150%, with heat cost above 100%.
 - Presets: `balanced`, `fore`, `aft`, `port`, `starboard`, `dorsal`, `ventral`, and `auto` (weights follow incoming damage in the last 2 s).

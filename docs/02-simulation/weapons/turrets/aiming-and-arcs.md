@@ -121,9 +121,9 @@ Multi-barrel turrets toe each barrel in to the intercept point, limited to 2°. 
 
 Weapons with `shot_mass_kg > 0` apply `-shot_mass * s * dir` as an impulse at the mount, which pushes and turns the ship. Energy weapons have zero mass. A 1 t macrocannon shell at 2,000 m/s on a 28-million-tonne ship changes its speed by 0.07 mm/s, so this matters only for small ships with big guns.
 
-![rings where turrets aim](../../../images/aiming-and-arcs/2026-12-22%20turret%20rings.png)
+![the turret ring](../../../images/aiming-and-arcs/2026-12-22%20one%20ring.png)
 
-*2026-12-22: each ring is a turret's aim, or several on the same spot; the bright arc is its reload.*
+*2026-12-22: one [ring](../../../04-control/ui/hud.md) for all turrets, with a part for each kind of gun; 117 of 135 are on the mark.*
 
 ## Parameters
 
