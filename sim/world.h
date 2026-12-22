@@ -77,6 +77,7 @@ public:
 private:
     friend class Tx;
     friend class Battle;
+    friend void run_pilots(World& world, Jobs& jobs);
     void revive(u64 id);
     void erase(u64 id);
     void index(u64 id);
@@ -97,6 +98,8 @@ private:
     mutable NetTable net_table_;
     std::unique_ptr<Contacts> contacts_;  // holds no state between ticks
 };
+
+void run_pilots(World& world, Jobs& jobs);  // ships that fly themselves; before movement, once a tick
 
 // One undoable set of edits. Anything not committed is rolled back when it goes away.
 struct Change {

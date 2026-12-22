@@ -43,7 +43,7 @@ A grey, full-size Star Destroyer with 135 turrets, sunlight, ray-traced shadows 
 ## Tasks
 
 <!-- steps:start -->
-22 of 37 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+25 of 40 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
 
 ### Engine
 
@@ -109,6 +109,10 @@ A grey, full-size Star Destroyer with 135 turrets, sunlight, ray-traced shadows 
 
 ### Control
 
+- [Battle pilots](../04-control/ai/battle-pilots.md)
+  - [x] Sides, stances, fighters, great ships, running away, avoidance, classes.
+- [Battle screen and scenes](../04-control/ui/battle-screen.md)
+  - [x] Screen, teams, scenes, start and back, watching, markers in team colours.
 - [HUD](../04-control/ui/hud.md)
   - [x] turret ring, reload, weapon list, lock corners, gunsight.
 - [Ship viewer](../04-control/ui/ship-viewer.md)
@@ -122,6 +126,8 @@ A grey, full-size Star Destroyer with 135 turrets, sunlight, ray-traced shadows 
   - [ ] command-line build, loft, sockets, export, axis test, previews; grey Star Destroyer. All but sockets and previews. *(being built)*
 - [Textures](../05-content/asset-pipeline/textures.md)
   - [x] flat materials and one tiling metal. Done as a plate pattern worked out in the shader.
+- [Mon Calamari star cruiser](../05-content/ships/star-wars/mon-calamari-cruiser.md)
+  - [x] Hull, blisters, pods, turrets, engines, zones, flight and weapons.
 - [Imperial I-class Star Destroyer](../05-content/ships/star-wars/star-destroyer.md)
   - [x] grey hull at true size, 135 instanced turret placeholders from this table, sun and shadows.
 - [T-65B X-wing](../05-content/ships/star-wars/x-wing.md)

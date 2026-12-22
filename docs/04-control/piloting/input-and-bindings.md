@@ -72,7 +72,7 @@ Rules: no global binding uses a modifier. Fighter and Free camera use `LShift` a
 | `F` | Match target speed | `helm` |
 | `T` | Lock the ship nearest to the line of sight, again to let go | `weapon` |
 | `R` | Next hostile | `weapon` |
-| `Y` | Turrets that do not follow you choose targets and fire, on or off | `weapon` |
+| `Y` | Turrets that choose their own targets: none, those you are not using, all | `weapon` |
 | `U` | Next subsystem | `weapon` |
 | `G` | Next weapon; on a ship with turrets, which of them follow you | `weapon` |
 | `K` | [Fire adjustment](../../02-simulation/weapons/fire-adjustment.md) on or off | `weapon` |

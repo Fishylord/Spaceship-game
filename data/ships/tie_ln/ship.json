@@ -1,6 +1,7 @@
 {
   "format_version": 1,
   "id": "tie_ln",
+  "class": "starfighter",
   "name": "TIE fighter",
   "layout": "layout.json",
   "provenance": [{"paths": ["**"], "kind": "estimate"}, {"paths": ["handling.**"], "kind": "tuned", "source": "docs/02-simulation/flight/handling-profiles.md"}],

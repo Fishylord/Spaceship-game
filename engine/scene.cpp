@@ -42,6 +42,12 @@ void SceneFeed::write() {  // simulation thread
             o.id = id;
             o.path = w.path_of(id);
             o.type = &type->second;
+            o.side = ship->side;
+            const Pilot* pilot = w.reg.try_get<Pilot>(e);
+            o.stance = pilot ? pilot->stance : Stance::None;
+            o.doing = pilot ? pilot->doing : Doing::Waiting;
+            o.manned = pilot && pilot->manned;
+            o.foe = pilot && pilot->foe.id ? w.path_of(pilot->foe.id) : "";
             o.pos1 = t.pos_m;
             o.rot1 = t.rot;
             o.pos0 = blend ? old->second.first : t.pos_m;
@@ -72,8 +78,10 @@ void SceneFeed::write() {  // simulation thread
                 o.turrets.push_back(lost);
             }
             o.shield_frac = 0;
+            o.shielded = false;
             if (const Shield* sh = w.reg.try_get<Shield>(e); sh && sh->strength > 0) {
                 const float all[6] = {sh->fore, sh->aft, sh->port, sh->starboard, sh->dorsal, sh->ventral};
+                o.shielded = true;
                 o.shield_frac = 1;
                 for (u32 i = 0; i < std::clamp(sh->facings, 1u, 6u); ++i) o.shield_frac = std::min(o.shield_frac, all[i] / std::max(1e-6f, sh->most(i)));
             }
@@ -88,7 +96,11 @@ void SceneFeed::write() {  // simulation thread
         } else if (const Engine* engine = w.reg.try_get<Engine>(e)) {
             const auto owner = where.find(w.reg.get<Parent>(e).owner.id);
             const Gimbal* gimbal = w.reg.try_get<Gimbal>(e);
-            if (owner != where.end()) s.ships[owner->second].engines.push_back({engine->pos_m, to_float(swung(*engine, gimbal)), engine->output_frac, engine->force_max_n, engine->thruster});
+            if (owner == where.end()) continue;
+            SceneShip& o = s.ships[owner->second];
+            SceneEngine one{engine->pos_m, to_float(swung(*engine, gimbal)), engine->output_frac, engine->force_max_n, engine->thruster};
+            if (!one.thruster) for (const EngineType& t : o.type->engines) if (!t.thruster && t.pos_m == engine->pos_m) { one.radius_m = t.radius_m; one.glow = t.glow; break; }
+            o.engines.push_back(one);
         }
     }
     s.ships.resize(n);

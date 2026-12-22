@@ -181,8 +181,10 @@ struct ZoneShape      { uint16_t zone; float mass_kg; ConvexSet shape; };
 
 | Command | Arguments | Effect |
 | --- | --- | --- |
-| `ship.spawn` | `type`, `id`, `side`, `at`, `face`, `velocity` | Creates a ship from its ship file |
+| `ship.spawn` | `type`, `id`, `side`, `stance`, `at`, `face`, `velocity` | Creates a ship from its ship file |
 | `ship.despawn` | `ship` | Removes a ship |
+| `ship.despawn_all` |  | Removes every ship in one step |
+| `ship.set_side` | `ship`, `side` | Moves a ship to another team |
 | `ship.set_kinematics` | `ship`, `at`, `face`, `velocity`, `pitch_dps`, `yaw_dps`, `roll_dps` | Test and scenario placement; logged |
 | `ship.set_fuel` | ship, fraction | Sets fuel load, for tests and scenarios |
 

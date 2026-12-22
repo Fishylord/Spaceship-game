@@ -114,6 +114,13 @@ void Camera::toggle_free() {
     free_pitch_ = std::asin(std::clamp(f.y, -1.f, 1.f)) / kRadPerDeg;
 }
 
+void Camera::go_to(DVec3 place, Vec3 f) {
+    if (mode != CameraMode::Free) toggle_free();
+    view_.pos = place;
+    free_yaw_ = std::atan2(f.x, -f.z) / kRadPerDeg;
+    free_pitch_ = std::asin(std::clamp(f.y, -1.f, 1.f)) / kRadPerDeg;
+}
+
 void Camera::move(Vec3 own) { if (mode == CameraMode::Free) view_.pos = view_.pos + to_double(rotate(view_.rot, own)); }
 
 void Camera::step_distance(float notches) { distance_goal_ = std::clamp(distance_goal_ * std::pow(0.85f, notches), 0.12f, 6.f); }

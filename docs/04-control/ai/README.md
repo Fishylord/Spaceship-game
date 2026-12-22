@@ -5,6 +5,7 @@ The built-in controllers that fly, command and plan. They use the same intents, 
 | Document | Covers |
 | --- | --- |
 | [pilot-ai](pilot-ai.md) | Flying fighters and drones: dogfights, attack runs, avoidance, skill |
+| [battle-pilots](battle-pilots.md) | What flies ships today: sides, stances, simple attacks, damage between classes |
 | [captain-ai](captain-ai.md) | One warship: facing, shields, targets, power, fighters, retreat, faction doctrine |
 | [fleet-ai](fleet-ai.md) | A side: assessing, choosing plans, allocating groups, reacting |
 | [tuning](tuning.md) | Metrics, batch runs, difficulty, decision logs, Claude's role |

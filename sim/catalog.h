@@ -36,6 +36,7 @@ struct EngineType {
     Vec3 pos_m, axis;
     float force_max_n{}, gimbal_deg{}, gimbal_dps{}, reverse_frac{};
     float radius_m{}, length_m{};  // for pictures only
+    u32 glow = 0xff945e;           // colour of its flame, 0xRRGGBB
     bool thruster{};
 };
 
@@ -81,13 +82,19 @@ struct WeaponType {
     u32 colour{};                                      // 0xRRGGBB
     float length_m{}, width_m{};
 };
+struct ShipClass {  // how hard ships of this class hit others
+    std::string id, name;
+    std::map<std::string, float> harm, through;  // by the target's class. through: at least this share gets past its armour
+};
 struct WeaponRules {
+    std::vector<ShipClass> classes;
+    const ShipClass* ship_class(std::string_view id) const { const auto it = std::ranges::find(classes, id, &ShipClass::id); return it == classes.end() ? nullptr : &*it; }
     struct Type { float shield = 1; bool ricochets = false; float rip = 1, mark = 1; };
     std::array<Type, 5> types;
     struct { float kelvin_per_heat = 625, soften_k = 800, melt_k = 1800, melt_whole_plate_k = 1500, soft_share = 0.7f, patch_m = 20, cool_s = 4, shield_heat = 0.5f, shield_cool_s = 6; } heat;
     struct {
         float find_deg = 15, keep_deg = 22, range_factor = 1.2f, manoeuvre_memory_s = 1.2f, evasion_calm = 0.12f, evasion_jinking = 0.45f, track_error_mrad = 6, track_floor = 0.2f, track_settle_s = 1,
-              speed_error = 0.01f, own_turn_error = 0.02f, accel_smooth_s = 0.2f, silhouette_fill = 0.23f;
+              speed_error = 0.01f, own_turn_error = 0.02f, accel_smooth_s = 0.2f, silhouette_fill = 0.23f, fixed_area = 0.4f;
     } aim;
     struct {  // how a shield breaks where it is hit, and grows back. See docs/02-simulation/defence-damage/shields/shield-net.md
         float cell_m = 0.11f, cell_power = 0.5f, weak_hold = 0.35f, share = 0.4f, edge_rip = 0.35f, edge_reach = 0.35f, form_at = 0.2f, heal_per_s = 0.1f, heal_join = 1.5f, heal_cost = 0.3f;
@@ -97,12 +104,15 @@ struct WeaponRules {
         float joint_share = 0.4f, loose_below = 0.35f, separate_mps = 4, separate_small_mps = 20, fuse_s = 3, power_floor = 0.35f, module_share = 0.6f, most_wrecks = 48;
         float mark_m = 0.26f, mark_power = 0.5f, most_marks = 260;
     } hull;
-    struct { float on_target_deg = 0.6f, choose_s = 0.5f, lock_range_factor = 3; } turrets;
+    struct { float on_target_deg = 0.6f, choose_s = 0.5f, lock_range_factor = 3, aim_error_mrad = 4; } turrets;
+    struct {  // ships that fly themselves
+        float sight_m = 60000, flee_m = 9000, calm_s = 30, fight_share = 0.4f, pass_m = 220, turn_back_m = 1700, look_back_s = 3, run_s = 6;
+    } pilots;
 };
 const std::array<const char*, 5>& damage_type_names();
 
 struct ShipType {
-    std::string id, name, file;
+    std::string id, name, file, ship_class;
     float length_m{}, width_m{}, height_m{};
     float hull_structure{};
     std::vector<ZoneBox> zones;
@@ -122,6 +132,7 @@ struct ShipType {
     std::vector<Joint> joints;
     HitShape shape;                // what shots hit: shape.json, or the zone boxes
     std::vector<SolidBody> bodies; // the same as convex bodies, for collisions
+    float best_bearing_deg{}, gun_range_m{};  // where most of its turrets can fire: 0 over the bow, 90 to the side; and how far they reach on average
     Vec3 low, high;                // the box that holds the hull
     std::vector<Vec3> outermost;   // the points of the hull that stick out furthest, looking from any side
     Json fit;                      // how closely the shape follows the model, as measured when it was built

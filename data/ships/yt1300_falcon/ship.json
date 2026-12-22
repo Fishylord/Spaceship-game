@@ -1,7 +1,36 @@
 {
   "format_version": 1,
   "id": "yt1300_falcon",
+  "class": "gunship",
   "name": "Millennium Falcon",
   "layout": "layout.json",
-  "mass": {"total_kg": 100000, "inertia": "from_zones"}
+  "mass": {"total_kg": 100000, "inertia": "from_zones"},
+  "provenance": [{"paths": ["**"], "kind": "tuned", "note": "docs/02-simulation/flight/handling-profiles.md"}],
+  "handling": {
+    "speed_limit_mps": 380,
+    "pitch_dps": 62,
+    "yaw_dps": 62,
+    "roll_dps": 110,
+    "time_to_turn_s": 0.6,
+    "spool_s": 0.15,
+    "velocity_gain": 2.4,
+    "accel_mps2": {"fwd": 46, "rev": 23, "side": 20, "up": 60, "down": 20},
+    "bank": "aircraft",
+    "bank_strength": 1,
+    "turn_build_s": 1.0,
+    "thruster_turn_share": 0.15
+  },
+  "torquers": {"share_frac": 0.1},
+  "templates": {
+    "sublight": {"class": "fighter_engine", "max_thrust_kn": 1550, "reverse_frac": 0.5, "gimbal_deg": 14, "gimbal_dps": 80, "nozzle_radius_m": 0.6, "glow": "#9cc8ff"},
+    "rcs": {"class": "fighter_rcs", "max_thrust_kn": "auto", "nozzles": ["up", "down", "right", "left"]}
+  },
+  "engines": [
+    {"id": "sublight_centre", "use": "sublight", "at": {"right_m": 0, "up_m": 0, "fwd_m": -15.6}},
+    {"id": "sublight_outer", "use": "sublight", "at": {"right_m": 5.4, "up_m": 0, "fwd_m": -14.5}, "mirror": ["right"]}
+  ],
+  "thrusters": [
+    {"id": "rcs_bow", "use": "rcs", "at": {"right_m": 4, "up_m": 0, "fwd_m": 15}, "mirror": ["right"]},
+    {"id": "rcs_side", "use": "rcs", "at": {"right_m": 11.5, "up_m": 0, "fwd_m": -5}, "mirror": ["right"]}
+  ]
 }

@@ -347,14 +347,15 @@ std::optional<Json> ship_view(const World& w, u64 id, std::string_view name) {
         j["guns"] = Json::array();
         j["target"] = "";
         j["locked"] = false;
-        j["self_choose"] = false;
+        j["self_choose"] = "";
+        j["side"] = w.get<Ship>(id)->side;
         if (const FireControl* f = w.get<FireControl>(id)) {
             j["adjust"] = f->adjust;
             for (const u64 p : w.children(id)) if (const Gun* g = w.get<Gun>(p)) { if (const WeaponType* fitted = w.catalog->weapon(g->weapon)) j["weapon"] = fitted->name; break; }
             if (type != w.catalog->ships.end() && type->second.guns.empty() && type->second.armed()) {  // per weapon: how many turrets follow, are on the mark and are loaded
                 const WeaponType* one = f->chosen.empty() ? nullptr : w.catalog->weapon(f->chosen);
                 j["weapon"] = one ? one->name : "All turrets";
-                j["self_choose"] = f->self_choose;
+                j["self_choose"] = f->self_choose == SelfChoose::All ? "All turrets pick their own targets" : f->self_choose == SelfChoose::Idle ? "Turrets you are not using pick their own targets" : "Turrets only follow you";
                 struct Row { int all = 0, ready = 0, on = 0; double load = 0; };
                 std::map<std::string, Row> rows;
                 for (const u64 p : w.children(id)) if (const Turret* u = w.get<Turret>(p); u && u->health_frac > 0 && u->index < type->second.turrets.size())

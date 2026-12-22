@@ -58,6 +58,10 @@ The nearest hostile to the nose within `find_deg` is followed until it leaves `k
 
 On ships with turrets the same prediction leads every turret, each from its own place and with its own shot speed.
 
+### Fighters shoot tighter
+
+Guns fixed in a fighter use only `fixed_area` (0.4) of the area's width, because the pilot points the whole ship and sees the target move. Turrets use all of it. Against a TIE that flies straight, an X-wing now hits with about four of five shots; against one that turns hard, still far fewer.
+
 ## Parameters
 
 All in `data/weapons.json` under `fire_control`. Saving the file changes the running game.

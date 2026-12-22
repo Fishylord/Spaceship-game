@@ -32,7 +32,7 @@ The first real game: X-wings against TIEs, with weapons, shields, damage and sou
 ## Tasks
 
 <!-- steps:start -->
-3 of 45 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+3 of 46 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
 
 ### Engine
 
@@ -83,6 +83,8 @@ The first real game: X-wings against TIEs, with weapons, shields, damage and sou
 
 ### Control
 
+- [Battle pilots](../04-control/ai/battle-pilots.md)
+  - [ ] Replaced for fighters by the manoeuvres of pilot AI.
 - [Pilot AI](../04-control/ai/pilot-ai.md)
   - [ ] Perception with delay, pursue and break, gun solution, friendly-fire hold.
   - [ ] Utility data files, skill profiles, decision log.

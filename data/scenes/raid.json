@@ -1,0 +1,20 @@
+{
+  "title": "Raid on a convoy",
+  "note": "Three kinds of pilots at once: raiders attack, corvettes flee and shoot back, a frigate minds its own business until somebody hits it.",
+  "commands": [
+    {"cmd": "ship.spawn", "args": {"type": "cr90_corvette", "id": "trader_1", "side": "rebel", "stance": "passive", "at": {"right_m": -250, "up_m": 0, "fwd_m": 0}}},
+    {"cmd": "ship.spawn", "args": {"type": "cr90_corvette", "id": "trader_2", "side": "rebel", "stance": "passive", "at": {"right_m": 250, "up_m": 60, "fwd_m": -250}}},
+    {"cmd": "ship.spawn", "args": {"type": "x_wing_t65b", "id": "escort_1", "side": "rebel", "stance": "hostile", "at": {"right_m": -67.5, "up_m": 220.0, "fwd_m": 216.25}}},
+    {"cmd": "ship.spawn", "args": {"type": "x_wing_t65b", "id": "escort_2", "side": "rebel", "stance": "hostile", "at": {"right_m": -22.5, "up_m": 220.0, "fwd_m": 238.75}}},
+    {"cmd": "ship.spawn", "args": {"type": "x_wing_t65b", "id": "escort_3", "side": "rebel", "stance": "hostile", "at": {"right_m": 22.5, "up_m": 220.0, "fwd_m": 238.75}}},
+    {"cmd": "ship.spawn", "args": {"type": "x_wing_t65b", "id": "escort_4", "side": "rebel", "stance": "hostile", "at": {"right_m": 67.5, "up_m": 220.0, "fwd_m": 216.25}}},
+    {"cmd": "ship.spawn", "args": {"type": "sword_frigate", "id": "bystander", "side": "imperium", "stance": "neutral", "at": {"right_m": 2600, "up_m": -250, "fwd_m": 800}, "face": {"yaw_deg": -60}}},
+    {"cmd": "ship.spawn", "args": {"type": "fury_interceptor", "id": "raider_lead", "side": "raiders", "stance": "hostile", "at": {"right_m": -300, "up_m": 300, "fwd_m": -3800}}},
+    {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "raider_1", "side": "raiders", "stance": "hostile", "at": {"right_m": 32.5, "up_m": 150.0, "fwd_m": -3333.75}}},
+    {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "raider_2", "side": "raiders", "stance": "hostile", "at": {"right_m": 77.5, "up_m": 150.0, "fwd_m": -3311.25}}},
+    {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "raider_3", "side": "raiders", "stance": "hostile", "at": {"right_m": 122.5, "up_m": 150.0, "fwd_m": -3311.25}}},
+    {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "raider_4", "side": "raiders", "stance": "hostile", "at": {"right_m": 167.5, "up_m": 150.0, "fwd_m": -3333.75}}},
+    {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "raider_5", "side": "raiders", "stance": "hostile", "at": {"right_m": 32.5, "up_m": 181.5, "fwd_m": -3378.75}}},
+    {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "raider_6", "side": "raiders", "stance": "hostile", "at": {"right_m": 77.5, "up_m": 181.5, "fwd_m": -3356.25}}}
+  ]
+}

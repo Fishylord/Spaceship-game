@@ -66,10 +66,16 @@ States: `rest`, `turning`, `on_target`, `hull_in_the_way`, `too_far`, `no_target
 | Order | Then |
 | --- | --- |
 | The pilot looks at a spot (`weapon.aim`) and the turret's weapon is among the chosen ones | It turns there, with the lead of the locked target added |
-| Otherwise, if `self_choose` is on | It takes the nearest hostile its own side can reach, looks round every 0.5 s, and fires by itself |
+| The pilot has it, but it cannot turn or reach there, and `self_choose` is `idle` or `all` | It chooses for itself |
+| Its weapon is not among the chosen ones, and `self_choose` is `idle` or `all` | It chooses for itself |
+| `self_choose` is `all` | Every turret chooses for itself, also those the pilot could point. The locked target comes first |
 | Otherwise | It goes back to its rest direction |
 
 All barrels of a turret fire together. Reloading runs on while it turns.
+
+**Choosing.** Looks round every 0.5 s: enemies in range that its own arcs reach, nearest first, weighted by the chance to hit, so heavy guns leave fighters to light ones when there is something better. On a great ship it aims at a block of the hull that it can see, not always at the middle. It never chooses its own side, and holds fire while a friend is in the line. Who counts as an enemy depends on the [stance](../../../04-control/ai/battle-pilots.md) of the ship. `Y` goes through `off`, `idle` and `all`; ships without a player at the helm always act as `all`.
+
+**Spread.** A turret is a heavy thing on a bearing, so it shoots less exactly than guns fixed in a fighter. Two errors add up: `aim_error_mrad` once per salvo (the whole turret is a little off) and the weapon's `spread_deg` for each shot. Fighter guns have 0.02 to 0.05 degrees, turrets 0.17 (heavy) to 0.7 (defence guns); flak keeps its cone.
 
 ### Lead
 
@@ -161,7 +167,7 @@ This is per kind of turret, in `layout.json` of the ship. Places, rest direction
 | Command | Arguments | Effect |
 | --- | --- | --- |
 | `weapon.aim` | `ship`, `point` | Points the turrets at a spot; without a point they go to rest |
-| `weapon.set_self_choose` | `ship`, `on` | Turrets that do not follow the pilot choose targets and fire |
+| `weapon.set_self_choose` | `ship`, `mode?`: off, idle, all | Which turrets choose targets and fire: none, those the pilot is not using, or all; without `mode` the next one |
 | `weapon.fire` | `ship`, `on` | Holds or releases the trigger |
 | `weapon.set_convergence` | `ship`, `distance_m` | Sets fixed-gun convergence range |
 

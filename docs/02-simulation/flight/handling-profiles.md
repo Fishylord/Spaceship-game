@@ -73,6 +73,17 @@ Turn rates are the highest allowed. What a ship reaches depends on where its eng
 
 `k_ω = min(8, 1/(4 τ_thruster))` with thruster `τ` = spool/4, so it is computed, not typed.
 
+Built on 2026-12-22 and now flyable; their ship files count, not the first design above:
+
+| Ship | Fwd, rev, side, up m/s² | Limit m/s | Pitch, yaw, roll °/s | Time to turn s |
+| --- | --- | --- | --- | --- |
+| Falcon | 46, 23, 20, 60 | 380 | 62, 62, 110 | 0.6 |
+| Fury | 36, 18, 14, 40 | 340 | 48, 48, 85 | 0.8 |
+| CR90 | 20, 8, 6, 7 | 230 | 11, 13, 24 | 2.5 |
+| Sword | 11, 4, 3, 3 | 160 | 3.2, 4.2, 5 | 8 |
+| Mon Calamari cruiser | 9.5, 2.5, 2.5, 2.5 | 130 | 2.6, 3.6, 3.4 | 11 |
+| Lunar | 5, 2, 1.2, 1.2 | 100 | 1.1, 1.6, 1.6 | 16 |
+
 ### Derived figures
 
 ```text

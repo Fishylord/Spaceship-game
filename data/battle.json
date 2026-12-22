@@ -1,0 +1,9 @@
+{
+  "note": "The teams of the battle screen (F9), in the order in which its buttons go through them. The first two face each other, the next two come in from the sides. A ship may also be in any other team; it then has no colour.",
+  "teams": [
+    {"id": "rebel", "name": "Rebel Alliance", "colour": "#ff8f5a"},
+    {"id": "empire", "name": "Galactic Empire", "colour": "#7fc4ff"},
+    {"id": "imperium", "name": "Imperium of Man", "colour": "#ffd75e"},
+    {"id": "raiders", "name": "Raiders", "colour": "#d08bff"}
+  ]
+}

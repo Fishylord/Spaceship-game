@@ -1,6 +1,7 @@
 // Draws each frame, answers render commands, and publishes the numbers behind the picture. Lives on the drawing thread,
 // with the camera, the keys and the screens.
 #pragma once
+#include "engine/battles.h"
 #include "engine/graph.h"
 #include "engine/image.h"
 #include "engine/input.h"
@@ -18,6 +19,7 @@ public:
     Shaders& shaders() { return shaders_; }
     Input& input() { return input_; }
     Ui& ui() { return ui_; }
+    Battles& battles() { return battles_; }
     std::optional<Image> take_picture(u32 width, u32 height, bool ui, const View& view);
 
 private:
@@ -48,6 +50,7 @@ private:
     Panels panels_;
     Meshes meshes_;
     Viewer viewer_;
+    Battles battles_;
     nvrhi::BufferHandle part_buffer_;                        // what the viewer colours: boxes in the ship's frame
     std::vector<PartBox> part_boxes_;
     u32 first_zone_ = 0, first_turret_ = 0;

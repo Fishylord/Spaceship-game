@@ -9,13 +9,18 @@ struct SceneEngine {
     Vec3 pos_m, axis;  // axis: the direction it pushes the ship, with its nozzle swung
     float output_frac{}, force_max_n{};
     bool thruster{};
+    float radius_m{};
+    u32 glow = 0xff945e;
 };
 struct SceneTurret { u32 index{}; float health_frac = 1, turn_deg{}, raise_deg{}, turn_dps{}, raise_dps{}, loaded = 1, aim_m{}; TurretState state{}; };
 struct SceneNet { u64 ship{}; i32 side{}; Vec3 at, normal; float whole{}, quiet_s{}; u32 torn{}, seed{}; bool solid = true; };  // torn: a bit for each neighbour that is a hole
 struct SceneScar { u64 ship{}; u32 zone{}, kind{}; Vec3 at, normal; float size_m{}, depth{}, heat{}; double at_s{}; };  // at_s: simulated time of the last hit there
 struct SceneShip {
     u64 id{};
-    std::string path;
+    std::string path, side, foe;    // foe: the path of whom its pilot is after
+    Stance stance{};
+    Doing doing{};
+    bool manned{};
     const ShipType* type{};         // kept alive by the scene's catalogue
     DVec3 pos0, pos1;               // before and after the newest tick
     Quat rot0, rot1;
@@ -32,6 +37,7 @@ struct SceneShip {
     u64 gone{};                     // zones that have broken off
     bool wreck{};                   // a piece of a ship
     FireControl fire;
+    bool shielded{};
     float hull_frac = 1, shield_frac = 0;  // shield: of the weakest facing, 0 without one
 };
 struct SceneShot { DVec3 pos, velocity; u32 colour{}; float length_m{}, width_m{}, age_s{}; };

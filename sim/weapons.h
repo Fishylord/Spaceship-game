@@ -28,6 +28,7 @@ struct Track {                      // everything the computer knows
     DQuat target_rot;
     DVec3 target_size;              // width, height, length
     double own_turn_radps{}, track_s{};
+    double area = 1, aim_error_mrad = 0;  // area: how much of the area shots are spread over. aim_error_mrad: of the mount
 };
 double distance_to_box(Vec3 p, Vec3 low, Vec3 high);
 Prediction predict(const Track& track, const WeaponType& weapon, const WeaponRules& rules);
@@ -41,7 +42,7 @@ private:
     struct Body { const Rig* rig; const Move* move; const ShipType* type; DVec3 at0, at1; DQuat rot0, rot1; u64 gone{}; };
     struct Touch { double when{}; Vec3 normal; u32 zone{}; entt::entity turret = entt::null; };
     struct Strike { u32 shot{}, body{}; Touch touch; DVec3 at, along; bool early{}; };
-    struct Blow { DamageType type; float pierce, blast, heat, penetration_mm, depth_m, radius_m, fuse_depth_m, shield, rip; u32 colour; };
+    struct Blow { DamageType type; float pierce, blast, heat, penetration_mm, depth_m, radius_m, fuse_depth_m, shield, rip; u32 colour; float harm = 1, through = 0; };  // the last two: by the classes of the two ships
 
     std::optional<Touch> touch(const Body& body, DVec3 from, DVec3 to) const;
     void strike(const Strike& hit, std::vector<u8>& gone);
@@ -68,6 +69,8 @@ private:
     entt::entity zone_of(const Body& body, u32 index) const;
     void recover();
     void shoot();
+    std::pair<float, float> between(u64 shooter, const Body& target) const;
+    bool friend_in_line(const Body& me, DVec3 from, DVec3 way, double reach) const;
     void run_turrets(const Body& me, FireControl& fc, const Body* target, const Prediction* guess);
 
     World& w_;

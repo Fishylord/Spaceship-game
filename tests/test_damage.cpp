@@ -247,7 +247,7 @@ TEST_CASE("damage repeats bit for bit") {
         auto run = [&](const char* cmd, Json args) { d.run(cmd, std::move(args)); };
         run("ship.spawn", {{"type", "cr90_corvette"}, {"id", "a"}, {"side", "a"}});
         run("ship.spawn", {{"type", "isd_imperial_1"}, {"id", "b"}, {"side", "b"}, {"at", {{"fwd_m", 3000}, {"up_m", -400}}}, {"face", {{"yaw_deg", 180}}}});
-        for (const char* s : {"/ships/a", "/ships/b"}) run("weapon.set_self_choose", {{"ship", s}, {"on", true}});
+        for (const char* s : {"/ships/a", "/ships/b"}) run("weapon.set_self_choose", {{"ship", s}, {"mode", "all"}});
         d.ticks(1500);
         return std::tuple(world.hash().total, world.scars.size(), world.ordered().size());
     };

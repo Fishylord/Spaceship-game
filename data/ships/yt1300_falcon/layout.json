@@ -8,6 +8,9 @@
   "material": "durasteel",
   "shield": { "facings": 2, "strength": 600, "recharge_per_s": 12, "delay_s": 8, "per_m2": 2.5, "without_projectors": 0.3, "sides": {"fore": 1.1} },
   "parts": { "engine_hp": 200, "gun_hp": 100 },
+  "turrets": {
+    "quad": {"name": "AG-2G quad laser", "hp": 100, "weapon": "quad_laser", "turn_dps": 130, "turn_dps2": 400, "raise_dps": 110, "lowest_deg": -4, "highest_deg": 88}
+  },
   "modules": [
     {"id": "projector_fwd", "name": "Forward shield generator", "kind": "shield_projector", "zone": "mandible_s", "hp": 90, "covers": ["fore"], "boost": 0.7},
     {"id": "projector_aft", "name": "Rear shield generator", "kind": "shield_projector", "zone": "engine_room", "hp": 90, "covers": ["aft"], "boost": 0.7},

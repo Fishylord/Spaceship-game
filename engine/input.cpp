@@ -12,6 +12,7 @@ struct Inject { std::string input; float value = 1, y = 0; u32 ticks = 1; };
 struct Bind { std::string context, input, action; bool replace = false; };
 struct Unbind { std::string context, input; };
 struct Take { std::vector<std::string> paths; };
+struct Watch {};
 struct SetAxis { std::string axis = "aim"; float sensitivity = 1; };
 
 const std::map<int, std::string>& keys() {
@@ -149,9 +150,24 @@ Input::Input(Access& access, SceneFeed& scenes, Camera& camera) : access_(access
             lose_focus();
             let_go_of_ship();
             ship = camera_.ship = a.paths[0];
+            send_ship("pilot.set_manned", {{"on", true}}, 0);
             aim.reset();
+            watching = false;
             if (camera_.mode == CameraMode::Free || camera_.mode == CameraMode::Fixed) camera_.mode = CameraMode::Chase;
             return ok({{"flying", ship}});
+        });
+    }
+    {
+        auto c = access_.commands.add<Watch>("control.release", K::Session, "Gives the ship back to its pilot. The player flies none and the camera is free.");
+        c.example(Json::object()).see({"/input", "/camera"}).on_host();
+        c.apply([this](Context&, const Watch&) {
+            lose_focus();
+            let_go_of_ship();
+            ship.clear();
+            aim.reset();
+            watching = true;
+            if (camera_.mode != CameraMode::Free) camera_.toggle_free();
+            return ok();
         });
     }
 }
@@ -244,7 +260,7 @@ void Input::feed(const InputEvent& e) {
         case InputEvent::Wheel: {
             const std::string name = action_of("mouse:wheel");
             if (camera_.sight) sight_zoom_ = std::clamp(sight_zoom_ * std::pow(1.25f, e.y), 2.f, 30.f);
-            else if (gunner_ && camera_.mode == CameraMode::Chase) camera_.step_distance(e.y);
+            else if ((gunner_ || watching) && camera_.mode == CameraMode::Chase) camera_.step_distance(e.y);
             else if (name == "camera_speed") camera_speed_ = std::clamp(camera_speed_ * std::pow(1.25f, e.y), 1.f, 1e6f);
             else if (const Json a = actions_.value(name, Json::object()); a.contains("notch")) {
                 const float to = throttle_ + e.y * a["notch"].value("value", 0.f);
@@ -271,12 +287,20 @@ void Input::let_go_of_ship() {
         if (drift_ && !decoupled_) send_ship("helm.set_assist", {{"translation", true}}, 0);
         if (firing_) send_ship("weapon.fire", {{"on", false}}, 0);
         if (gunner_ && look_sent_) send_ship("weapon.aim", Json::object(), 0);
+        send_ship("pilot.set_manned", {{"on", false}}, 0);
     }
     firing_ = gunner_ = false;
     look_sent_.reset();
     sent_[0] = sent_[1] = sent_[2] = turn_[0] = turn_[1] = 0;
     turning_[0] = turning_[1] = drift_ = aim_changed_ = false;
     sent_s_ = -1;  // so that the new ship's own settings are read
+}
+
+void Input::watch(const std::string& path) {
+    if (!ship.empty()) { let_go_of_ship(); ship.clear(); aim.reset(); }
+    watching = true;
+    camera_.ship = path;
+    camera_.mode = CameraMode::Chase;
 }
 
 void Input::lose_focus() { held_.clear(); mouse_x_ = mouse_y_ = 0; }
@@ -310,7 +334,7 @@ void Input::act(const std::string& name, const Json& a, double time_s) {
         if (o && !(s->fire.locked && s->fire.target.id == o->id)) send_ship(cmd, {{"target", o->path}}, time_s);
         else if (s->fire.locked) send_ship("weapon.clear_target", Json::object(), time_s);
     }
-    else if (special == "self_choose") { if (const SceneShip* s = scene.find(ship); s && s->has_guns) send_ship(cmd, {{"on", !s->fire.self_choose}}, time_s); }
+    else if (special == "self_choose") { if (const SceneShip* s = scene.find(ship); s && s->has_guns) send_ship(cmd, Json::object(), time_s); }
     else if (special == "next_camera") camera_.next_mode();
     else if (special == "decoupled") {
         decoupled_ = !decoupled_;
@@ -433,8 +457,18 @@ void Input::update(double dt) {
     if (!s || !s->can_fly) {
         ship.clear();
         s = nullptr;
-        for (const auto& o : scene.ships) if (o.can_fly) { s = &o; ship = camera_.ship = o.path; aim.reset(); throttle_ = o.helm.throttle; break; }
+        gunner_ = false;
+        if (watching) {
+            if (const SceneShip* o = scene.find(camera_.ship); o && camera_.mode == CameraMode::Chase) { camera_.orbit(true, forward_of(o->rot1)); camera_.look(turn_right, turn_up); }
+            return;
+        }
+        for (const auto& o : scene.ships) if (o.can_fly && !o.destroyed) { s = &o; ship = camera_.ship = o.path; aim.reset(); throttle_ = o.helm.throttle; break; }
         if (!s) return;
+    }
+    // Ships that fly themselves have to know which one the player has. Without any, looking on must not change the simulation.
+    if (!s->manned && now > manned_sent_s_ + 0.5 && std::ranges::any_of(scene.ships, [](const SceneShip& o) { return o.stance != Stance::None; })) {
+        send_ship("pilot.set_manned", {{"on", true}}, 0);
+        manned_sent_s_ = now;
     }
     const Pose pose = feed_.pose(*s, true);
     const Vec3 nose = forward_of(pose.rot);

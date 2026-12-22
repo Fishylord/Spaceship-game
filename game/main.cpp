@@ -33,11 +33,7 @@ void run_scene(Access& access, const std::string& name) {
     const Json scene = Json::parse(read_text(file).value_or(""), nullptr, false);
     if (!scene.is_object()) throw std::runtime_error(std::format("{} is missing or not valid JSON", shown_path(file)));
     // Building the scene is one step; what the ships are told to do comes after it.
-    Json edits = Json::array(), orders = Json::array();
-    for (const Json& c : scene.value("commands", Json::array())) {
-        const CommandDef* d = access.commands.find(c.value("cmd", ""));
-        (d && d->kind != CommandKind::Edit ? orders : edits).push_back(c);
-    }
+    const auto [edits, orders] = Battles::sort_out(scene, access.commands);
     auto run = [&](const Json& command) {
         const Json r = access.run(command, Caller::Player);
         if (!r.value("ok", false)) throw std::runtime_error(std::format("{}: {}", shown_path(file), r["error"].value("message", "")));
@@ -75,6 +71,7 @@ void play(const Options& o, Window* window) {
         if (below("ships") || below("weapons")) access.submit({{"cmd", "data.reload"}}, Caller::Player, [](Json) {});
         if (below("input")) renderer.input().files_changed();
         if (below("ui")) renderer.ui().files_changed();
+        if (below("battle.json")) renderer.battles().files_changed();
     });
     FileWatcher shaders(project_root() / "shaders", [&](const auto&) { renderer.shaders().files_changed(); });
 

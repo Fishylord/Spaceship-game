@@ -11,7 +11,7 @@ A private spaceship simulation on its own engine: every engine, gun and turret s
 tools\bootstrap.ps1            # once on a new PC: fetches the library manager
 tools\dev.ps1                  # builds; the first time also builds the libraries, about 7 minutes
 C:\b\ssg\dev\bin\game.exe      # fly an X-wing on the second monitor (--main-screen for the main one); Alt+F4 closes it
-tools\models.ps1               # builds the ship models with Blender, about 40 seconds
+tools\models.ps1               # builds the ship models with Blender, about 2 minutes; name a ship to build only that one
 tools\add_ship.ps1 -Model my.glb -Id my_ship -LengthM 20    # makes a ship out of a 3D model
 tools\check.ps1                # builds, runs every test and prints one summary, about a minute
 ```
@@ -21,9 +21,10 @@ If PowerShell refuses to run scripts, put `powershell -ExecutionPolicy Bypass -F
 ## Flying
 
 The mouse aims and the nose follows. `Left Shift` goes faster, `Left Ctrl` slower and then backwards, `W` `S` nose up and down, `A` `D` turn left and right, left and right arrow slide, `Q` `E` roll, left mouse button fires, `K` switches fire adjustment, `G` takes the next weapon, `T` locks the ship nearest to where you look, right mouse button is the gunsight (wheel to magnify), `B` drift while held, `V` decoupled, `C` cockpit or chase view.
-`P` pauses, `-` and `=` change the speed of time, `F7` moves you to the next ship, also the Star Destroyer, `F5` opens the ship inspector with a Destroy button for each engine, `F8` opens the ship viewer (real view, components, hit shape), `Esc` frees the mouse, and `F1` shows every key.
-On a ship with turrets (`F7` to the Star Destroyer) the mouse points the turrets and the keys steer. One ring shows how many point at the mark and how far each kind has reloaded, and the wheel moves the view closer or farther. `G` chooses which turrets follow you, `Y` lets the others choose targets themselves, `Left Alt` looks round without moving them.
+`P` pauses, `-` and `=` change the speed of time, `F7` moves you to the next ship, also the Star Destroyer, `F5` opens the ship inspector with a Destroy button for each engine, `F8` opens the ship viewer (real view, components, hit shape), `F9` opens the battle screen (add ships, set teams and how their pilots behave, start, watch, fly), `Esc` frees the mouse, and `F1` shows every key.
+On a ship with turrets (`F7` to the Star Destroyer) the mouse points the turrets and the keys steer. One ring shows how many point at the mark and how far each kind has reloaded, and the wheel moves the view closer or farther. `G` chooses which turrets follow you, `Y` sets which turrets choose targets themselves (none, those you are not using, all), `Left Alt` looks round without moving them.
 
+- Battles: `F9`, or a scene file in `data/scenes` ([explained here](docs/04-control/ui/battle-screen.md)). Teams and their colours are in `data/battle.json`, damage between ship classes and pilot behaviour are `classes` and `pilots` in `data/weapons.json`.
 - Each ship is one folder in `data/ships`: [adding a ship](docs/05-content/asset-pipeline/adding-a-ship.md).
 - Weapons, damage types, heat, fire adjustment and how shields rip and heal (`shield_net`, [explained here](docs/02-simulation/defence-damage/shields/shield-net.md)) are in `data/weapons.json`. How much shield a ship has per square metre is `per_m2` in its `layout.json`.
 - What hulls are made of is in `data/materials.json`; reinforced sides, shield projectors and reactors are in each `layout.json`; how ships burst and break is `hull` in `data/weapons.json` ([explained here](docs/02-simulation/defence-damage/materials-and-marks.md)).

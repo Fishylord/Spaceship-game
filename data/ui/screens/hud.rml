@@ -35,7 +35,7 @@
   <div class="row" data-for="g : d.guns" data-class-off="!g.chosen">
     <div class="gun">{{g.name}}</div><div class="bar"><div class="fill" data-style-width="g.load_pct + '%'"></div></div><div>{{g.on}} of {{g.all}} on</div>
   </div>
-  <div class="dim" data-if="d.self_choose">The others pick their own targets</div>
+  <div class="dim" id="self_choose">{{d.self_choose}} (Y)</div>
 </div>
 <div id="hint">F1 shows all keys</div>
 </body></rml>

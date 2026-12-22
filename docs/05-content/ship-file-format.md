@@ -63,6 +63,10 @@ Generated ids are stable: base id, then a two-digit index for `points` and `line
 
 `"max_thrust_kn": "auto"` asks the loader to size thrusters so the handling profile's accelerations and turn times are reachable. It fails if the positions cannot produce the torque.
 
+### Class and glow
+
+`"class"` names the ship's class (`starfighter`, `gunship`, `corvette`, `frigate`, `capital`), which sets the [damage between classes](../04-control/ai/battle-pilots.md#fighters-against-great-ships). An engine template may have `"glow": "#8fd0ff"`, the colour of its flame; without it the flame is orange. The size of the flame follows `nozzle_radius_m`.
+
 ### Provenance
 
 Values stay plain. The `provenance` list labels them by path: `listed` (from a named source), `estimate`, or `tuned` (chosen for play; a `source` or `note` says from what). Paths use part ids (`engines.engine.max_thrust_kn`); `*` matches one segment, `**` any number. The most specific rule wins. Every number must match a rule, and `listed` needs a `source` key that exists in `sources`. The ship inspector shows the label beside each value.

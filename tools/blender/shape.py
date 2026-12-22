@@ -255,8 +255,8 @@ def shrink(poly, by):
     return out
 
 
-def openness(part, rays=20, reach=None, rng=None):
-    """How much of the sky each vertex sees, by rays through Blender's own search tree."""
+def openness(part, rays=20, reach=None, rng=None, grain=.002):
+    """How much of the sky each vertex sees, by rays through Blender's own search tree. Corners within `grain` metres that face the same way share an answer."""
     from mathutils.bvhtree import BVHTree
     v, n, c, m, t = part.arrays()
     reach = reach or np.linalg.norm(v.max(0) - v.min(0)) * 0.12
@@ -265,13 +265,13 @@ def openness(part, rays=20, reach=None, rng=None):
     up = np.sqrt(1 - (i + 0.5) / rays); r = np.sqrt((i + 0.5) / rays); a = i * 2.399963
     ways = np.stack([r * np.cos(a), r * np.sin(a), up], 1)
     seen = {}
-    key = np.round(np.hstack([v * 500, n * 8])).astype(np.int64)
+    key = np.round(np.hstack([v / grain, n * (8 if grain < .01 else 3)])).astype(np.int64)
     out = np.ones(len(v))
     for q in range(len(v)):
         k = key[q].tobytes()
         if k not in seen:
             z = n[q]; x = np.cross(z, [0.31, 0.95, 0.07]); x /= max(1e-9, np.linalg.norm(x)); y = np.cross(z, x)
-            start = v[q] + z * reach * 0.004
+            start = v[q] + z * max(reach * 0.004, grain * .4)      # a shared answer is taken from above the plates, not from between them
             d = ways @ np.stack([x, y, z])
             blocked = 0.0
             for w in d:

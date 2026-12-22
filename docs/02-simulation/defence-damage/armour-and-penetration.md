@@ -53,6 +53,10 @@ A heavy turbolaser (depth 60 m) through a 30 m corvette leaves about half to 0.6
 
 **Warheads** (torpedoes, high-explosive shells) travel `fuse_depth_m` along the ray and then damage everything in a sphere. If `f = 0` they burst on the surface and do 25% as surface damage.
 
+### Small ships against great ones
+
+`classes` in `data/weapons.json` sets for each pair of ship classes a `harm` (times the damage) and a `through` (the least share past armour). See [battle pilots](../../04-control/ai/battle-pilots.md#fighters-against-great-ships).
+
 ### Weapon values
 
 | Weapon | Penetration (mm) | Depth (m) | Type |

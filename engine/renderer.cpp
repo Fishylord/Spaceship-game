@@ -47,7 +47,7 @@ Json spread(const std::deque<float>& values) {
 
 Renderer::Renderer(Gpu& gpu, Access& access, SceneFeed& feed, Window* window)
     : gpu_(gpu), access_(access), feed_(feed), window_(window), shaders_(gpu, access), graph_(gpu), picture_graph_(gpu), camera_(access, feed), input_(access, feed, camera_), ui_(gpu, shaders_, access),
-      panels_(gpu, shaders_, access), meshes_(gpu), viewer_(access, feed) {
+      panels_(gpu, shaders_, access), meshes_(gpu), viewer_(access, feed), battles_(access, feed, input_, camera_) {
     auto* d = gpu_.device();
     nvrhi::BindingLayoutDesc l;
     l.visibility = nvrhi::ShaderType::All;
@@ -337,8 +337,8 @@ void Renderer::add_effects(const View& view, std::vector<Flame>& flames) {
             const Vec3 aside = rotate(p.rot, normalized(Vec3{e.pos_m.x, e.pos_m.y, 0} + Vec3{0, 1e-3f, 0}));
             const Vec3 out = e.output_frac > 0 ? back : normalized(back * -0.8f + aside * 0.6f);
             const float power = std::sqrt(std::abs(e.output_frac)), size = std::cbrt(e.force_max_n / 150e3f);
-            const float reach = (e.thruster ? 1.6f : e.output_frac > 0 ? 5.5f : 4.f) * size * power, radius = (e.thruster ? 0.13f : 0.27f) * size, glow = (e.thruster ? 0.5f : 1.7f) * power;
-            const Vec3 c = (e.thruster ? Vec3{0.45f, 0.6f, 0.85f} : e.output_frac > 0 ? Vec3{1.f, 0.30f, 0.12f} : Vec3{0.35f, 0.6f, 1.f}) * glow;
+            const float reach = (e.thruster ? 1.6f : e.output_frac > 0 ? 5.5f : 4.f) * size * power, radius = e.radius_m > 0 ? e.radius_m * 0.85f : (e.thruster ? 0.13f : 0.27f) * size, glow = (e.thruster ? 0.5f : 1.7f) * power;
+            const Vec3 c = (e.thruster ? Vec3{0.45f, 0.6f, 0.85f} : e.output_frac > 0 ? colour_of(e.glow) : Vec3{0.35f, 0.6f, 1.f}) * glow;
             put(kFlame, place, radius, out * reach, c);
             put(kRound, place, radius * (e.thruster ? 1.5f : 1.9f), {}, c * (e.thruster ? 1.f : 0.8f));
         }
@@ -625,8 +625,9 @@ void Renderer::handle_input(double dt) {
         }
     }
     input_.update(dt);
-    panels_.visible = input_.developer_panels && !viewer_.on;
+    panels_.visible = input_.developer_panels && !viewer_.on && !battles_.on;
     ui_.ship = input_.ship;
+    battles_.update();
 }
 
 // The aim point, the nose and where the ship is really going. Drawn each frame from the newest mouse position.
@@ -745,8 +746,10 @@ void Renderer::draw_markers() {
     }
     std::vector<std::pair<float, float>> taken;  // so that labels never lie on top of each other
     for (const SceneShip& o : scene.ships) {
-        if (o.path == input_.ship) continue;
+        if (o.path == input_.ship || o.wreck) continue;
         const Vec3 d = to_float(feed_.pose(o, false).pos - view.pos);
+        const u32 team = battles_.colour_of(o.side);
+        const bool enemy = own && own->side != o.side;
         const auto at = on_screen(d);
         if (!at) continue;
         const float far = length(d), size = o.type->radius_m / far / tan_y * h * 0.5f;
@@ -772,11 +775,11 @@ void Renderer::draw_markers() {
                 low = cy + ry;
             } else { middle = w * 0.5f; low = h * 0.05f; }  // too close to go round it: its name moves to the top
             low = std::min(low, h - 60 * s);
-        } else if (size < 10 * s) panels_.ring(at->first, at->second, 10 * s, 0x90dbe6f0, 1);
+        } else if (size < 10 * s && !o.destroyed) { if (enemy) panels_.diamond(at->first, at->second, 10 * s, (team & 0xffffff) | 0xc0000000u); else panels_.ring(at->first, at->second, 9 * s, (team & 0xffffff) | 0xb0000000u, 1.2f * s); }
         const float y = low + 6 * s;
         if (std::ranges::any_of(taken, [&](const auto& t) { return std::abs(t.first - middle) < 110 * s && std::abs(t.second - y) < 20 * s; })) continue;
         taken.emplace_back(middle, y);
-        panels_.label(middle, y, std::format("{}  {}", o.path.substr(o.path.rfind('/') + 1), distance), target ? 0xffdbe6f0 : 0xb0dbe6f0);
+        panels_.label(middle, y, std::format("{}  {}{}", o.path.substr(o.path.rfind('/') + 1), distance, o.destroyed ? "  lost" : ""), o.destroyed ? 0x70dbe6f0u : (team & 0xffffff) | (target ? 0xff000000u : 0xd0000000u));
         if (target) {
             std::string state = o.destroyed ? "destroyed" : std::format("shield {:.0f}%  hull {:.0f}%", 100 * o.shield_frac, 100 * o.hull_frac);
             if (!o.destroyed && !o.turrets.empty()) state += std::format("  turrets {} of {}", std::ranges::count_if(o.turrets, [](const SceneTurret& t) { return t.health_frac > 0; }), o.turrets.size());
@@ -792,7 +795,7 @@ void Renderer::draw_markers() {
     else if (input_.drifting()) panels_.label(w * 0.5f, 42 * s, "Drift", 0xff47b3ff);
 
     const double now = seconds_since_start();
-    for (auto& e : feed_.take_events()) if (e.subject.empty() || e.subject.starts_with(input_.ship) || e.type == "ship.destroyed") messages_.emplace_back(now + 5, std::move(e.text));
+    for (auto& e : feed_.take_events()) if (e.subject.empty() || (!input_.ship.empty() && e.subject.starts_with(input_.ship)) || e.type == "ship.destroyed") messages_.emplace_back(now + 5, std::move(e.text));
     while (!messages_.empty() && (messages_.front().first < now || messages_.size() > 6)) messages_.pop_front();
     float y = h * 0.14f;
     for (const auto& [until, text] : messages_) { panels_.label(w * 0.5f, y, text, 0xff47b3ff); y += 22 * s; }

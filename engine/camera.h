@@ -25,6 +25,7 @@ public:
     void next_mode();                                 // cockpit, chase and back
     void toggle_free();
     void look(float right, float up) { free_yaw_ += right; free_pitch_ = std::clamp(free_pitch_ + up, -89.f, 89.f); }  // degrees, in free mode or while looking around
+    void go_to(DVec3 place, Vec3 forward);            // free mode, from there
     void move(Vec3 own_axes_m);                       // free mode
     void look_around(bool on) {
         if (orbit_ && on != looking_) { if (on) { kept_[0] = free_yaw_; kept_[1] = free_pitch_; } else { free_yaw_ = kept_[0]; free_pitch_ = kept_[1]; } }

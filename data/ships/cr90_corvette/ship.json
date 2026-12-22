@@ -1,7 +1,39 @@
 {
   "format_version": 1,
   "id": "cr90_corvette",
+  "class": "corvette",
   "name": "CR90 corvette",
   "layout": "layout.json",
-  "mass": {"total_kg": 10000000, "inertia": "from_zones"}
+  "mass": {"total_kg": 10000000, "inertia": "from_zones"},
+  "provenance": [{"paths": ["**"], "kind": "tuned", "note": "docs/02-simulation/flight/handling-profiles.md"}],
+  "handling": {
+    "speed_limit_mps": 230,
+    "pitch_dps": 11,
+    "yaw_dps": 13,
+    "roll_dps": 24,
+    "time_to_turn_s": 2.5,
+    "spool_s": 0.6,
+    "velocity_gain": 0.8,
+    "accel_mps2": {"fwd": 20, "rev": 8, "side": 6, "up": 7, "down": 6},
+    "bank": "flat",
+    "bank_strength": 0,
+    "turn_build_s": 2.5,
+    "thruster_turn_share": 0.2
+  },
+  "torquers": {"share_frac": 0.1},
+  "templates": {
+    "ion_11": {"class": "capital_engine", "max_thrust_kn": 18500, "reverse_frac": 0.4, "gimbal_deg": 8, "gimbal_dps": 20, "nozzle_radius_m": 3, "glow": "#ff7a48"},
+    "rcs": {"class": "capital_rcs", "max_thrust_kn": "auto", "nozzles": ["up", "down", "right", "left"]}
+  },
+  "engines": [
+    {"id": "engine_centre", "use": "ion_11", "at": {"right_m": 0, "up_m": 0, "fwd_m": -64.2}},
+    {"id": "engine_middle", "use": "ion_11", "at": {"right_m": 8.6, "up_m": 0, "fwd_m": -64.2}, "mirror": ["right"]},
+    {"id": "engine_row", "use": "ion_11", "at": {"right_m": 0, "up_m": 8.2, "fwd_m": -64.2}, "mirror": ["up"]},
+    {"id": "engine_corner", "use": "ion_11", "at": {"right_m": 8.6, "up_m": 8.2, "fwd_m": -64.2}, "mirror": ["right", "up"]},
+    {"id": "engine_side", "use": "ion_11", "at": {"right_m": 18.4, "up_m": 0, "fwd_m": -64.2}, "mirror": ["right"]}
+  ],
+  "thrusters": [
+    {"id": "rcs_bow", "use": "rcs", "at": {"right_m": 8, "up_m": 0, "fwd_m": 66}, "mirror": ["right"]},
+    {"id": "rcs_stern", "use": "rcs", "at": {"right_m": 20, "up_m": 0, "fwd_m": -30}, "mirror": ["right"]}
+  ]
 }

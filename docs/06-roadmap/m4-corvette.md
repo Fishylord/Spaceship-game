@@ -32,7 +32,7 @@ The first ship with crewed turrets, a power network, heat, sensors and internal 
 ## Tasks
 
 <!-- steps:start -->
-1 of 52 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+1 of 53 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
 
 ### Engine
 
@@ -101,6 +101,8 @@ The first ship with crewed turrets, a power network, heat, sensors and internal 
 
 ### Control
 
+- [Battle pilots](../04-control/ai/battle-pilots.md)
+  - [ ] Replaced for great ships by captain AI.
 - [Captain AI](../04-control/ai/captain-ai.md)
   - [ ] Target list, range keeping, roll to bring turrets to bear.
 - [Pilot AI](../04-control/ai/pilot-ai.md)

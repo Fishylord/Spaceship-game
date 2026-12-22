@@ -253,7 +253,7 @@ std::deque<ComponentDef> build() {
         t.field("locked", &FireControl::locked).doc("The pilot chose this target; it is kept wherever the ship points");
         t.field("looking", &FireControl::looking).doc("Turrets follow the pilot");
         t.field("look", &FireControl::look).in("m").doc("The spot the pilot points at, from the ship, in system axes");
-        t.field("self_choose", &FireControl::self_choose).doc("Turrets that do not follow the pilot pick targets and fire by themselves");
+        t.field("self_choose", &FireControl::self_choose).one_of({"off", "idle", "all"}).doc("Which turrets pick targets and fire by themselves: none, those the pilot has no use for, or all");
         t.field("chosen", &FireControl::chosen).doc("The weapon whose turrets follow the pilot; empty: all");
         t.field("next_gun", &FireControl::next_gun).is_derived();
         t.field("gap_s", &FireControl::gap_s).is_derived();
@@ -271,6 +271,23 @@ std::deque<ComponentDef> build() {
         t.field("shots", &FireControl::shots);
         t.field("hits", &FireControl::hits);
         t.check_complete<FireControl>();
+    }
+    {
+        auto& t = add<Pilot>(all, "Pilot", "Who flies the ship when the player does not.");
+        t.field("stance", &Pilot::stance).one_of({"none", "neutral", "hostile", "passive"}).doc("neutral: fights only those who hit it. passive: runs away and shoots back");
+        t.field("manned", &Pilot::manned).doc("The player has the controls");
+        t.field("doing", &Pilot::doing).one_of({"waiting", "closing", "attacking", "breaking_off", "fleeing", "looking_back"});
+        t.field("foe", &Pilot::foe).doc("Whom it fights or runs from");
+        t.field("hit_by", &Pilot::hit_by);
+        t.field("angry_at", &Pilot::angry_at).doc("The side that hit it");
+        t.field("angry_s", &Pilot::angry_s).doc("How much longer it holds that against them");
+        t.field("hurt_s", &Pilot::hurt_s).doc("Since the last hit");
+        t.field("settled", &Pilot::settled).is_derived();
+        t.field("home", &Pilot::home).in("m").doc("It stays around here while there is nothing to do");
+        t.field("way", &Pilot::way).is_derived();
+        t.field("timer_s", &Pilot::timer_s).is_derived();
+        t.field("run", &Pilot::run).is_derived();
+        t.check_complete<Pilot>();
     }
     return all;
 }
@@ -423,5 +440,6 @@ template const ComponentDef& component_of<Module>();
 template const ComponentDef& component_of<Gun>();
 template const ComponentDef& component_of<Turret>();
 template const ComponentDef& component_of<FireControl>();
+template const ComponentDef& component_of<Pilot>();
 
 }  // namespace ssg

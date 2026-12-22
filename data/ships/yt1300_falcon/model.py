@@ -2,6 +2,7 @@
 import numpy as np
 from shape import *
 from kit import *
+import turrets
 
 HULL, PALE, GREY, DARK, STEEL, RUST = rgb("#a3a49c"), rgb("#b2b1a7"), rgb("#83868a"), rgb("#2d3033"), rgb("#696d70"), rgb("#7a4030")
 rng = np.random.default_rng(1300)
@@ -38,14 +39,9 @@ def saucer(p, up):
         c = np.array([x, up * (height(np.hypot(x, z)) - .05), MID + z])
         p.turned(c, (0, up, 0), [(0, 1.15), (.22, 1.15), (.26, 1.05), (.26, .95), (.08, .9), (.08, 0)], [GREY, STEEL, STEEL, DARK, DARK], 36, rough=.5, metal=.5)
         for i in range(-3, 4): p.box(c + [i * .26, up * .15, 0], (.05, .06, 2 * np.sqrt(max(.01, .81 - (i * .26) ** 2))), STEEL, 0, rough=.4, metal=.6)
-    # Gun well in the middle, with a quad laser.
+    # Gun well in the middle; the quad laser that turns in it is a part of its own.
     c = np.array([0, up * 3.0, MID + .2])
     p.turned(c, (0, up, 0), [(0, 3.5), (.3, 3.4), (.35, 2.9), (.2, 2.8), (.2, 1.6), (.5, 1.5), (.62, 1.1), (.62, 0)], [HULL, PALE, STEEL, GREY, STEEL, HULL, GREY], 40, rough=.5, metal=.3, fine=.16)
-    for x in (-.42, .42):
-        for y in (.72, 1.0):
-            p.turned(c + [x, up * y, -.2], (0, up * .12, 1), [(0, .13), (.9, .13), (.95, .07), (2.7, .055), (2.7, .08), (2.9, .08), (2.9, 0)], [GREY, STEEL, STEEL, STEEL, DARK, DARK], 14, rough=.35, metal=.8)
-    p.box(c + [0, up * .8, 0], (1.1, .5, 1.0), STEEL, .08, rough=.5, metal=.5)
-
 
 def side(p):
     """The rim: a band of pipes and boxes all the way round."""
@@ -107,5 +103,5 @@ def build():
     for i in range(0, 41, 4): p.box((arc(13.0, 0)[i]), (.10, 1.3, .5), STEEL, .02, rough=.4, metal=.6)
     openness(p, 16, 2.5)
     a12 = np.arange(12) * np.pi / 6
-    skin.hull([[(r * np.cos(a), y, MID + r * np.sin(a)) for a in a12] for y, r in ((-3.9, 1.5), (-3.2, 3.5), (-2.4, 8), (-.95, R), (.95, R), (2.4, 8), (3.2, 3.5), (3.9, 1.5))])
-    finish("yt1300_falcon", {"hull": p}, skin)
+    skin.hull([[(r * np.cos(a), y, MID + r * np.sin(a)) for a in a12] for y, r in ((-3.6, 1.6), (-3.2, 3.5), (-2.4, 8), (-.95, R), (.95, R), (2.4, 8), (3.2, 3.5), (3.6, 1.6))])
+    finish("yt1300_falcon", {"hull": p, "quad": turrets.freighter_quad()}, skin, [("quad", (0, s * 3.6, MID + .2), (0, s, 0), 0) for s in (1, -1)])

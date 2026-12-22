@@ -1,0 +1,45 @@
+{
+  "format_version": 1,
+  "id": "mc_cruiser",
+  "class": "capital",
+  "name": "Mon Calamari star cruiser",
+  "layout": "layout.json",
+  "provenance": [
+    {"paths": ["**"], "kind": "estimate"},
+    {"paths": ["engines.*.max_thrust_kn"], "kind": "tuned", "note": "24 million t x 9.5 m/s2, most of it from the centre engine and its two neighbours"}
+  ],
+  "mass": {"total_kg": 24000000000, "inertia": "from_zones"},
+  "handling": {
+    "speed_limit_mps": 130,
+    "pitch_dps": 2.6,
+    "yaw_dps": 3.6,
+    "roll_dps": 3.4,
+    "time_to_turn_s": 11,
+    "spool_s": 2.5,
+    "velocity_gain": 0.2,
+    "accel_mps2": {"fwd": 9.5, "rev": 2.5, "side": 2.5, "up": 2.5, "down": 2.5},
+    "bank": "flat",
+    "bank_strength": 0,
+    "turn_build_s": 6,
+    "thruster_turn_share": 0.1
+  },
+  "torquers": {"share_frac": 0.1},
+  "templates": {
+    "main_large": {"class": "capital_engine", "max_thrust_kn": 88000000, "reverse_frac": 0.36, "gimbal_deg": 3, "gimbal_dps": 3, "nozzle_radius_m": 45, "glow": "#8fd0ff"},
+    "main_medium": {"class": "capital_engine", "max_thrust_kn": 48000000, "reverse_frac": 0.36, "gimbal_deg": 3, "gimbal_dps": 3, "nozzle_radius_m": 34, "glow": "#8fd0ff"},
+    "main_small": {"class": "capital_engine", "max_thrust_kn": 20000000, "reverse_frac": 0.3, "gimbal_deg": 3, "gimbal_dps": 3, "nozzle_radius_m": 23, "glow": "#8fd0ff"},
+    "trim": {"class": "capital_engine", "max_thrust_kn": 2500000, "reverse_frac": 0.25, "gimbal_deg": 4, "gimbal_dps": 6, "nozzle_radius_m": 8.5, "glow": "#8fd0ff"},
+    "rcs": {"class": "capital_rcs", "max_thrust_kn": "auto", "nozzles": ["up", "down", "right", "left"]}
+  },
+  "engines": [
+    {"id": "main_centre", "use": "main_large", "at": {"right_m": 0, "up_m": 1, "fwd_m": -676}},
+    {"id": "main_inner", "use": "main_medium", "at": {"right_m": 110, "up_m": 1, "fwd_m": -674}, "mirror": ["right"]},
+    {"id": "main_outer", "use": "main_small", "at": {"right_m": 199, "up_m": 0, "fwd_m": -670}, "mirror": ["right"]},
+    {"id": "trim_inner", "use": "trim", "at": {"right_m": 62, "up_m": 1, "fwd_m": -663}, "mirror": ["right"]},
+    {"id": "trim_outer", "use": "trim", "at": {"right_m": 160, "up_m": 0, "fwd_m": -662}, "mirror": ["right"]}
+  ],
+  "thrusters": [
+    {"id": "rcs_bow", "use": "rcs", "at": {"right_m": 60, "up_m": -20, "fwd_m": 610}, "mirror": ["right"]},
+    {"id": "rcs_stern", "use": "rcs", "at": {"right_m": 268, "up_m": 0, "fwd_m": -500}, "mirror": ["right"]}
+  ]
+}

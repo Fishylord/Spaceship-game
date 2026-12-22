@@ -31,7 +31,7 @@ The full Imperial Star Destroyer: 135 guns, 7 engines, shield domes, hangars and
 ## Tasks
 
 <!-- steps:start -->
-0 of 49 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+0 of 50 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
 
 ### Engine
 
@@ -133,6 +133,8 @@ The full Imperial Star Destroyer: 135 guns, 7 engines, shield domes, hangars and
   - [ ] hangars, damage states, the full Star Destroyer.
 - [Millennium Falcon (YT-1300f)](../05-content/ships/star-wars/millennium-falcon.md)
   - [ ] hull recipe, two turrets with occlusion masks, station control of each.
+- [Mon Calamari star cruiser](../05-content/ships/star-wars/mon-calamari-cruiser.md)
+  - [ ] Hangar one can fly into, tractor beams, torpedoes.
 - [Imperial I-class Star Destroyer](../05-content/ships/star-wars/star-destroyer.md)
   - [ ] full recipe, greebles, hangar openings, reactor, domes, section break-up.
 - [TIE/ln starfighter](../05-content/ships/star-wars/tie-fighter.md)

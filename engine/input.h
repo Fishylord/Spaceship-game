@@ -13,10 +13,12 @@ public:
     void files_changed() { reload_ = true; }                 // any thread
     void feed(const InputEvent& e);                          // what the panels did not use
     void let_go_of_ship();                                   // centres everything we hold on the ship being left
+    void watch(const std::string& path);                     // follows a ship without flying it
     void lose_focus();                                       // lets go of everything held
     void update(double dt);                                  // once a frame: turns held keys and mouse movement into commands
 
     std::string ship;                                        // the one being flown: a path, or empty
+    bool watching = false;                                   // flies none, on purpose: pilots fly them all
     std::optional<Vec3> aim;                                 // where the player points, in system axes
     bool mouse_free = false, developer_panels = false;
     bool gunner() const { return gunner_; }                  // the ship has turrets: the mouse points them and the keys steer
@@ -59,6 +61,7 @@ private:
     std::optional<Vec3> look_sent_;        // the last spot given to the turrets
     float sight_zoom_ = 0;                 // how much the gunsight magnifies; the wheel changes it while the sight is up
     u64 look_tick_ = 0;
+    double manned_sent_s_ = -1;
     double sent_s_ = -1;                   // when we last changed the helm ourselves
     u64 face_tick_ = 0, throttle_tick_ = 0;
     float camera_speed_ = 60;

@@ -1,6 +1,7 @@
 {
   "format_version": 1,
   "id": "isd_imperial_1",
+  "class": "capital",
   "name": "Imperial I Star Destroyer",
   "layout": "layout.json",
   "provenance": [

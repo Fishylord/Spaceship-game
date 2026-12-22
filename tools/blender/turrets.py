@@ -360,3 +360,90 @@ def defence(seed, w):
         hoops(g.guns, g.pivot + [x * w, 0, 0], q * 1.25, S((.46, .60, .74)), .05 * w, BRASS, 12)
     openness(g.house, 12, w * .4); openness(g.guns, 8, w * .3)
     return g
+
+
+# ---- Mon Calamari
+
+SEA, FOAM, REEF, DEEP = rgb("#6d7a85"), rgb("#8f999f"), rgb("#565f67"), rgb("#23282d")
+
+
+def shell(seed, k, barrels, long=1.35, ion=False):
+    """A Mon Calamari turret: a smooth egg-shaped house, blunt in front, with rounded cheeks, and barrels that stand out of a deep slit. k: radius of its foot."""
+    g = Gun(seed); p, rng, skin = g.house, g.rng, g.house.skin
+    big = k > 6
+    look = dict(rough=.5, metal=.3, fine=.25 if not big else .5)
+    drum(g, np.array([(0, 1.0), (.07, 1.0), (.10, .93), (.17, .91), (.20, .84)]) * k, [REEF, SEA, DEEP, REEF], 40 if big else 24, **look)
+    p.turned(np.array([0, .19 * k, 0]), (0, 1, 0), [(0, .85 * k), (.01 * k, 0)], REEF, 32, **look)
+    if big:
+        w = np.arange(20) * np.pi / 10
+        d, e = np.stack([np.cos(w), w * 0, np.sin(w)], 1), np.stack([-np.sin(w), w * 0, np.cos(w)], 1)
+        p.boxes(d * .885 * k + [0, .19 * k, 0], [np.array((.03, .02, .03)) * k], e, (0, 1, 0), d, FOAM, .5, rough=.45, metal=.5, fine=.2)
+    g.pivot = np.array([0, .50, .12]) * k
+
+    def egg(cx, w, h, front, back, tone, plates, low=.17):
+        """Half an egg on the deck, in two shells with a seam between them."""
+        def at(u, v):       # u: from the bow to the stern, v: from right to left
+            s = np.cos(u * np.pi); r = np.sin(u * np.pi)
+            z = np.where(s > 0, s * front, s * back)
+            return np.stack([cx + w * r * np.cos(v * np.pi), low * k + h * r * np.maximum(0, np.sin(v * np.pi)) ** .85, z], 1)
+        n = 22 if big else 12
+        p.sheet(at, n, n, (.02, .98), (0.0, 1.0), tone * .55, open_=.8, **look)
+        for a, b, c, d, _ in plates:
+            p.sheet(at, max(2, int((b - a) * n)), max(2, int((d - c) * n)), (a, b), (c, d), tone * rng.uniform(.93, 1.06), lift=.018 * k, edge=.02 * k, **look)
+        r = [[tuple(q) for q in at(np.full(9, u), np.linspace(0, 1, 9))] for u in (.04, .25, .5, .75, .96)]
+        skin.hull(r)
+        return at
+    cuts = [(.05, .30), (.31, .52), (.53, .74), (.75, .95)]
+    over = [(a, b, c, d, 0) for i, (a, b) in enumerate(cuts) for c, d in ([(.02, .30), (.31, .69), (.70, .98)] if i % 2 else [(.02, .49), (.50, .98)])]
+    slot = [q for q in over if q[0] > .3] + [(.05, .30, .02, .20, 0), (.05, .30, .80, .98, 0)]
+    top = egg(0, .60 * k, .66 * k, .52 * k, .84 * k, FOAM, slot)
+    for s in (-1, 1):
+        egg(s * .56 * k, .24 * k, .42 * k, .62 * k, .60 * k, SEA, over[:7] if s > 0 else over[2:])
+        at = np.array([s * .76 * k, g.pivot[1] - .04 * k, g.pivot[2]])
+        p.turned(at, (s, 0, 0), np.array([(0, .15), (.05, .15), (.07, .11), (.05, .09), (.05, .04), (.09, 0)]) * k, [REEF, FOAM, REEF, DEEP, REEF], 18, rough=.45, metal=.5, fine=.2)
+    wide = .13 * k * (barrels - 1) + .17 * k
+    p.box((0, g.pivot[1] - .02 * k, .34 * k), (wide * 2, .30 * k, .46 * k), DEEP, .03 * k, rough=.7, metal=.3, fine=.2)      # the dark slit
+    for h in (-.19, .17): p.box((0, g.pivot[1] + h * k, .42 * k), (wide * 2.25, .07 * k, .42 * k), SEA, .025 * k, rough=.5, metal=.3, fine=.3)
+    ridge = top(np.linspace(.55, .85, 4), np.full(4, .5))
+    p.rods(ridge[:-1], ridge[1:], .035 * k, REEF, 8, rough=.45, metal=.5, fine=.2)
+    eye = top(np.array([.42]), np.array([.72]))[0]
+    p.turned(eye - [0, .03 * k, 0], (-.25, 1, .2), np.array([(0, .09), (.06, .085), (.10, .05), (.11, 0)]) * k, [REEF, FOAM, rgb("#33505e")], 14, rough=.3, metal=.4, fine=.1)
+    b, q = g.guns, .085 * k * (1.35 if ion else 1)
+    b.rods([g.pivot + [-wide * .95, 0, 0]], [g.pivot + [wide * .95, 0, 0]], .13 * k, REEF, 16, rough=.45, metal=.5, fine=.2)
+    L = long * k
+    for i in range(barrels):
+        x = (i - (barrels - 1) / 2) * .26 * k
+        if ion:
+            barrel(g, x, 0, [(-.14 * k, 0), (-.14 * k, q * 1.3), (.34 * L, q * 1.25), (.37 * L, q * .85), (.62 * L, q * .8), (.66 * L, q * 1.15), (.92 * L, q * 1.35), (L, q * 1.15), (L, q * .8), (.86 * L, q * .5), (.85 * L, 0)],
+                   [REEF, SEA, REEF, REEF, FOAM, FOAM, REEF, DEEP, DEEP, rgb("#79b9ff")], 22, ((0, .6), (.6, 1)), fine=.2, glow=[0] * 8 + [.06, .35])
+            hoops(b, g.pivot + [x, 0, 0], q * 1.12, np.linspace(.42, .56, 3) * L, .04 * L, FOAM, 20)
+        else:
+            barrel(g, x, 0, [(-.14 * k, 0), (-.14 * k, q * 1.3), (.30 * L, q * 1.2), (.40 * L, q * .85), (.70 * L, q * .72), (.71 * L, q * .55), (.90 * L, q * .5), (.91 * L, q * .8), (L, q * .75), (L, q * .42), (.9 * L, q * .3), (.89 * L, 0)],
+                   [REEF, SEA, FOAM, REEF, REEF, REEF, DEEP * 1.5, REEF, DEEP, DEEP * .6, DEEP * .4], 18, ((0, .4), (.4, 1)), fine=.2)
+            hoops(b, g.pivot + [x, 0, 0], q * 1.0, np.linspace(.45, .62, 3) * L, .025 * L, FOAM, 18)
+    openness(g.house, 12, k * .8); openness(g.guns, 8, k * .5)
+    return g
+
+
+def freighter_quad(seed=77):
+    """A freighter's quad laser: a gunner's ball in a turning ring, and four thin barrels in a frame, two above two."""
+    g = Gun(seed); p, rng, skin = g.house, g.rng, g.house.skin
+    A, B, C = rgb("#a3a49c"), rgb("#696d70"), rgb("#2d3033")
+    look = dict(rough=.5, metal=.4, fine=.12)
+    drum(g, [(0, 1.45), (.14, 1.45), (.18, 1.36), (.30, 1.34), (.34, 1.1)], [A, B, A, B], 36, **look)
+    a = np.linspace(0, 1.5, 7)
+    p.turned(np.array([0, .32, -.22]), (0, 1, 0), [(np.sin(q) * .62, np.cos(q) * .78) for q in a] + [(.62, 0)], [A, A, B, A, B, B, B], 28, **look)
+    skin.hull([rim(.78, .32, 10, -.22), rim(.62, .70, 10, -.22), rim(.2, .94, 10, -.22)])
+    g.pivot = np.array([0, .62, .18])
+    for s in (-1, 1): block(p, rng, skin, [(-.75, .3), (-.6, .82), (.25, .95), (.55, .62), (.58, .3)], *sorted((s * .62, s * .80)), A, .5, .16, lean=.05, scale=.02)
+    p.rods([[-.3, .85, -.7]], [[-.3, 1.3, -.8]], .02, B, 6, rough=.4, metal=.6)
+    b = g.guns
+    b.rods([g.pivot + [-.62, 0, 0]], [g.pivot + [.62, 0, 0]], .12, B, 14, rough=.4, metal=.6)
+    b.box(g.pivot + [0, 0, .28], (1.0, .46, .5), B, .06, rough=.5, metal=.5, fine=.1)
+    b.skin.add([g.pivot + [x, y, z] for x in (-.5, .5) for y in (-.23, .23) for z in (.03, .53)])
+    for x in (-.40, .40):
+        for y in (-.16, .16):
+            barrel(g, x, y, [(-.3, 0), (-.3, .11), (.9, .11), (.95, .065), (2.4, .05), (2.42, .08), (2.65, .08), (2.65, .045), (2.4, .03), (2.39, 0)], [B, A, B, B, C, B, C, C * .6, C * .4], 14, ((0, 1),), fine=.05)
+            hoops(b, g.pivot + [x, y, 0], .085, (1.05, 1.3, 1.55), .08, A, 12)
+    openness(g.house, 12, 1.5); openness(g.guns, 8, 1)
+    return g

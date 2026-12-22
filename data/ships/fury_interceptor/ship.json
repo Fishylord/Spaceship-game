@@ -1,7 +1,41 @@
 {
   "format_version": 1,
   "id": "fury_interceptor",
+  "class": "gunship",
   "name": "Fury interceptor",
   "layout": "layout.json",
-  "mass": {"total_kg": 400000, "inertia": "from_zones"}
+  "mass": {"total_kg": 400000, "inertia": "from_zones"},
+  "provenance": [{"paths": ["**"], "kind": "tuned", "note": "docs/02-simulation/flight/handling-profiles.md"}],
+  "handling": {
+    "speed_limit_mps": 340,
+    "pitch_dps": 48,
+    "yaw_dps": 48,
+    "roll_dps": 85,
+    "time_to_turn_s": 0.8,
+    "spool_s": 0.2,
+    "velocity_gain": 2,
+    "accel_mps2": {"fwd": 36, "rev": 18, "side": 14, "up": 40, "down": 14},
+    "bank": "aircraft",
+    "bank_strength": 1,
+    "turn_build_s": 1.2,
+    "thruster_turn_share": 0.15
+  },
+  "torquers": {"share_frac": 0.1},
+  "templates": {
+    "drive": {"class": "fighter_engine", "max_thrust_kn": 3600, "reverse_frac": 0.5, "gimbal_deg": 12, "gimbal_dps": 60, "nozzle_radius_m": 2.3, "glow": "#ff8a3c"},
+    "rcs": {"class": "fighter_rcs", "max_thrust_kn": "auto", "nozzles": ["up", "down", "right", "left"]}
+  },
+  "engines": [
+    {"id": "drive_inner", "use": "drive", "at": {"right_m": 3.9, "up_m": 0.5, "fwd_m": -30.2}, "mirror": ["right"]},
+    {"id": "drive_outer", "use": "drive", "at": {"right_m": 9.4, "up_m": 0.5, "fwd_m": -30.2}, "mirror": ["right"]}
+  ],
+  "thrusters": [
+    {"id": "rcs_nose", "use": "rcs", "at": {"right_m": 4, "up_m": 0, "fwd_m": 26}, "mirror": ["right"]},
+    {"id": "rcs_tail", "use": "rcs", "at": {"right_m": 9, "up_m": 0, "fwd_m": -17}, "mirror": ["right"]},
+    {"id": "rcs_wing", "use": "rcs", "at": {"right_m": 18, "up_m": 0, "fwd_m": -8}, "mirror": ["right"]}
+  ],
+  "guns": [
+    {"id": "prow_lascannon", "weapon": "lascannon", "can_fit": ["lascannon", "autocannon_aphe", "plasma_cannon"], "at": {"right_m": 4.6, "up_m": -2.2, "fwd_m": 32}, "mirror": ["right"]},
+    {"id": "wing_lascannon", "weapon": "lascannon", "can_fit": ["lascannon", "autocannon_aphe", "plasma_cannon"], "at": {"right_m": 15, "up_m": -1.9, "fwd_m": 5}, "mirror": ["right"]}
+  ]
 }

@@ -1,7 +1,33 @@
 {
   "format_version": 1,
   "id": "sword_frigate",
+  "class": "frigate",
   "name": "Sword-class frigate",
   "layout": "layout.json",
-  "mass": {"total_kg": 6000000000, "inertia": "from_zones"}
+  "mass": {"total_kg": 6000000000, "inertia": "from_zones"},
+  "provenance": [{"paths": ["**"], "kind": "tuned", "note": "docs/02-simulation/flight/handling-profiles.md"}],
+  "handling": {
+    "speed_limit_mps": 160,
+    "pitch_dps": 3.2,
+    "yaw_dps": 4.2,
+    "roll_dps": 5,
+    "time_to_turn_s": 8,
+    "spool_s": 2,
+    "velocity_gain": 0.35,
+    "accel_mps2": {"fwd": 11, "rev": 4, "side": 3, "up": 3, "down": 3},
+    "bank": "flat",
+    "bank_strength": 0,
+    "turn_build_s": 5,
+    "thruster_turn_share": 0.4
+  },
+  "torquers": {"share_frac": 0.1},
+  "templates": {
+    "drive": {"class": "capital_engine", "max_thrust_kn": 16500000, "reverse_frac": 0.4, "gimbal_deg": 7, "gimbal_dps": 5, "nozzle_radius_m": 42, "glow": "#ff8a3c"},
+    "rcs": {"class": "capital_rcs", "max_thrust_kn": "auto", "nozzles": ["up", "down", "right", "left"]}
+  },
+  "engines": [{"id": "drive", "use": "drive", "at": {"right_m": 54, "up_m": 54, "fwd_m": -745}, "mirror": ["right", "up"]}],
+  "thrusters": [
+    {"id": "rcs_bow", "use": "rcs", "at": {"right_m": 70, "up_m": 0, "fwd_m": 600}, "mirror": ["right"]},
+    {"id": "rcs_stern", "use": "rcs", "at": {"right_m": 105, "up_m": 0, "fwd_m": -520}, "mirror": ["right"]}
+  ]
 }

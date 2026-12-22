@@ -340,6 +340,8 @@ Battle::Outcome Battle::hurt(const Body& body, DVec3 at, DVec3 along, const Touc
     const Vec3 normal = touch.normal;
     const WeaponRules& rules = w_.catalog->rules;
     const float whole = b.pierce + b.blast + b.heat;
+    if (const Ship* from = cause ? w_.get<Ship>(cause) : nullptr)  // the crew knows who did that
+        if (Pilot* p = w_.reg.try_get<Pilot>(body.rig->e); p && from->side != w_.reg.get<Ship>(body.rig->e).side) { p->angry_at = from->side; p->angry_s = rules.pilots.calm_s; p->hit_by = {cause}; p->hurt_s = 0; }
     auto flash = [&](Flash::Kind kind, float size, float heat) { w_.flashes.push_back({kind, body.rig->id, at, normal, {}, size, heat, b.colour}); };
     const float size = std::cbrt(std::max(0.2f, whole) / 10) * 0.8f;
     const float share = through_shield(body, at, along, normal, b, whole);
@@ -351,7 +353,7 @@ Battle::Outcome Battle::hurt(const Body& body, DVec3 at, DVec3 along, const Touc
 
     if (touch.turret != entt::null) {  // it takes the whole blow: nothing behind it is touched
         flash(Flash::Hull, size, std::clamp((b.heat * 2 + whole * 0.3f) / 10, 0.2f, 3.f));
-        hurt_turret(body, touch.turret, b.pierce + b.blast + b.heat);
+        hurt_turret(body, touch.turret, (b.pierce + b.blast + b.heat) * b.harm);
         w_.emit("weapon.hit", body.rig->id, {{"by", cause ? w_.path_of(cause) : ""}, {"type", damage_type_names()[size_t(b.type)]}, {"zone", body.type->zones[touch.zone].id}, {"turret", w_.reg.get<Name>(touch.turret).id},
                                              {"health_frac", w_.reg.get<Turret>(touch.turret).health_frac}});
         return Outcome::Stopped;
@@ -371,6 +373,7 @@ Battle::Outcome Battle::hurt(const Body& body, DVec3 at, DVec3 along, const Touc
         mark(body.rig->id, touch.zone, u32(b.type), to_float(at), normal, wide, 0.6f, glow);
         return Outcome::Stopped;
     }
+    harm *= b.harm;
     b.pierce *= harm;
     b.blast *= harm;
     b.heat *= harm;
@@ -393,7 +396,8 @@ Battle::Outcome Battle::hurt(const Body& body, DVec3 at, DVec3 along, const Touc
     const float soft = 1 - heat.soft_share * std::clamp((z.temperature_k - heat.soften_k * stuff.melts) / ((heat.melt_k - heat.soften_k) * stuff.melts), 0.f, 1.f);
     const float plate = z.structure > 0 ? z.armour_mm * thick * soft : 0;  // a gutted zone no longer stops anything
     const float slant = std::max(0.17f, float(-dot(along, to_double(normal))));
-    const float f = plate <= 0 || b.penetration_mm >= 3 * plate ? 1.f : std::clamp((b.penetration_mm / (plate / slant) - 0.8f) / 0.4f, 0.f, 1.f);
+    // Small ships fly close enough to pick seams, vents and windows, so part of what they shoot gets past any armour.
+    const float f = plate <= 0 || b.penetration_mm >= 3 * plate ? 1.f : std::max(b.through, std::clamp((b.penetration_mm / (plate / slant) - 0.8f) / 0.4f, 0.f, 1.f));
     if (rules.types[size_t(b.type)].ricochets && slant < 0.342f && b.penetration_mm < 3 * plate) {  // more than 70 degrees off
         flash(Flash::Ricochet, size, 0);
         mark(body.rig->id, touch.zone, u32(b.type), to_float(at), normal, wide * 0.6f, 0, 0.3f);

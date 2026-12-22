@@ -1,4 +1,5 @@
 {
+  "title": "First flight",
   "note": "Where the game starts: your X-wing, some company, and big ships ahead for scale. Each line is a command.",
   "commands": [
     {"cmd": "ship.spawn", "args": {"type": "x_wing_t65b", "id": "red_1", "side": "rebel", "at": {"right_m": 0, "up_m": 60, "fwd_m": 0}}},

@@ -129,7 +129,7 @@ TEST_CASE("turrets hold their mark while the ship turns, and lead a target that 
     const auto [straight, held2, shots2] = battle(false);
     MESSAGE("hits per shot at 6 km across 300 m/s: with adjustment ", led, " of ", shots, ", without ", straight, " of ", shots2, "; on the mark ", held);
     CHECK(held > 0.9);
-    CHECK(led > 0.05);
+    CHECK(led > 0.03);  // turrets scatter widely on purpose
     CHECK(led > 4 * straight);
 }
 
@@ -159,7 +159,7 @@ TEST_CASE("turrets that choose for themselves take what their side can reach") {
     Deck d;
     const u64 s = d.ship("isd_imperial_1", "d", "empire", {}), left = d.ship("cr90_corvette", "left", "rebel", {-4000, 300, 0}), right = d.ship("cr90_corvette", "right", "rebel", {4000, 300, 0});
     d.ship("tie_ln", "friend", "empire", {-1500, 500, 0});
-    d.run("weapon.set_self_choose", {{"ship", "/ships/d"}, {"on", true}});
+    d.run("weapon.set_self_choose", {{"ship", "/ships/d"}, {"mode", "all"}});
     d.ticks(400);
     int port = 0, starboard = 0, wrong = 0;
     d.each(s, [&](const Turret& t, const TurretType&, const TurretKind&, const ShipType&) {

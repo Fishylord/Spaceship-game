@@ -29,7 +29,7 @@ Every goal in the [quality bar](../00-foundation/vision.md#quality-bar) is met w
 ## Tasks
 
 <!-- steps:start -->
-0 of 20 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+0 of 21 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
 
 ### Engine
 
@@ -73,6 +73,8 @@ Every goal in the [quality bar](../00-foundation/vision.md#quality-bar) is met w
   - [ ] final sets for all families, detail normals.
 - [CR90 corvette](../05-content/ships/star-wars/cr90-corvette.md)
   - [ ] interior-lit windows, decals, wear.
+- [Mon Calamari star cruiser](../05-content/ships/star-wars/mon-calamari-cruiser.md)
+  - [ ] Final materials and window lights.
 - [Imperial I-class Star Destroyer](../05-content/ships/star-wars/star-destroyer.md)
   - [ ] final materials, window lights, engine effects.
 - [TIE/ln starfighter](../05-content/ships/star-wars/tie-fighter.md)

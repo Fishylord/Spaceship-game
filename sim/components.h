@@ -119,6 +119,7 @@ Quat turret_rotation(Vec3 up, float turn_deg);                // of the house, i
 struct TurretAxes { Vec3 ahead, side, up; };                  // turn 0, turn 90 and straight up, in the ship's frame
 TurretAxes turret_axes(Vec3 up);
 
+enum class SelfChoose : u8 { Off, Idle, All };  // Idle: only turrets the pilot has no use for. All: every turret, while the pilot just steers
 struct FireControl {
     bool firing{};
     bool adjust = true;        // the computer leads the target; off: the guns fire straight ahead
@@ -127,7 +128,7 @@ struct FireControl {
     bool locked{};             // the pilot chose this target: it is kept wherever the ship points
     bool looking{};            // turrets follow `look`; otherwise they rest
     Vec3 look;                 // the spot the pilot points at, from the ship, in system axes, metres
-    bool self_choose{};        // turrets that do not follow the pilot pick their own targets and fire
+    SelfChoose self_choose{};  // which turrets pick their own targets and fire
     std::string chosen;        // the weapon whose turrets follow the pilot; empty: all
     u32 next_gun{};
     float gap_s{}, track_s{};
@@ -174,6 +175,25 @@ const NetFrame& net_frame(i32 side);  // as Shield::kEnergy: fore, aft, port, st
 inline constexpr i32 kNetWays[6][2]{{1, 0}, {0, 1}, {-1, 1}, {-1, 0}, {0, -1}, {1, -1}};  // neighbours, 60 degrees apart, from u towards v
 std::pair<i32, i32> net_index(i32 side, Vec3 at, float cell_m);
 Vec3 net_middle(i32 side, i32 q, i32 r, float cell_m);  // in the plane through the ship's origin
+
+// Who sits in a ship that the player does not fly. See docs/04-control/ai/battle-pilots.md.
+enum class Stance : u8 { None, Neutral, Hostile, Passive };  // None: nobody. Neutral: fights only those who hit it. Passive: runs, and shoots back
+enum class Doing : u8 { Waiting, Closing, Attacking, BreakingOff, Fleeing, LookingBack };
+struct Pilot {
+    Stance stance{};
+    bool manned{};             // the player has the controls
+    Doing doing{};
+    EntityRef foe;             // whom it fights or runs from
+    EntityRef hit_by;          // who hit it last, and for which side
+    std::string angry_at;
+    float angry_s{};           // how much longer it holds that against them
+    float hurt_s = 1e3f;       // since the last hit
+    bool settled{};
+    DVec3 home;                // it stays around here while there is nothing to do
+    Vec3 way{0, 0, -1};        // where it goes while breaking off, in system axes
+    float timer_s{};           // until it changes its mind
+    u32 run{};                 // counts its attacks, so that each goes for another spot
+};
 
 struct FlightComputer {
     Vec3 wanted_force_n, got_force_n, wanted_torque_nm, got_torque_nm;

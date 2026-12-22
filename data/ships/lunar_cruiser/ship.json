@@ -1,7 +1,33 @@
 {
   "format_version": 1,
   "id": "lunar_cruiser",
+  "class": "capital",
   "name": "Lunar-class cruiser",
   "layout": "layout.json",
-  "mass": {"total_kg": 28000000000, "inertia": "from_zones"}
+  "mass": {"total_kg": 28000000000, "inertia": "from_zones"},
+  "provenance": [{"paths": ["**"], "kind": "tuned", "note": "docs/02-simulation/flight/handling-profiles.md"}],
+  "handling": {
+    "speed_limit_mps": 100,
+    "pitch_dps": 1.1,
+    "yaw_dps": 1.6,
+    "roll_dps": 1.6,
+    "time_to_turn_s": 16,
+    "spool_s": 3,
+    "velocity_gain": 0.2,
+    "accel_mps2": {"fwd": 5, "rev": 2, "side": 1.2, "up": 1.2, "down": 1.2},
+    "bank": "flat",
+    "bank_strength": 0,
+    "turn_build_s": 8,
+    "thruster_turn_share": 0.5
+  },
+  "torquers": {"share_frac": 0.1},
+  "templates": {
+    "drive": {"class": "capital_engine", "max_thrust_kn": 35000000, "reverse_frac": 0.4, "gimbal_deg": 6, "gimbal_dps": 3, "nozzle_radius_m": 125, "glow": "#ff8a3c"},
+    "rcs": {"class": "capital_rcs", "max_thrust_kn": "auto", "nozzles": ["up", "down", "right", "left"]}
+  },
+  "engines": [{"id": "drive", "use": "drive", "at": {"right_m": 178, "up_m": 148, "fwd_m": -2290}, "mirror": ["right", "up"]}],
+  "thrusters": [
+    {"id": "rcs_bow", "use": "rcs", "at": {"right_m": 240, "up_m": 0, "fwd_m": 2150}, "mirror": ["right"]},
+    {"id": "rcs_stern", "use": "rcs", "at": {"right_m": 390, "up_m": 0, "fwd_m": -1650}, "mirror": ["right"]}
+  ]
 }

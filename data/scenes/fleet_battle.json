@@ -1,0 +1,31 @@
+{
+  "title": "Fleet battle: Alliance and Empire",
+  "note": "A Mon Calamari cruiser and a Star Destroyer with their escorts, 7 km apart. Everybody is hostile.",
+  "commands": [
+    {"cmd": "ship.spawn", "args": {"type": "mc_cruiser", "id": "home", "side": "rebel", "stance": "hostile", "at": {"right_m": 0, "up_m": 0, "fwd_m": -3500}}},
+    {"cmd": "ship.spawn", "args": {"type": "cr90_corvette", "id": "corvette_1", "side": "rebel", "stance": "hostile", "at": {"right_m": -900, "up_m": 150, "fwd_m": -2700}}},
+    {"cmd": "ship.spawn", "args": {"type": "cr90_corvette", "id": "corvette_2", "side": "rebel", "stance": "hostile", "at": {"right_m": 900, "up_m": -100, "fwd_m": -2700}}},
+    {"cmd": "ship.spawn", "args": {"type": "yt1300_falcon", "id": "falcon", "side": "rebel", "stance": "hostile", "at": {"right_m": 250, "up_m": 300, "fwd_m": -2100}}},
+    {"cmd": "ship.spawn", "args": {"type": "x_wing_t65b", "id": "red_1", "side": "rebel", "stance": "hostile", "at": {"right_m": -367.5, "up_m": 250.0, "fwd_m": -2033.75}}},
+    {"cmd": "ship.spawn", "args": {"type": "x_wing_t65b", "id": "red_2", "side": "rebel", "stance": "hostile", "at": {"right_m": -322.5, "up_m": 250.0, "fwd_m": -2011.25}}},
+    {"cmd": "ship.spawn", "args": {"type": "x_wing_t65b", "id": "red_3", "side": "rebel", "stance": "hostile", "at": {"right_m": -277.5, "up_m": 250.0, "fwd_m": -2011.25}}},
+    {"cmd": "ship.spawn", "args": {"type": "x_wing_t65b", "id": "red_4", "side": "rebel", "stance": "hostile", "at": {"right_m": -232.5, "up_m": 250.0, "fwd_m": -2033.75}}},
+    {"cmd": "ship.spawn", "args": {"type": "x_wing_t65b", "id": "red_5", "side": "rebel", "stance": "hostile", "at": {"right_m": -367.5, "up_m": 281.5, "fwd_m": -2078.75}}},
+    {"cmd": "ship.spawn", "args": {"type": "x_wing_t65b", "id": "red_6", "side": "rebel", "stance": "hostile", "at": {"right_m": -322.5, "up_m": 281.5, "fwd_m": -2056.25}}},
+    {"cmd": "ship.spawn", "args": {"type": "x_wing_t65b", "id": "red_7", "side": "rebel", "stance": "hostile", "at": {"right_m": -277.5, "up_m": 281.5, "fwd_m": -2056.25}}},
+    {"cmd": "ship.spawn", "args": {"type": "x_wing_t65b", "id": "red_8", "side": "rebel", "stance": "hostile", "at": {"right_m": -232.5, "up_m": 281.5, "fwd_m": -2078.75}}},
+    {"cmd": "ship.spawn", "args": {"type": "isd_imperial_1", "id": "destroyer", "side": "empire", "stance": "hostile", "at": {"right_m": 200, "up_m": 100, "fwd_m": 3500}, "face": {"yaw_deg": 180}}},
+    {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "tie_1", "side": "empire", "stance": "hostile", "at": {"right_m": -67.5, "up_m": 250.0, "fwd_m": 2033.75}, "face": {"yaw_deg": 180}}},
+    {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "tie_2", "side": "empire", "stance": "hostile", "at": {"right_m": -22.5, "up_m": 250.0, "fwd_m": 2011.25}, "face": {"yaw_deg": 180}}},
+    {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "tie_3", "side": "empire", "stance": "hostile", "at": {"right_m": 22.5, "up_m": 250.0, "fwd_m": 2011.25}, "face": {"yaw_deg": 180}}},
+    {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "tie_4", "side": "empire", "stance": "hostile", "at": {"right_m": 67.5, "up_m": 250.0, "fwd_m": 2033.75}, "face": {"yaw_deg": 180}}},
+    {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "tie_5", "side": "empire", "stance": "hostile", "at": {"right_m": -67.5, "up_m": 281.5, "fwd_m": 2078.75}, "face": {"yaw_deg": 180}}},
+    {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "tie_6", "side": "empire", "stance": "hostile", "at": {"right_m": -22.5, "up_m": 281.5, "fwd_m": 2056.25}, "face": {"yaw_deg": 180}}},
+    {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "tie_7", "side": "empire", "stance": "hostile", "at": {"right_m": 22.5, "up_m": 281.5, "fwd_m": 2056.25}, "face": {"yaw_deg": 180}}},
+    {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "tie_8", "side": "empire", "stance": "hostile", "at": {"right_m": 67.5, "up_m": 281.5, "fwd_m": 2078.75}, "face": {"yaw_deg": 180}}},
+    {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "tie_9", "side": "empire", "stance": "hostile", "at": {"right_m": -67.5, "up_m": 313.0, "fwd_m": 2123.75}, "face": {"yaw_deg": 180}}},
+    {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "tie_10", "side": "empire", "stance": "hostile", "at": {"right_m": -22.5, "up_m": 313.0, "fwd_m": 2101.25}, "face": {"yaw_deg": 180}}},
+    {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "tie_11", "side": "empire", "stance": "hostile", "at": {"right_m": 22.5, "up_m": 313.0, "fwd_m": 2101.25}, "face": {"yaw_deg": 180}}},
+    {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "tie_12", "side": "empire", "stance": "hostile", "at": {"right_m": 67.5, "up_m": 313.0, "fwd_m": 2123.75}, "face": {"yaw_deg": 180}}}
+  ]
+}

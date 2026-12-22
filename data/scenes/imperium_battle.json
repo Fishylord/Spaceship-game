@@ -1,0 +1,26 @@
+{
+  "title": "Imperium against Empire",
+  "note": "A Lunar cruiser, two Sword frigates and Fury interceptors meet a Star Destroyer. Who built the better broadside?",
+  "commands": [
+    {"cmd": "ship.spawn", "args": {"type": "lunar_cruiser", "id": "cruiser", "side": "imperium", "stance": "hostile", "at": {"right_m": 0, "up_m": 0, "fwd_m": -6000}}},
+    {"cmd": "ship.spawn", "args": {"type": "sword_frigate", "id": "sword_1", "side": "imperium", "stance": "hostile", "at": {"right_m": -2600, "up_m": 300, "fwd_m": -4300}}},
+    {"cmd": "ship.spawn", "args": {"type": "sword_frigate", "id": "sword_2", "side": "imperium", "stance": "hostile", "at": {"right_m": 2600, "up_m": 300, "fwd_m": -4300}}},
+    {"cmd": "ship.spawn", "args": {"type": "fury_interceptor", "id": "fury_1", "side": "imperium", "stance": "hostile", "at": {"right_m": -225.0, "up_m": 900.0, "fwd_m": -2612.5}}},
+    {"cmd": "ship.spawn", "args": {"type": "fury_interceptor", "id": "fury_2", "side": "imperium", "stance": "hostile", "at": {"right_m": -75.0, "up_m": 900.0, "fwd_m": -2537.5}}},
+    {"cmd": "ship.spawn", "args": {"type": "fury_interceptor", "id": "fury_3", "side": "imperium", "stance": "hostile", "at": {"right_m": 75.0, "up_m": 900.0, "fwd_m": -2537.5}}},
+    {"cmd": "ship.spawn", "args": {"type": "isd_imperial_1", "id": "destroyer_1", "side": "empire", "stance": "hostile", "at": {"right_m": -1300, "up_m": 200, "fwd_m": 5500}, "face": {"yaw_deg": 180}}},
+    {"cmd": "ship.spawn", "args": {"type": "isd_imperial_1", "id": "destroyer_2", "side": "empire", "stance": "hostile", "at": {"right_m": 1300, "up_m": 200, "fwd_m": 5500}, "face": {"yaw_deg": 180}}},
+    {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "tie_1", "side": "empire", "stance": "hostile", "at": {"right_m": -67.5, "up_m": 600.0, "fwd_m": 3533.75}, "face": {"yaw_deg": 180}}},
+    {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "tie_2", "side": "empire", "stance": "hostile", "at": {"right_m": -22.5, "up_m": 600.0, "fwd_m": 3511.25}, "face": {"yaw_deg": 180}}},
+    {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "tie_3", "side": "empire", "stance": "hostile", "at": {"right_m": 22.5, "up_m": 600.0, "fwd_m": 3511.25}, "face": {"yaw_deg": 180}}},
+    {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "tie_4", "side": "empire", "stance": "hostile", "at": {"right_m": 67.5, "up_m": 600.0, "fwd_m": 3533.75}, "face": {"yaw_deg": 180}}},
+    {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "tie_5", "side": "empire", "stance": "hostile", "at": {"right_m": -67.5, "up_m": 631.5, "fwd_m": 3578.75}, "face": {"yaw_deg": 180}}},
+    {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "tie_6", "side": "empire", "stance": "hostile", "at": {"right_m": -22.5, "up_m": 631.5, "fwd_m": 3556.25}, "face": {"yaw_deg": 180}}},
+    {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "tie_7", "side": "empire", "stance": "hostile", "at": {"right_m": 22.5, "up_m": 631.5, "fwd_m": 3556.25}, "face": {"yaw_deg": 180}}},
+    {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "tie_8", "side": "empire", "stance": "hostile", "at": {"right_m": 67.5, "up_m": 631.5, "fwd_m": 3578.75}, "face": {"yaw_deg": 180}}},
+    {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "tie_9", "side": "empire", "stance": "hostile", "at": {"right_m": -67.5, "up_m": 663.0, "fwd_m": 3623.75}, "face": {"yaw_deg": 180}}},
+    {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "tie_10", "side": "empire", "stance": "hostile", "at": {"right_m": -22.5, "up_m": 663.0, "fwd_m": 3601.25}, "face": {"yaw_deg": 180}}},
+    {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "tie_11", "side": "empire", "stance": "hostile", "at": {"right_m": 22.5, "up_m": 663.0, "fwd_m": 3601.25}, "face": {"yaw_deg": 180}}},
+    {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "tie_12", "side": "empire", "stance": "hostile", "at": {"right_m": 67.5, "up_m": 663.0, "fwd_m": 3623.75}, "face": {"yaw_deg": 180}}}
+  ]
+}

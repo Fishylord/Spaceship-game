@@ -6,6 +6,7 @@ struct Fire { EntityRef ship; bool on = true; };
 struct Select { EntityRef ship; std::string weapon; };
 struct Launch { std::string weapon; DVec3 at, velocity; EntityRef owner; };
 struct Whole { EntityRef ship; };
+struct Choose { EntityRef ship; std::optional<SelfChoose> mode; };
 struct Aim { EntityRef ship; std::optional<DVec3> point; };
 struct Lock { EntityRef ship, target; };
 struct OnZone { EntityRef ship; std::string part; };
@@ -76,11 +77,16 @@ void register_weapon_commands(CommandRegistry& r) {
         c.apply([](Context& x, const Whole& a) { FireControl& f = *x.world.find_part<FireControl>(a.ship.id); f.locked = false; f.target = {}; return ok(); });
     }
     {
-        auto c = r.add<Fire>("weapon.set_self_choose", K::Intent, "Lets turrets that do not follow the pilot pick their own targets, nearest first, and fire.");
-        c.arg("ship", &Fire::ship).need().has("FireControl");
-        c.arg("on", &Fire::on);
-        c.example({{"ship", "/ships/red_1"}, {"on", true}}).see({"/ships/<id>/turrets"});
-        c.apply([](Context& x, const Fire& a) { x.world.find_part<FireControl>(a.ship.id)->self_choose = a.on; return ok({{"self_choose", a.on}}); });
+        auto c = r.add<Choose>("weapon.set_self_choose", K::Intent, "Lets turrets pick their own targets and fire, also while the pilot steers. Without a mode it takes the next one.");
+        c.arg("ship", &Choose::ship).need().has("FireControl");
+        c.arg("mode", &Choose::mode).one_of({"off", "idle", "all"}).doc("idle: only turrets the pilot has not chosen or that cannot reach where the pilot aims. all: every turret");
+        c.example({{"ship", "/ships/red_1"}, {"mode", "idle"}}).see({"/ships/<id>/turrets"});
+        c.apply([](Context& x, const Choose& a) {
+            FireControl& f = *x.world.find_part<FireControl>(a.ship.id);
+            f.self_choose = a.mode.value_or(SelfChoose((u8(f.self_choose) + 1) % 3));
+            constexpr const char* names[] = {"off", "idle", "all"};
+            return ok({{"mode", names[size_t(f.self_choose)]}});
+        });
     }
     {
         auto c = r.add<Select>("weapon.select", K::Intent, "Loads another weapon that the ship's guns can fit. On a ship with turrets: chooses whose turrets follow the pilot, 'all' or one weapon. Without a name it takes the next one.");

@@ -132,6 +132,7 @@ const std::vector<Rig>& World::rigs() {
 }
 
 void World::step(Jobs& jobs) {
+    run_pilots(*this, jobs);
     const auto& all = rigs();
     moves_.assign(all.size(), {});
     auto news = jobs.collect<Event>(u32(all.size()), 16, Priority::High, [&](u32 begin, u32 end, std::vector<Event>& out) {

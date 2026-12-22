@@ -62,7 +62,7 @@ double cost_of(const std::vector<Actuator>& list, const std::array<double, 6>& d
 TEST_CASE("every ship file loads, and the X-wing weighs and balances as designed") {
     const CatalogLoad load = load_catalog(project_root() / "data", Catalog{});
     for (const auto& e : load.errors) FAIL_CHECK(e.message);
-    CHECK(load.catalog->ships.size() == 8);
+    CHECK(load.catalog->ships.size() == 9);
     const ShipType& x = load.catalog->ships.at("x_wing_t65b");
     CHECK(x.engines.size() == 4 + 24);
     const Mass m = x.mass_with(x.fuel_kg);

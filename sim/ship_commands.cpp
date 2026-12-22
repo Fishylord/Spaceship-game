@@ -21,11 +21,16 @@ namespace {
 
 struct Spawn {
     std::string type, id, side = "neutral";
+    Stance stance{};
     DVec3 at;
     Quat face;
     DVec3 velocity;
 };
 struct Target { EntityRef ship; };
+struct SetSide { EntityRef ship; std::string side; };
+struct SetStance { EntityRef ship; Stance stance{}; };
+struct Man { EntityRef ship; bool on = true; };
+struct Nothing {};
 struct SetFuel { EntityRef ship; float fuel_frac = 1; };
 struct SetKinematics {
     EntityRef ship;
@@ -104,6 +109,7 @@ void fit_out(Tx& tx, u64 id, const ShipType& type) {
     World& w = tx.world;
     if (const Hull* h = w.get<Hull>(id); h && h->from.id) return;  // a wreck has nothing to fit
     fit_battle(tx, id, type);
+    if (!w.get<Pilot>(id)) tx.edit<Pilot>(id) = {};
     const u64 gone = w.get<Hull>(id)->gone;
     if (type.mass_kg > 0) {
         double fuel = type.fuel_kg;
@@ -152,7 +158,8 @@ void register_ship_commands(CommandRegistry& r) {
         auto c = r.add<Spawn>("ship.spawn", CommandKind::Edit, "Creates a ship from its ship file.");
         c.arg("type", &Spawn::type).need().doc("Folder name in data/ships, such as x_wing_t65b");
         c.arg("id", &Spawn::id).need().doc("New name: lowercase letters, digits and underscores");
-        c.arg("side", &Spawn::side).doc("Side in the battle");
+        c.arg("side", &Spawn::side).doc("Its team. Ships of other teams are enemies");
+        c.arg("stance", &Spawn::stance).one_of({"none", "neutral", "hostile", "passive"}).doc("Who flies it: nobody, or a pilot. neutral: fights only those who hit it. hostile: attacks every other team. passive: runs and shoots back");
         c.arg("at", &Spawn::at).in("m").doc("Position in the star system");
         c.arg("face", &Spawn::face).doc("Direction the nose points");
         c.arg("velocity", &Spawn::velocity).in("mps").doc("Starting velocity");
@@ -178,6 +185,7 @@ void register_ship_commands(CommandRegistry& r) {
             x.tx->edit<RigidBody>(id) = {a.velocity, {}};
             x.tx->edit<Ship>(id) = {a.type, a.side};
             fit_out(*x.tx, id, x.world.catalog->ships.at(a.type));
+            x.tx->edit<Pilot>(id).stance = a.stance;
             x.world.emit("ship.spawned", id, {{"type", a.type}, {"side", a.side}});
             return ok({{"path", x.world.path_of(id)}});
         });
@@ -189,6 +197,62 @@ void register_ship_commands(CommandRegistry& r) {
         c.apply([](Context& x, const Target& a) {
             x.world.emit("ship.despawned", a.ship.id);
             x.tx->destroy(a.ship.id);
+            return ok();
+        });
+    }
+    {
+        auto c = r.add<Nothing>("ship.despawn_all", CommandKind::Edit, "Removes every ship and wreck, and every shot in flight.");
+        c.example(Json::object());
+        c.apply([](Context& x, const Nothing&) {
+            std::vector<u64> all;
+            for (const auto& [id, e] : x.world.ordered()) if (x.world.reg.all_of<Ship>(e)) all.push_back(id);
+            for (const u64 id : all) x.tx->destroy(id);
+            if (!x.world.shots.empty()) {
+                x.tx->on_undo([old = x.world.shots](World& w) { w.shots = old; }, [](World& w) { w.shots.clear(); });
+                x.world.shots.clear();
+            }
+            return ok({{"removed", all.size()}});
+        });
+    }
+    {
+        auto c = r.add<SetSide>("ship.set_side", CommandKind::Edit, "Puts a ship in another team. Turrets and pilots never aim at their own team.");
+        c.arg("ship", &SetSide::ship).need().has("Ship");
+        c.arg("side", &SetSide::side).need().doc("Such as rebel or empire; the teams of the battle screen are in data/battle.json");
+        c.example({{"ship", "/ships/red_1"}, {"side", "empire"}}).see({"/ships/<id>/Ship"});
+        c.check([](Context&, const SetSide& a) { return valid_id(a.side) ? ok() : fail("bad_argument", "'side' may only have lowercase letters, digits and underscores, and at most 40 of them.", "side"); });
+        c.apply([](Context& x, const SetSide& a) { x.tx->edit<Ship>(a.ship.id).side = a.side; return ok(); });
+    }
+    {
+        auto c = r.add<SetStance>("pilot.set_stance", CommandKind::Edit, "Says how the pilot of a ship behaves while the player does not fly it.");
+        c.arg("ship", &SetStance::ship).need().has("Pilot");
+        c.arg("stance", &SetStance::stance).need().one_of({"none", "neutral", "hostile", "passive"}).doc("none: nobody flies it. neutral: fights only those who hit it. hostile: attacks every other team. passive: runs and shoots back");
+        c.example({{"ship", "/ships/red_1"}, {"stance", "hostile"}}).see({"/ships/<id>/Pilot"});
+        c.apply([](Context& x, const SetStance& a) {
+            Pilot& p = x.tx->edit<Pilot>(a.ship.id);
+            const bool manned = p.manned;
+            p = {};
+            p.stance = a.stance;
+            p.manned = manned;
+            if (a.stance == Stance::None && !manned && x.world.get<Helm>(a.ship.id)) x.tx->edit<Helm>(a.ship.id) = {};
+            if (a.stance == Stance::None && !manned && x.world.get<FireControl>(a.ship.id)) { FireControl& f = x.tx->edit<FireControl>(a.ship.id); f.firing = f.locked = false; f.self_choose = SelfChoose::Off; }
+            return ok();
+        });
+    }
+    {
+        auto c = r.add<Man>("pilot.set_manned", CommandKind::Intent, "The player takes the controls of a ship, or gives them back to its pilot.");
+        c.arg("ship", &Man::ship).need().has("Ship");
+        c.arg("on", &Man::on);
+        c.example({{"ship", "/ships/red_1"}, {"on", true}}).see({"/ships/<id>/Pilot"});
+        c.apply([](Context& x, const Man& a) {
+            Pilot* p = x.world.find_part<Pilot>(a.ship.id);
+            if (!p || p->manned == a.on) return ok();
+            p->manned = a.on;
+            p->foe = {};
+            p->settled = false;
+            if (a.on && p->stance != Stance::None) {  // what the pilot was doing ends; idle turrets go on looking after themselves
+                if (Helm* h = x.world.find_part<Helm>(a.ship.id)) { const float throttle = std::max(0.f, h->throttle); *h = {}; h->engaged = true; h->throttle = throttle; }
+                if (FireControl* f = x.world.find_part<FireControl>(a.ship.id)) { f->firing = f->locked = false; f->target = {}; f->self_choose = SelfChoose::Idle; }
+            }
             return ok();
         });
     }
