@@ -1,0 +1,30 @@
+# Decision log
+
+Each decision states what was chosen, why, and what would change it. Add new ones at the end; never delete one, mark it replaced.
+
+| Id | Decision | Why | Revisit if |
+| --- | --- | --- | --- |
+| D-001 | Custom engine assembled from libraries, not Unreal | Private game, one PC, space-first scenes, and AI works better on plain text code | The renderer proof (milestone M2) fails |
+| D-002 | C++20, CMake with Ninja, MSVC from Visual Studio 2022 | NVRHI, Jolt and Streamline are all C++ | Never, in practice |
+| D-003 | NVRHI over Direct3D 12 first, with the Vulkan backend kept building | One PC on Windows; NVRHI handles resource states and supports mesh shaders and ray tracing | A needed feature exists only on Vulkan |
+| D-004 | Jolt Physics, double precision, with its deterministic simulation setting on (the slower cross-platform option stays off) | Large worlds, repeatable results, MIT licence | Capital ships prove unstable: Jolt advises moving bodies of 0.1 to 10 m, and ours reach 5 km. Tested at M1 and M5; the fallback is our own contact handling for large ships |
+| D-005 | EnTT for entities, with our own reflection on top | Fast, small, MIT licence | Reflection cannot cover a needed type |
+| D-006 | One command path for player, AI, scripts and Claude | Makes the engine AI-first and replayable | Never |
+| D-007 | 60 Hz fixed tick with interpolated rendering | Allows 4× speed in real time; swept tests cover fast shots | Low flight near terrain proves unstable |
+| D-008 | Newtonian physics underneath, a flight computer on top | Real mass and inertia with handling that suits each setting | Never |
+| D-009 | Published acceleration for travel, tuned acceleration for combat | A CR90 at its listed 2,100 G covers about 10 km in its first second | Never |
+| D-010 | Ship size is true; Warhammer weapon ranges are compressed by one global setting | Lore ranges put both ships out of sight of each other | Playtest at M9 |
+| D-011 | RmlUi for player screens, Dear ImGui and ImPlot for developer panels | Layouts are text files, so Claude can edit them and reload them live | RmlUi cannot reach the needed quality |
+| D-012 | Luau for scenarios, missions and tactics; C++ for hot loops | Text, sandboxed, reloads live | Determinism problems |
+| D-013 | Planets are real scale, seamless from orbit to ground | 64-bit positions make it possible | Terrain streaming cannot hold the floor frame rate |
+| D-014 | The camera never affects the simulation | Keeps replays and tests valid | Never |
+| D-015 | Text sources for everything; Blender models built by script | Claude can create and change ships without a mouse | A hull needs hand sculpting; then the .blend file is stored beside its recipe |
+| D-016 | Slang as the shader language | Runs on both Direct3D 12 and Vulkan, reflects its own bindings, text files reload live | Slang blocks a needed shader feature |
+| D-017 | Visibility buffer, resolved to a G-buffer | Very dense hulls cost little overdraw; one lighting path for ships and planets | M2 shows the resolve pass is too slow |
+| D-018 | ReSTIR DI (RTXDI) for local lights with DLSS Ray Reconstruction as the only denoiser; clustered lights until M5 | Thousands of moving bolt and explosion lights with shadows | The M5 test fails on image quality or time |
+| D-019 | A small Python MCP server with about eight general tools, connected to the game over a local pipe | The server survives game restarts, and a few general tools cost Claude less than hundreds of specific ones | The pipe is too slow for screenshots |
+| D-020 | The simulation owns position and velocity in 64-bit and integrates them itself; Jolt handles contacts and collision queries | Jolt keeps velocity in 32-bit even in double-precision builds. Tested over 24 hours in a 400 km orbit: about 4 km of drift with 32-bit velocity, 0.08 m with 64-bit | Never |
+| D-021 | Jolt's defaults for speed cap (500 m/s) and damping (0.05) are always overridden | Left alone, they would slow every ship and cap its speed without warning | Never |
+| D-022 | Planets and moons spin but stay in place; one body pulls on a ship at a time | Simple, stable, and exact enough for combat | A scenario needs moving planets |
+| D-023 | Physics runs in local regions, each with a 64-bit anchor | Jolt's first collision pass uses 32-bit positions, which step by 16 km at Earth's distance from the sun | Never |
+| D-024 | One weapon id list and one ship strength table, in baselines and defence-damage | Two spellings and two gun counts had already appeared in the first draft | Never |

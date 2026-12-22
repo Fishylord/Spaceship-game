@@ -1,0 +1,103 @@
+# M2: Renderer proof
+
+Needs: M0, M1. Back to the [roadmap](README.md).
+
+## Goal
+
+A grey, full-size Star Destroyer with 135 turrets, sunlight, ray-traced shadows and bolts crossing it. This milestone exists to answer one question early: **can our own renderer carry this game?**
+
+## Order of work
+
+| Stage | Build | Check before moving on |
+| --- | --- | --- |
+| A | Blender command-line build, grey hull, mesh import | The hull measures 1,600 × 985 × 455 m in the engine |
+| B | Visibility buffer, culling, 135 instanced turrets | Frame time barely changes as turrets are added |
+| C | Ray-traced sun shadows, DLSS, Ray Reconstruction | Shadows are stable while the camera moves |
+| D | Bolts, tone mapping, benchmark runner | A report with timings for every pass |
+| E | One hull section with continuous cluster detail | No cracks or popping while flying from 50 km to 20 m |
+
+## Exit test
+
+- 60 fps at 2560 × 1440 on a fixed camera path, with the timing report saved.
+- The stage E section has no visible cracks or popping.
+- You look at it and want to continue.
+
+## Decision point: custom engine or Unreal
+
+| Result | Then |
+| --- | --- |
+| All three pass | Continue |
+| Slow, but the report names one or two causes | Fix those and test again |
+| Cluster detail fails, the rest passes | Continue with fixed detail levels per section, and accept some popping |
+| Image quality or speed is far off, with no clear cause | Move the renderer to Unreal. The simulation, ship files, AI and tests carry over, because `sim` never touches graphics |
+
+## Risks
+
+- **Ray Reconstruction with many small, fast lights** has no public measurements. Try it here with 200 moving bolts instead of waiting for M5.
+
+## Needs from you
+
+- Permission to install Blender 5.2 LTS, which builds the hulls from scripts.
+- Your eye: compare the screenshots with what you hoped for.
+
+## Tasks
+
+<!-- steps:start -->
+0 of 25 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+
+### Engine
+
+- [Observation](../01-engine/ai-access/observation.md)
+  - [ ] Debug views, `fixed` mode, image stats and id buffer.
+- [Testing](../01-engine/ai-access/testing.md)
+  - [ ] Golden images; R3-style renderer benchmark.
+- [App loop and jobs](../01-engine/core/app-loop-and-jobs.md)
+  - [ ] Jolt job adapter; per-system timing counters.
+- [Build and hot reload](../01-engine/core/build-and-hot-reload.md)
+  - [ ] Shader reload with error overlay.
+- [Weapon fire and particles](../01-engine/rendering/effects/weapon-fire.md)
+  - [ ] Instanced bolts after upscaling with depth test.
+- [Cluster detail levels](../01-engine/rendering/geometry/cluster-lod.md)
+  - [ ] Section splitter, meshlet build, mesh shader draw.
+  - [ ] Depth pyramid and two-pass culling.
+  - [ ] Four fixed levels per section; BLAS per level.
+  - [ ] One section through `clodBuild` as a spike, to measure build time, bytes per triangle and stuck clusters.
+- [Instancing and turrets](../01-engine/rendering/geometry/instancing-and-turrets.md)
+  - [ ] Instance buffer, scatter upload, 135 turrets with scripted rotation.
+- [Sun, shadows and ambient light](../01-engine/rendering/lighting/sun-and-shadows.md)
+  - [ ] Sun ray with soft cone, Ray Reconstruction guides.
+- [Materials](../01-engine/rendering/materials.md)
+  - [ ] Grey material with roughness and specular anti-aliasing.
+- [Rendering performance](../01-engine/rendering/performance.md)
+  - [ ] Benchmark runner, camera path, JSON report, M2 proof.
+- [Post and upscaling](../01-engine/rendering/post-and-upscaling.md)
+  - [ ] Streamline with DLSS SR, then Ray Reconstruction with all guides.
+  - [ ] Fixed exposure and tonemap; post-upscale effects layer.
+- [Renderer architecture](../01-engine/rendering/renderer-architecture.md)
+  - [ ] Bindless heap, instance buffer, camera-relative transforms, reversed-Z.
+  - [ ] Visibility buffer, two-pass cull, material resolve.
+  - [ ] TLAS build, ray pass plumbing, Streamline integration.
+
+### Simulation
+
+- [Projectiles](../02-simulation/weapons/projectiles.md)
+  - [ ] Arrays, straight flight, render snapshot.
+- [Turret aiming and arcs](../02-simulation/weapons/turrets/aiming-and-arcs.md)
+  - [ ] Mount components and servo, driven by a fixed direction, 135 instances.
+
+### World
+
+- [Scale and frames](../03-world/space/scale-and-frames.md)
+  - [ ] camera-relative rendering and reversed float depth.
+
+### Content
+
+- [Blender recipes](../05-content/asset-pipeline/blender-recipes.md)
+  - [ ] command-line build, loft, sockets, export, axis test, previews; grey Star Destroyer.
+- [Textures](../05-content/asset-pipeline/textures.md)
+  - [ ] flat materials and one tiling metal.
+- [Imperial I-class Star Destroyer](../05-content/ships/star-wars/star-destroyer.md)
+  - [ ] grey hull at true size, 135 instanced turret placeholders from this table, sun and shadows.
+- [T-65B X-wing](../05-content/ships/star-wars/x-wing.md)
+  - [ ] recipe for the grey hull; preview renders match the proportions above.
+<!-- steps:end -->
