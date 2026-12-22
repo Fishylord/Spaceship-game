@@ -32,7 +32,7 @@ The first real game: X-wings against TIEs, with weapons, shields, damage and sou
 ## Tasks
 
 <!-- steps:start -->
-0 of 45 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+2 of 46 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
 
 ### Engine
 
@@ -51,14 +51,14 @@ The first real game: X-wings against TIEs, with weapons, shields, damage and sou
 - [Explosions and debris](../01-engine/rendering/effects/explosions-and-debris.md)
   - [ ] Sprite and particle explosions with lights.
 - [Weapon fire and particles](../01-engine/rendering/effects/weapon-fire.md)
-  - [ ] Muzzle flash, impacts, particle system core with JSON emitters.
+  - [ ] Muzzle flash, impacts, particle system core with JSON emitters. Flashes, sparks, fire, shield ripples and flak cones were built in M2, without the JSON emitters. *(being built)*
 - [Many lights](../01-engine/rendering/lighting/many-lights.md)
   - [ ] Light list with stable ids; clustered grid shading.
 
 ### Simulation
 
 - [Armour and penetration](../02-simulation/defence-damage/armour-and-penetration.md)
-  - [ ] Single thickness per ship, the rule, structure damage.
+  - [x] Single thickness per ship, the rule, structure damage. Built in M2.
 - [Component damage](../02-simulation/defence-damage/component-damage.md)
   - [ ] Fighter components, ray, states, events.
 - [Hull break-up](../02-simulation/defence-damage/hull-breakup.md)
@@ -73,12 +73,14 @@ The first real game: X-wings against TIEs, with weapons, shields, damage and sou
   - [ ] TIE profile, tuning of the aircraft bank mode (built in M1), handling scenarios.
 - [Sensors](../02-simulation/ship-systems/sensors.md)
   - [ ] Perfect tracks behind the `Track` interface, so weapons never read true state.
+- [Fire adjustment](../02-simulation/weapons/fire-adjustment.md)
+  - [ ] Choosing targets by key; power and sensor damage make the area larger.
 - [Guided weapons](../02-simulation/weapons/guided-weapons.md)
   - [ ] Proton torpedo with proportional navigation, lock and fuel.
 - [Projectiles](../02-simulation/weapons/projectiles.md)
-  - [ ] Swept relative tests, falloff, inherited velocity, damage hand-off.
+  - [ ] Swept relative tests, falloff, inherited velocity, damage hand-off. Built in M2 except falloff. *(being built)*
 - [Turret aiming and arcs](../02-simulation/weapons/turrets/aiming-and-arcs.md)
-  - [ ] Muzzle velocity, constant-velocity lead, fighter gimbal and convergence.
+  - [x] Muzzle velocity, constant-velocity lead, fighter gimbal and convergence. Built in M2 as fire adjustment.
 - [Fire control](../02-simulation/weapons/turrets/fire-control.md)
   - [ ] Single-target choice and `hold`/`free` for fighters and simple turrets.
 
@@ -122,6 +124,6 @@ The first real game: X-wings against TIEs, with weapons, shields, damage and sou
   - [ ] ship file and grey hull; pilot AI flies it against the X-wing.
   - [ ] wing and pylon damage with mass change.
 - [T-65B X-wing](../05-content/ships/star-wars/x-wing.md)
-  - [ ] cannons with convergence, launchers, shield generator, cockpit camera, astromech repair hook.
+  - [ ] cannons with convergence (built in M2), launchers, shield generator, cockpit camera, astromech repair hook. *(being built)*
   - [ ] S-foil animation and both weapon states.
 <!-- steps:end -->

@@ -10,6 +10,12 @@
     {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "tie_1", "side": "empire", "at": {"right_m": 250, "up_m": 180, "fwd_m": 1900}, "face": {"yaw_deg": 180}}},
     {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "tie_2", "side": "empire", "at": {"right_m": 290, "up_m": 165, "fwd_m": 1930}, "face": {"yaw_deg": 180}}},
     {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "tie_3", "side": "empire", "at": {"right_m": 210, "up_m": 165, "fwd_m": 1930}, "face": {"yaw_deg": 180}}},
+    {"cmd": "helm.set_throttle", "args": {"ship": "/ships/tie_1", "value": 0.32}},
+    {"cmd": "helm.set_turn", "args": {"ship": "/ships/tie_1", "yaw": 0.22, "pitch": 0.03}},
+    {"cmd": "helm.set_throttle", "args": {"ship": "/ships/tie_2", "value": 0.36}},
+    {"cmd": "helm.set_turn", "args": {"ship": "/ships/tie_2", "yaw": 0.25, "pitch": -0.02}},
+    {"cmd": "helm.set_throttle", "args": {"ship": "/ships/tie_3", "value": 0.3}},
+    {"cmd": "helm.set_turn", "args": {"ship": "/ships/tie_3", "yaw": 0.2, "pitch": 0.05}},
     {"cmd": "ship.spawn", "args": {"type": "sword_frigate", "id": "frigate", "side": "imperium", "at": {"right_m": -3200, "up_m": -300, "fwd_m": 5200}, "face": {"yaw_deg": 80}}},
     {"cmd": "ship.spawn", "args": {"type": "lunar_cruiser", "id": "cruiser", "side": "imperium", "at": {"right_m": -5000, "up_m": 600, "fwd_m": 12500}, "face": {"yaw_deg": 110}}}
   ]

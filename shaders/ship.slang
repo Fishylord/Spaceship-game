@@ -1,27 +1,30 @@
-// Plain coloured boxes with one sun. Thrown away in M2.
+// Ships: one sun with ray-traced soft shadows, shaded corners, and a pattern of fine plates that appears as you get closer.
 import common;
 
-struct ShipConstants
-{
-    float4 row0, row1, row2;    // ship axes to camera-relative system axes
-    float4 to_clip_x, to_clip_y, to_clip_z;
-    float near;
-    float3 tint;
-};
-[[vk::push_constant]] ConstantBuffer<ShipConstants> ship : register(b0);
+[[vk::push_constant]] ConstantBuffer<ViewConstants> view : register(b0);
+RaytracingAccelerationStructure world : register(t0);
 
 struct Vertex
 {
     float3 position : POSITION;
-    float3 normal : NORMAL;
-    float4 colour : COLOR0;
+    float4 normal : NORMAL;
+    float4 colour : COLOR0;       // w: how much sky this corner sees
+    float4 surface : COLOR1;      // roughness, metalness, glow, size of the fine plates (1 is 8 m)
+    float4 row0 : TEXCOORD0;      // from here on per ship or turret: its axes and place, seen from the camera
+    float4 row1 : TEXCOORD1;
+    float4 row2 : TEXCOORD2;
+    float4 look : TEXCOORD3;      // brightness of the paint, brightness of its lamps, reach of corner shading in metres, a seed
 };
 struct Pixel
 {
     float4 position : SV_Position;
+    centroid float3 place : TEXCOORD0;
+    centroid float3 local : TEXCOORD1;
+    nointerpolation float4 look : TEXCOORD2;
     float3 normal : NORMAL;
-    float3 colour : COLOR0;
-    float3 place : TEXCOORD0;
+    float3 local_normal : TEXCOORD3;
+    float4 colour : COLOR0;
+    float4 surface : COLOR1;
 };
 
 [shader("vertex")]
@@ -29,19 +32,123 @@ Pixel vs_main(Vertex v)
 {
     float4 p = float4(v.position, 1);
     Pixel o;
-    o.place = float3(dot(ship.row0, p), dot(ship.row1, p), dot(ship.row2, p));
-    o.normal = float3(dot(ship.row0.xyz, v.normal), dot(ship.row1.xyz, v.normal), dot(ship.row2.xyz, v.normal));
-    o.position = float4(dot(ship.to_clip_x.xyz, o.place), dot(ship.to_clip_y.xyz, o.place), ship.near, dot(ship.to_clip_z.xyz, o.place));
-    o.colour = v.colour.rgb * v.colour.rgb * ship.tint;  // close enough to linear light
+    o.place = float3(dot(v.row0, p), dot(v.row1, p), dot(v.row2, p));
+    o.normal = float3(dot(v.row0.xyz, v.normal.xyz), dot(v.row1.xyz, v.normal.xyz), dot(v.row2.xyz, v.normal.xyz));
+    o.position = project(view, o.place);
+    o.local = v.position;
+    o.local_normal = v.normal.xyz;
+    o.colour = float4(pow(v.colour.rgb, 2.2), v.colour.a);
+    o.surface = v.surface;
+    o.look = v.look;
     return o;
+}
+
+bool blocked(float3 from, float3 way, float reach)
+{
+    RayDesc r;
+    r.Origin = from;
+    r.Direction = way;
+    r.TMin = 0;
+    r.TMax = reach;
+    RayQuery<RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH | RAY_FLAG_FORCE_OPAQUE | RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES> q;
+    q.TraceRayInline(world, RAY_FLAG_NONE, 0xff, r);
+    q.Proceed();
+    return q.CommittedStatus() != COMMITTED_NOTHING;
+}
+
+float hash21(float2 p) { p = frac(p * float2(123.34, 456.21)); p += dot(p, p + 45.32); return frac(p.x * p.y); }
+
+float noise(float3 p)
+{
+    float3 i = floor(p), f = frac(p);
+    f = f * f * (3 - 2 * f);
+    float n[8];
+    for (int k = 0; k < 8; ++k) n[k] = hash33(i + float3(k & 1, (k >> 1) & 1, k >> 2)).x;
+    return lerp(lerp(lerp(n[0], n[1], f.x), lerp(n[2], n[3], f.x), f.y), lerp(lerp(n[4], n[5], f.x), lerp(n[6], n[7], f.x), f.y), f.z);
+}
+
+// Rows of plates of uneven length in four sizes, each fading in once a plate covers a few pixels.
+void plates(float3 at, float3 n, float unit, float pixel, inout float tone, inout float rough)
+{
+    float3 a = abs(n);
+    float2 uv = a.x > a.y && a.x > a.z ? at.zy : a.y > a.z ? at.xz : at.xy;
+    float cell = unit;
+    for (int i = 0; i < 4; ++i, cell *= 0.29)
+    {
+        float seen = saturate(cell / pixel / 5 - 1);
+        if (seen <= 0) break;
+        float2 q = uv / cell + i * 7.31;
+        float row = floor(q.y), wide = 0.45 + hash21(float2(row, i + 3.0)) * 0.9;
+        q.x = q.x * wide + hash21(float2(row, i + 11.0)) * 5;
+        float2 id = floor(q), f = frac(q);
+        float edge = min(min(f.x, 1 - f.x) / wide, min(f.y, 1 - f.y)) * cell, gap = cell * 0.011, width = max(gap, pixel * 0.6);
+        float seam = (1 - smoothstep(width * 0.5, width * 1.5, edge)) * (gap / width);
+        float r = hash21(id + i * 17.0);
+        tone *= 1 + ((r - 0.5) * 0.13 - seam * 0.55) * seen;
+        rough += (hash21(id + 5.0) - 0.5) * 0.12 * seen;
+        // Some plates carry a small vent or hatch.
+        if (r > 0.9)
+        {
+            float2 c = abs(f - 0.5) * 2;
+            float hatch = step(max(c.x, c.y), 0.55) * step(0.42, max(c.x, c.y)) + step(max(c.x, c.y), 0.42) * step(0.5, frac(f.y * 9)) * 0.7;
+            tone *= 1 - hatch * 0.35 * saturate(seen * 2 - 1);
+        }
+    }
 }
 
 [shader("fragment")]
 float4 ps_main(Pixel p) : SV_Target
 {
-    float3 n = normalize(p.normal), to_eye = normalize(-p.place);
-    float sun = saturate(dot(n, sun_direction));
-    float3 light = sun_colour * sun + float3(0.05, 0.065, 0.09) * (0.7 + 0.3 * n.y) + float3(0.02, 0.02, 0.03) * saturate(dot(n, to_eye));
-    float shine = pow(saturate(dot(n, normalize(sun_direction + to_eye))), 40) * 0.25 * sun;
-    return float4(to_srgb(p.colour * light + shine), 1);
+    float far = length(p.place);
+    float3 to_eye = -p.place / far, n = dot(p.normal, p.normal) > 1e-8 ? normalize(p.normal) : to_eye;
+    if (dot(n, to_eye) < 0) n = -n;
+    float pixel = far * 2 * view.up.w / view.size_px.y / max(0.2, dot(n, to_eye));
+    float tone = 1, rough = p.surface.x, metal = p.surface.y;
+    if (p.surface.w > 0.01) plates(p.local, p.local_normal, p.surface.w * 8, pixel, tone, rough);
+    float unit = max(p.surface.w * 8, 0.4);
+    // Soot and wear: broad patches, streaks along the ship, and scuffs that show the metal under the paint.
+    float dirt = noise(p.local / unit * 0.35) * 0.6 + noise(p.local / unit * float3(1.3, 0.5, 0.4)) * 0.4;
+    float streaks = noise(p.local / unit * float3(5, 5, 0.6) + 40);
+    tone *= 0.62 + 0.42 * dirt + 0.14 * streaks;
+    float scuff = smoothstep(0.80, 0.90, noise(p.local / unit * 3.1 + 9) * 0.6 + noise(p.local / unit * 9 + 3) * 0.4) * saturate(unit / pixel / 30 - 0.3) * (p.surface.w > 0.01 ? 1 : 0);
+    tone *= 1 - 0.45 * scuff;
+    rough = clamp(rough + (dirt - 0.5) * 0.15, 0.05, 1);
+    float3 paint = p.colour.rgb * tone * p.look.x;
+
+    // Random but fixed for each pixel, so that a still picture stays still.
+    float turn = frac(52.9829189 * frac(dot(floor(p.position.xy), float2(0.06711056, 0.00583715)))) * 6.2831853;
+    float3 from = p.place + n * (p.look.z * 0.002 + far * 0.0004);
+    float facing = dot(n, sun_direction), sun = 0;
+    if (facing > 0)
+    {
+        float3 s = normalize(cross(sun_direction, float3(0.3, 0.1, 0.9))), t = cross(sun_direction, s);
+        for (int i = 0; i < 4; ++i)
+        {
+            float a = turn + i * 2.399963, r = sqrt((i + 0.5) / 4) * 0.0047;  // the sun is half a degree wide
+            if (!blocked(from, normalize(sun_direction + (s * cos(a) + t * sin(a)) * r), 60000)) sun += 0.25;
+        }
+    }
+    float open = 0;
+    {
+        float3 s = normalize(cross(n, abs(n.y) < 0.9 ? float3(0, 1, 0) : float3(1, 0, 0))), t = cross(n, s);
+        for (int i = 0; i < 4; ++i)
+        {
+            float a = turn + i * 2.399963, r = sqrt((i + 0.5) / 4);
+            if (!blocked(from, normalize((s * cos(a) + t * sin(a)) * r + n * sqrt(1 - r * r)), p.look.z)) open += 0.25;
+        }
+    }
+    open *= p.colour.a;
+
+    float3 dark = lerp(0.04, paint, metal), matt = paint * (1 - metal);
+    float3 half_ = normalize(sun_direction + to_eye);
+    float nh = saturate(dot(n, half_)), nv = clamp(dot(n, to_eye), 0.05, 1), nl = saturate(facing), a2 = pow(max(0.08, rough), 4);
+    float spread = a2 / (3.14159 * pow(nh * nh * (a2 - 1) + 1, 2)), k = pow(rough + 1, 2) / 8;
+    float3 shine = spread * (dark + (1 - dark) * pow(1 - saturate(dot(half_, to_eye)), 5)) / (4 * (nl * (1 - k) + k) * (nv * (1 - k) + k));
+    float3 light = (matt + min(shine, 12)) * nl * sun * sun_colour * 1.75;
+    // What little light space gives: the sky, light thrown back by the hull itself, and a weak rim so that shapes stay readable.
+    float3 rest = float3(0.065, 0.078, 0.108) * (0.8 + 0.2 * n.y) + sun_colour * 0.08 * saturate(0.4 - 0.6 * facing);
+    light += (matt + dark * 0.6) * rest * open;
+    light += dark * pow(1 - nv, 4) * 0.05 * open;
+    light += p.colour.rgb * p.surface.z * 9 * p.look.y * saturate(p.look.z * 0.035 / pixel);  // lamps far smaller than a pixel would only sparkle
+    return float4(all(isfinite(light)) ? clamp(light, 0, 40) : 0, 1);
 }

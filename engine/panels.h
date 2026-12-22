@@ -19,6 +19,7 @@ public:
     void ring(float x, float y, float radius, u32 colour, float width);       // markers, in pixels; colours are 0xAABBGGRR
     void cross(float x, float y, float size, u32 colour);
     void diamond(float x, float y, float size, u32 colour);
+    void path(const std::vector<std::pair<float, float>>& points, u32 colour, float width, bool closed);
     void label(float x, float y, const std::string& text, u32 colour);        // centred
     void build(double frame_ms, const Json& gpu_times, const Scene& scene, const std::string& ship);
     void upload(nvrhi::ICommandList* cmd);                                    // fonts and vertices, before drawing

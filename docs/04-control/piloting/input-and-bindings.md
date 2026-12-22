@@ -73,8 +73,9 @@ Rules: no global binding uses a modifier. Fighter and Free camera use `LShift` a
 | `R` | Next hostile | `weapon` |
 | `Y` | Target my attacker | `weapon` |
 | `U` | Next subsystem | `weapon` |
-| `G` | Cycle weapon grouping | `weapon` |
-| `K` / `Mouse4` | Countermeasure | `weapon` |
+| `G` | Next weapon, to try them all; weapon grouping from M3 | `weapon` |
+| `K` | [Fire adjustment](../../02-simulation/weapons/fire-adjustment.md) on or off | `weapon` |
+| `Mouse4` | Countermeasure, from M3 | `weapon` |
 | `1` | Power to weapons | `power` |
 | `2` | Power to shields | `power` |
 | `3` | Power to engines | `power` |

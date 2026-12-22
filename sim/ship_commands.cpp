@@ -41,8 +41,51 @@ bool valid_id(const std::string& id) {
 
 }  // namespace
 
+// Zones, shields and guns. What was there keeps its damage, as a share.
+static void fit_battle(Tx& tx, u64 id, const ShipType& type) {
+    World& w = tx.world;
+    const std::string base = w.path_of(id);
+    std::set<u64> kept;
+    auto part = [&](const char* group, const std::string& name) {
+        u64 p = w.id_of(base + "/" + group + "/" + name);
+        if (!p) p = tx.create(group, name, id);
+        kept.insert(p);
+        return p;
+    };
+    auto share = [](float now, float most) { return most > 0 ? now / most : 1.f; };
+    {
+        const Hull old = w.get<Hull>(id) ? *w.get<Hull>(id) : Hull{};
+        tx.edit<Hull>(id) = {type.hull_structure * share(old.structure, old.structure_max), type.hull_structure, old.destroyed};
+    }
+    if (type.shield.strength > 0) {
+        Shield s = type.shield;
+        const Shield old = w.get<Shield>(id) ? *w.get<Shield>(id) : Shield{};
+        const bool six = s.facings >= 6, two = s.facings == 2;
+        s.fore = s.strength * share(old.fore, old.strength);
+        if (six || two) s.aft = s.strength * share(old.aft, old.strength);
+        if (six) for (auto f : {&Shield::port, &Shield::starboard, &Shield::dorsal, &Shield::ventral}) s.*f = s.strength * share(old.*f, old.strength);
+        s.quiet_s = old.strength > 0 ? old.quiet_s : 1e3f;
+        s.heat = old.heat;
+        tx.edit<Shield>(id) = s;
+    }
+    for (const auto& z : type.zones) {
+        const u64 p = part("zones", z.id);
+        const Zone old = w.get<Zone>(p) ? *w.get<Zone>(p) : Zone{};
+        tx.edit<Zone>(p) = {z.low, z.high, z.structure * share(old.structure, old.structure_max), z.structure, type.armour_mm * share(old.armour_mm, old.armour_max_mm), type.armour_mm, old.temperature_k};
+    }
+    for (const auto& g : type.guns) {
+        const u64 p = part("guns", g.id);
+        const Gun old = w.get<Gun>(p) ? *w.get<Gun>(p) : Gun{};
+        const bool fits = old.weapon == g.weapon || std::ranges::find(g.can_fit, old.weapon) != g.can_fit.end();
+        tx.edit<Gun>(p) = {g.pos_m, fits ? old.weapon : g.weapon, type.gun_hp > 0 ? type.gun_hp : 1, old.health_frac, old.wait_s};
+    }
+    if (!type.guns.empty() && !w.get<FireControl>(id)) tx.edit<FireControl>(id) = {};
+    for (const u64 p : w.children(id)) if ((w.get<Zone>(p) || w.get<Gun>(p)) && !kept.contains(p)) tx.destroy(p);
+}
+
 void fit_out(Tx& tx, u64 id, const ShipType& type) {
     World& w = tx.world;
+    fit_battle(tx, id, type);
     if (type.mass_kg > 0) {
         double fuel = type.fuel_kg;
         if (type.fuel_kg > 0) {

@@ -114,7 +114,7 @@ At 1440p output on an RTX 5080, NVIDIA's own figures for Ray Reconstruction in P
 ## Build steps
 
 1. M2: Streamline with DLSS SR, then Ray Reconstruction with all guides.
-2. M2: Fixed exposure and tonemap; post-upscale effects layer.
+2. [~] M2: Fixed exposure and tonemap; post-upscale effects layer. Exposure, tone curve and bloom are built; the layer needs upscaling first.
 3. M5: Auto exposure, bloom, motion blur.
 4. M10: Local exposure, HDR output, frame generation.
 

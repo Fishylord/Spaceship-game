@@ -4,6 +4,7 @@
 #include "sim/catalog.h"
 #include "sim/components.h"
 #include "sim/motion.h"
+#include "sim/weapons.h"
 
 namespace ssg {
 
@@ -31,6 +32,8 @@ public:
     u64 seed;
     std::shared_ptr<const Catalog> catalog = std::make_shared<Catalog>();
     std::vector<Event> events;  // since they were last collected
+    std::vector<Shot> shots;    // in the order they were fired
+    std::vector<Flash> flashes; // what the last tick's hits and bursts look like; not part of the state
 
     // Entities are known outside by a stable id that is never reused.
     u64 create(std::string group, std::string id, u64 parent = 0);
@@ -54,6 +57,7 @@ public:
 
     void emit(std::string type, u64 subject, Json data = nullptr, u64 cause = 0);
 
+    void launch(Shot shot) { shot.id = next_shot_++; shots.push_back(shot); }
     void step(Jobs& jobs);
     const std::vector<Move>& last_moves() const { return moves_; }  // of the tick that just ran
     std::pair<u32, u32> near_groups() const { return contacts_ ? std::pair(contacts_->groups, contacts_->bodies) : std::pair(0u, 0u); }
@@ -66,13 +70,14 @@ public:
 
 private:
     friend class Tx;
+    friend class Battle;
     void revive(u64 id);
     void erase(u64 id);
     void index(u64 id);
     void unindex(u64 id);
     void become(World& next);
 
-    u64 next_id_ = 1;
+    u64 next_id_ = 1, next_shot_ = 1;
     std::map<u64, entt::entity> by_id_;
     std::map<std::string, u64, std::less<>> paths_;
     std::unordered_map<u64, std::string> path_by_id_;

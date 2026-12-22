@@ -4,6 +4,9 @@
   "page": "docs/05-content/ships/warhammer-40k/lunar-cruiser.md",
   "dimensions": { "length_m": 5000, "width_m": 800, "height_m": 1400 },
   "hull_structure": 700000,
+  "armour_mm": 700,
+  "shield": { "facings": 1, "strength": 200000, "recharge_per_s": 300, "delay_s": 0 },
+  "parts": { "engine_hp": 20000, "gun_hp": 5000 },
   "zones": [
     {"id": "prow_tip_upper", "right_m": [-200, 200], "up_m": [0, 300], "fwd_m": [2250, 2700], "strength": 1.6, "holds": "Three torpedo tubes, augur array"},
     {"id": "prow_tip_lower", "right_m": [-200, 200], "up_m": [-300, 0], "fwd_m": [2250, 2700], "strength": 1.6, "holds": "Three torpedo tubes"},

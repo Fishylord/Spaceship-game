@@ -67,7 +67,7 @@ The full Imperial Star Destroyer: 135 guns, 7 engines, shield domes, hangars and
 ### Simulation
 
 - [Armour and penetration](../02-simulation/defence-damage/armour-and-penetration.md)
-  - [ ] Ricochet, ablated patches.
+  - [ ] Ricochet, ablated patches. Ricochet, heating and melting per zone were built in M2. *(being built)*
 - [Component damage](../02-simulation/defence-damage/component-damage.md)
   - [ ] Box trees, reactor explosions, capital-ship scale.
 - [Hull break-up](../02-simulation/defence-damage/hull-breakup.md)

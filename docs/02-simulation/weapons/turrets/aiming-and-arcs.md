@@ -174,8 +174,8 @@ Scene R4: 530 servos and lead solves at 60 Hz, under 0.1 ms. Mounts are stored a
 
 ## Build steps
 
-1. M2: Mount components and servo, driven by a fixed direction, 135 instances.
-2. M3: Muzzle velocity, constant-velocity lead, fighter gimbal and convergence.
+1. [~] M2: Mount components and servo, driven by a fixed direction, 135 instances. Drawn and sweeping; not yet parts of the simulation.
+2. [x] M3: Muzzle velocity, constant-velocity lead, fighter gimbal and convergence. Built in M2 as [fire adjustment](../fire-adjustment.md).
 3. M4: Mask bake tool, runtime bit test, debug view.
 4. M4: Acceleration correction, aim error, recoil.
 5. M5: Rebake after hull zones separate.

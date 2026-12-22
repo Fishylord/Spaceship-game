@@ -32,8 +32,18 @@ void run_scene(Access& access, const std::string& name) {
     const fs::path file = project_root() / "data" / "scenes" / (name + ".json");
     const Json scene = Json::parse(read_text(file).value_or(""), nullptr, false);
     if (!scene.is_object()) throw std::runtime_error(std::format("{} is missing or not valid JSON", shown_path(file)));
-    const Json r = access.run({{"cmd", "cmd.batch"}, {"args", {{"items", scene.value("commands", Json::array())}}}}, Caller::Player);
-    if (!r.value("ok", false)) throw std::runtime_error(std::format("{}: {}", shown_path(file), r["error"].value("message", "")));
+    // Building the scene is one step; what the ships are told to do comes after it.
+    Json edits = Json::array(), orders = Json::array();
+    for (const Json& c : scene.value("commands", Json::array())) {
+        const CommandDef* d = access.commands.find(c.value("cmd", ""));
+        (d && d->kind != CommandKind::Edit ? orders : edits).push_back(c);
+    }
+    auto run = [&](const Json& command) {
+        const Json r = access.run(command, Caller::Player);
+        if (!r.value("ok", false)) throw std::runtime_error(std::format("{}: {}", shown_path(file), r["error"].value("message", "")));
+    };
+    run({{"cmd", "cmd.batch"}, {"args", {{"items", edits}}}});
+    for (const Json& c : orders) run(c);
 }
 
 // Everything except the window's messages: the simulation on its own thread, and drawing on this one.
@@ -62,7 +72,7 @@ void play(const Options& o, Window* window) {
 
     FileWatcher data(project_root() / "data", [&](const std::vector<fs::path>& files) {
         auto below = [&](const char* part) { return std::ranges::any_of(files, [&](const fs::path& f) { return shown_path(f).starts_with(std::string("data/") + part); }); };
-        if (below("ships")) access.submit({{"cmd", "data.reload"}}, Caller::Player, [](Json) {});
+        if (below("ships") || below("weapons")) access.submit({{"cmd", "data.reload"}}, Caller::Player, [](Json) {});
         if (below("input")) renderer.input().files_changed();
         if (below("ui")) renderer.ui().files_changed();
     });

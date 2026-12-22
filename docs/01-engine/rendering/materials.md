@@ -125,7 +125,7 @@ Material resolve with decals: 0.8 ms goal in R4. Worst damage case: one 300 × 3
 
 ## Build steps
 
-1. M2: Grey material with roughness and specular anti-aliasing.
+1. [~] M2: Grey material with roughness and specular anti-aliasing. The anti-aliasing of highlights is missing.
 2. M4: Tiling, trim and section masks; decals.
 3. M4: Damage masks, scorch, melt, cooling glow.
 4. M5: Windows with interior mapping; material tile dispatch.

@@ -32,7 +32,7 @@ The first ship with crewed turrets, a power network, heat, sensors and internal 
 ## Tasks
 
 <!-- steps:start -->
-0 of 47 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+0 of 48 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
 
 ### Engine
 
@@ -82,6 +82,8 @@ The first ship with crewed turrets, a power network, heat, sensors and internal 
   - [ ] Signatures, ranges, noise, filter, quality levels.
 - [Beams and ion](../02-simulation/weapons/beams-and-ion.md)
   - [ ] Ion load on components, ion bolts, recovery.
+- [Fire adjustment](../02-simulation/weapons/fire-adjustment.md)
+  - [ ] The same prediction for turrets, with crew skill.
 - [Guided weapons](../02-simulation/weapons/guided-weapons.md)
   - [ ] Seeker limits, decoys, augmented term, proximity fuse.
 - [Point defence](../02-simulation/weapons/point-defence.md)

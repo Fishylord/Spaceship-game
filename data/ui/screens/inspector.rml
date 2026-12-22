@@ -15,7 +15,7 @@
   <h1>{{d.name}} <span class="dim">{{d.id}}</span></h1>
   <div class="dim">{{d.mass}}<span data-if="d.fuel_pct > 0">, fuel {{d.fuel_pct | round}}%</span>, {{d.speed_mps | round}} m/s</div>
   <div class="row group"><div style="flex: 1;">Main engines</div>
-    <button id="repair_all" cmd="damage.set_component" arg-ship="{ship}" arg-component="all" arg-health_frac="1">Repair all</button></div>
+    <button id="repair_all" cmd="damage.repair" arg-ship="{ship}">Repair all</button></div>
   <div class="row" data-for="e : d.engines" data-class-dead="e.health_pct == 0" data-class-reverse="e.reverse">
     <div class="name">{{e.id}}</div>
     <div class="bar"><div class="fill" data-style-width="e.bar_pct + '%'"></div></div>

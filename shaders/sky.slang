@@ -28,6 +28,6 @@ float4 ps_main(FullScreen p) : SV_Target
     colour += stars(d, 38, 0.16, pixel);
     colour += stars(d, 90, 0.10 + 0.14 * band, pixel) * 0.55;
     float sun = saturate(dot(d, sun_direction));
-    colour += sun_colour * (smoothstep(0.99992, 0.99997, sun) * 4 + pow(sun, 900) * 0.7 + pow(sun, 40) * 0.05);
-    return float4(to_srgb(colour), 1);
+    colour += sun_colour * (smoothstep(0.99992, 0.99997, sun) * 60 + pow(sun, 900) * 0.5 + pow(sun, 40) * 0.02);
+    return float4(colour * 1.3, 1);
 }

@@ -1,18 +1,19 @@
 #include "engine/renderer.h"
 #include "base/files.h"
 
+#include <numbers>
+
 namespace ssg {
 namespace {
 
 struct ViewConstants {  // must match shaders/common.slang
     float right[4], up[4], forward[4], grid[4], dust[4], streak[4], size_px[2], unused[2];
 };
-struct ShipConstants {  // must match shaders/ship.slang
-    float rows[3][4], to_clip[3][4], near_m, tint[3];
-};
-static_assert(sizeof(ViewConstants) <= 128 && sizeof(ShipConstants) <= 128);
+struct GlowConstants { float pixel[2], a, b; };  // must match shaders/down.slang and post.slang
+static_assert(sizeof(ViewConstants) <= 128);
+enum Kind : int { kFlame, kRound, kBolt, kDisc, kFire };  // must match shaders/plume.slang
 constexpr float kNear = 0.1f, kDustBox = 160;
-constexpr u32 kDustCount = 1400, kMaxFlames = 8192, kSamples = 4;
+constexpr u32 kDustCount = 1400, kMaxFlames = 32768, kMaxInstances = 16384, kSamples = 4, kGlowSteps = 5;
 
 ViewConstants constants_of(const View& v, float width, float height, Vec3 streak) {
     ViewConstants c{};
@@ -55,7 +56,20 @@ Renderer::Renderer(Gpu& gpu, Access& access, SceneFeed& feed, Window* window)
     nvrhi::BindingSetDesc b;
     b.bindings = {nvrhi::BindingSetItem::PushConstants(0, sizeof(ViewConstants))};
     view_set_ = d->createBindingSet(b, view_layout_);
-    static_assert(sizeof(ViewConstants) == sizeof(ShipConstants));
+
+    nvrhi::rt::AccelStructDesc rays;
+    rays.setTopLevelMaxInstances(kMaxInstances).setDebugName("world_rays");
+    world_rays_ = d->createAccelStruct(rays);
+    l.bindings = {nvrhi::BindingLayoutItem::PushConstants(0, sizeof(ViewConstants)), nvrhi::BindingLayoutItem::RayTracingAccelStruct(0)};
+    ship_layout_ = d->createBindingLayout(l);
+    b.bindings = {nvrhi::BindingSetItem::PushConstants(0, sizeof(ViewConstants)), nvrhi::BindingSetItem::RayTracingAccelStruct(0, world_rays_)};
+    ship_set_ = d->createBindingSet(b, ship_layout_);
+    l.bindings = {nvrhi::BindingLayoutItem::PushConstants(0, sizeof(GlowConstants)), nvrhi::BindingLayoutItem::Texture_SRV(0), nvrhi::BindingLayoutItem::Sampler(0)};
+    down_layout_ = d->createBindingLayout(l);
+    l.bindings = {nvrhi::BindingLayoutItem::PushConstants(0, sizeof(GlowConstants)), nvrhi::BindingLayoutItem::Sampler(0)};
+    for (u32 i = 0; i <= kGlowSteps; ++i) l.bindings.push_back(nvrhi::BindingLayoutItem::Texture_SRV(i));
+    post_layout_ = d->createBindingLayout(l);
+    smooth_ = d->createSampler(nvrhi::SamplerDesc().setAllFilters(true).setAllAddressModes(nvrhi::SamplerAddressMode::Clamp));
 
     const auto behind = [this](nvrhi::GraphicsPipelineDesc& p, bool write) {  // depth runs from 1 near to 0 far
         p.bindingLayouts = {view_layout_};
@@ -72,12 +86,16 @@ Renderer::Renderer(Gpu& gpu, Access& access, SceneFeed& feed, Window* window)
     shaders_.add({"grid", "grid.slang", [glow](nvrhi::GraphicsPipelineDesc& p, nvrhi::IDevice*, nvrhi::IShader*) { glow(p); }});
     shaders_.add({"dust", "dust.slang", [glow](nvrhi::GraphicsPipelineDesc& p, nvrhi::IDevice*, nvrhi::IShader*) { glow(p); p.primType = nvrhi::PrimitiveType::TriangleStrip; }});
     const auto attribute = [](const char* name, nvrhi::Format f, size_t offset, size_t stride) { return nvrhi::VertexAttributeDesc().setName(name).setFormat(f).setOffset(u32(offset)).setElementStride(u32(stride)); };
-    shaders_.add({"ship", "ship.slang", [behind, attribute](nvrhi::GraphicsPipelineDesc& p, nvrhi::IDevice* dev, nvrhi::IShader* vs) {
+    shaders_.add({"ship", "ship.slang", [this, behind, attribute](nvrhi::GraphicsPipelineDesc& p, nvrhi::IDevice* dev, nvrhi::IShader* vs) {
         behind(p, true);
-        const nvrhi::VertexAttributeDesc a[] = {attribute("POSITION", nvrhi::Format::RGB32_FLOAT, offsetof(MeshVertex, position), sizeof(MeshVertex)), attribute("NORMAL", nvrhi::Format::RGB32_FLOAT, offsetof(MeshVertex, normal), sizeof(MeshVertex)),
-                                                attribute("COLOR", nvrhi::Format::RGBA8_UNORM, offsetof(MeshVertex, colour), sizeof(MeshVertex))};
-        p.inputLayout = dev->createInputLayout(a, 3, vs);
+        p.bindingLayouts = {ship_layout_};
+        const nvrhi::VertexAttributeDesc a[] = {attribute("POSITION", nvrhi::Format::RGB32_FLOAT, offsetof(MeshVertex, position), sizeof(MeshVertex)), attribute("NORMAL", nvrhi::Format::RGBA8_SNORM, offsetof(MeshVertex, normal), sizeof(MeshVertex)),
+                                                attribute("COLOR", nvrhi::Format::RGBA8_UNORM, offsetof(MeshVertex, colour), sizeof(MeshVertex)).setArraySize(2),
+                                                attribute("TEXCOORD", nvrhi::Format::RGBA32_FLOAT, 0, sizeof(Instance)).setArraySize(4).setBufferIndex(1).setIsInstanced(true)};
+        p.inputLayout = dev->createInputLayout(a, 4, vs);
     }});
+    shaders_.add({"down", "down.slang", [this](nvrhi::GraphicsPipelineDesc& p, nvrhi::IDevice*, nvrhi::IShader*) { p.bindingLayouts = {down_layout_}; }});
+    shaders_.add({"post", "post.slang", [this](nvrhi::GraphicsPipelineDesc& p, nvrhi::IDevice*, nvrhi::IShader*) { p.bindingLayouts = {post_layout_}; }});
     shaders_.add({"plume", "plume.slang", [glow, attribute](nvrhi::GraphicsPipelineDesc& p, nvrhi::IDevice* dev, nvrhi::IShader* vs) {
         glow(p);
         p.primType = nvrhi::PrimitiveType::TriangleStrip;
@@ -93,6 +111,9 @@ Renderer::Renderer(Gpu& gpu, Access& access, SceneFeed& feed, Window* window)
     f.initialState = nvrhi::ResourceStates::VertexBuffer;
     f.keepInitialState = true;
     flame_buffer_ = d->createBuffer(f);
+    f.byteSize = kMaxInstances * sizeof(Instance);
+    f.debugName = "ship_instances";
+    instance_buffer_ = d->createBuffer(f);
     cmd_ = d->createCommandList();
     panels_.visible = window == nullptr;
     input_.developer_panels = panels_.visible;
@@ -148,50 +169,187 @@ Renderer::Renderer(Gpu& gpu, Access& access, SceneFeed& feed, Window* window)
     }
 }
 
+// Lists what to draw, one entry per part of a model with all its copies, and what shadow rays can hit.
+void Renderer::add_ships(const View& view, float height_px, float tan_x, float tan_y, std::vector<Draw>& draws) {
+    const Scene& scene = feed_.scene();
+    const Vec3 right = rotate(view.rot, {1, 0, 0}), up = rotate(view.rot, {0, 1, 0}), forward = forward_of(view.rot);
+    const float wide = std::sqrt(1 + tan_x * tan_x), tall = std::sqrt(1 + tan_y * tan_y);
+    auto pixels = [&](Vec3 at, float radius) { return radius / std::max(length(at), 0.1f) * height_px / tan_y; };  // across, on the screen
+    auto seen = [&](Vec3 at, float radius) {
+        const float z = dot(at, forward);
+        return z > -radius && std::abs(dot(at, right)) < z * tan_x + radius * wide && std::abs(dot(at, up)) < z * tan_y + radius * tall;
+    };
+    struct One { const Meshes::Mesh* mesh; u32 part; Instance instance; };
+    std::vector<One> all;
+    instances_.clear();
+    ray_instances_.clear();
+    auto add = [&](const Meshes::Mesh& mesh, u32 part, Vec3 x, Vec3 y, Vec3 z, Vec3 at, const float (&look)[4], bool visible) {
+        One o{&mesh, part, {{{x.x, y.x, z.x, at.x}, {x.y, y.y, z.y, at.y}, {x.z, y.z, z.z, at.z}}, {look[0], look[1], look[2], look[3]}}};
+        if (ray_instances_.size() < kMaxInstances) {
+            static_assert(sizeof(nvrhi::rt::AffineTransform) == sizeof o.instance.rows);
+            nvrhi::rt::InstanceDesc r;
+            std::memcpy(&r.transform, o.instance.rows, sizeof o.instance.rows);
+            r.setBLAS(mesh.parts[part].rays).setInstanceMask(0xff).setFlags(nvrhi::rt::InstanceFlags::TriangleCullDisable);
+            ray_instances_.push_back(r);
+        }
+        if (visible && all.size() < kMaxInstances) all.push_back(o);
+    };
+    const double now = feed_.now();
+    for (const SceneShip& s : scene.ships) {
+        const Pose p = feed_.pose(s, s.path == input_.ship);
+        const Vec3 at = to_float(p.pos - view.pos);
+        const float radius = s.type->radius_m, size = pixels(at, radius);
+        if (size < 0.6f) continue;
+        const Vec3 x = rotate(p.rot, {1, 0, 0}), y = rotate(p.rot, {0, 1, 0}), z = rotate(p.rot, {0, 0, 1});
+        const Meshes::Ship& model = meshes_.of(*s.type, cmd_);
+        const bool detailed = model.detailed && size > 14, visible = s.path != view.hide && seen(at, radius * 1.1f);
+        const Meshes::Mesh& mesh = detailed ? model.close : model.distant;
+        const float look[4] = {s.destroyed ? 0.28f : 1.f, s.destroyed ? 0.f : 1.f, 0.25f * std::pow(radius, 0.75f), float(s.id % 97)};
+        add(mesh, 0, x, y, z, at, look, visible);
+        for (const Meshes::Placed& t : mesh.placed) {
+            const Meshes::Part& part = mesh.parts[t.part];
+            const Vec3 place = at + x * t.at.x + y * t.at.y + z * t.at.z;
+            const float reach = std::max(length(part.low), length(part.high));
+            if (pixels(place, reach) < 1.5f) continue;
+            // Stands on the hull, looks along the ship, then turned by its heading. Until turrets aim (M3) they sweep to and fro.
+            const Vec3 ahead = normalized(Vec3{0, 0, -1} - t.up * dot(Vec3{0, 0, -1}, t.up)), side = cross(ahead, t.up);
+            const float beat = float(std::fmod(now * 0.23 + t.at.x * 0.013 + t.at.z * 0.0071, 2 * std::numbers::pi));
+            const float turn = (t.heading_deg + (s.destroyed ? 0.f : t.sway_deg * std::sin(beat))) * kRadPerDeg;
+            const Vec3 fwd = ahead * std::cos(turn) + side * (std::sin(turn) * (side.x < 0 ? -1.f : 1.f)), out = cross(fwd, t.up);
+            auto turned = [&](Vec3 v) { return x * v.x + y * v.y + z * v.z; };
+            add(mesh, t.part, turned(out), turned(t.up), turned(fwd * -1.f), place, look, visible && seen(place, reach));
+        }
+    }
+    std::ranges::stable_sort(all, [](const One& a, const One& b) { return std::pair{a.mesh, a.part} < std::pair{b.mesh, b.part}; });
+    for (const One& o : all) {
+        if (draws.empty() || draws.back().mesh != o.mesh || draws.back().part != o.part) draws.push_back({o.mesh, o.part, u32(instances_.size()), 0});
+        ++draws.back().count;
+        instances_.push_back(o.instance);
+    }
+}
+
+// Engine flames, bolts, and whatever flashes, burns or sparks.
+void Renderer::add_effects(const View& view, std::vector<Flame>& flames) {
+    const Scene& scene = feed_.scene();
+    auto put = [&](Kind kind, Vec3 at, float radius, Vec3 along, Vec3 colour, float extra = 1) {
+        if (flames.size() < kMaxFlames) flames.push_back({{at.x, at.y, at.z, radius}, {along.x, along.y, along.z, float(kind)}, {colour.x, colour.y, colour.z, extra}});
+    };
+    auto colour_of = [](u32 c) { auto one = [&](int shift) { return std::pow(float(c >> shift & 255) / 255, 2.2f); }; return Vec3{one(16), one(8), one(0)}; };
+    for (const SceneShip& s : scene.ships) {
+        const Pose p = feed_.pose(s, s.path == input_.ship);
+        const Vec3 at = to_float(p.pos - view.pos);
+        for (const SceneEngine& e : s.engines) {
+            if (std::abs(e.output_frac) < 0.02f) continue;
+            const Vec3 place = at + rotate(p.rot, e.pos_m), back = rotate(p.rot, e.axis) * -1.f;
+            // In reverse the flame is turned round: it leaves forwards and outwards past the nozzle.
+            const Vec3 aside = rotate(p.rot, normalized(Vec3{e.pos_m.x, e.pos_m.y, 0} + Vec3{0, 1e-3f, 0}));
+            const Vec3 out = e.output_frac > 0 ? back : normalized(back * -0.8f + aside * 0.6f);
+            const float power = std::sqrt(std::abs(e.output_frac)), size = std::cbrt(e.force_max_n / 150e3f);
+            const float reach = (e.thruster ? 1.6f : e.output_frac > 0 ? 5.5f : 4.f) * size * power, radius = (e.thruster ? 0.13f : 0.27f) * size, glow = (e.thruster ? 0.5f : 1.7f) * power;
+            const Vec3 c = (e.thruster ? Vec3{0.45f, 0.6f, 0.85f} : e.output_frac > 0 ? Vec3{1.f, 0.30f, 0.12f} : Vec3{0.35f, 0.6f, 1.f}) * glow;
+            put(kFlame, place, radius, out * reach, c);
+            put(kRound, place, radius * (e.thruster ? 1.5f : 1.9f), {}, c * (e.thruster ? 1.f : 0.8f));
+        }
+    }
+
+    const double now = scene.paused ? double(scene.tick) * kTickSeconds : feed_.now(), past = now - double(scene.tick) * kTickSeconds;
+    const SceneShip* own = scene.find(input_.ship);
+    const DVec3 ride = own && camera_.mode != CameraMode::Free ? own->velocity : DVec3{};
+    for (const SceneShot& s : scene.shots) {
+        // Bolts leave our own guns where the ship is drawn, guessed ahead, and arrive where others are drawn, a tick behind.
+        const double lag = scene.paused ? 0 : std::min(1.0, s.age_s / 0.3) * kTickSeconds;
+        const DVec3 way = s.velocity - ride;
+        const float speed = float(length(way));
+        if (speed < 1) continue;
+        const Vec3 ahead = to_float(way * (1 / speed));
+        const float half = std::min(s.length_m * 0.5f, speed * (s.age_s + 0.01f) * 0.5f);
+        put(kBolt, to_float(s.pos + s.velocity * (past - lag) - view.pos) - ahead * half, s.width_m * 1.8f, ahead * half, colour_of(s.colour) * 14.f);
+    }
+
+    static constexpr float lives[] = {0.07f, 3.f, 0.4f, 0.45f, 1.3f, 0.35f, 4.f};  // by Flash::Kind, seconds
+    std::erase_if(effects_, [&](const SceneFlash& f) { const double age = now - f.at_s; return age > lives[f.flash.kind] || age < -1; });
+    for (const SceneFlash& f : effects_) {
+        const float age = std::max(0.f, float(now - f.at_s)), t = age / lives[f.flash.kind], size = f.flash.size_m;
+        Vec3 at, along = f.flash.along, moving = f.flash.drift;
+        if (f.flash.ship) {
+            const SceneShip* s = nullptr;
+            for (const SceneShip& o : scene.ships) if (o.id == f.flash.ship) { s = &o; break; }
+            if (!s) continue;
+            const Pose p = feed_.pose(*s, s == own);
+            at = to_float(p.pos - view.pos) + rotate(p.rot, to_float(f.flash.at));
+            along = rotate(p.rot, along);
+            moving = {};
+        } else at = to_float(f.flash.at + to_double(moving) * double(age) - view.pos);
+        const Vec3 c = colour_of(f.flash.colour), hot = {1.f, 0.55f, 0.22f};
+        u32 dice = f.seed * 2654435761u + 12345;
+        auto chance = [&] { dice ^= dice << 13; dice ^= dice >> 17; dice ^= dice << 5; return float(dice >> 8) / float(1 << 24); };
+        auto any_way = [&] { const float u = chance() * 2 - 1, a = chance() * 6.2831853f, r = std::sqrt(1 - u * u); return Vec3{r * std::cos(a), r * std::sin(a), u}; };
+        auto sparks = [&](int count, float life, float speed, float cone, Vec3 colour) {
+            for (int i = 0; i < count; ++i) {
+                const float own_life = life * (0.4f + 0.6f * chance()), q = age / own_life;
+                const Vec3 way = normalized(along + any_way() * cone);
+                const float v = speed * (0.3f + 0.7f * chance());
+                if (q < 1) put(kBolt, at + way * (v * age * (1 - 0.4f * q)), std::min(0.07f, 0.02f * std::max(1.f, size)), way * std::max(0.12f, v * 0.018f * (1 - q)), colour * (6 * (1 - q)));
+            }
+        };
+        const u32 seed = f.seed % 64;
+        switch (f.flash.kind) {
+            case Flash::Muzzle: put(kRound, at, size * 0.7f * (1 - 0.4f * t), {}, (c + hot * 0.3f) * (10 * (1 - t))); break;
+            case Flash::Hull: {
+                sparks(10, 0.55f, 28 * std::sqrt(size), 0.75f, hot);
+                if (age < 0.09f) put(kRound, at, size * 1.8f, {}, (c + hot) * (8 * (1 - age / 0.09f)));
+                if (age < 0.6f) put(kFire, at + along * (age * 2 * size), size * (0.7f + age * 1.6f), along, hot * 3.f, float(seed) + std::min(0.99f, age / 0.6f));
+                if (f.flash.heat > 0) put(kRound, at, size * 0.6f, {}, Vec3{1.f, 0.35f, 0.08f} * (2.5f * std::min(1.f, f.flash.heat) * std::pow(1 - t, 2.f)));  // the plate stays hot for a while
+                break;
+            }
+            case Flash::Shield: put(kDisc, at, size * (1 + 0.8f * t), along, (c * 0.5f + Vec3{0.10f, 0.35f, 1.f}) * (4 * (1 - t)), 0.15f + 0.8f * t); break;
+            case Flash::Ricochet: sparks(7, 0.4f, 60, 0.3f, {1.f, 0.8f, 0.5f}); break;
+            case Flash::Burst:
+                if (age < 0.1f) put(kRound, at, size * 1.3f, {}, Vec3{1.f, 0.8f, 0.55f} * (5 * (1 - age / 0.1f)));
+                put(kFire, at, size * (0.45f + 0.75f * std::sqrt(t)), {0, 0, 1}, hot * 2.4f, float(seed) + std::min(0.99f, t));
+                break;
+            case Flash::Cone: {  // splinters racing ahead inside the cone; heat holds the cone's slope
+                for (int i = 0; i < 26; ++i) {
+                    const Vec3 way = normalized(along + any_way() * (f.flash.heat * std::sqrt(chance())));
+                    const float v = size * (2.2f + chance()) / lives[Flash::Cone];
+                    put(kBolt, at + way * (v * age), 0.035f, way * (0.8f + v * 0.01f), Vec3{1.f, 0.7f, 0.35f} * (5 * (1 - t)));
+                }
+                break;
+            }
+            case Flash::Lost:
+                if (age < 0.25f) put(kRound, at, size * 3, {}, Vec3{1.f, 0.85f, 0.65f} * (12 * (1 - age / 0.25f)));
+                for (int i = 0; i < 9; ++i) {
+                    const Vec3 way = any_way();
+                    const float late = chance() * 0.25f, q = (t - late) / 0.75f, big = size * (0.35f + 0.5f * chance());
+                    if (q > 0 && q < 1) put(kFire, at + way * (size * (0.35f + 0.9f * q)), big * (0.6f + q), way, hot * 2.6f, float((seed + u32(i) * 7) % 64) + std::min(0.99f, q));
+                }
+                along = {0, 0, 0};
+                sparks(60, 3.5f, size * 5, 1, hot);
+                break;
+        }
+    }
+}
+
 void Renderer::add_scene(Graph& graph, Tex target, const View& view, std::vector<Flame>& flames) {
     const nvrhi::TextureDesc desc = graph.texture(target) ? graph.texture(target)->getDesc() : graph.desc(target);  // a copy: the list grows below
     const float w = float(desc.width), h = float(desc.height);
     const Scene& scene = feed_.scene();
-    const Tex colour = graph.create("scene", desc.width, desc.height, nvrhi::Format::RGBA8_UNORM, kSamples);
+    const auto light = nvrhi::Format::RGBA16_FLOAT;  // real amounts of light, turned into a picture at the end
+    const Tex colour = graph.create("scene", desc.width, desc.height, light, kSamples);
     const Tex depth = graph.create("depth", desc.width, desc.height, nvrhi::Format::D32, kSamples);
+    const Tex whole = graph.create("scene_resolved", desc.width, desc.height, light);
+    std::vector<Tex> glows;
+    for (u32 i = 1; i <= kGlowSteps; ++i) glows.push_back(graph.create(std::format("glow_{}", i), std::max(1u, desc.width >> i), std::max(1u, desc.height >> i), light));
 
     // The dust streaks with the speed of the ship we ride on.
     Vec3 streak;
     if (const SceneShip* s = scene.find(input_.ship); s && !scene.paused && camera_.mode != CameraMode::Free) streak = to_float(s->velocity * (-1.0 / 90));
     const ViewConstants v = constants_of(view, w, h, streak);
 
-    struct Item { const Meshes::Mesh* mesh; ShipConstants constants; };
-    auto items = std::make_shared<std::vector<Item>>();
-    const Vec3 right = rotate(view.rot, {1, 0, 0}), up = rotate(view.rot, {0, 1, 0}), forward = forward_of(view.rot);
-    for (const SceneShip& s : scene.ships) {
-        const Pose p = feed_.pose(s, s.path == input_.ship);
-        const Vec3 at = to_float(p.pos - view.pos);
-        const float ahead = dot(at, forward);
-        if (ahead < -s.type->radius_m || s.type->radius_m / std::max(ahead, 1.f) * h / v.up[3] < 0.3f) continue;  // behind us, or far too small to see
-        const Vec3 x = rotate(p.rot, {1, 0, 0}), y = rotate(p.rot, {0, 1, 0}), z = rotate(p.rot, {0, 0, 1});
-        if (s.path != view.hide) {
-            ShipConstants c{};
-            const float rows[3][4] = {{x.x, y.x, z.x, at.x}, {x.y, y.y, z.y, at.y}, {x.z, y.z, z.z, at.z}};
-            std::memcpy(c.rows, rows, sizeof rows);
-            const float clip[3][4] = {{right.x / v.right[3], right.y / v.right[3], right.z / v.right[3], 0}, {up.x / v.up[3], up.y / v.up[3], up.z / v.up[3], 0}, {forward.x, forward.y, forward.z, 0}};
-            std::memcpy(c.to_clip, clip, sizeof clip);
-            c.near_m = kNear;
-            c.tint[0] = c.tint[1] = c.tint[2] = 1;
-            items->push_back({&meshes_.of(*s.type, cmd_), c});
-        }
-        for (const SceneEngine& e : s.engines) {
-            if (std::abs(e.output_frac) < 0.02f || flames.size() + 2 > kMaxFlames) continue;
-            const Vec3 place = at + rotate(p.rot, e.pos_m), back = rotate(p.rot, e.axis) * -1.f;
-            // In reverse the flame is turned round: it leaves forwards and outwards past the nozzle.
-            const Vec3 aside = rotate(p.rot, normalized(Vec3{e.pos_m.x, e.pos_m.y, 0} + Vec3{0, 1e-3f, 0}));
-            const Vec3 out = e.output_frac > 0 ? back : normalized(back * -0.8f + aside * 0.6f);
-            const float power = std::sqrt(std::abs(e.output_frac)), size = std::cbrt(e.force_max_n / 150e3f);
-            const float reach = (e.thruster ? 1.6f : e.output_frac > 0 ? 7.f : 4.5f) * size * power, radius = (e.thruster ? 0.16f : 0.42f) * size, glow = (e.thruster ? 0.35f : 1.f) * power;
-            const Vec3 c = e.thruster ? Vec3{0.45f, 0.6f, 0.85f} : e.output_frac > 0 ? Vec3{1.f, 0.42f, 0.22f} : Vec3{0.45f, 0.65f, 1.f};
-            flames.push_back({{place.x, place.y, place.z, radius}, {out.x * reach, out.y * reach, out.z * reach, 0}, {c.x * glow, c.y * glow, c.z * glow, 1}});
-            flames.push_back({{place.x, place.y, place.z, radius * (e.thruster ? 1.6f : 2.2f)}, {0, 0, 0, 1}, {c.x * glow, c.y * glow, c.z * glow, 1}});
-        }
-    }
+    auto draws = std::make_shared<std::vector<Draw>>();
+    add_ships(view, h, v.right[3], v.up[3], *draws);
+    add_effects(view, flames);
+    if (!instances_.empty()) cmd_->writeBuffer(instance_buffer_, instances_.data(), instances_.size() * sizeof(Instance));
     if (!flames.empty()) cmd_->writeBuffer(flame_buffer_, flames.data(), flames.size() * sizeof(Flame));
 
     const auto start = [=, this, &graph](nvrhi::ICommandList* cmd, const char* shader, bool with_depth, nvrhi::IBuffer* vertices = nullptr) {
@@ -204,10 +362,24 @@ void Renderer::add_scene(Graph& graph, Tex target, const View& view, std::vector
         state.viewport.addViewportAndScissorRect(nvrhi::Viewport(w, h));
         cmd->setGraphicsState(state);
     };
+    graph.add({"rays", {}, {}, [this](nvrhi::ICommandList* cmd) { cmd->buildTopLevelAccelStruct(world_rays_, ray_instances_.data(), ray_instances_.size(), nvrhi::rt::AccelStructBuildFlags::PreferFastTrace); }, true});
     graph.add({"sky", {}, {colour}, [=](nvrhi::ICommandList* cmd) { start(cmd, "sky", false); cmd->setPushConstants(&v, sizeof v); cmd->draw(nvrhi::DrawArguments().setVertexCount(3)); }});
-    graph.add({"ships", {colour}, {colour, depth}, [=, &graph](nvrhi::ICommandList* cmd) {
+    graph.add({"ships", {colour}, {colour, depth}, [=, this, &graph](nvrhi::ICommandList* cmd) {
         cmd->clearDepthStencilTexture(graph.texture(depth), nvrhi::AllSubresources, true, 0, false, 0);
-        for (const Item& i : *items) { start(cmd, "ship", true, i.mesh->vertices); cmd->setPushConstants(&i.constants, sizeof i.constants); cmd->draw(nvrhi::DrawArguments().setVertexCount(i.mesh->count)); }
+        auto* frame = graph.framebuffer(colour, depth);
+        for (const Draw& i : *draws) {
+            nvrhi::GraphicsState state;
+            state.pipeline = shaders_.pipeline("ship", frame);
+            state.framebuffer = frame;
+            state.bindings = {ship_set_};
+            state.vertexBuffers = {{i.mesh->vertices, 0, 0}, {instance_buffer_, 1, 0}};
+            state.indexBuffer = {i.mesh->indices, nvrhi::Format::R32_UINT, 0};
+            state.viewport.addViewportAndScissorRect(nvrhi::Viewport(w, h));
+            cmd->setGraphicsState(state);
+            cmd->setPushConstants(&v, sizeof v);
+            const Meshes::Part& p = i.mesh->parts[i.part];
+            cmd->drawIndexed(nvrhi::DrawArguments().setVertexCount(p.indices).setStartIndexLocation(p.first_index).setStartVertexLocation(p.first_vertex).setInstanceCount(i.count).setStartInstanceLocation(i.first));
+        }
     }});
     graph.add({"glow", {colour, depth}, {colour}, [=, this, count = u32(flames.size())](nvrhi::ICommandList* cmd) {
         start(cmd, "grid", true);
@@ -221,7 +393,34 @@ void Renderer::add_scene(Graph& graph, Tex target, const View& view, std::vector
         cmd->setPushConstants(&v, sizeof v);
         cmd->draw(nvrhi::DrawArguments().setVertexCount(4).setInstanceCount(count));
     }});
-    graph.add({"resolve", {colour}, {target}, [=, &graph](nvrhi::ICommandList* cmd) { cmd->resolveTexture(graph.texture(target), nvrhi::AllSubresources, graph.texture(colour), nvrhi::AllSubresources); }});
+    graph.add({"resolve", {colour}, {whole}, [=, &graph](nvrhi::ICommandList* cmd) { cmd->resolveTexture(graph.texture(whole), nvrhi::AllSubresources, graph.texture(colour), nvrhi::AllSubresources); }});
+
+    const auto full = [this, &graph](nvrhi::ICommandList* cmd, const char* shader, nvrhi::IBindingLayout* layout, std::span<const Tex> from, Tex to, GlowConstants c) {
+        nvrhi::BindingSetDesc b;
+        b.bindings = {nvrhi::BindingSetItem::PushConstants(0, sizeof c), nvrhi::BindingSetItem::Sampler(0, smooth_)};
+        for (u32 i = 0; i < from.size(); ++i) b.bindings.push_back(nvrhi::BindingSetItem::Texture_SRV(i, graph.texture(from[i])));
+        auto* frame = graph.framebuffer(to);
+        nvrhi::GraphicsState state;
+        state.pipeline = shaders_.pipeline(shader, frame);
+        state.framebuffer = frame;
+        const nvrhi::BindingSetHandle set = gpu_.device()->createBindingSet(b, layout);
+        state.bindings = {set};
+        const auto& d = graph.texture(to)->getDesc();
+        state.viewport.addViewportAndScissorRect(nvrhi::Viewport(float(d.width), float(d.height)));
+        cmd->setGraphicsState(state);
+        cmd->setPushConstants(&c, sizeof c);
+        cmd->draw(nvrhi::DrawArguments().setVertexCount(3));
+    };
+    graph.add({"bloom", {whole}, glows, [=, this, &graph](nvrhi::ICommandList* cmd) {
+        for (u32 i = 0; i < kGlowSteps; ++i) {
+            const Tex from = i ? glows[i - 1] : whole;
+            const auto& d = graph.texture(from)->getDesc();
+            full(cmd, "down", down_layout_, std::span(&from, 1), glows[i], {{1.f / float(d.width), 1.f / float(d.height)}, i ? 0.f : 1.f, 0});
+        }
+    }});
+    std::vector<Tex> all = {whole};
+    all.insert(all.end(), glows.begin(), glows.end());
+    graph.add({"post", all, {target}, [=, this](nvrhi::ICommandList* cmd) { full(cmd, "post", post_layout_, all, target, {{1 / w, 1 / h}, 0.10f, 0.78f}); }});
 }
 
 void Renderer::handle_input(double dt) {
@@ -262,6 +461,23 @@ void Renderer::draw_markers() {
             const Vec3 going = to_float(normalized(own->velocity));
             if (const auto at = on_screen(going)) panels_.diamond(at->first, at->second, 8 * s, 0xff70e08a);
         }
+        // Where the fire computer expects the target, and how widely it could have moved by then: aim inside the ring.
+        const FireControl& f = own->fire;
+        if (own->has_guns && f.adjust && f.solved && f.target.id) {
+            const Vec3 x = rotate(p.rot, {1, 0, 0}), y = rotate(p.rot, {0, 1, 0});
+            const float a = std::sqrt(std::max(0.01f, f.area_rr)), b = f.area_ru / a, c = std::sqrt(std::max(0.01f, f.area_uu - b * b));
+            const u32 tone = f.in_reach ? 0xff5ce07a : 0xb047b3ff;
+            std::vector<std::pair<float, float>> ring;
+            for (int i = 0; i < 40; ++i) {
+                const float q = float(i) / 40 * 2 * std::numbers::pi_v<float>, u = 1.5f * std::cos(q), t = 1.5f * std::sin(q);
+                if (const auto at = on_screen(f.lead + x * (a * u) + y * (b * u + c * t))) ring.push_back(*at);
+            }
+            if (ring.size() == 40) panels_.path(ring, tone, 1.5f * s, true);
+            if (const auto at = on_screen(f.lead)) {
+                panels_.cross(at->first, at->second, 5 * s, tone);
+                panels_.label(at->first + 34 * s, at->second - 24 * s, std::format("{:.0f}%", 100 * f.chance), tone);
+            }
+        }
     }
     std::vector<std::pair<float, float>> taken;  // so that labels never lie on top of each other
     for (const SceneShip& o : scene.ships) {
@@ -271,11 +487,17 @@ void Renderer::draw_markers() {
         if (!at) continue;
         const float far = length(d), size = o.type->radius_m / far / tan_y * h * 0.5f;
         const std::string distance = far < 1000 ? std::format("{:.0f} m", far) : std::format("{:.1f} km", far / 1000);
-        if (size < 10 * s) panels_.ring(at->first, at->second, 10 * s, 0x90dbe6f0, 1);
-        const float y = at->second + std::max(std::min(size * 0.35f, h * 0.3f), 10 * s) + 6 * s;
+        const bool target = own && own->has_guns && own->fire.target.id == o.id;
+        if (target) {  // corners round the target
+            const float r = std::clamp(size, 16 * s, h * 0.4f), k = r * 0.35f;
+            for (const auto& [sx, sy] : {std::pair{-1.f, -1.f}, {1.f, -1.f}, {1.f, 1.f}, {-1.f, 1.f}})
+                panels_.path({{at->first + sx * r, at->second + sy * (r - k)}, {at->first + sx * r, at->second + sy * r}, {at->first + sx * (r - k), at->second + sy * r}}, 0xff4a62ff, 1.5f * s, false);
+        } else if (size < 10 * s) panels_.ring(at->first, at->second, 10 * s, 0x90dbe6f0, 1);
+        const float y = at->second + (target ? std::clamp(size, 16 * s, h * 0.4f) : std::max(std::min(size * 0.35f, h * 0.3f), 10 * s)) + 6 * s;
         if (std::ranges::any_of(taken, [&](const auto& t) { return std::abs(t.first - at->first) < 110 * s && std::abs(t.second - y) < 20 * s; })) continue;
         taken.emplace_back(at->first, y);
-        panels_.label(at->first, y, std::format("{}  {}", o.path.substr(o.path.rfind('/') + 1), distance), 0xb0dbe6f0);
+        panels_.label(at->first, y, std::format("{}  {}", o.path.substr(o.path.rfind('/') + 1), distance), target ? 0xffdbe6f0 : 0xb0dbe6f0);
+        if (target) panels_.label(at->first, y + 18 * s, o.destroyed ? "destroyed" : std::format("shield {:.0f}%  hull {:.0f}%", 100 * o.shield_frac, 100 * o.hull_frac), 0xffdbe6f0);
     }
     std::string clock;
     if (scene.paused) clock = "Paused";
@@ -286,7 +508,7 @@ void Renderer::draw_markers() {
     else if (input_.drifting()) panels_.label(w * 0.5f, 42 * s, "Drift", 0xff47b3ff);
 
     const double now = seconds_since_start();
-    for (auto& e : feed_.take_events()) if (e.subject.empty() || e.subject.starts_with(input_.ship)) messages_.emplace_back(now + 5, std::move(e.text));
+    for (auto& e : feed_.take_events()) if (e.subject.empty() || e.subject.starts_with(input_.ship) || e.type == "ship.destroyed") messages_.emplace_back(now + 5, std::move(e.text));
     while (!messages_.empty() && (messages_.front().first < now || messages_.size() > 6)) messages_.pop_front();
     float y = h * 0.14f;
     for (const auto& [until, text] : messages_) { panels_.label(w * 0.5f, y, text, 0xff47b3ff); y += 22 * s; }
@@ -312,6 +534,8 @@ void Renderer::draw_frame() {
 
     graph_.collect_times();
     feed_.begin_frame(now);
+    for (SceneFlash& f : feed_.take_flashes()) effects_.push_back(std::move(f));
+    if (effects_.size() > 6000) effects_.erase(effects_.begin(), effects_.end() - 6000);
     camera_.ship = input_.ship.empty() ? camera_.ship : input_.ship;
     handle_input(std::min(ms / 1000, 0.1));
     camera_.update(std::min(ms / 1000, 0.1), input_.aim);
@@ -353,6 +577,7 @@ void Renderer::publish() {
     access_.publish("/camera", camera_.json());
     access_.publish("/render/graph", graph_.list());
     access_.publish("/render/shaders", shaders_.list());
+    access_.publish("/render/models", meshes_.list());
 }
 
 std::optional<Image> Renderer::draw_picture(u32 width, u32 height, bool ui, const View& view) {

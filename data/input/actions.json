@@ -15,6 +15,10 @@
   "roll_left": {"help": "Roll left", "group": "Turning", "cmd": "helm.set_turn", "hold": {"roll": -1}},
   "roll_right": {"help": "Roll right", "group": "Turning", "cmd": "helm.set_turn", "hold": {"roll": 1}},
 
+  "fire": {"help": "Fire (hold)", "group": "Guns", "cmd": "weapon.fire", "special": "fire"},
+  "fire_adjust": {"help": "Fire adjustment on or off", "group": "Guns", "cmd": "weapon.set_adjust", "special": "adjust"},
+  "next_weapon": {"help": "Next weapon (for trying them)", "group": "Guns", "cmd": "weapon.select", "special": "next_weapon"},
+
   "strafe_left": {"help": "Slide left", "group": "Sliding and drifting", "cmd": "helm.set_translation", "hold": {"right": -1}},
   "strafe_right": {"help": "Slide right", "group": "Sliding and drifting", "cmd": "helm.set_translation", "hold": {"right": 1}},
   "strafe_up": {"help": "Slide up", "group": "Sliding and drifting", "cmd": "helm.set_translation", "hold": {"up": 1}},

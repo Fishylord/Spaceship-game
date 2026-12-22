@@ -90,14 +90,14 @@ try:
 
     game = start(folder)
     good = picture()
-    replace(sky, "return float4(to_srgb(colour), 1);", "return float4(to_srgb(color), 1);")
+    replace(sky, "return float4(colour * 1.3, 1);", "return float4(color * 1.3, 1);")
     failed, _ = wait(lambda: events("render.shader_failed"))
-    line = [i for i, l in enumerate(open(sky, encoding="utf-8"), 1) if "(color)" in l][0]
+    line = [i for i, l in enumerate(open(sky, encoding="utf-8"), 1) if "(color " in l][0]
     check("a broken shader is reported with file and line", failed and failed[0]["data"]["file"] == "shaders/sky.slang" and failed[0]["data"]["line"] == line, (failed, line))
     first = value("/render/stats/frame")["frames"]
     time.sleep(0.4)
     check("frames go on with the old shader", value("/render/stats/frame")["frames"] > first and picture() == good)
-    replace(sky, "(color)", "(colour.bgr * 0.5 + 0.1)")
+    replace(sky, "(color ", "((colour.bgr * 0.5 + 0.1) ")
     changed, took = wait(lambda: picture() != good)
     check(f"the corrected shader shows after {took:.2f} s", changed and took < 2)
     count = len(events("render.shader_failed"))
@@ -136,14 +136,14 @@ try:
     check(f"no memory growth over {stats['frames']} frames and 40 pictures", after["used_mb"] - memory["used_mb"] < 8, (memory, after))
     check("no validation errors", stats["validation_errors"] == 0, stats)
     passes = value("/render/stats/passes")
-    check("every pass is timed", {"sky", "ships", "glow", "resolve", "panels", "total"} <= set(passes), passes)
+    check("every pass is timed", {"rays", "sky", "ships", "glow", "resolve", "bloom", "post", "panels", "total"} <= set(passes), passes)
     server.games.stop(game)
 
     start(folder, "--fail-gpu-after", "1.2")
     lost, _ = wait(lambda: events("render.device_lost"))
     check("a lost graphics card is noticed", lost)
     report = json.load(open(os.path.join(folder, lost[0]["data"]["file"]), encoding="utf-8")) if lost else {}
-    check("the report has the reason, passes and shaders", report.get("reason") and len(report["details"]["passes"]) == 5 and report["details"]["shaders"], report)
+    check("the report has the reason, passes and shaders", report.get("reason") and {"rays", "sky", "ships", "glow", "resolve", "bloom", "post", "panels"} <= {p["pass"] for p in report["details"]["passes"]} and report["details"]["shaders"], report)
     r = run("render.screenshot")
     check("the game still answers and says what happened", not r["ok"] and r["error"]["code"] == "device_lost", r)
     server.games.stop(server.games.current)

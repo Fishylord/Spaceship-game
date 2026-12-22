@@ -65,6 +65,24 @@ removed when d > 1.5 * range
 
 Shells with `falloff: none` keep full damage and expire after a set lifetime.
 
+### Damage types
+
+Built early, in M2, at the user's wish. Every weapon has one type and up to three kinds of damage: `pierce`, `blast` and `heat`. All of it is in `data/weapons.json`.
+
+| Type | What it does |
+| --- | --- |
+| `plasma` | Drains shields hardest and leaves them hot, so they recharge slower. Heats the plate it hits: soft from 800 K, melting at 1,800 K. A melted plate is gone, and later heat burns what is behind it |
+| `piercing` | Goes through whole zones in a straight line, often out of the other side. Glances off at shallow angles |
+| `piercing_explosive` | Goes through the plate, then bursts inside |
+| `explosive` | Bursts on the surface and hurts every zone in reach; thick plates shrug it off |
+| `flak` | Bursts in front of the target and throws 120 splinters forward in a 28° cone, each tested on its own |
+
+![Plasma hitting a TIE fighter](../../images/projectiles/2026-12-22%20plasma%20hit.png)
+
+*2026-12-22: a plasma cannon on a TIE.*
+
+Shots are tested against the triangles in `data/ships/<id>/hull.json`, a simple shape that the [recipe](../../05-content/asset-pipeline/blender-recipes.md) writes, or against the zone boxes if there is none.
+
 ## Parameters
 
 | Name | Starting value | Range | Source |
@@ -81,9 +99,8 @@ Capacity check for R4: 5,000 live shots is the scene figure. 300 point defence g
 ## Data
 
 ```json
-{ "id": "turbolaser_heavy", "kind": "bolt", "speed_mps": 3000, "range_m": 15000,
-  "damage": 1500, "interval_s": 4, "gravity_scale": 0, "shot_mass_kg": 0,
-  "penetration_mm": 800, "depth_m": 60, "effect": "bolt_heavy_green" }
+{ "turbolaser_heavy": { "type": "plasma", "speed_mps": 3000, "range_m": 15000, "interval_s": 4,
+  "pierce": 900, "heat": 600, "penetration_mm": 800, "depth_m": 60, "colour": "#46ff5a", "length_m": 90 } }
 ```
 
 ```cpp
@@ -124,8 +141,8 @@ Scene R4, 5,000 shots: under 0.4 ms of one tick across jobs. Flat arrays, chunke
 
 ## Build steps
 
-1. M2: Arrays, straight flight, render snapshot.
-2. M3: Swept relative tests, falloff, inherited velocity, damage hand-off.
+1. [x] M2: Arrays, straight flight, render snapshot.
+2. [~] M3: Swept relative tests, falloff, inherited velocity, damage hand-off. Built in M2 except falloff.
 3. M5: Grid, jobs, ordering, R3 profiling.
 4. M8: Gravity, drag hook, terrain test.
 5. M9: Shells with mass and recoil.

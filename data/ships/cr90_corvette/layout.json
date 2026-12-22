@@ -4,6 +4,9 @@
   "page": "docs/05-content/ships/star-wars/cr90-corvette.md",
   "dimensions": { "length_m": 150, "width_m": 48.6, "height_m": 32.6 },
   "hull_structure": 53000,
+  "armour_mm": 20,
+  "shield": { "facings": 6, "strength": 8000, "recharge_per_s": 360, "delay_s": 3 },
+  "parts": { "engine_hp": 1500, "gun_hp": 800 },
   "zones": [
     {"id": "head_upper", "right_m": [-10, 10], "up_m": [1, 10], "fwd_m": [62, 85], "holds": "Bridge"},
     {"id": "head_lower", "right_m": [-10, 10], "up_m": [-6, 1], "fwd_m": [62, 85], "holds": "Forward thrusters"},

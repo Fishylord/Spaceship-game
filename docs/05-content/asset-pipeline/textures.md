@@ -92,7 +92,7 @@ In R3 and R4 the texture pool stays within 3 GB, with streaming by mip level and
 
 ## Build steps
 
-1. M2: flat materials and one tiling metal.
+1. [x] M2: flat materials and one tiling metal. Done as a plate pattern worked out in the shader.
 2. M4: recipe evaluator, first trim sheet, decals.
 3. M5: wear channels, window emissive, streaming.
 4. M10: final sets for all families, detail normals.

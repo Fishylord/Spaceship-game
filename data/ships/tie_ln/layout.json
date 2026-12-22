@@ -4,6 +4,8 @@
   "page": "docs/05-content/ships/star-wars/tie-fighter.md",
   "dimensions": { "length_m": 7.2, "width_m": 6.7, "height_m": 8.8 },
   "hull_structure": 140,
+  "armour_mm": 3,
+  "parts": { "engine_hp": 30, "gun_hp": 15 },
   "zones": [
     {"id": "ball_front", "right_m": [-1.6, 1.6], "up_m": [-1.6, 1.6], "fwd_m": [0.1, 2.0], "holds": "Pilot, cannons, targeting"},
     {"id": "ball_rear", "right_m": [-1.6, 1.6], "up_m": [-1.6, 1.6], "fwd_m": [-1.7, 0.1], "holds": "Twin engines, reactor, thrusters"},

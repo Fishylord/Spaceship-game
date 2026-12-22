@@ -10,6 +10,7 @@ struct ZoneBox {  // one 3D block of the hull, in engine axes
     std::string id;
     Vec3 low, high;
     double mass_kg{};
+    float strength = 1, structure{};
 };
 struct EngineType {
     std::string id;
@@ -17,6 +18,40 @@ struct EngineType {
     float force_max_n{}, gimbal_deg{}, gimbal_dps{}, reverse_frac{};
     bool thruster{};
 };
+
+struct GunType {
+    std::string id, weapon;
+    Vec3 pos_m;
+    std::vector<std::string> can_fit;  // what the pilot can switch to
+};
+struct Triangle { Vec3 a, b, c; };
+
+// What a shot does when it arrives. A weapon may combine all of them; the type decides shields and ricochets.
+enum class DamageType : u8 { Plasma, Piercing, PiercingExplosive, Explosive, Flak };
+struct WeaponType {
+    std::string id, name;
+    u32 code{};  // from the id, so that saved shots survive changes to the list
+    DamageType type{};
+    float speed_mps{}, range_m{}, interval_s{}, spread_deg{}, swing_deg{}, shell_kg{};
+    float pierce{}, blast{}, heat{};
+    float penetration_mm{}, depth_m{};                 // of the piercing part, once inside
+    float blast_radius_m{}, fuse_depth_m{};            // fuse_depth_m: how far inside it bursts
+    float proximity_m{};                               // bursts this far in front of a target
+    u32 fragments{};                                   // thrown forward in a cone when it bursts
+    float fragment_damage{}, fragment_mm{}, cone_deg{};
+    u32 colour{};                                      // 0xRRGGBB
+    float length_m{}, width_m{};
+};
+struct WeaponRules {
+    struct Type { float shield = 1; bool ricochets = false; };
+    std::array<Type, 5> types;
+    struct { float kelvin_per_heat = 625, soften_k = 800, melt_k = 1800, melt_whole_plate_k = 1500, soft_share = 0.7f, patch_m = 20, cool_s = 4, shield_heat = 0.5f, shield_cool_s = 6; } heat;
+    struct {
+        float find_deg = 15, keep_deg = 22, range_factor = 1.2f, manoeuvre_memory_s = 1.2f, evasion_calm = 0.12f, evasion_jinking = 0.45f, track_error_mrad = 6, track_floor = 0.2f, track_settle_s = 1,
+              speed_error = 0.01f, own_turn_error = 0.02f, accel_smooth_s = 0.2f, silhouette_fill = 0.23f;
+    } aim;
+};
+const std::array<const char*, 5>& damage_type_names();
 
 struct ShipType {
     std::string id, name, file;
@@ -31,6 +66,10 @@ struct ShipType {
     std::vector<EngineType> engines;
     std::optional<Handling> handling;  // ships without one cannot be flown yet
     Torquers torquers;
+    std::vector<GunType> guns;
+    float armour_mm{}, engine_hp{}, gun_hp{};
+    Shield shield;                 // strength 0: none
+    std::vector<Triangle> skin;    // what shots hit: hull.json, or the zone boxes
     Json visual, cameras;          // for the renderer
     float radius_m{};              // of a ball around the origin that holds the whole hull
     u64 content_hash{};
@@ -41,6 +80,10 @@ struct ShipType {
 
 struct Catalog {
     std::map<std::string, ShipType> ships;
+    std::map<std::string, WeaponType> weapons;
+    WeaponRules rules;
+    const WeaponType* weapon(const std::string& id) const { const auto it = weapons.find(id); return it == weapons.end() ? nullptr : &it->second; }
+    const WeaponType* weapon(u32 code) const { for (const auto& [id, w] : weapons) if (w.code == code) return &w; return nullptr; }
     std::map<std::string, std::string> texts;  // by path below data/, such as ships/tie_ln/ship.json
 };
 

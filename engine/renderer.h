@@ -20,11 +20,15 @@ public:
     std::optional<Image> take_picture(u32 width, u32 height, bool ui, const View& view);
 
 private:
-    struct Flame { float place[4], along[4], colour[4]; };
+    struct Flame { float place[4], along[4], colour[4]; };  // along[3]: which kind, see shaders/plume.slang
+    struct Instance { float rows[3][4], look[4]; };          // must match shaders/ship.slang
+    struct Draw { const Meshes::Mesh* mesh; u32 part, first, count; };
     void handle_input(double dt);
     void draw_frame();
     std::optional<Image> draw_picture(u32 width, u32 height, bool ui, const View& view);
     void add_scene(Graph& graph, Tex target, const View& view, std::vector<Flame>& flames);
+    void add_ships(const View& view, float height_px, float tan_x, float tan_y, std::vector<Draw>& draws);
+    void add_effects(const View& view, std::vector<Flame>& flames);
     void draw_markers();
     void publish();
 
@@ -41,7 +45,14 @@ private:
     Meshes meshes_;
     nvrhi::BindingLayoutHandle view_layout_;
     nvrhi::BindingSetHandle view_set_;
-    nvrhi::BufferHandle flame_buffer_;
+    nvrhi::BindingLayoutHandle ship_layout_, down_layout_, post_layout_;
+    nvrhi::BindingSetHandle ship_set_;
+    nvrhi::SamplerHandle smooth_;
+    nvrhi::rt::AccelStructHandle world_rays_;                // every ship and turret, for shadow rays
+    std::vector<Instance> instances_;
+    std::vector<nvrhi::rt::InstanceDesc> ray_instances_;
+    std::vector<SceneFlash> effects_;
+    nvrhi::BufferHandle flame_buffer_, instance_buffer_;
     nvrhi::CommandListHandle cmd_;
     double last_ = seconds_since_start(), next_publish_ = 0;
     std::deque<float> frame_ms_, cpu_ms_, input_ms_;

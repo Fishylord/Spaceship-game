@@ -4,6 +4,9 @@
   "page": "docs/05-content/ships/warhammer-40k/sword-frigate.md",
   "dimensions": { "length_m": 1600, "width_m": 300, "height_m": 500 },
   "hull_structure": 200000,
+  "armour_mm": 400,
+  "shield": { "facings": 1, "strength": 60000, "recharge_per_s": 200, "delay_s": 0 },
+  "parts": { "engine_hp": 10000, "gun_hp": 3000 },
   "zones": [
     {"id": "prow_tip", "right_m": [-60, 60], "up_m": [-90, 100], "fwd_m": [700, 850], "strength": 1.4, "holds": "Auspex and augur arrays"},
     {"id": "prow_upper", "right_m": [-90, 90], "up_m": [0, 110], "fwd_m": [480, 700], "strength": 1.4, "holds": "Point defence, bow thrusters"},

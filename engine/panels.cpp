@@ -86,6 +86,11 @@ void Panels::cross(float x, float y, float size, u32 colour) {
     for (const auto& [dx, dy] : {std::pair{1.f, 0.f}, {-1.f, 0.f}, {0.f, 1.f}}) d->AddLine({x + dx * size * 0.4f, y + dy * size * 0.4f}, {x + dx * size, y + dy * size}, colour, 2);
 }
 void Panels::diamond(float x, float y, float size, u32 colour) { ImGui::GetBackgroundDrawList()->AddQuad({x, y - size}, {x + size, y}, {x, y + size}, {x - size, y}, colour, 1.5f); }
+void Panels::path(const std::vector<std::pair<float, float>>& points, u32 colour, float width, bool closed) {
+    std::vector<ImVec2> p;
+    for (const auto& [x, y] : points) p.emplace_back(x, y);
+    ImGui::GetBackgroundDrawList()->AddPolyline(p.data(), int(p.size()), colour, closed ? ImDrawFlags_Closed : 0, width);
+}
 void Panels::label(float x, float y, const std::string& text, u32 colour) {
     const ImVec2 size = ImGui::CalcTextSize(text.c_str());
     auto* d = ImGui::GetBackgroundDrawList();

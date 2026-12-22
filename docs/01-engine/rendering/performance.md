@@ -144,10 +144,23 @@ The tables above are the budgets. Timers and markers must cost under 0.05 ms a f
 | Preset switch | Cycle all presets 20 times | No error, no leak |
 | Repeatability | Same benchmark 3 times | Median frame time within 3% |
 
+## Measured
+
+2026-12-22, RTX 5080, 2560 × 1440, 4× MSAA, no upscaling. The goal is 16.7 ms.
+
+| View | Card, ms | Program, ms |
+| --- | --- | --- |
+| First flight, all eight ship types | 1.5 | 0.4 |
+| Star Destroyer, whole | 1.7 | 0.5 |
+| Over its deck | 6.0 | 0.5 |
+| At its terraces | 6.8 (worst 7.3) | 0.5 |
+| Lunar cruiser, broadside | 3.2 | 0.5 |
+| 60 fighters shooting | 2.2 | 0.6 |
+
 ## Build steps
 
 1. [x] M0: Pass timers and memory accounting.
-2. M2: Benchmark runner, camera path, JSON report, M2 proof.
+2. [x] M2: Benchmark runner, camera path, JSON report, M2 proof. `python tools/bench.py`, seven fixed views.
 3. M5: Budget watch for R3 and R4; presets.
 4. M8: R6 and R7 budgets.
 5. M10: Tune to the [vision](../../00-foundation/vision.md#quality-bar) goals.

@@ -17,6 +17,7 @@ Json LoggedCommand::json() const {
 Access::Access(World& w, Jobs& j) : world(w), jobs(j) {
     register_ship_commands(commands);
     register_helm_commands(commands);
+    register_weapon_commands(commands);
     register_core_commands();
     provide("/data/ships", [this](std::string_view rest) -> std::optional<Json> {
         Json all = Json::object();

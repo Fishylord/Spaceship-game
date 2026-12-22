@@ -224,7 +224,7 @@ void register_helm_commands(CommandRegistry& r) {
 }
 
 const std::vector<std::string>& ship_view_names() {
-    static const std::vector<std::string> names{"motion", "panel", "turning", "helm/authority", "helm/envelope", "handling/derived"};
+    static const std::vector<std::string> names{"motion", "panel", "weapons", "damage", "turning", "helm/authority", "helm/envelope", "handling/derived"};
     return names;
 }
 
@@ -260,6 +260,31 @@ std::optional<Json> ship_view(const World& w, u64 id, std::string_view name) {
         return j;
     };
     if (name == "turning") return turning();
+    if (name == "weapons") {
+        const FireControl* f = w.get<FireControl>(id);
+        if (!f) return std::nullopt;
+        const double off = std::sqrt(std::max(0.f, (f->area_rr - f->area_uu) * (f->area_rr - f->area_uu) / 4 + f->area_ru * f->area_ru)), middle = (f->area_rr + f->area_uu) / 2;
+        Json j = {{"firing", f->firing}, {"adjust", f->adjust}, {"target", f->target.id ? w.path_of(f->target.id) : ""}, {"solved", f->solved}, {"in_reach", f->in_reach}, {"distance_m", tidy(length(f->lead))}, {"flight_s", tidy(f->flight_s)}, {"chance_pct", tidy(100 * f->chance)},
+                  {"area_long_m", tidy(std::sqrt(middle + off))}, {"area_short_m", tidy(std::sqrt(std::max(0.0, middle - off)))}, {"target_accel_mps2", tidy(length(f->seen_accel))}, {"shots", f->shots}, {"hits", f->hits}};
+        j["guns"] = Json::array();
+        for (const u64 p : w.children(id)) if (const Gun* g = w.get<Gun>(p)) {
+            const WeaponType* t = w.catalog->weapon(g->weapon);
+            j["guns"].push_back({{"id", w.get<Name>(p)->id}, {"weapon", g->weapon}, {"name", t ? t->name : ""}, {"health_pct", tidy(100 * g->health_frac)}});
+        }
+        return j;
+    }
+    if (name == "damage") {
+        const Hull* h = w.get<Hull>(id);
+        if (!h) return std::nullopt;
+        Json j = {{"hull_pct", tidy(100 * h->structure / std::max(1.f, h->structure_max))}, {"destroyed", h->destroyed}, {"zones", Json::object()}};
+        if (const Shield* s = w.get<Shield>(id)) {
+            const std::array<std::pair<const char*, float>, 6> all{{{"fore", s->fore}, {"aft", s->aft}, {"port", s->port}, {"starboard", s->starboard}, {"dorsal", s->dorsal}, {"ventral", s->ventral}}};
+            for (u32 i = 0; i < std::min(6u, s->facings); ++i) j["shield_pct"][all[i].first] = tidy(100 * all[i].second / s->strength);
+            j["shield_heat_pct"] = tidy(100 * s->heat);
+        }
+        for (const u64 p : w.children(id)) if (const Zone* z = w.get<Zone>(p)) j["zones"][w.get<Name>(p)->id] = {{"structure_pct", tidy(100 * z->structure / z->structure_max)}, {"armour_mm", tidy(z->armour_mm)}, {"temperature_k", tidy(z->temperature_k)}};
+        return j;
+    }
     if (name == "panel") {  // what the player's screens show
         const Ship* s = w.get<Ship>(id);
         const Mass* weight = w.get<Mass>(id);
@@ -276,6 +301,17 @@ std::optional<Json> ship_view(const World& w, u64 id, std::string_view name) {
         j["throttle"] = helm->assist_translation ? std::format("Set to {:.0f} m/s", helm->throttle * j["limit_mps"].get<double>() + 0.0) : std::format("Push {:.0f}%", 100 * helm->throttle + 0.0);
         const double speed = length(b->velocity_mps), ahead_mps = -rotate(conjugate(to_double(w.get<Transform>(id)->rot)), b->velocity_mps).z;
         j["shown_mps"] = std::round(ahead_mps < -0.5 * speed ? -speed : speed) + 0.0;  // below zero: flying backwards
+        j["weapon"] = "";
+        j["adjust"] = false;
+        if (const FireControl* f = w.get<FireControl>(id)) {
+            j["adjust"] = f->adjust;
+            for (const u64 p : w.children(id)) if (const Gun* g = w.get<Gun>(p)) { if (const WeaponType* fitted = w.catalog->weapon(g->weapon)) j["weapon"] = fitted->name; break; }
+        }
+        if (const Hull* h = w.get<Hull>(id)) j["hull_pct"] = tidy(100 * h->structure / std::max(1.f, h->structure_max));
+        if (const Shield* shield = w.get<Shield>(id); shield && shield->strength > 0) {
+            const float all[6] = {shield->fore, shield->aft, shield->port, shield->starboard, shield->dorsal, shield->ventral};
+            j["shield_pct"] = tidy(100 * *std::min_element(all, all + std::clamp(shield->facings, 1u, 6u)) / shield->strength);
+        }
         j["turn_dps"] = tidy(length(b->turn_rate_radps) * kDeg);
         j["balance"] = helm->assist_rotation;
         j["drift_cancel"] = helm->assist_translation;

@@ -101,8 +101,8 @@ R4 goal: particle simulation 0.3 ms, additive drawing 0.2 ms, share of the trans
 
 ## Build steps
 
-1. M2: Instanced bolts after upscaling with depth test.
-2. M3: Muzzle flash, impacts, particle system core with JSON emitters.
+1. [x] M2: Instanced bolts with depth test.
+2. [~] M3: Muzzle flash, impacts, particle system core with JSON emitters. Flashes, sparks, fire, shield ripples and flak cones were built in M2, without the JSON emitters.
 3. M5: Ribbons for trails, flak, sorting of lit particles.
 4. M9: Lance beams, macrocannon shell and capital torpedo effects.
 

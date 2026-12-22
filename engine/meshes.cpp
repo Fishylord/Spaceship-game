@@ -1,4 +1,9 @@
 #include "engine/meshes.h"
+#include "base/files.h"
+
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
 
 namespace ssg {
 namespace {
@@ -19,7 +24,9 @@ void add_box(std::vector<MeshVertex>& out, const std::array<Vec3, 8>& c, u32 col
         if (length(n) < 1e-9f) continue;
         n = normalized(n);
         if (dot(n, (a + b + d + e) * 0.25f - middle) < 0) n = n * -1.f;
-        for (const Vec3& p : {a, b, d, a, d, e}) out.push_back({p, n, colour});
+        const auto small = [](float v) { return u32(u8(int8_t(std::round(v * 127)))); };
+        const u32 packed = small(n.x) | small(n.y) << 8 | small(n.z) << 16;
+        for (const Vec3& p : {a, b, d, a, d, e}) out.push_back({p, packed, colour, 0x00000099u | 26u << 8});
     }
 }
 
@@ -59,21 +66,110 @@ std::vector<MeshVertex> ship_boxes(const ShipType& type) {
     return out;
 }
 
-const Meshes::Mesh& Meshes::of(const ShipType& type, nvrhi::ICommandList* cmd) {
-    auto& [hash, mesh] = made_[type.id];
-    if (mesh.vertices && hash == type.content_hash) return mesh;
-    hash = type.content_hash;
-    const auto v = ship_boxes(type);
-    nvrhi::BufferDesc d;
-    d.byteSize = v.size() * sizeof(MeshVertex);
-    d.debugName = "ship_" + type.id;
-    d.isVertexBuffer = true;
-    d.initialState = nvrhi::ResourceStates::VertexBuffer;
-    d.keepInitialState = true;
-    mesh.vertices = gpu_.device()->createBuffer(d);
-    mesh.count = u32(v.size());
-    cmd->writeBuffer(mesh.vertices, v.data(), d.byteSize);
-    return mesh;
+void Meshes::upload(Mesh& mesh, const std::string& name, std::span<const std::byte> vertices, std::span<const std::byte> indices, nvrhi::ICommandList* cmd) {
+    auto* d = gpu_.device();
+    nvrhi::BufferDesc b;
+    b.byteSize = vertices.size();
+    b.debugName = "ship_" + name;
+    b.isVertexBuffer = true;
+    b.isAccelStructBuildInput = true;
+    b.initialState = nvrhi::ResourceStates::VertexBuffer;
+    b.keepInitialState = true;
+    mesh.vertices = d->createBuffer(b);
+    b.byteSize = indices.size();
+    b.isVertexBuffer = false;
+    b.isIndexBuffer = true;
+    b.initialState = nvrhi::ResourceStates::IndexBuffer;
+    mesh.indices = d->createBuffer(b);
+    cmd->writeBuffer(mesh.vertices, vertices.data(), vertices.size());
+    cmd->writeBuffer(mesh.indices, indices.data(), indices.size());
+    for (Part& p : mesh.parts) {  // what shadow rays search
+        nvrhi::rt::GeometryTriangles t;
+        t.setIndexBuffer(mesh.indices).setIndexFormat(nvrhi::Format::R32_UINT).setIndexOffset(u64(p.first_index) * 4).setIndexCount(p.indices);
+        t.setVertexBuffer(mesh.vertices).setVertexFormat(nvrhi::Format::RGB32_FLOAT).setVertexOffset(u64(p.first_vertex) * sizeof(MeshVertex)).setVertexCount(p.vertices).setVertexStride(sizeof(MeshVertex));
+        nvrhi::rt::GeometryDesc g;
+        g.setTriangles(t).setFlags(nvrhi::rt::GeometryFlags::Opaque);
+        nvrhi::rt::AccelStructDesc a;
+        a.addBottomLevelGeometry(g).setBuildFlags(nvrhi::rt::AccelStructBuildFlags::PreferFastTrace).setDebugName("rays_" + name + "_" + p.name);
+        p.rays = d->createAccelStruct(a);
+        cmd->buildBottomLevelAccelStruct(p.rays, &g, 1, a.buildFlags);
+    }
+}
+
+bool Meshes::load(Mesh& mesh, const fs::path& file, const std::string& name, nvrhi::ICommandList* cmd) {
+    const auto text = read_text(file);
+    if (!text) return false;
+    struct Head { char magic[4]; u32 version, parts, vertices, indices, placed; } head{};
+    struct Row { char name[32]; u32 first_vertex, vertices, first_index, indices; Vec3 low, high; };
+    struct Spot { u32 part; Vec3 at, up; float heading, sway; };
+    static_assert(sizeof(Row) == 72 && sizeof(Spot) == 36 && sizeof(MeshVertex) == 24);
+    if (text->size() >= sizeof head) std::memcpy(&head, text->data(), sizeof head);
+    const u64 rows_at = sizeof head, spots_at = rows_at + u64(head.parts) * sizeof(Row), vertices_at = spots_at + u64(head.placed) * sizeof(Spot), indices_at = vertices_at + u64(head.vertices) * sizeof(MeshVertex);
+    if (std::string_view(head.magic, 4) != "SSGM" || head.version != 1 || !head.parts || text->size() != indices_at + u64(head.indices) * 4) {
+        log_error("{} is not a model this version can read. Build it again with tools/models.ps1", file.string());
+        return false;
+    }
+    for (u32 i = 0; i < head.parts; ++i) {
+        Row r;
+        std::memcpy(&r, text->data() + rows_at + i * sizeof(Row), sizeof r);
+        if (u64(r.first_vertex) + r.vertices > head.vertices || u64(r.first_index) + r.indices > head.indices) { mesh = {}; log_error("{} is damaged", file.string()); return false; }
+        mesh.parts.push_back({std::string(r.name, strnlen(r.name, 32)), r.first_vertex, r.vertices, r.first_index, r.indices, r.low, r.high, nullptr});
+    }
+    for (u32 i = 0; i < head.placed; ++i) {
+        Spot s;
+        std::memcpy(&s, text->data() + spots_at + i * sizeof(Spot), sizeof s);
+        if (s.part < head.parts) mesh.placed.push_back({s.part, s.at, normalized(s.up), s.heading, s.sway});
+    }
+    std::ranges::stable_sort(mesh.placed, {}, &Placed::part);
+    const auto bytes = std::as_bytes(std::span(*text));
+    upload(mesh, name, bytes.subspan(vertices_at, indices_at - vertices_at), bytes.subspan(indices_at), cmd);
+    return true;
+}
+
+static fs::path assets_dir() {  // <build>/<preset>/bin/game.exe -> <build>/assets
+    static const fs::path dir = [] {
+        wchar_t name[1024]{};
+        GetModuleFileNameW(nullptr, name, 1023);
+        return fs::path(name).parent_path().parent_path().parent_path() / "assets";
+    }();
+    return dir;
+}
+
+const Meshes::Ship& Meshes::of(const ShipType& type, nvrhi::ICommandList* cmd) {
+    Made& m = made_[type.id];
+    const double now = seconds_since_start();
+    if (m.ship.distant.vertices && m.hash == type.content_hash && now - m.checked < 1) return m.ship;
+    const fs::path file = assets_dir() / (type.id + ".mesh");
+    std::error_code ec;
+    const auto time = fs::last_write_time(file, ec);
+    const bool there = !ec, first = m.checked < 0;
+    m.checked = now;
+    if (first || m.hash != type.content_hash) {
+        m.hash = type.content_hash;
+        const auto v = ship_boxes(type);
+        std::vector<u32> order(v.size());
+        for (u32 i = 0; i < order.size(); ++i) order[i] = i;
+        Mesh far_mesh;
+        far_mesh.parts.push_back({"boxes", 0, u32(v.size()), 0, u32(v.size()), {}, {}, nullptr});
+        upload(far_mesh, type.id + "_boxes", std::as_bytes(std::span(v)), std::as_bytes(std::span(order)), cmd);
+        m.ship.distant = std::move(far_mesh);
+    }
+    if (there && (first || time != m.time)) {
+        m.time = time;
+        Mesh fresh;
+        if (load(fresh, file, type.id, cmd)) { m.ship.close = std::move(fresh); m.ship.detailed = true; }
+    }
+    return m.ship;
+}
+
+Json Meshes::list() const {
+    Json out = Json::object();
+    for (const auto& [id, m] : made_) {
+        u64 triangles = 0;
+        for (const Part& p : (m.ship.detailed ? m.ship.close : m.ship.distant).parts) triangles += p.indices / 3;
+        out[id] = {{"detailed", m.ship.detailed}, {"triangles", triangles}, {"turrets", m.ship.close.placed.size()}};
+    }
+    return out;
 }
 
 }  // namespace ssg

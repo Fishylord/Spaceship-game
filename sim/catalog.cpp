@@ -93,6 +93,7 @@ Vec3 flipped(Vec3 v, Vec3 f) { return {v.x * f.x, v.y * f.y, v.z * f.z}; }
 struct Build {
     ShipType t;
     std::vector<Error> errors;
+    const std::map<std::string, WeaponType>* weapons{};
 
     std::optional<Json> parse(const std::string& file, const std::string& text) {
         try {
@@ -118,6 +119,21 @@ struct Build {
             t.height_m = float(d.number("height_m", {}, 0.1));
         }
         t.hull_structure = float(r.number("hull_structure", {}, 1e-6));
+        t.armour_mm = float(r.number("armour_mm", 0, 0));
+        if (r.get("shield")) {
+            Reader s = r.inside("shield");
+            t.shield.facings = u32(s.number("facings", {}, 1, 6));
+            t.shield.strength = float(s.number("strength", {}, 0));
+            t.shield.recharge_per_s = float(s.number("recharge_per_s", {}, 0));
+            t.shield.delay_s = float(s.number("delay_s", {}, 0));
+            s.finish();
+        }
+        if (r.get("parts")) {
+            Reader p = r.inside("parts");
+            t.engine_hp = float(p.number("engine_hp", {}, 0.1));
+            t.gun_hp = float(p.number("gun_hp", {}, 0.1));
+            p.finish();
+        }
         const Json* zones = r.get("zones", true);
         if (!zones || !zones->is_array() || zones->empty()) { r.report("E002", "zones", "should be a list with at least one zone"); return; }
         for (size_t i = 0; i < zones->size(); ++i) {
@@ -138,6 +154,7 @@ struct Build {
             span("fwd_m", from, to);
             b.low.z = -to;
             b.high.z = -from;
+            b.strength = float(z.number("strength", 1, 0.01, 100));
             const Vec3 mid = (b.low + b.high) * 0.5f;
             for (const auto& c : copies(z, mid)) {
                 ZoneBox m = b;
@@ -149,6 +166,37 @@ struct Build {
                 t.radius_m = std::max(t.radius_m, length(far_corner));
             }
         }
+        // The hull number is what loses the ship; the zones together hold more. Half goes by size, half is shared equally.
+        double total = 0, weight = 0;
+        auto volume = [](const ZoneBox& b) { const Vec3 s = b.high - b.low; return double(s.x) * s.y * s.z; };
+        for (const auto& b : t.zones) { total += volume(b) * b.strength; weight += b.strength; }
+        for (auto& b : t.zones) b.structure = float(t.hull_structure / 0.6 * (0.5 * volume(b) * b.strength / total + 0.5 * b.strength / weight));
+        box_skin();
+    }
+
+    void box_skin() {
+        static constexpr int f[12][3] = {{0, 1, 3}, {0, 3, 2}, {4, 7, 5}, {4, 6, 7}, {0, 5, 1}, {0, 4, 5}, {2, 3, 7}, {2, 7, 6}, {0, 2, 6}, {0, 6, 4}, {1, 5, 7}, {1, 7, 3}};
+        for (const auto& b : t.zones) {
+            Vec3 c[8];
+            for (int i = 0; i < 8; ++i) c[i] = {i & 1 ? b.high.x : b.low.x, i & 2 ? b.high.y : b.low.y, i & 4 ? b.high.z : b.low.z};
+            for (const auto& k : f) t.skin.push_back({c[k[0]], c[k[1]], c[k[2]]});
+        }
+    }
+
+    // The simple outer shape that tools/blender makes with the detailed model, in engine axes.
+    void hull(const Json& j, const std::string& file) {
+        Reader r(j, file, "", errors);
+        r.get("made_by");
+        const Json *v = r.get("vertices", true), *k = r.get("triangles", true);
+        r.finish();
+        if (!v || !k) return;
+        try {
+            std::vector<Vec3> at;
+            for (const auto& p : *v) at.push_back({p.at(0).get<float>(), p.at(1).get<float>(), p.at(2).get<float>()});
+            t.skin.clear();
+            for (const auto& i : *k) t.skin.push_back({at.at(i.at(0).get<size_t>()), at.at(i.at(1).get<size_t>()), at.at(i.at(2).get<size_t>())});
+        } catch (const std::exception& e) { r.report("E002", "", std::format("is not a list of points and triangles: {}", e.what())); }
+        for (const auto& i : t.skin) for (const Vec3& p : {i.a, i.b, i.c}) t.radius_m = std::max(t.radius_m, length(p));
     }
 
     void ship(const Json& j, const std::string& file) {
@@ -254,6 +302,27 @@ struct Build {
                         if (kg > 0) { add_box(kg, one.pos_m + one.axis * float(body_length / 2), {0.9f, 0.9f, float(body_length)}); engine_kg += kg; }
                     }
                 p.finish();
+            }
+        }
+        if (const Json* guns = r.get("guns")) {
+            if (!guns->is_array()) r.report("E002", "guns", "should be a list");
+            else for (const auto& own : *guns) {
+                Reader g(own, file, "guns", errors);
+                GunType one;
+                const std::string id = g.text("id");
+                g.path = "guns." + id;
+                one.weapon = g.text("weapon");
+                one.can_fit = g.texts("can_fit");
+                const Vec3 at = g.point("at");
+                check_place(g, at);
+                for (const std::string& name : [&] { auto all = one.can_fit; all.push_back(one.weapon); return all; }()) if (!weapons->contains(name)) g.report("E102", "weapon", std::format("names {}, which is not in data/weapons.json", name));
+                for (const auto& c : copies(g, at)) {
+                    one.id = id + c.suffix;
+                    one.pos_m = flipped(at, c.flip);
+                    if (!ids.insert(one.id).second) g.report("E101", "id", std::format("gives the name {} twice", one.id));
+                    t.guns.push_back(one);
+                }
+                g.finish();
             }
         }
         if (r.get("fuel")) {
@@ -390,6 +459,71 @@ struct Build {
 
 }  // namespace
 
+const std::array<const char*, 5>& damage_type_names() {
+    static const std::array<const char*, 5> names{"plasma", "piercing", "piercing_explosive", "explosive", "flak"};
+    return names;
+}
+
+static void read_weapons(const Json& j, Catalog& to, std::vector<Error>& errors) {
+    const std::string file = "data/weapons.json";
+    Reader r(j, file, "", errors);
+    {
+        Reader t = r.inside("damage_types");
+        for (size_t i = 0; i < 5; ++i) {
+            Reader one = t.inside(damage_type_names()[i]);
+            to.rules.types[i].shield = float(one.number("shield", {}, 0, 100));
+            const Json* b = one.get("ricochets");
+            to.rules.types[i].ricochets = b && b->is_boolean() && b->get<bool>();
+            one.finish();
+        }
+        t.finish();
+    }
+    auto numbers = [&](const char* section, std::initializer_list<std::pair<const char*, float*>> fields) {
+        Reader s = r.inside(section);
+        for (const auto& [name, v] : fields) *v = float(s.number(name, {}, 1e-6, 1e9));
+        s.finish();
+    };
+    auto& h = to.rules.heat;
+    numbers("heat", {{"kelvin_per_heat", &h.kelvin_per_heat}, {"soften_k", &h.soften_k}, {"melt_k", &h.melt_k}, {"melt_whole_plate_k", &h.melt_whole_plate_k}, {"soft_share", &h.soft_share}, {"patch_m", &h.patch_m}, {"cool_s", &h.cool_s},
+                     {"shield_heat", &h.shield_heat}, {"shield_cool_s", &h.shield_cool_s}});
+    if (h.melt_k <= h.soften_k) r.report("E002", "heat.melt_k", "should be above soften_k");
+    auto& a = to.rules.aim;
+    numbers("fire_control", {{"find_deg", &a.find_deg}, {"keep_deg", &a.keep_deg}, {"range_factor", &a.range_factor}, {"manoeuvre_memory_s", &a.manoeuvre_memory_s}, {"evasion_calm", &a.evasion_calm}, {"evasion_jinking", &a.evasion_jinking},
+                             {"track_error_mrad", &a.track_error_mrad}, {"track_floor", &a.track_floor}, {"track_settle_s", &a.track_settle_s}, {"speed_error", &a.speed_error}, {"own_turn_error", &a.own_turn_error},
+                             {"accel_smooth_s", &a.accel_smooth_s}, {"silhouette_fill", &a.silhouette_fill}});
+    Reader list = r.inside("weapons");
+    for (const auto& [id, v] : list.j->items()) {
+        if (id == "note") continue;
+        Reader w = list.inside(id);
+        WeaponType t;
+        t.id = id;
+        t.code = u32(hash_bytes(id.data(), id.size()));
+        t.name = w.text("name");
+        const std::string type = w.text("type");
+        const auto at = std::ranges::find_if(damage_type_names(), [&](const char* n) { return type == n; });
+        if (at == damage_type_names().end()) w.report("E002", "type", "should be plasma, piercing, piercing_explosive, explosive or flak", type);
+        else t.type = DamageType(at - damage_type_names().begin());
+        t.speed_mps = float(w.number("speed_mps", {}, 1, 1e6));
+        t.range_m = float(w.number("range_m", {}, 1, 1e7));
+        t.interval_s = float(w.number("interval_s", {}, 0.01, 1000));
+        for (const auto& [name, f] : std::initializer_list<std::pair<const char*, float*>>{{"spread_deg", &t.spread_deg}, {"swing_deg", &t.swing_deg}, {"cone_deg", &t.cone_deg}}) *f = float(w.number(name, 0, 0, 80));
+        for (const auto& [name, f] : std::initializer_list<std::pair<const char*, float*>>{{"shell_kg", &t.shell_kg}, {"pierce", &t.pierce}, {"blast", &t.blast}, {"heat", &t.heat}, {"penetration_mm", &t.penetration_mm}, {"depth_m", &t.depth_m},
+                 {"blast_radius_m", &t.blast_radius_m}, {"fuse_depth_m", &t.fuse_depth_m}, {"proximity_m", &t.proximity_m}, {"fragment_damage", &t.fragment_damage}, {"fragment_mm", &t.fragment_mm}}) *f = float(w.number(name, 0, 0, 1e7));
+        t.fragments = u32(w.number("fragments", 0, 0, 1000));
+        t.length_m = float(w.number("length_m", 5, 0.1, 1000));
+        t.width_m = float(w.number("width_m", 0.2, 0.01, 100));
+        const std::string colour = w.text("colour");
+        if (colour.size() != 7 || colour[0] != '#') w.report("E002", "colour", "should look like #ff8800", colour);
+        else t.colour = u32(std::strtoul(colour.c_str() + 1, nullptr, 16));
+        if (t.pierce > 0 && t.depth_m <= 0) w.report("E103", "depth_m", "is needed with pierce");
+        if (t.blast > 0 && t.blast_radius_m <= 0) w.report("E103", "blast_radius_m", "is needed with blast");
+        if (t.fragments > 0 && (t.cone_deg <= 0 || t.fragment_damage <= 0)) w.report("E103", "fragments", "needs cone_deg and fragment_damage");
+        w.finish();
+        to.weapons.emplace(id, std::move(t));
+    }
+    r.finish();
+}
+
 float turn_gain(const Handling& h) { return std::min(8.0f, 1 / h.spool_s); }  // 1/(4 x thruster time), which is a quarter of the main engines'
 
 Mass ShipType::mass_with(double fuel) const {
@@ -415,26 +549,40 @@ std::map<std::string, std::string> read_catalog_texts(const fs::path& data_folde
     std::map<std::string, std::string> texts;
     std::error_code ec;
     for (const auto& dir : fs::directory_iterator(data_folder / "ships", ec))
-        for (const char* name : {"layout.json", "ship.json"})
+        for (const char* name : {"layout.json", "ship.json", "hull.json"})
             if (auto text = read_text(dir.path() / name)) texts[std::format("ships/{}/{}", dir.path().filename().string(), name)] = std::move(*text);
+    if (auto text = read_text(data_folder / "weapons.json")) texts["weapons.json"] = std::move(*text);
     return texts;
 }
 
 CatalogLoad build_catalog(std::map<std::string, std::string> texts, const Catalog& previous) {
     auto next = std::make_shared<Catalog>();
     CatalogLoad out;
+    if (const auto w = texts.find("weapons.json"); w != texts.end()) {
+        Build b;
+        if (const auto j = b.parse("data/weapons.json", w->second)) read_weapons(*j, *next, b.errors);
+        if (!b.errors.empty()) {
+            out.errors = b.errors;
+            next->weapons = previous.weapons;
+            next->rules = previous.rules;
+        }
+    }
     for (const auto& [path, text] : texts) {
         if (!path.ends_with("/layout.json")) continue;
         Build b;
+        b.weapons = &next->weapons;
         b.t.id = path.substr(6, path.size() - 6 - 12);
         const std::string& id = b.t.id;
         const auto extra = texts.find("ships/" + id + "/ship.json");
+        const auto shape = texts.find("ships/" + id + "/hull.json");
         b.t.file = "data/" + (extra == texts.end() ? path : extra->first);
-        const std::string whole = text + (extra == texts.end() ? "" : "\n" + extra->second);
+        const std::string whole = text + (extra == texts.end() ? "" : "\n" + extra->second) + (shape == texts.end() ? "" : "\n" + shape->second);
         b.t.content_hash = hash_bytes(whole.data(), whole.size());
         const auto old = previous.ships.find(id);
         if (old != previous.ships.end() && old->second.content_hash == b.t.content_hash) { next->ships.insert(*old); continue; }
         if (const auto j = b.parse("data/" + path, text)) b.layout(*j, "data/" + path);
+        if (b.errors.empty() && shape != texts.end())
+            if (const auto j = b.parse("data/" + shape->first, shape->second)) b.hull(*j, "data/" + shape->first);
         if (b.errors.empty() && extra != texts.end())
             if (const auto j = b.parse("data/" + extra->first, extra->second)) b.ship(*j, "data/" + extra->first);
         if (!b.errors.empty()) {

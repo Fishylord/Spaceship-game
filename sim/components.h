@@ -48,6 +48,50 @@ struct Helm {  // what whoever flies the ship wants. Nobody at the helm: engines
     bool assist_rotation = true, assist_translation = true, assist_limiter = true, gimbal_lock = false;
     float speed_limit_mps{};  // 0: the ship's own limit
 };
+struct Hull { float structure{}, structure_max{}; bool destroyed{}; };
+struct Shield {  // energy per facing; ships with two facings use fore and aft, with one only fore
+    u32 facings{};
+    float strength{}, recharge_per_s{}, delay_s{};
+    float fore{}, aft{}, port{}, starboard{}, dorsal{}, ventral{};
+    float quiet_s{};  // since the last hit
+    float heat{};     // 0 to 1, from plasma: a hot shield recharges slower
+};
+struct Zone {  // one 3D block of the hull with the armour in front of it
+    Vec3 low, high;
+    float structure{}, structure_max{}, armour_mm{}, armour_max_mm{};
+    float temperature_k = 300;
+};
+struct Gun {
+    Vec3 pos_m;
+    std::string weapon;  // a name in data/weapons.json
+    float hp_max{}, health_frac = 1;
+    float wait_s{};
+};
+struct FireControl {
+    bool firing{};
+    bool adjust = true;        // the computer leads the target; off: the guns fire straight ahead
+    float convergence_m = 500; // where the barrels cross when firing straight ahead
+    EntityRef target;
+    u32 next_gun{};
+    float gap_s{}, track_s{};
+    DVec3 seen_velocity;       // of the target, last tick
+    Vec3 seen_accel;           // of the target, smoothed
+    // The answer: where the target should be when a shot gets there, and how widely it could have moved by then.
+    bool solved{}, in_reach{};
+    Vec3 lead;                 // from the ship, in system axes, metres
+    float flight_s{}, chance{};
+    float area_rr{}, area_ru{}, area_uu{};  // spread across the line of fire, m2, along the ship's right and up
+    u32 shots{}, hits{};
+};
+struct Shot {  // a bolt or shell in flight. Not an entity: thousands live in one flat list
+    u64 id{};
+    EntityRef owner;
+    u32 weapon{};  // WeaponType::code
+    u32 age{}, life{};
+    DVec3 pos_m, velocity_mps;
+};
+const TypeDef& shot_type();
+
 struct FlightComputer {
     Vec3 wanted_force_n, got_force_n, wanted_torque_nm, got_torque_nm;
     u64 at_low{}, at_high{};       // the solver starts from its last answer

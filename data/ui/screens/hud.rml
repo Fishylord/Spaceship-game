@@ -16,6 +16,10 @@
 <div class="panel" id="state_box" data-if="d.mass_kg > 0">
   <div data-if="d.drift_cancel">Drift cancel on</div>
   <div class="warn" data-if="!d.drift_cancel">Drift cancel off: you coast</div>
+  <div data-if="d.weapon != ''">{{d.weapon}}</div>
+  <div class="dim" data-if="d.weapon != '' && d.adjust">Fire adjustment on</div>
+  <div class="warn" data-if="d.weapon != '' && !d.adjust">Fire adjustment off</div>
+  <div class="dim">Shield {{d.shield_pct | round}}%, hull {{d.hull_pct | round}}%</div>
   <div class="dim">{{d.accel_mps2 | round}} m/s², turning {{d.turn_dps | round}}°/s</div>
   <div class="dim" data-if="!d.short">Engines {{d.alive}} of {{d.engine_count}}</div>
   <div class="warn" data-if="d.short">Engines {{d.alive}} of {{d.engine_count}}, at their limit</div>

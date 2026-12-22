@@ -55,6 +55,17 @@ void SceneFeed::write() {  // simulation thread
             o.engines.clear();
             const Helm* helm = w.reg.try_get<Helm>(e);
             o.can_fly = helm && w.reg.all_of<Handling>(e);
+            const FireControl* fire = w.reg.try_get<FireControl>(e);
+            o.has_guns = fire;
+            if (fire) o.fire = *fire;
+            const Hull* hull = w.reg.try_get<Hull>(e);
+            o.hull_frac = hull && hull->structure_max > 0 ? hull->structure / hull->structure_max : 1;
+            o.destroyed = hull && hull->destroyed;
+            o.shield_frac = 0;
+            if (const Shield* sh = w.reg.try_get<Shield>(e); sh && sh->strength > 0) {
+                const float all[6] = {sh->fore, sh->aft, sh->port, sh->starboard, sh->dorsal, sh->ventral};
+                o.shield_frac = *std::min_element(all, all + std::clamp(sh->facings, 1u, 6u)) / sh->strength;
+            }
             if (o.can_fly) { o.helm = *helm; o.handling = w.reg.get<Handling>(e); }
         } else if (const Engine* engine = w.reg.try_get<Engine>(e)) {
             const auto owner = where.find(w.reg.get<Parent>(e).owner.id);
@@ -63,6 +74,12 @@ void SceneFeed::write() {  // simulation thread
         }
     }
     s.ships.resize(n);
+    s.shots.clear();
+    for (const Shot& one : w.shots) if (const WeaponType* t = w.catalog->weapon(one.weapon)) s.shots.push_back({one.pos_m, one.velocity_mps, t->colour, t->length_m, t->width_m, float(one.age * kTickSeconds)});
+    if (ticked && !w.flashes.empty()) {
+        std::scoped_lock lock(mutex_);
+        for (const Flash& f : w.flashes) if (flashes_.size() < 20000) flashes_.push_back({f, double(w.tick) * kTickSeconds, flash_count_++});
+    }
     buffer_.publish();
 
     std::vector<SceneEvent> fresh;
@@ -71,6 +88,8 @@ void SceneFeed::write() {  // simulation thread
         if (e->type == "collision.impact") text = std::format("Hit at {:.0f} m/s", e->data.value("speed_mps", 0.0));
         else if (e->type == "engine.disabled") text = e->subject.substr(e->subject.rfind('/') + 1) + (e->data.value("cause", "") == "destroyed" ? " destroyed" : " off");
         else if (e->type == "engine.restored") text = e->subject.substr(e->subject.rfind('/') + 1) + " back";
+        else if (e->type == "shield.down") text = "Shield down: " + e->data.value("facing", "");
+        else if (e->type == "ship.destroyed") text = e->subject.substr(e->subject.rfind('/') + 1) + " destroyed";
         else if (e->type == "engine.fuel_empty") text = "Out of fuel";
         else if (e->type == "helm.saturated") text = "The engines cannot give what you ask";
         else if (e->type == "data.reloaded" && e->tick > 0) text = "Ship files reloaded";
@@ -86,6 +105,11 @@ void SceneFeed::write() {  // simulation thread
 std::vector<SceneEvent> SceneFeed::take_events() {
     std::scoped_lock lock(mutex_);
     return std::exchange(events_, {});
+}
+
+std::vector<SceneFlash> SceneFeed::take_flashes() {
+    std::scoped_lock lock(mutex_);
+    return std::exchange(flashes_, {});
 }
 
 void SceneFeed::Clock::advance(double real_dt, double now, double state_s, double made_s, double speed, bool paused) {

@@ -4,6 +4,8 @@
   "page": "docs/05-content/ships/warhammer-40k/fury-interceptor.md",
   "dimensions": { "length_m": 65, "width_m": 40, "height_m": 18 },
   "hull_structure": 2500,
+  "armour_mm": 25,
+  "parts": { "engine_hp": 250, "gun_hp": 60 },
   "zones": [
     {"id": "prow", "right_m": [-5, 5], "up_m": [-4, 4], "fwd_m": [22, 35], "strength": 1.3, "holds": "Two lascannons, targeting array, thrusters"},
     {"id": "canopy", "right_m": [-4, 4], "up_m": [2, 6], "fwd_m": [3, 22], "holds": "Pilot, navigator, gunner"},

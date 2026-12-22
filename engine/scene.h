@@ -1,6 +1,7 @@
 // What the simulation hands to the renderer: a copy of everything that can be seen, made after every tick.
 #pragma once
 #include "access/access.h"
+#include "sim/weapons.h"
 
 namespace ssg {
 
@@ -23,7 +24,12 @@ struct SceneShip {
     bool can_fly{};
     Helm helm;
     Handling handling;
+    bool has_guns{}, destroyed{};
+    FireControl fire;
+    float hull_frac = 1, shield_frac = 0;  // shield: of the weakest facing, 0 without one
 };
+struct SceneShot { DVec3 pos, velocity; u32 colour{}; float length_m{}, width_m{}, age_s{}; };
+struct SceneFlash { Flash flash; double at_s{}; u32 seed{}; };  // at_s: simulated time
 struct SceneEvent { std::string type, subject, text; };  // short messages for the player; none is ever skipped
 
 struct Scene {
@@ -33,6 +39,7 @@ struct Scene {
     double speed = 1, achieved = 0;
     std::shared_ptr<const Catalog> catalog;
     std::vector<SceneShip> ships;
+    std::vector<SceneShot> shots;
     const SceneShip* find(std::string_view path) const {
         for (const auto& s : ships) if (s.path == path) return &s;
         return nullptr;
@@ -70,6 +77,8 @@ public:
     const Scene& scene() const { return buffer_.front(); }
     Pose pose(const SceneShip& ship, bool ahead) const; // ahead: guessed forward to now, for the ship being flown; else a tick behind, exact
     std::vector<SceneEvent> take_events();
+    std::vector<SceneFlash> take_flashes();
+    double now() const { return clock_.at; }           // the smooth clock
 
     // The smooth clock, on its own so that it can be tested. Seconds of simulated time, 0 to 1.5 ticks past the newest state.
     struct Clock {
@@ -85,6 +94,8 @@ private:
     u64 tick_ = ~u64(0), seen_event_ = 0;
     std::mutex mutex_;
     std::vector<SceneEvent> events_;
+    std::vector<SceneFlash> flashes_;
+    u32 flash_count_ = 0;
     Clock clock_;
     double last_frame_ = 0;
 };

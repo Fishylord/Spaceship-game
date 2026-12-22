@@ -106,7 +106,7 @@ R4: instance upload 262,144 × 128 B = 34 MB of GPU buffer; typical changed data
 
 ## Build steps
 
-1. M2: Instance buffer, scatter upload, 135 turrets with scripted rotation.
+1. [x] M2: Instance buffer, scatter upload, 135 turrets with scripted rotation.
 2. M4: Joint data in ship files; yaw, pitch, recoil from snapshots and events.
 3. M4: Damage states, wreck swap, per-instance scorch and heat.
 4. M5: Greeble kit instancing and TLAS filtering.

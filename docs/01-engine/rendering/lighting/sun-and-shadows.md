@@ -97,7 +97,7 @@ R4 goal: sun 0.6 ms, bounce and reflection 0.6 ms. R6 goal: 0.6 and 0.4 ms. At 1
 
 ## Build steps
 
-1. M2: Sun ray with soft cone, Ray Reconstruction guides.
+1. [~] M2: Sun ray with soft cone, Ray Reconstruction guides. Four sun rays and four short sky rays per pixel; no Ray Reconstruction yet.
 2. M5: Bounce and reflection ray with hit shading; contact shadows.
 3. M7: Asteroid TLAS selection; ring shadow.
 4. M8: Planet eclipse, atmosphere transmittance, planetshine, cloud shadow.

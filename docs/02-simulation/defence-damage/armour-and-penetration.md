@@ -139,9 +139,9 @@ Scene R4: a few hundred hull hits per tick at most. The rule is constant time; t
 
 ## Build steps
 
-1. M3: Single thickness per ship, the rule, structure damage.
+1. [x] M3: Single thickness per ship, the rule, structure damage. Built in M2.
 2. M4: Plates, depth, deposit, warheads, debug view.
-3. M5: Ricochet, ablated patches.
+3. [~] M5: Ricochet, ablated patches. Ricochet, heating and melting per zone were built in M2.
 
 ## Sources
 

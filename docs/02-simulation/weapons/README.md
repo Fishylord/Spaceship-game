@@ -7,6 +7,7 @@ Every gun, launcher and turret is a separate simulated part that aims, reloads, 
 | [Turret aiming and arcs](turrets/aiming-and-arcs.md) | Mount motion, own-hull masks, lead, aim error, convergence, recoil |
 | [Fire control](turrets/fire-control.md) | Target choice, assignment, groups, fire modes, gunner skill |
 | [Projectiles](projectiles.md) | Bolts and shells: storage, hit tests, gravity, falloff |
+| [Fire adjustment](fire-adjustment.md) | Where a target can be, the odds of a hit, and spreading shots over it |
 | [Beams and ion](beams-and-ion.md) | Lances, beam sweep, ion disable and recovery |
 | [Guided weapons](guided-weapons.md) | Missiles and torpedoes, seekers, countermeasures |
 | [Point defence](point-defence.md) | Threat ranking and saturation |

@@ -80,7 +80,7 @@ Warhammer 40k ships join: the Lunar cruiser, Sword frigate and Fury interceptor,
 ### Content
 
 - [Blender recipes](../05-content/asset-pipeline/blender-recipes.md)
-  - [ ] Gothic kit with hand-made ornament.
+  - [ ] Gothic kit with hand-made ornament. A first scripted kit was built in M2. *(being built)*
 - [Fury interceptor](../05-content/ships/warhammer-40k/fury-interceptor.md)
   - [ ] ship file and recipe; lascannon and missile rules.
   - [ ] squadron behaviour against TIE and X-wing to check cross-setting balance.

@@ -1,0 +1,1 @@
+5.2.6 LTS, portable, https://www.blender.org/download/lts/5-2/

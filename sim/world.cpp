@@ -117,9 +117,14 @@ const std::vector<Rig>& World::rigs() {
     rigs_.clear();
     std::unordered_map<u64, size_t> where;
     for (const auto& [id, e] : ordered()) {  // an owner always has a lower id than what belongs to it
-        if (reg.all_of<Transform, RigidBody>(e)) { where[id] = rigs_.size(); rigs_.push_back({id, e, {}}); }
-        else if (const Parent* p = reg.try_get<Parent>(e); p && reg.all_of<Engine>(e))
-            if (const auto it = where.find(p->owner.id); it != where.end()) rigs_[it->second].engines.push_back(e);
+        if (reg.all_of<Transform, RigidBody>(e)) { where[id] = rigs_.size(); rigs_.push_back({id, e, {}, {}, {}}); }
+        else if (const Parent* p = reg.try_get<Parent>(e))
+            if (const auto it = where.find(p->owner.id); it != where.end()) {
+                Rig& r = rigs_[it->second];
+                if (reg.all_of<Engine>(e)) r.engines.push_back(e);
+                else if (reg.all_of<Zone>(e)) r.zones.push_back(e);
+                else if (reg.all_of<Gun>(e)) r.guns.push_back(e);
+            }
     }
     return rigs_;
 }
@@ -154,6 +159,7 @@ void World::step(Jobs& jobs) {
             b.turn_rate_radps = to_float(rotate(conjugate(m.rot1), m.spin));
         }
     });
+    Battle(*this, jobs).run();
     ++tick;
 }
 
@@ -173,6 +179,12 @@ StateHash World::hash() const {
         h.sections.emplace_back(c.type.name, section.digest());
         total.value(h.sections.back().second);
     }
+    {
+        Hasher section;
+        for (const Shot& s : shots) hash_fields(shot_type(), &s, section);
+        h.sections.emplace_back("shots", section.digest());
+        total.value(h.sections.back().second);
+    }
     h.total = total.digest();
     return h;
 }
@@ -187,7 +199,9 @@ Json World::save() const {
             if (const void* p = c.get(reg, e)) parts[c.type.name] = to_json(c.type, p, this, JsonMode::Exact);
         list.push_back({{"id", id}, {"components", std::move(parts)}});
     }
-    return {{"format", kSnapshotFormat}, {"tick", tick}, {"seed", seed}, {"next_id", next_id_}, {"entities", std::move(list)}};
+    Json flying = Json::array();
+    for (const Shot& s : shots) flying.push_back(to_json(shot_type(), &s, this, JsonMode::Exact));
+    return {{"format", kSnapshotFormat}, {"tick", tick}, {"seed", seed}, {"next_id", next_id_}, {"entities", std::move(list)}, {"next_shot", next_shot_}, {"shots", std::move(flying)}};
 }
 
 std::optional<Error> World::load(const Json& s) {
@@ -213,6 +227,8 @@ std::optional<Error> World::load(const Json& s) {
             }
         }
         next.next_id_ = s.at("next_id");
+        next.next_shot_ = s.value("next_shot", u64(1));
+        for (const auto& v : s.value("shots", Json::array())) if (auto e = from_json(shot_type(), v, &next.shots.emplace_back(), nullptr, JsonMode::Exact)) return e;
     } catch (const nlohmann::json::exception& e) {
         return broken(e.what());
     }
@@ -226,6 +242,9 @@ void World::become(World& next) {
     tick = next.tick;
     seed = next.seed;
     next_id_ = next.next_id_;
+    next_shot_ = next.next_shot_;
+    shots = std::move(next.shots);
+    flashes.clear();
     paths_.clear();
     path_by_id_.clear();
     structure_changed();
@@ -259,6 +278,10 @@ std::string World::save_bytes() const {
         w.value(u64(values.data.size()));
         w.raw(values.data.data(), values.data.size());
     }
+    w.value(next_shot_);
+    w.value(u32(shot_type().fields.size()));
+    w.value(u32(shots.size()));
+    for (const auto& f : shot_type().fields) for (const Shot& s : shots) write_field(f, &s, w);
     return std::move(w.data);
 }
 
@@ -297,6 +320,13 @@ std::optional<Error> World::load_bytes(std::string_view bytes) {
                 for (void* p : have) read_field_bytes(f ? *f : skip, f ? p : nullptr, r);
                 if (!f) log_warn("snapshot: {}.{} no longer exists and was skipped", name, s.name);
             }
+        }
+        if (r.at < r.data.size()) {  // snapshots from before there were guns end here
+            next.next_shot_ = r.value<u64>();
+            if (r.value<u32>() == shot_type().fields.size()) {
+                next.shots.resize(r.value<u32>());
+                for (const auto& f : shot_type().fields) for (Shot& s : next.shots) read_field_bytes(f, &s, r);
+            } else log_warn("snapshot: shots in flight are from another version and were left out");
         }
     } catch (const std::exception& e) {
         return broken(e.what());

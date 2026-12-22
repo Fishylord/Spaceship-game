@@ -1,0 +1,40 @@
+{
+  "note": "Every weapon and damage rule. Saving this file changes the game while it runs. Damage: one fighter laser bolt is 10.",
+  "damage_types": {
+    "note": "shield: how strongly it drains shields. ricochets: glances off when it hits armour at a shallow angle.",
+    "plasma": {"shield": 1.25, "ricochets": false},
+    "piercing": {"shield": 0.6, "ricochets": true},
+    "piercing_explosive": {"shield": 0.8, "ricochets": true},
+    "explosive": {"shield": 1.0, "ricochets": false},
+    "flak": {"shield": 0.7, "ricochets": false}
+  },
+  "heat": {
+    "note": "kelvin_per_heat: warming of one heat unit in a plate 1 mm thick and 1 m wide. Soft plates stop less; past the melting point the plate thins, and then the structure behind it burns.",
+    "kelvin_per_heat": 625, "soften_k": 800, "melt_k": 1800, "melt_whole_plate_k": 1500, "soft_share": 0.7, "patch_m": 20, "cool_s": 4, "shield_heat": 0.5, "shield_cool_s": 6
+  },
+  "fire_control": {
+    "note": "How the fire adjustment guesses where a target can be. See docs/02-simulation/weapons/fire-adjustment.md.",
+    "find_deg": 15, "keep_deg": 22, "range_factor": 1.2,
+    "manoeuvre_memory_s": 1.2, "evasion_calm": 0.12, "evasion_jinking": 0.45,
+    "track_error_mrad": 6, "track_floor": 0.2, "track_settle_s": 1.0,
+    "speed_error": 0.01, "own_turn_error": 0.02, "accel_smooth_s": 0.2, "silhouette_fill": 0.23
+  },
+  "weapons": {
+    "fighter_laser": {"name": "KX9 laser cannon", "type": "plasma", "speed_mps": 1500, "range_m": 2500, "interval_s": 0.25, "spread_deg": 0.06, "swing_deg": 4,
+      "pierce": 6, "heat": 4, "penetration_mm": 30, "depth_m": 3, "colour": "#ff3a24", "length_m": 9, "width_m": 0.16},
+    "tie_laser": {"name": "L-s1 laser cannon", "type": "plasma", "speed_mps": 1500, "range_m": 2500, "interval_s": 0.25, "spread_deg": 0.08, "swing_deg": 4,
+      "pierce": 6, "heat": 4, "penetration_mm": 30, "depth_m": 3, "colour": "#3dff4a", "length_m": 9, "width_m": 0.16},
+    "plasma_cannon": {"name": "Plasma cannon", "type": "plasma", "speed_mps": 900, "range_m": 1800, "interval_s": 0.6, "spread_deg": 0.15, "swing_deg": 4,
+      "pierce": 4, "heat": 30, "penetration_mm": 15, "depth_m": 1, "colour": "#58a6ff", "length_m": 4, "width_m": 0.5},
+    "autocannon_ap": {"name": "Autocannon, full penetrating", "type": "piercing", "speed_mps": 2000, "range_m": 3000, "interval_s": 0.2, "spread_deg": 0.1, "swing_deg": 4, "shell_kg": 0.4,
+      "pierce": 9, "penetration_mm": 70, "depth_m": 12, "colour": "#ffe9b0", "length_m": 7, "width_m": 0.08},
+    "autocannon_aphe": {"name": "Autocannon, penetrating and explosive", "type": "piercing_explosive", "speed_mps": 1600, "range_m": 2800, "interval_s": 0.35, "spread_deg": 0.1, "swing_deg": 4, "shell_kg": 0.6,
+      "pierce": 5, "blast": 12, "penetration_mm": 40, "depth_m": 4, "blast_radius_m": 2.5, "fuse_depth_m": 1.2, "colour": "#ffb040", "length_m": 6, "width_m": 0.11},
+    "cannon_he": {"name": "Cannon, explosive", "type": "explosive", "speed_mps": 1200, "range_m": 2400, "interval_s": 0.6, "spread_deg": 0.15, "swing_deg": 4, "shell_kg": 1.2,
+      "blast": 32, "penetration_mm": 6, "blast_radius_m": 7, "colour": "#ff7a2a", "length_m": 4, "width_m": 0.18},
+    "flak_gun": {"name": "Flak gun", "type": "flak", "speed_mps": 1200, "range_m": 2000, "interval_s": 0.4, "spread_deg": 0.9, "swing_deg": 6, "shell_kg": 0.8,
+      "blast": 4, "penetration_mm": 4, "blast_radius_m": 6, "proximity_m": 24, "fragments": 120, "fragment_damage": 1.6, "fragment_mm": 7, "cone_deg": 28, "colour": "#ffd27a", "length_m": 3, "width_m": 0.14},
+    "turbolaser_heavy": {"name": "Heavy turbolaser", "type": "plasma", "speed_mps": 3000, "range_m": 15000, "interval_s": 4, "spread_deg": 0.1, "swing_deg": 0,
+      "pierce": 900, "heat": 600, "penetration_mm": 800, "depth_m": 60, "colour": "#46ff5a", "length_m": 90, "width_m": 3}
+  }
+}

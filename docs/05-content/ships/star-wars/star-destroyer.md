@@ -134,9 +134,13 @@ A fortress that wins face to face and dies to what gets behind it.
 - Weak points: shield domes (lose a dome, lose facing strength), the reactor bulb (chain failure, about seven minutes to loss in the source), bridge, engines.
 - Blind spot: the aft quarter. Gun arcs stop at azimuth 150° and resume at 210°.
 
+![the deck with its moving turrets, from the recipe](../../../images/star-destroyer/2026-12-22%20deck%20and%20turrets.png)
+
+*2026-12-22: the deck with its moving turrets, from the recipe.*
+
 ## Build steps
 
-1. M2: grey hull at true size, 135 instanced turret placeholders from this table, sun and shadows.
+1. [x] M2: grey hull at true size, 135 instanced turret placeholders from this table, sun and shadows.
 2. M4: ship file, arcs, fire control groups on a cut-down test version.
 3. M5: full recipe, greebles, hangar openings, reactor, domes, section break-up.
 4. M6: captain AI keeps the aft quarter covered; squadrons launch from the hangar.

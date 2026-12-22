@@ -4,6 +4,9 @@
   "page": "docs/05-content/ships/star-wars/x-wing.md",
   "dimensions": { "length_m": 12.5, "width_m": 11, "height_m": 4.4 },
   "hull_structure": 160,
+  "armour_mm": 5,
+  "shield": { "facings": 2, "strength": 80, "recharge_per_s": 1, "delay_s": 10 },
+  "parts": { "engine_hp": 30, "gun_hp": 15 },
   "zones": [
     {"id": "nose", "right_m": [-0.9, 0.9], "up_m": [-0.8, 0.8], "fwd_m": [3.0, 7.5], "holds": "Nose sensors, forward thrusters"},
     {"id": "forebody", "right_m": [-0.9, 0.9], "up_m": [-0.8, 0.8], "fwd_m": [0.6, 3.0], "holds": "Both torpedo launchers"},

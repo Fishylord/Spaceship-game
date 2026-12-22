@@ -151,10 +151,92 @@ std::deque<ComponentDef> build() {
         t.field("short_ticks", &FlightComputer::short_ticks).is_derived();
         t.check_complete<FlightComputer>();
     }
+    {
+        auto& t = add<Hull>(all, "Hull", "How much damage the whole ship can still take. At 0 it is lost.");
+        t.field("structure", &Hull::structure);
+        t.field("structure_max", &Hull::structure_max);
+        t.field("destroyed", &Hull::destroyed);
+        t.check_complete<Hull>();
+    }
+    {
+        auto& t = add<Shield>(all, "Shield", "Deflector energy per facing.");
+        t.field("facings", &Shield::facings).doc("6; or 2: fore and aft; or 1: only fore, for all round");
+        t.field("strength", &Shield::strength).doc("Full energy of each facing");
+        t.field("recharge_per_s", &Shield::recharge_per_s).doc("Shared by the facings that are not full");
+        t.field("delay_s", &Shield::delay_s).doc("Quiet time after a hit before it recharges");
+        t.field("fore", &Shield::fore);
+        t.field("aft", &Shield::aft);
+        t.field("port", &Shield::port);
+        t.field("starboard", &Shield::starboard);
+        t.field("dorsal", &Shield::dorsal);
+        t.field("ventral", &Shield::ventral);
+        t.field("quiet_s", &Shield::quiet_s);
+        t.field("heat", &Shield::heat).range(0, 1).doc("From plasma. A hot shield recharges slower");
+        t.check_complete<Shield>();
+    }
+    {
+        auto& t = add<Zone>(all, "Zone", "One 3D block of the hull and its armour.");
+        t.field("low", &Zone::low).in("m").is_derived();
+        t.field("high", &Zone::high).in("m").is_derived();
+        t.field("structure", &Zone::structure);
+        t.field("structure_max", &Zone::structure_max);
+        t.field("armour_mm", &Zone::armour_mm).doc("Thins as it melts");
+        t.field("armour_max_mm", &Zone::armour_max_mm);
+        t.field("temperature_k", &Zone::temperature_k).doc("Hot armour stops less, and melts at melt_k in data/weapons.json");
+        t.check_complete<Zone>();
+    }
+    {
+        auto& t = add<Gun>(all, "Gun", "A gun barrel.");
+        t.field("pos_m", &Gun::pos_m).in("m").doc("Muzzle, in the ship's frame");
+        t.field("weapon", &Gun::weapon).doc("A name in data/weapons.json");
+        t.field("hp_max", &Gun::hp_max);
+        t.field("health_frac", &Gun::health_frac).range(0, 1);
+        t.field("wait_s", &Gun::wait_s).doc("Until it can fire again");
+        t.check_complete<Gun>();
+    }
+    {
+        auto& t = add<FireControl>(all, "FireControl", "The trigger, and the computer that adjusts fire.");
+        t.field("firing", &FireControl::firing);
+        t.field("adjust", &FireControl::adjust).doc("Fire adjustment. Off: guns fire straight ahead");
+        t.field("convergence_m", &FireControl::convergence_m).range(10, 1e5);
+        t.field("target", &FireControl::target);
+        t.field("next_gun", &FireControl::next_gun).is_derived();
+        t.field("gap_s", &FireControl::gap_s).is_derived();
+        t.field("track_s", &FireControl::track_s).doc("How long this target has been followed");
+        t.field("seen_velocity", &FireControl::seen_velocity).in("mps").is_derived();
+        t.field("seen_accel", &FireControl::seen_accel).in("mps2").doc("How the target is accelerating, smoothed");
+        t.field("solved", &FireControl::solved);
+        t.field("in_reach", &FireControl::in_reach).doc("The nose is close enough to the lead point for the guns to swing onto it");
+        t.field("lead", &FireControl::lead).in("m").doc("From this ship to where the target should be when a shot arrives");
+        t.field("flight_s", &FireControl::flight_s);
+        t.field("chance", &FireControl::chance).doc("That one shot hits");
+        t.field("area_rr", &FireControl::area_rr).is_derived();
+        t.field("area_ru", &FireControl::area_ru).is_derived();
+        t.field("area_uu", &FireControl::area_uu).is_derived();
+        t.field("shots", &FireControl::shots);
+        t.field("hits", &FireControl::hits);
+        t.check_complete<FireControl>();
+    }
     return all;
 }
 
 }  // namespace
+
+const TypeDef& shot_type() {
+    static const TypeDef type = [] {
+        TypeDef t = describe<Shot>("Shot", "A bolt or shell in flight.");
+        t.field("id", &Shot::id);
+        t.field("owner", &Shot::owner);
+        t.field("weapon", &Shot::weapon);
+        t.field("age", &Shot::age);
+        t.field("life", &Shot::life);
+        t.field("pos_m", &Shot::pos_m).in("m");
+        t.field("velocity_mps", &Shot::velocity_mps).in("mps");
+        t.check_complete<Shot>();
+        return t;
+    }();
+    return type;
+}
 
 const std::deque<ComponentDef>& components() {
     static const std::deque<ComponentDef> all = build();
@@ -181,5 +263,10 @@ template const ComponentDef& component_of<Torquers>();
 template const ComponentDef& component_of<Handling>();
 template const ComponentDef& component_of<Helm>();
 template const ComponentDef& component_of<FlightComputer>();
+template const ComponentDef& component_of<Hull>();
+template const ComponentDef& component_of<Shield>();
+template const ComponentDef& component_of<Zone>();
+template const ComponentDef& component_of<Gun>();
+template const ComponentDef& component_of<FireControl>();
 
 }  // namespace ssg

@@ -3,5 +3,13 @@
   "id": "tie_ln",
   "name": "TIE fighter",
   "layout": "layout.json",
-  "mass": {"total_kg": 9000, "inertia": "from_zones"}
+  "provenance": [{"paths": ["**"], "kind": "estimate"}, {"paths": ["handling.**"], "kind": "tuned", "source": "docs/02-simulation/flight/handling-profiles.md"}],
+  "mass": {"total_kg": 9000, "inertia": "from_zones", "zone_frac": {"ball_front": 0.34, "ball_rear": 0.36, "pylon": 0.05, "wing": 0.1}},
+  "handling": {"speed_limit_mps": 420, "pitch_dps": 110, "yaw_dps": 75, "roll_dps": 180, "time_to_turn_s": 0.3, "spool_s": 0.08, "velocity_gain": 4, "accel_mps2": {"fwd": 70, "rev": 35, "side": 35, "up": 90, "down": 35}, "bank": "aircraft", "bank_strength": 0.6, "turn_build_s": 0.7, "thruster_turn_share": 0.45},
+  "torquers": {"share_frac": 0.25},
+  "templates": {"twin_ion": {"class": "fighter_engine", "max_thrust_kn": 315, "reverse_frac": 0.5, "gimbal_deg": 15, "gimbal_dps": 120, "nozzle_radius_m": 0.2}, "jet": {"class": "fighter_rcs", "max_thrust_kn": "auto", "nozzles": ["up", "down", "right", "left"]}},
+  "engines": [{"id": "ion", "use": "twin_ion", "at": {"right_m": 0.4, "up_m": 0, "fwd_m": -1.55}, "mirror": ["right"]}],
+  "thrusters": [{"id": "jet_front", "use": "jet", "at": {"right_m": 1.2, "up_m": 0, "fwd_m": 1.4}, "mirror": ["right"]}, {"id": "jet_rear", "use": "jet", "at": {"right_m": 1.2, "up_m": 0, "fwd_m": -1.4}, "mirror": ["right"]}],
+  "guns": [{"id": "laser", "weapon": "tie_laser", "at": {"right_m": 0.4, "up_m": -0.85, "fwd_m": 1.9}, "mirror": ["right"]}],
+  "cameras": [{"id": "cockpit", "kind": "cockpit", "at": {"right_m": 0, "up_m": 0.1, "fwd_m": 0.6}, "az_deg": 0, "el_deg": 0, "fov_deg": 80}]
 }

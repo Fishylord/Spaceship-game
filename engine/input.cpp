@@ -179,7 +179,7 @@ void Input::load() {
                 {"period", ". (full stop)"}, {"comma", ", (comma)"}, {"minus", "- (minus)"}, {"equals", "= (equals)"}, {"backslash", "\\ (backslash)"}, {"left", "Left arrow"}, {"right", "Right arrow"}, {"up", "Up arrow"}, {"down", "Down arrow"}, {"move", "Mouse"}, {"wheel", "Mouse wheel"}};
             std::string key = input.substr(input.find(':') + 1);
             if (const auto n = nicer.find(key); n != nicer.end() && input != "mouse:left" && input != "mouse:right") key = n->second;
-            else if (input.starts_with("mouse:")) key = "Mouse " + key;
+            else if (input.starts_with("mouse:")) key = input == "mouse:left" || input == "mouse:right" ? key + " mouse button" : "Mouse " + key;
             key[0] = char(std::toupper(key[0]));
             keys_of[action.get<std::string>()].push_back(key);
             shown[context].push_back({{"key", key}, {"input", input}, {"action", action}, {"help", actions_.value(action.get<std::string>(), Json::object()).value("help", "")}});
@@ -267,7 +267,9 @@ void Input::let_go_of_ship() {
         if (sent_[2] != 0) send_ship("helm.set_turn", {{"roll", 0}}, 0);
         if (turn_[0] != 0 || turn_[1] != 0) send_ship("helm.set_turn", {{"yaw", 0}, {"pitch", 0}}, 0);
         if (drift_ && !decoupled_) send_ship("helm.set_assist", {{"translation", true}}, 0);
+        if (firing_) send_ship("weapon.fire", {{"on", false}}, 0);
     }
+    firing_ = false;
     sent_[0] = sent_[1] = sent_[2] = turn_[0] = turn_[1] = 0;
     turning_[0] = turning_[1] = drift_ = aim_changed_ = false;
     sent_s_ = -1;  // so that the new ship's own settings are read
@@ -295,6 +297,8 @@ void Input::act(const std::string& name, const Json& a, double time_s) {
         const auto at = std::ranges::find(all, ship);
         send(cmd, {{"paths", at == all.end() || at + 1 == all.end() ? all.front() : *(at + 1)}}, time_s);
     }
+    else if (special == "adjust") { if (const SceneShip* s = scene.find(ship); s && s->has_guns) send_ship(cmd, {{"on", !s->fire.adjust}}, time_s); }
+    else if (special == "next_weapon") { if (const SceneShip* s = scene.find(ship); s && s->has_guns) send_ship(cmd, Json::object(), time_s); }
     else if (special == "next_camera") camera_.next_mode();
     else if (special == "decoupled") {
         decoupled_ = !decoupled_;
@@ -350,6 +354,9 @@ void Input::update(double dt) {
         if (a->contains("rate")) rate += (*a)["rate"].value("value", 0.f);
         if (a->contains("repeat_s") && scene.paused && now >= repeat_at_[name]) { repeat_at_[name] = now + a->value("repeat_s", 0.1); send(a->value("cmd", ""), (*a)["args"], now); }
     }
+
+    if (const bool fire = doing.contains("fire"); fire != firing_)
+        if (const SceneShip* s = scene.find(ship); s && s->has_guns) { send_ship("weapon.fire", {{"on", fire}}, newest); firing_ = fire; }
 
     camera_.look_around(doing.contains("look_around"));
     const float per_count = bindings_.value("aim", Json::object()).value("deg_per_count", 0.05f) * bindings_.value("aim", Json::object()).value("sensitivity", 1.f);

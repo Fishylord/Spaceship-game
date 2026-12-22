@@ -1,0 +1,61 @@
+// Shots, what they do when they hit, and the computer that adjusts fire. Runs after movement, once a tick.
+#pragma once
+#include "sim/motion.h"
+
+namespace ssg {
+
+struct Flash {  // for the picture only
+    enum Kind : u8 { Muzzle, Hull, Shield, Ricochet, Burst, Cone, Lost } kind{};
+    u64 ship{};          // it sticks to this ship; 0: it stands in space
+    DVec3 at;            // in the ship's frame, or in the system
+    Vec3 along, drift;   // surface normal or direction of flight; drift: velocity in the system
+    float size_m{}, heat{};
+    u32 colour{};
+};
+
+// Where a target can be by the time a shot arrives.
+struct Prediction {
+    DVec3 at;                       // from the shooter to the middle of the area, system axes
+    double flight_s{};
+    double rr{}, ru{}, uu{};        // spread across the line of fire along `right` and `up`, m2
+    DVec3 right, up;
+    double chance{};                // that one shot aimed inside this area hits
+};
+struct Track {                      // everything the computer knows
+    DVec3 to_target, velocity;      // both relative to the shooter
+    DVec3 accel;                    // of the target, as seen
+    DVec3 reach_mps2;               // the most the target can accelerate, along its own right, up and forward axes
+    DQuat target_rot;
+    DVec3 target_size;              // width, height, length
+    double own_turn_radps{}, track_s{};
+};
+Prediction predict(const Track& track, const WeaponType& weapon, const WeaponRules& rules);
+
+class Battle {
+public:
+    Battle(World& world, Jobs& jobs) : w_(world), jobs_(jobs) {}
+    void run();
+
+private:
+    struct Body { const Rig* rig; const Move* move; const ShipType* type; DVec3 at0, at1; DQuat rot0, rot1; };
+    struct Strike { u32 shot{}, body{}; double when{}; DVec3 at, along; Vec3 normal; bool early{}; };
+    struct Blow { DamageType type; float pierce, blast, heat, penetration_mm, depth_m, radius_m, fuse_depth_m, shield; u32 colour; };
+
+    std::optional<std::pair<double, Vec3>> touch(const Body& body, DVec3 from, DVec3 to) const;
+    void strike(const Strike& hit, std::vector<u8>& gone);
+    enum class Outcome { Stopped, Shielded, Glanced };
+    Outcome hurt(const Body& body, DVec3 at, DVec3 along, Vec3 normal, Blow blow, u64 cause);
+    float through_shield(const Body& body, DVec3 at, const Blow& blow, float amount);
+    void burst(const Body* by, DVec3 at, DVec3 velocity, const WeaponType& weapon, const Shot& shot, float scale);
+    void wound(const Body& body, entt::entity zone, float amount);
+    void hurt_part(const Body& body, entt::entity part, float amount);
+    entt::entity zone_at(const Body& body, Vec3 p) const;
+    void recover();
+    void shoot();
+
+    World& w_;
+    Jobs& jobs_;
+    std::vector<Body> bodies_;
+};
+
+}  // namespace ssg

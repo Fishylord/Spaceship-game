@@ -36,5 +36,5 @@ Pixel vs_main(uint i : SV_VertexID, uint n : SV_InstanceID)
 float4 ps_main(Pixel p) : SV_Target
 {
     float soft = saturate(1 - abs(p.uv.y)) * saturate((1 - abs(p.uv.x)) * 8);
-    return float4(float3(0.55, 0.65, 0.75) * soft * p.light, 0);
+    return float4(float3(0.30, 0.38, 0.48) * soft * p.light * p.light, 0);
 }

@@ -26,7 +26,7 @@ Out ps_main(FullScreen p)
     float far = length(p.ray) * t;
     float light = lines(at / 100, width / 100) * 0.35 * exp(-far / 2500) + lines(at / 1000, width / 1000) * exp(-far / 14000);
     float near_plane = saturate(abs(view.grid.y) / 6);
-    o.colour = float4(float3(0.22, 0.45, 0.62) * light * view.grid.w * near_plane, 0);
+    o.colour = float4(float3(0.05, 0.16, 0.30) * light * light * view.grid.w * near_plane, 0);
     o.depth = view.forward.w / t;
     return o;
 }

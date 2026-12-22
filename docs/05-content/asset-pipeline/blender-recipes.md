@@ -8,7 +8,7 @@ status: draft
 
 ## Summary
 
-Every ship model is built by a Python recipe run in Blender 5.2 LTS from the command line, and exported as glTF. Claude edits the recipe, builds, looks at rendered previews and repeats. Scripts handle hard-surface hulls well; ornament and complex curves fall back to hand-made kit pieces.
+Every ship model is built by a Python recipe run in Blender 5.2 LTS from the command line, and written to our own small mesh file. Claude edits the recipe, builds, looks at rendered previews and repeats. Scripts handle hard-surface hulls well; ornament and complex curves fall back to hand-made kit pieces.
 
 ## Design
 
@@ -24,6 +24,41 @@ blender --background --factory-startup --python-exit-code 1 ^
 ```
 
 `--background` runs without a window, `--factory-startup` ignores user settings, `--python-exit-code` makes script errors fail the build, and everything after `--` belongs to the script. The recipe uses `bpy.data` and `bmesh`; `bpy.ops` only where nothing else exists (export, render), because operators depend on editor context.
+
+### As built in M2
+
+`tools\models.ps1 [ship ...]` runs the portable Blender 5.2.6 in `C:\b\ssg\tools\blender`, all ships at the same time: 13 seconds for eight. A running game picks up a new model within a second.
+
+| File | Holds |
+| --- | --- |
+| `tools/blender/shape.py` | Plates, boxes, turned shapes, smooth sheets, openness, saving |
+| `tools/blender/kit.py`, `gothic.py` | Parts shared by many ships: plated faces, windows, nozzles, turrets; buttresses, cathedrals, pinnacles |
+| `tools/blender/<ship>.py` | One recipe per ship |
+| `C:\b\ssg\assets\<ship>.mesh` | The model: parts, turret places, corners, triangles. Not in the repository, since a recipe rebuilds it |
+| `data/ships/<ship>/hull.json` | A few hundred triangles that shots hit |
+
+Our own file replaces glTF ([D-027](../../00-foundation/decisions.md)). A corner takes 24 bytes and carries colour, openness, roughness, metal, glow and the size of the fine plate pattern that the shader adds up close.
+
+| Ship | Triangles | Turrets drawn |
+| --- | --- | --- |
+| Imperial I Star Destroyer | 623,000 | 135 |
+| Lunar cruiser | 293,000 | 86 |
+| T-65B X-wing | 112,000 | — |
+| Sword frigate | 108,000 | 54 |
+| Millennium Falcon | 99,000 | — |
+| CR90 corvette | 84,000 | 6 |
+| Fury interceptor | 69,000 | — |
+| TIE fighter | 42,000 | — |
+
+![Millennium Falcon](../../images/blender-recipes/2026-12-22%20falcon.png)
+
+*2026-12-22: the Falcon, entirely from its recipe.*
+
+![Lunar cruiser broadside](../../images/blender-recipes/2026-12-22%20lunar%20broadside.png)
+
+*2026-12-22: the broadside of the Lunar cruiser.*
+
+The sections below describe the full plan; sockets, zone cuts and trim sheets are not built yet.
 
 ### Recipe layout
 
@@ -145,10 +180,10 @@ Builds run outside the game in a separate process. Output for all eight ships st
 
 ## Build steps
 
-1. M2: command-line build, loft, sockets, export, axis test, previews; grey Star Destroyer.
+1. [~] M2: command-line build, loft, sockets, export, axis test, previews; grey Star Destroyer. All but sockets and previews.
 2. M4: panels, kit, trim UVs, zone cuts and collision; CR90.
 3. M5: full greeble zones, caps, occluders, proportion checks.
-4. M9: Gothic kit with hand-made ornament.
+4. [~] M9: Gothic kit with hand-made ornament. A first scripted kit was built in M2.
 
 ## Open questions
 

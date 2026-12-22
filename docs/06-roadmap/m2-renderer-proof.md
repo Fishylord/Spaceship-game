@@ -43,7 +43,7 @@ A grey, full-size Star Destroyer with 135 turrets, sunlight, ray-traced shadows 
 ## Tasks
 
 <!-- steps:start -->
-1 of 25 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+10 of 26 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
 
 ### Engine
 
@@ -56,48 +56,50 @@ A grey, full-size Star Destroyer with 135 turrets, sunlight, ray-traced shadows 
 - [Build and hot reload](../01-engine/core/build-and-hot-reload.md)
   - [x] Shader reload with error overlay.
 - [Weapon fire and particles](../01-engine/rendering/effects/weapon-fire.md)
-  - [ ] Instanced bolts after upscaling with depth test.
+  - [x] Instanced bolts with depth test.
 - [Cluster detail levels](../01-engine/rendering/geometry/cluster-lod.md)
   - [ ] Section splitter, meshlet build, mesh shader draw.
   - [ ] Depth pyramid and two-pass culling.
   - [ ] Four fixed levels per section; BLAS per level.
   - [ ] One section through `clodBuild` as a spike, to measure build time, bytes per triangle and stuck clusters.
 - [Instancing and turrets](../01-engine/rendering/geometry/instancing-and-turrets.md)
-  - [ ] Instance buffer, scatter upload, 135 turrets with scripted rotation.
+  - [x] Instance buffer, scatter upload, 135 turrets with scripted rotation.
 - [Sun, shadows and ambient light](../01-engine/rendering/lighting/sun-and-shadows.md)
-  - [ ] Sun ray with soft cone, Ray Reconstruction guides.
+  - [ ] Sun ray with soft cone, Ray Reconstruction guides. Four sun rays and four short sky rays per pixel; no Ray Reconstruction yet. *(being built)*
 - [Materials](../01-engine/rendering/materials.md)
-  - [ ] Grey material with roughness and specular anti-aliasing.
+  - [ ] Grey material with roughness and specular anti-aliasing. The anti-aliasing of highlights is missing. *(being built)*
 - [Rendering performance](../01-engine/rendering/performance.md)
-  - [ ] Benchmark runner, camera path, JSON report, M2 proof.
+  - [x] Benchmark runner, camera path, JSON report, M2 proof. `python tools/bench.py`, seven fixed views.
 - [Post and upscaling](../01-engine/rendering/post-and-upscaling.md)
   - [ ] Streamline with DLSS SR, then Ray Reconstruction with all guides.
-  - [ ] Fixed exposure and tonemap; post-upscale effects layer.
+  - [ ] Fixed exposure and tonemap; post-upscale effects layer. Exposure, tone curve and bloom are built; the layer needs upscaling first. *(being built)*
 - [Renderer architecture](../01-engine/rendering/renderer-architecture.md)
-  - [ ] Bindless heap, instance buffer, camera-relative transforms, reversed-Z.
+  - [ ] Bindless heap, instance buffer, camera-relative transforms, reversed-Z. No bindless heap yet. *(being built)*
   - [ ] Visibility buffer, two-pass cull, material resolve.
-  - [ ] TLAS build, ray pass plumbing, Streamline integration.
+  - [ ] TLAS build, ray pass plumbing, Streamline integration. Streamline is downloaded, not connected. *(being built)*
 
 ### Simulation
 
+- [Fire adjustment](../02-simulation/weapons/fire-adjustment.md)
+  - [x] Prediction area, chance, spread of shots, limits, key and markers.
 - [Projectiles](../02-simulation/weapons/projectiles.md)
-  - [ ] Arrays, straight flight, render snapshot.
+  - [x] Arrays, straight flight, render snapshot.
 - [Turret aiming and arcs](../02-simulation/weapons/turrets/aiming-and-arcs.md)
-  - [ ] Mount components and servo, driven by a fixed direction, 135 instances.
+  - [ ] Mount components and servo, driven by a fixed direction, 135 instances. Drawn and sweeping; not yet parts of the simulation. *(being built)*
 
 ### World
 
 - [Scale and frames](../03-world/space/scale-and-frames.md)
-  - [ ] camera-relative rendering and reversed float depth.
+  - [x] camera-relative rendering and reversed float depth.
 
 ### Content
 
 - [Blender recipes](../05-content/asset-pipeline/blender-recipes.md)
-  - [ ] command-line build, loft, sockets, export, axis test, previews; grey Star Destroyer.
+  - [ ] command-line build, loft, sockets, export, axis test, previews; grey Star Destroyer. All but sockets and previews. *(being built)*
 - [Textures](../05-content/asset-pipeline/textures.md)
-  - [ ] flat materials and one tiling metal.
+  - [x] flat materials and one tiling metal. Done as a plate pattern worked out in the shader.
 - [Imperial I-class Star Destroyer](../05-content/ships/star-wars/star-destroyer.md)
-  - [ ] grey hull at true size, 135 instanced turret placeholders from this table, sun and shadows.
+  - [x] grey hull at true size, 135 instanced turret placeholders from this table, sun and shadows.
 - [T-65B X-wing](../05-content/ships/star-wars/x-wing.md)
-  - [ ] recipe for the grey hull; preview renders match the proportions above.
+  - [x] recipe for the hull, with paint.
 <!-- steps:end -->

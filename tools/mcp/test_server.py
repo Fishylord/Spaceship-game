@@ -99,7 +99,7 @@ check("also with ..", bad, r)
 many = [{"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": f"t_{i}"}} for i in range(500)]
 c.tool("game_run", commands=many)
 seen, cursor, biggest = 0, 0, 0
-for _ in range(40):
+for _ in range(80):
     bad, r, whole = c.tool("game_query", paths=["/ships/*"], limit=1000, cursor=cursor)
     seen += len(r["rows"])
     biggest = max(biggest, len(whole["content"][0]["text"]))

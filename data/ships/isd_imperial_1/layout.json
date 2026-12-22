@@ -4,6 +4,9 @@
   "page": "docs/05-content/ships/star-wars/star-destroyer.md",
   "dimensions": { "length_m": 1600, "width_m": 985, "height_m": 455 },
   "hull_structure": 550000,
+  "armour_mm": 500,
+  "shield": { "facings": 6, "strength": 300000, "recharge_per_s": 2000, "delay_s": 0 },
+  "parts": { "engine_hp": 20000, "gun_hp": 1500 },
   "zones": [
     {"id": "bow_tip", "right_m": [-74, 74], "up_m": [-80, 110], "fwd_m": [760, 1000], "holds": "Forward sensors, navigation deflector"},
     {"id": "bow_upper", "right_m": [-157, 157], "up_m": [0, 110], "fwd_m": [490, 760], "holds": "Auxiliary reactor, first batteries, medium turbolaser"},
