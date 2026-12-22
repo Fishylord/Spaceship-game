@@ -1,12 +1,12 @@
 {
   "note": "Every weapon and damage rule. Saving this file changes the game while it runs. Damage: one fighter laser bolt is 10.",
   "damage_types": {
-    "note": "shield: how strongly it drains shields. ricochets: glances off when it hits armour at a shallow angle.",
-    "plasma": {"shield": 1.25, "ricochets": false},
-    "piercing": {"shield": 0.6, "ricochets": true},
-    "piercing_explosive": {"shield": 0.8, "ricochets": true},
-    "explosive": {"shield": 1.0, "ricochets": false},
-    "flak": {"shield": 0.7, "ricochets": false}
+    "note": "shield: how strongly it drains shields. rip: how much it tears the net where it lands. ricochets: glances off when it hits armour at a shallow angle.",
+    "plasma": {"shield": 1.25, "rip": 1.0, "ricochets": false},
+    "piercing": {"shield": 0.6, "rip": 2.0, "ricochets": true},
+    "piercing_explosive": {"shield": 0.8, "rip": 1.4, "ricochets": true},
+    "explosive": {"shield": 1.0, "rip": 0.6, "ricochets": false},
+    "flak": {"shield": 0.7, "rip": 0.3, "ricochets": false}
   },
   "heat": {
     "note": "kelvin_per_heat: warming of one heat unit in a plate 1 mm thick and 1 m wide. Soft plates stop less; past the melting point the plate thins, and then the structure behind it burns.",
@@ -18,6 +18,15 @@
     "manoeuvre_memory_s": 1.2, "evasion_calm": 0.12, "evasion_jinking": 0.45,
     "track_error_mrad": 6, "track_floor": 0.2, "track_settle_s": 1.0,
     "speed_error": 0.01, "own_turn_error": 0.02, "accel_smooth_s": 0.2, "silhouette_fill": 0.23
+  },
+  "shield_net": {
+    "note": "A shield is a net. Energy drains per side; strain builds where shots land. strain += energy x rip / (hold x strength^hold_power x (weak_hold + (1 - weak_hold) x energy left)). Above 1 the net rips; at open_strain the middle is fully open. Hole radius = hole_m x ship radius^hole_power x sqrt(strain). A hit straining less than start_strain leaves no mark. It heals by heal_per_s x sqrt(strain) after heal_wait_s of quiet. See docs/02-simulation/defence-damage/shields/shield-net.md.",
+    "hold": 2.1, "hold_power": 0.67, "weak_hold": 0.35, "hole_m": 0.5, "hole_power": 0.65, "open_strain": 2.5, "most_strain": 16, "edge_rip": 0.35, "start_strain": 0.002,
+    "heal_per_s": 0.12, "heal_wait_s": 0.6, "heal_cost": 0.3
+  },
+  "turrets": {
+    "note": "on_target_deg: how close the barrels must point before a turret fires. choose_s: how often one that picks its own targets looks round. lock_range_factor: a locked target is kept up to this many times the gun's range.",
+    "on_target_deg": 0.6, "choose_s": 0.5, "lock_range_factor": 3
   },
   "weapons": {
     "fighter_laser": {"name": "KX9 laser cannon", "type": "plasma", "speed_mps": 1500, "range_m": 2500, "interval_s": 0.25, "spread_deg": 0.06, "swing_deg": 4,
@@ -35,6 +44,26 @@
     "flak_gun": {"name": "Flak gun", "type": "flak", "speed_mps": 1200, "range_m": 2000, "interval_s": 0.4, "spread_deg": 0.9, "swing_deg": 6, "shell_kg": 0.8,
       "blast": 4, "penetration_mm": 4, "blast_radius_m": 6, "proximity_m": 24, "fragments": 120, "fragment_damage": 1.6, "fragment_mm": 7, "cone_deg": 28, "colour": "#ffd27a", "length_m": 3, "width_m": 0.14},
     "turbolaser_heavy": {"name": "Heavy turbolaser", "type": "plasma", "speed_mps": 3000, "range_m": 15000, "interval_s": 4, "spread_deg": 0.1, "swing_deg": 0,
-      "pierce": 900, "heat": 600, "penetration_mm": 800, "depth_m": 60, "colour": "#46ff5a", "length_m": 90, "width_m": 3}
+      "pierce": 900, "heat": 600, "penetration_mm": 800, "depth_m": 60, "colour": "#46ff5a", "length_m": 90, "width_m": 3},
+    "turbolaser_quad": {"name": "Quad heavy turbolaser", "type": "plasma", "speed_mps": 3200, "range_m": 14000, "interval_s": 3, "spread_deg": 0.12,
+      "pierce": 380, "heat": 260, "penetration_mm": 620, "depth_m": 45, "colour": "#46ff5a", "length_m": 70, "width_m": 2},
+    "turbolaser_medium": {"name": "Medium turbolaser", "type": "plasma", "speed_mps": 3400, "range_m": 12000, "interval_s": 2, "spread_deg": 0.12,
+      "pierce": 170, "heat": 110, "penetration_mm": 420, "depth_m": 30, "colour": "#46ff5a", "length_m": 55, "width_m": 1.5},
+    "turbolaser_battery": {"name": "XX-9 turbolaser battery", "type": "plasma", "speed_mps": 3000, "range_m": 10000, "interval_s": 1.6, "spread_deg": 0.25,
+      "pierce": 60, "heat": 40, "penetration_mm": 260, "depth_m": 18, "colour": "#46ff5a", "length_m": 36, "width_m": 0.9},
+    "turbolaser_light": {"name": "Light turbolaser", "type": "plasma", "speed_mps": 2600, "range_m": 8000, "interval_s": 0.8, "spread_deg": 0.2,
+      "pierce": 32, "heat": 22, "penetration_mm": 140, "depth_m": 10, "colour": "#ff3a24", "length_m": 24, "width_m": 0.5},
+    "ion_heavy": {"name": "Heavy ion cannon", "type": "plasma", "speed_mps": 2600, "range_m": 13000, "interval_s": 5, "spread_deg": 0.12, "shield": 4, "rip": 0.7,
+      "heat": 500, "penetration_mm": 60, "colour": "#58a6ff", "length_m": 45, "width_m": 4.5},
+    "ion_battery": {"name": "NK-7 ion cannon", "type": "plasma", "speed_mps": 2600, "range_m": 9000, "interval_s": 2, "spread_deg": 0.25, "shield": 4, "rip": 0.7,
+      "heat": 34, "penetration_mm": 30, "colour": "#58a6ff", "length_m": 22, "width_m": 1.1},
+    "macrocannon": {"name": "Macrocannon", "type": "piercing_explosive", "speed_mps": 2400, "range_m": 14000, "interval_s": 6, "spread_deg": 0.3, "shell_kg": 40000,
+      "pierce": 500, "blast": 900, "penetration_mm": 900, "depth_m": 70, "blast_radius_m": 60, "fuse_depth_m": 25, "colour": "#ffb040", "length_m": 30, "width_m": 3.2},
+    "lance": {"name": "Lance", "type": "plasma", "speed_mps": 24000, "range_m": 18000, "interval_s": 9, "spread_deg": 0.03, "rip": 1.6,
+      "pierce": 2600, "heat": 1500, "penetration_mm": 1400, "depth_m": 160, "colour": "#ffd9a0", "length_m": 420, "width_m": 5},
+    "laser_battery": {"name": "Laser battery", "type": "plasma", "speed_mps": 3600, "range_m": 12000, "interval_s": 3, "spread_deg": 0.15,
+      "pierce": 260, "heat": 160, "penetration_mm": 480, "depth_m": 35, "colour": "#ff5a30", "length_m": 60, "width_m": 1.8},
+    "defence_gun": {"name": "Defence gun", "type": "piercing_explosive", "speed_mps": 2200, "range_m": 5000, "interval_s": 0.7, "spread_deg": 0.3, "shell_kg": 30,
+      "pierce": 14, "blast": 40, "penetration_mm": 90, "depth_m": 6, "blast_radius_m": 9, "fuse_depth_m": 2, "colour": "#ffe0a0", "length_m": 16, "width_m": 0.6}
   }
 }

@@ -43,7 +43,7 @@ A grey, full-size Star Destroyer with 135 turrets, sunlight, ray-traced shadows 
 ## Tasks
 
 <!-- steps:start -->
-13 of 29 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+17 of 32 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
 
 ### Engine
 
@@ -80,6 +80,8 @@ A grey, full-size Star Destroyer with 135 turrets, sunlight, ray-traced shadows 
 
 ### Simulation
 
+- [The shield as a net](../02-simulation/defence-damage/shields/shield-net.md)
+  - [x] Strain, holes, healing, values in the data file, the torn net on screen.
 - [Zones, components and parts](../02-simulation/defence-damage/ship-structure.md)
   - [x] Collisions and hits on the solid shape instead of boxes; turrets as parts that can be destroyed.
 - [Fire adjustment](../02-simulation/weapons/fire-adjustment.md)
@@ -87,7 +89,9 @@ A grey, full-size Star Destroyer with 135 turrets, sunlight, ray-traced shadows 
 - [Projectiles](../02-simulation/weapons/projectiles.md)
   - [x] Arrays, straight flight, render snapshot.
 - [Turret aiming and arcs](../02-simulation/weapons/turrets/aiming-and-arcs.md)
-  - [ ] Mount components and servo, driven by a fixed direction, 135 instances. They are parts with health that turn the same way for the eye and for hits; the servo and aiming are missing. *(being built)*
+  - [x] Mount components and servo, tilting barrels, aiming by the pilot or by themselves, firing and reloading.
+- [Fire control](../02-simulation/weapons/turrets/fire-control.md)
+  - [x] Locking, and turrets that choose the nearest target.
 
 ### World
 
@@ -96,6 +100,8 @@ A grey, full-size Star Destroyer with 135 turrets, sunlight, ray-traced shadows 
 
 ### Control
 
+- [HUD](../04-control/ui/hud.md)
+  - [x] turret rings, reload, weapon list, lock corners.
 - [Ship viewer](../04-control/ui/ship-viewer.md)
   - [x] Real, component, hit shape and pulled-apart views, part list with values, picking with the mouse, `F8`.
 

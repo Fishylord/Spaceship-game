@@ -2,6 +2,7 @@
 import numpy as np
 from shape import *
 from kit import *
+import turrets
 
 WHITE, RED, GREY, DARK, STEEL = rgb("#b4b1a8"), rgb("#7a2a21"), rgb("#8a8c8c"), rgb("#33363a"), rgb("#6c7074")
 rng = np.random.default_rng(90)
@@ -55,9 +56,9 @@ def build():
     d = rng.uniform(.4, 3.5, k)
     p.boxes(np.stack([x, y, -46 - d / 2], 1), np.stack([rng.uniform(.1, .6, k), d / 2, rng.uniform(.1, .6, k)], 1), (1, 0, 0), (0, 0, -1), (0, 1, 0), tones(rng, k, STEEL, .15), .4, rough=.5, metal=.5, fine=.15)
     openness(p, 14, 6)
-    gun = turret(4.2, 2, 5.6, 1.3, hull=WHITE, steel=STEEL, pale=GREY)
-    small = turret(2, 1, 3, 0, hull=WHITE, steel=STEEL, pale=GREY)
-    guns = [("twin", (0, y * 10.9, 10), (0, y, 0), 0, 55) for y in (1, -1)] + [("small", (s * 6, 10.0 if y > 0 else -6.0, 68), (0, y, 0), s * 30, 40) for s in (1, -1) for y in (1, -1)]
+    gun = turrets.corvette(4.2, 2, 42, WHITE, STEEL, GREY)
+    small = turrets.corvette(2.2, 1, 20, WHITE, STEEL, GREY)
+    guns = [("twin", (0, y * 10.9, 10), (0, y, 0), 0) for y in (1, -1)] + [("small", (s * 6, 10.0 if y > 0 else -6.0, 68), (0, y, 0), s * 30) for s in (1, -1) for y in (1, -1)]
     finish("cr90_corvette", {"hull": p, "twin": gun, "small": small}, skin, guns)
 
 

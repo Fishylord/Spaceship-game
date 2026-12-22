@@ -29,7 +29,7 @@
     {"id": "stern_core_lower", "right_m": [-140, 140], "up_m": [-127, 0], "fwd_m": [-600, -390], "strength": 1.2, "holds": "Two emergency engines, backup reactor, rear shield generator"},
     {"id": "stern_inner_upper", "right_m": [140, 310], "up_m": [0, 92], "fwd_m": [-560, -390], "mirror": ["right"], "holds": "One main engine, ion cannons, tractor beam"},
     {"id": "stern_inner_lower", "right_m": [140, 310], "up_m": [-92, 0], "fwd_m": [-560, -390], "mirror": ["right"], "holds": "Outer engine mounts, ion cannons"},
-    {"id": "reactor_bulb", "right_m": [-60, 60], "up_m": [-126, -92], "fwd_m": [-232, -108], "strength": 1.5, "holds": "Main reactor"},
+    {"id": "reactor_bulb", "right_m": [-88, 88], "up_m": [-135, -92], "fwd_m": [-258, -82], "strength": 1.5, "holds": "Main reactor"},
     {"id": "terrace_front", "right_m": [-120, 120], "up_m": [92, 128], "fwd_m": [26, 232], "holds": "Lower forward deck, gallery"},
     {"id": "terrace_side", "right_m": [168, 228], "up_m": [92, 118], "fwd_m": [-492, 26], "mirror": ["right"], "holds": "Crew quarters, turret control"},
     {"id": "terrace_fwd", "right_m": [-168, 168], "up_m": [92, 152], "fwd_m": [-250, 26], "holds": "Troop decks, workshops"},
@@ -57,11 +57,11 @@
     ]
   },
   "turrets": {
-    "battery": {"name": "XX-9 heavy turbolaser battery", "hp": 1500},
-    "ion_small": {"name": "NK-7 ion cannon", "hp": 1200},
-    "heavy_dual": {"name": "Dual heavy turbolaser turret", "hp": 6000},
-    "ion_dual": {"name": "Dual heavy ion turret", "hp": 5000},
-    "heavy_quad": {"name": "Quad heavy turbolaser", "hp": 5000},
-    "medium": {"name": "Triple medium turbolaser", "hp": 3000}
+    "battery": {"name": "XX-9 heavy turbolaser battery", "hp": 1500, "weapon": "turbolaser_battery", "turn_dps": 45, "turn_dps2": 90, "raise_dps": 40, "lowest_deg": -5, "highest_deg": 80},
+    "ion_small": {"name": "NK-7 ion cannon", "hp": 1200, "weapon": "ion_battery", "turn_dps": 45, "turn_dps2": 90, "raise_dps": 40, "lowest_deg": -5, "highest_deg": 80},
+    "heavy_dual": {"name": "Dual heavy turbolaser turret", "hp": 6000, "weapon": "turbolaser_heavy", "turn_dps": 14, "turn_dps2": 16, "raise_dps": 10, "lowest_deg": -4, "highest_deg": 70},
+    "ion_dual": {"name": "Dual heavy ion turret", "hp": 5000, "weapon": "ion_heavy", "turn_dps": 12, "turn_dps2": 14, "raise_dps": 9, "lowest_deg": -4, "highest_deg": 70},
+    "heavy_quad": {"name": "Quad heavy turbolaser", "hp": 5000, "weapon": "turbolaser_quad", "turn_dps": 16, "turn_dps2": 20, "raise_dps": 12, "lowest_deg": -4, "highest_deg": 70},
+    "medium": {"name": "Triple medium turbolaser", "hp": 3000, "weapon": "turbolaser_medium", "turn_dps": 28, "turn_dps2": 45, "raise_dps": 22, "lowest_deg": -5, "highest_deg": 80}
   }
 }

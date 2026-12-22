@@ -95,7 +95,7 @@ The full Imperial Star Destroyer: 135 guns, 7 engines, shield domes, hangars and
 - [Projectiles](../02-simulation/weapons/projectiles.md)
   - [ ] Grid, jobs, ordering, R3 profiling.
 - [Turret aiming and arcs](../02-simulation/weapons/turrets/aiming-and-arcs.md)
-  - [ ] Rebake after hull zones separate.
+  - [ ] New tables after hull zones separate.
 - [Fire control](../02-simulation/weapons/turrets/fire-control.md)
   - [ ] Aim points and profiling at R3 scale.
 

@@ -20,11 +20,12 @@ If PowerShell refuses to run scripts, put `powershell -ExecutionPolicy Bypass -F
 
 ## Flying
 
-The mouse aims and the nose follows. `Left Shift` goes faster, `Left Ctrl` slower and then backwards, `W` `S` nose up and down, `A` `D` turn left and right, left and right arrow slide, `Q` `E` roll, left mouse button fires, `K` switches fire adjustment, `G` takes the next weapon, `B` drift while held, `V` decoupled, `C` cockpit or chase view.
+The mouse aims and the nose follows. `Left Shift` goes faster, `Left Ctrl` slower and then backwards, `W` `S` nose up and down, `A` `D` turn left and right, left and right arrow slide, `Q` `E` roll, left mouse button fires, `K` switches fire adjustment, `G` takes the next weapon, `T` locks the ship nearest to where you look, right mouse button looks closer, `B` drift while held, `V` decoupled, `C` cockpit or chase view.
 `P` pauses, `-` and `=` change the speed of time, `F7` moves you to the next ship, also the Star Destroyer, `F5` opens the ship inspector with a Destroy button for each engine, `F8` opens the ship viewer (real view, components, hit shape), `Esc` frees the mouse, and `F1` shows every key.
+On a ship with turrets (`F7` to the Star Destroyer) the mouse points the turrets and the keys steer. A ring per turret shows where it aims and how far it has reloaded. `G` chooses which turrets follow you, `Y` lets the others choose targets themselves, `Left Alt` looks round without moving them.
 
 - Each ship is one folder in `data/ships`: [adding a ship](docs/05-content/asset-pipeline/adding-a-ship.md).
-- Weapons, damage types, heat and fire adjustment are in `data/weapons.json`.
+- Weapons, damage types, heat, fire adjustment and how shields rip and heal (`shield_net`, [explained here](docs/02-simulation/defence-damage/shields/shield-net.md)) are in `data/weapons.json`.
 - Handling values are in `data/ships/x_wing_t65b/ship.json` and keys in `data/input/`. Saving either changes the running game.
 - The last flight is kept in `runs/replays/last_flight.sgreplay`. `headless.exe --replay <file>` checks that it still gives the same result.
 

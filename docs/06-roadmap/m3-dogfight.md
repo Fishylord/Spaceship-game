@@ -32,7 +32,7 @@ The first real game: X-wings against TIEs, with weapons, shields, damage and sou
 ## Tasks
 
 <!-- steps:start -->
-2 of 46 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+3 of 47 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
 
 ### Engine
 
@@ -74,7 +74,8 @@ The first real game: X-wings against TIEs, with weapons, shields, damage and sou
 - [Sensors](../02-simulation/ship-systems/sensors.md)
   - [ ] Perfect tracks behind the `Track` interface, so weapons never read true state.
 - [Fire adjustment](../02-simulation/weapons/fire-adjustment.md)
-  - [ ] Choosing targets by key; power and sensor damage make the area larger.
+  - [x] Choosing targets by key. Built in M2.
+  - [ ] Power and sensor damage make the area larger.
 - [Guided weapons](../02-simulation/weapons/guided-weapons.md)
   - [ ] Proton torpedo with proportional navigation, lock and fuel.
 - [Projectiles](../02-simulation/weapons/projectiles.md)

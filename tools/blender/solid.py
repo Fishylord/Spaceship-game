@@ -257,18 +257,21 @@ def numbers(a, digits=3):
     return json.dumps(np.round(np.asarray(a, float), digits).tolist(), separators=(",", ":"))
 
 
-def write(path, made_by, pieces, kinds, turrets, fitted):
-    """All in the game's own axes: right, up, back."""
+def write(path, made_by, pieces, guns, turrets, free, fitted):
+    """All in the game's own axes: right, up, back. free: from arcs.py, one row per turret."""
     flip = np.array([1, 1, -1.0])
 
     def body(v, t): return f'"points":{numbers(v * flip)},"faces":{json.dumps(t[:, ::-1].tolist(), separators=(",", ":"))}'
+    bodies = lambda skin: ",".join("{" + body(*b) + "}" for b, _ in skin.bodies)
+    row = lambda a: json.dumps([int(q) for q in a], separators=(",", ":"))
     lines = ["{", f'  "made_by": "{made_by}",', f'  "fit": {json.dumps(fitted)},', '  "pieces": [',
              ",\n".join(f'    {{"zone":"{z}",{body(*b)}}}' for z, b in pieces), "  ],", '  "turret_shapes": {',
-             ",\n".join(f'    "{k}": [{",".join("{" + body(*b) + "}" for b in bodies)}]' for k, bodies in kinds.items()), "  },", '  "turrets": [']
+             ",\n".join(f'    "{k}": [{bodies(g.house.skin)}]' for k, g in guns.items()), "  },", '  "turret_guns": {',
+             ",\n".join(f'    "{k}": {{"pivot":{numbers(g.pivot * flip)},"muzzles":{numbers(np.array(g.muzzles) * flip)},"bodies":[{bodies(g.guns.skin)}]}}' for k, g in guns.items()), "  },", '  "turrets": [']
     count, rows = {}, []
-    for kind, at, up, heading, sway in turrets:
+    for (kind, at, up, heading), (shot, barrel) in zip(turrets, free):
         count[kind] = count.get(kind, 0) + 1
-        rows.append(f'    {{"id":"{kind}_{count[kind]:02d}","kind":"{kind}","at":{numbers(np.array(at) * flip)},"up":{numbers(np.array(up) * flip, 4)},"heading_deg":{heading:g},"sway_deg":{sway:g}}}')
+        rows.append(f'    {{"id":"{kind}_{count[kind]:02d}","kind":"{kind}","at":{numbers(np.array(at) * flip)},"up":{numbers(np.array(up) * flip, 4)},"heading_deg":{heading:g},"shot_free":{row(shot)},"barrel_free":{row(barrel)}}}')
     lines += [",\n".join(rows), "  ]", "}", ""]
     with open(path + ".new", "w", encoding="utf-8", newline="\n") as f: f.write("\n".join(lines))
     os.replace(path + ".new", path)

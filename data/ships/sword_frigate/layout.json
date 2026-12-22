@@ -8,8 +8,8 @@
   "shield": { "facings": 1, "strength": 60000, "recharge_per_s": 200, "delay_s": 0 },
   "parts": { "engine_hp": 10000, "gun_hp": 3000 },
   "turrets": {
-    "battery": {"name": "Laser battery", "hp": 4000},
-    "defence": {"name": "Defence turret", "hp": 600}
+    "battery": {"name": "Laser battery", "hp": 4000, "weapon": "laser_battery", "turn_dps": 18, "turn_dps2": 24, "raise_dps": 14, "lowest_deg": -4, "highest_deg": 75},
+    "defence": {"name": "Defence turret", "hp": 600, "weapon": "defence_gun", "turn_dps": 70, "turn_dps2": 200, "raise_dps": 60, "lowest_deg": -5, "highest_deg": 85}
   },
   "zones": [
     {"id": "prow_tip", "right_m": [-60, 60], "up_m": [-90, 100], "fwd_m": [700, 850], "strength": 1.4, "holds": "Auspex and augur arrays"},

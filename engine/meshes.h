@@ -14,7 +14,7 @@ class Meshes {
 public:
     explicit Meshes(Gpu& gpu) : gpu_(gpu) {}
     struct Part { std::string name; u32 first_vertex{}, vertices{}, first_index{}, indices{}; Vec3 low, high; nvrhi::rt::AccelStructHandle rays; };
-    struct Mesh { nvrhi::BufferHandle vertices, indices; std::vector<Part> parts; std::vector<u32> of_kind; u32 mean_colour = 0xff9a9d9f; };  // parts: the hull, then turrets. of_kind: by ShipType::turret_kinds
+    struct Mesh { nvrhi::BufferHandle vertices, indices; std::vector<Part> parts; std::vector<u32> of_kind, guns_of_kind; u32 mean_colour = 0xff9a9d9f; };  // parts: the hull, then turrets. of_kind: the house by ShipType::turret_kinds, guns_of_kind: its barrels, 0 without
     struct Ship { Mesh close, solid; bool detailed{}; u64 triangles{}; };
     const Ship& of(const ShipType& type, nvrhi::ICommandList* cmd);  // builds it the first time, and again when its file changes
     Json list() const;

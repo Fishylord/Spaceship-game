@@ -1,7 +1,7 @@
 ---
 title: Fire control
 area: 02-simulation/weapons
-milestones: [M3, M4, M5, M6]
+milestones: [M2, M3, M4, M5, M6]
 depends_on: [02-simulation/weapons/turrets/aiming-and-arcs.md, 02-simulation/ship-systems/sensors.md]
 status: draft
 ---
@@ -13,6 +13,12 @@ status: draft
 Each ship assigns its mounts to tracked targets ten times a second with a greedy method that lowers a target's value as damage is committed to it, so turrets spread out instead of all killing the same fighter. Weapon groups, fire modes and gunner skill shape the result. AI and player use the same intents.
 
 ## Design
+
+### Locking a target (built)
+
+`T` locks the ship nearest to the line of sight, `T` again on it lets go. The computer then works out distance, time of flight and movement for that ship only, wherever the pilot looks, and every turret adds that lead to the spot the pilot points at. So you choose the part to hit and the computer chooses how far ahead to shoot. The odds are those of [fire adjustment](../fire-adjustment.md). A lock ends when the target is destroyed or farther than `lock_range_factor` (3) times the longest gun range; the event `target.lost` says so.
+
+The rest of this page is the plan for many targets at once. Until then, turrets that [choose for themselves](aiming-and-arcs.md#who-points-a-turret) take the nearest hostile they can reach.
 
 ### Scoring
 
@@ -120,8 +126,9 @@ struct TargetLedger { u32 target; float committed_damage; };   // frozen between
 
 | Command | Arguments | Effect |
 | --- | --- | --- |
-| `weapon.set_target` | `mounts` or `group`, `target`, `aim_point` | Forces a target |
-| `weapon.clear_target` | `mounts` or `group` | Returns to automatic choice |
+| `weapon.set_target` | `ship`, `target` | Locks a target |
+| `weapon.clear_target` | `ship` | Lets it go |
+| `weapon.select` | `ship`, `weapon` | Which turrets follow the pilot: one weapon or `all` |
 | `weapon.set_group` | `ship`, `group`, `mounts` | Defines a group |
 | `weapon.set_mode` | `group`, `mode` | Sets the fire mode |
 | `weapon.set_point` | `group`, `position` | Sets the point for `point` or `barrage` |
@@ -154,11 +161,12 @@ Scene R4: 0.25 ms per tick average, using per-ship jobs, a 6-tick spread and a c
 
 ## Build steps
 
-1. M3: Single-target choice and `hold`/`free` for fighters and simple turrets.
-2. M4: Scoring, lazy greedy, ledger, friendly check.
-3. M4: Groups, fire modes, gunner skill, player takeover.
-4. M5: Aim points and profiling at R3 scale.
-5. M6: Time on target and fleet-wide ledger sharing.
+1. [x] M2: Locking, and turrets that choose the nearest target.
+2. M3: Single-target choice and `hold`/`free` for fighters and simple turrets.
+3. M4: Scoring, lazy greedy, ledger, friendly check.
+4. M4: Groups, fire modes, gunner skill, player takeover.
+5. M5: Aim points and profiling at R3 scale.
+6. M6: Time on target and fleet-wide ledger sharing.
 
 ## Sources
 

@@ -117,7 +117,7 @@ Viewer::Viewer(Access& access, SceneFeed& feed) : access_(access), feed_(feed) {
         });
         c.apply([this](Context&, const Select& a) {
             part_ = a.part == part_ ? "" : a.part;
-            if (const ShipType* t = type()) for (const Part& p : parts(*t)) if (p.id == part_) group_ = p.group;
+            if (const ShipType* t = type()) for (const Part& p : parts(*t)) if (p.id == part_) { group_ = p.group; focus_ = (p.low + p.high) * 0.5f; }
             return ok();
         });
     }
@@ -191,7 +191,7 @@ const SceneShip* Viewer::ship(double now) {
         shown_ = {};
         shown_.path = "viewer";
         shown_.type = t;
-        for (u32 i = 0; i < t->turrets.size(); ++i) shown_.turrets.push_back({i, 1, 0});
+        for (u32 i = 0; i < t->turrets.size(); ++i) shown_.turrets.push_back({i, 1, t->turrets[i].heading_deg, std::max(0.f, std::min(60.f, arc_at(t->turrets[i].barrel_free, t->turrets[i].heading_deg)))});
     }
     return &shown_;
 }
@@ -263,9 +263,9 @@ void Viewer::click(float x, float y, float width, float height) {
     if (const auto hull = t->shape.first(v.pos, to)) { nearest = hull->when * t->radius_m * 20; found = t->zones[hull->zone].id; }
     for (const auto& u : t->turrets) {
         const TurretKind& k = t->turret_kinds[u.kind];
-        const DQuat turn = normalized(to_double(turret_rotation(u.up, turret_turn(u.pos_m, u.heading_deg, u.sway_deg, feed_.now()))));
+        const DQuat turn = normalized(to_double(turret_rotation(u.up, u.heading_deg)));
         const DVec3 a = rotate(conjugate(turn), v.pos - to_double(u.pos_m)), b = rotate(conjugate(turn), to - to_double(u.pos_m));
-        if (const auto hit = k.shape.first(a, b); hit && hit->when * t->radius_m * 20 < nearest) { nearest = hit->when * t->radius_m * 20; found = u.id; }
+        for (const HitShape* shape : {&k.shape, &k.guns}) if (const auto hit = shape->empty() ? std::nullopt : shape->first(a, b); hit && hit->when * t->radius_m * 20 < nearest) { nearest = hit->when * t->radius_m * 20; found = u.id; }
     }
     // Engines and guns are inside the hull's shape: the box that holds the point that was hit.
     if (!found.empty()) {
@@ -358,7 +358,15 @@ void Viewer::publish() {
             about.push_back(row("Block", std::format("{:.3g} x {:.3g} x {:.3g} m", s.z, s.x, s.y)));
         }
         for (const auto& u : t->turrets) if (u.id == p.id) {
-            about.push_back(row("Health", number(t->turret_kinds[u.kind].hp)));
+            const TurretKind& k = t->turret_kinds[u.kind];
+            about.push_back(row("Health", number(k.hp)));
+            if (const WeaponType* w = feed_.scene().catalog ? feed_.scene().catalog->weapon(k.weapon) : nullptr) {
+                about.push_back(row("Weapon", k.muzzles.size() > 1 ? std::format("{} x {}", k.muzzles.size(), w->name) : w->name));
+                about.push_back(row("Turns", std::format("{:g}\u00b0/s", k.turn_dps)));
+                about.push_back(row("Reloads in", std::format("{:g} s", w->interval_s)));
+                const auto free = std::ranges::count_if(u.shot_free, [](i8 q) { return q <= 10; });
+                about.push_back(row("Can fire level over", std::format("{:.0f}\u00b0", 360.0 * double(free) / kArcSteps)));
+            }
             about.push_back(row("Stands on", words(t->zones[u.zone].id)));
             about.push_back(row("Destroyed by", "hits on it, blasts near it, or losing the hull under it"));
         }

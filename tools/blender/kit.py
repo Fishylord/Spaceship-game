@@ -1,4 +1,4 @@
-"""Parts that many ships share: plated faces, machinery, windows, nozzles, spires and gun turrets."""
+"""Parts that many ships share: plated faces, machinery, windows, nozzles and spires. Gun turrets are in turrets.py."""
 import numpy as np
 from shape import *
 
@@ -234,7 +234,7 @@ def panel(p, rng, q, tone, big, small, out=None, lift=None, gap=None, grit=0.0, 
         size = np.exp(rng.normal(-1.7, .5, (len(u), 2))) * small
         h = tall * rng.uniform(.15, .6, len(u)) * np.where(rng.random(len(u)) < .1, 2, 1)
         clutter(p, rng, at(u, v), x, n, z, np.minimum(size, small * .6), h * 2, tone * .85 if grit_tone is None else grit_tone, fine=fine * .6, longest=small * .8)
-    k = int(windows * long * wide / small ** 2 / 100)
+    k = int(windows * long * wide / small ** 2 / 100) if abs(n[1]) < .6 else 0      # windows belong in walls
     if k and lamp:
         step = (tall_lamp or lamp) * 5
         rows = max(1, int(wide / step))
@@ -300,36 +300,3 @@ def spikes(p, at, w, h, tone, trim=None, stand=.55):
         for sign in (-1, 1):
             e = foot + a * (sign * w / 2)[:, None]
             p.quads(np.stack([e - b * (w / 2)[:, None], e + b * (w / 2)[:, None], tip, tip], 1), tone, [.7], outward=np.broadcast_to(a * sign, (k, 3)), rough=.55, metal=.35, fine=.5)
-
-
-def turret(width, barrels, long, gap, ion=False, hull=rgb("#a4a7a8"), steel=rgb("#74787b"), pale=rgb("#b9bbba")):
-    """A gun turret looking forward, on its -y side. width: across the house."""
-    p = Part(); w = width
-    p.skin = Skin()
-    grey, dark = hull * .85, rgb("#4a4d50")
-    p.turned(np.zeros(3), (0, 1, 0), [(0, w * .62), (w * .10, w * .62), (w * .13, w * .56), (w * .20, w * .50)], [grey, steel, dark], 32, rough=.5, metal=.4)
-    y0, y1 = w * .18, w * .50
-    a = np.array([(-.5, -.45), (.5, -.45), (.52, .12), (.34, .48), (-.34, .48), (-.52, .12)]) * w
-    b = a * .82 + [0, -.04 * w]
-    r = np.random.default_rng(int(w * 10) + barrels)
-    for i in range(6):
-        j = (i + 1) % 6
-        q = np.array([[a[i][0], y0, a[i][1]], [a[j][0], y0, a[j][1]], [b[j][0], y1, b[j][1]], [b[i][0], y1, b[i][1]]])
-        panel(p, r, q, hull, w * .5, w * .16, out=[(a[i] + a[j])[0], w * .2, (a[i] + a[j])[1]], lift=w * .008, gap=w * .008, fine=.6)
-    p.quads([[[b[0][0], y1, b[0][1]], [b[1][0], y1, b[1][1]], [b[2][0], y1, b[2][1]], [b[5][0], y1, b[5][1]]], [[b[5][0], y1, b[5][1]], [b[2][0], y1, b[2][1]], [b[3][0], y1, b[3][1]], [b[4][0], y1, b[4][1]]]], pale, 1, outward=np.array([[0, 1.0, 0]]), rough=.55, metal=.3, fine=.6)
-    for x in (-.26, .26): p.turned(np.array([x * w, y1, -.18 * w]), (0, 1, 0), [(0, w * .07), (w * .02, w * .07), (w * .025, w * .05), (w * .025, 0)], steel, 16, rough=.4, metal=.6)
-    k = 26
-    h = np.stack([r.uniform(.01, .05, k), r.uniform(.005, .018, k), r.uniform(.01, .07, k)], 1) * w
-    clutter(p, r, np.stack([r.uniform(-.32, .32, k) * w, np.full(k, y1), r.uniform(-.32, .24, k) * w], 1), (1, 0, 0), (0, 1, 0), (0, 0, 1), h[:, [0, 2]], h[:, 1] * 2, steel, longest=w * .1)
-    ring = lambda y, q: [(q * np.cos(t), y, q * np.sin(t)) for t in np.arange(8) * np.pi / 4]
-    p.skin.hull([ring(0, w * .62), ring(w * .18, w * .55)])
-    p.skin.hull([[(x, y0, z) for x, z in a], [(x, y1, z) for x, z in b]])
-    for i in range(barrels):
-        x = (i - (barrels - 1) / 2) * gap
-        g = np.array([x, w * .34, w * .30])
-        t = w * .055
-        p.turned(g, (0, .05, 1), [(0, t * 2.2), (long * .10, t * 2.2), (long * .13, t * 1.5), (long * .45, t * 1.35), (long * .47, t), (long * .92, t * .8), (long * .93, t * 1.25), (long, t * 1.15), (long, t * .6), (long * .9, 0)], [grey, steel, grey, steel, steel, steel, dark, dark, dark], 20, rough=.4, metal=.6)
-        q = t * (1.3 if not ion else 2)
-        p.skin.hull([[(x + c * q, g[1] + d * q + z * .05, g[2] + z) for c, d in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for z in (0, long)])
-        if ion: p.turned(g + [0, long * .035, long * .62], (0, .05, 1), [(0, t), (t, t * 2.4), (t * 3, t * 2.4), (t * 4, t)], pale, 20, rough=.35, metal=.5)
-    return p

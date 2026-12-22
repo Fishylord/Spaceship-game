@@ -70,7 +70,11 @@ void SceneFeed::write() {  // simulation thread
             if (o.can_fly) { o.helm = *helm; o.handling = w.reg.get<Handling>(e); }
         } else if (const Turret* turret = w.reg.try_get<Turret>(e)) {
             const auto owner = where.find(w.reg.get<Parent>(e).owner.id);
-            if (owner != where.end() && turret->index < s.ships[owner->second].type->turrets.size()) s.ships[owner->second].turrets.push_back({turret->index, turret->health_frac, turret->stopped_deg});
+            if (owner != where.end() && turret->index < s.ships[owner->second].type->turrets.size()) {
+                SceneShip& o = s.ships[owner->second];
+                const WeaponType* weapon = w.catalog->weapon(o.type->turret_kinds[o.type->turrets[turret->index].kind].weapon);
+                o.turrets.push_back({turret->index, turret->health_frac, turret->turn_deg, turret->raise_deg, turret->turn_dps, turret->raise_dps, weapon ? 1 - std::clamp(turret->wait_s / weapon->interval_s, 0.f, 1.f) : 1, turret->aim_m, turret->state});
+            }
         } else if (const Engine* engine = w.reg.try_get<Engine>(e)) {
             const auto owner = where.find(w.reg.get<Parent>(e).owner.id);
             const Gimbal* gimbal = w.reg.try_get<Gimbal>(e);
@@ -80,6 +84,8 @@ void SceneFeed::write() {  // simulation thread
     s.ships.resize(n);
     s.shots.clear();
     for (const Shot& one : w.shots) if (const WeaponType* t = w.catalog->weapon(one.weapon)) s.shots.push_back({one.pos_m, one.velocity_mps, t->colour, t->length_m, t->width_m, float(one.age * kTickSeconds)});
+    s.tears.clear();
+    for (const Tear& t : w.tears) s.tears.push_back({t.ship.id, t.at, t.normal, t.strain, t.quiet_s});
     if (ticked && !w.flashes.empty()) {
         std::scoped_lock lock(mutex_);
         for (const Flash& f : w.flashes) if (flashes_.size() < 20000) flashes_.push_back({f, double(w.tick) * kTickSeconds, flash_count_++});
@@ -93,6 +99,8 @@ void SceneFeed::write() {  // simulation thread
         else if (e->type == "engine.disabled") text = e->subject.substr(e->subject.rfind('/') + 1) + (e->data.value("cause", "") == "destroyed" ? " destroyed" : " off");
         else if (e->type == "engine.restored") text = e->subject.substr(e->subject.rfind('/') + 1) + " back";
         else if (e->type == "shield.down") text = "Shield down: " + e->data.value("facing", "");
+        else if (e->type == "shield.torn") text = "Shield torn: " + e->data.value("facing", "");
+        else if (e->type == "target.lost") text = "Target lost";
         else if (e->type == "turret.destroyed") {
             text = "Turret destroyed: " + e->data.value("turret", "");
             const u64 id = w.id_of(e->subject);

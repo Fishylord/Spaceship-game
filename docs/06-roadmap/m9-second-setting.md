@@ -30,7 +30,7 @@ Warhammer 40k ships join: the Lunar cruiser, Sword frigate and Fury interceptor,
 ## Tasks
 
 <!-- steps:start -->
-0 of 26 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+0 of 27 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
 
 ### Engine
 
@@ -45,6 +45,8 @@ Warhammer 40k ships join: the Lunar cruiser, Sword frigate and Fury interceptor,
 
 - [Hull break-up](../02-simulation/defence-damage/hull-breakup.md)
   - [ ] Warhammer ships, and breaks driven by reactor explosions.
+- [The shield as a net](../02-simulation/defence-damage/shields/shield-net.md)
+  - [ ] How tears act on stacked void layers.
 - [Void shields](../02-simulation/defence-damage/shields/void.md)
   - [ ] Layers, absorb, dissipation, re-raise, events.
   - [ ] Pass-through, generator damage, venting.
@@ -85,9 +87,9 @@ Warhammer 40k ships join: the Lunar cruiser, Sword frigate and Fury interceptor,
   - [ ] ship file and recipe; lascannon and missile rules.
   - [ ] squadron behaviour against TIE and X-wing to check cross-setting balance.
 - [Lunar-class cruiser](../05-content/ships/warhammer-40k/lunar-cruiser.md)
-  - [ ] hull bays, macrocannon salvos, lances, torpedoes, void layers.
+  - [ ] hull bays, macrocannon salvos, lances, torpedoes, void layers. Hull and lances were built in M2. *(being built)*
   - [ ] broadside doctrine; fight the Star Destroyer and tune to the 8 to 15 minute target.
 - [Sword-class frigate](../05-content/ships/warhammer-40k/sword-frigate.md)
-  - [ ] hull from the bay kit; battery turrets, point defence, void shield.
+  - [ ] hull from the bay kit; battery turrets, point defence, void shield. Built in M2 except the void layers. *(being built)*
   - [ ] escort doctrine for captain AI.
 <!-- steps:end -->

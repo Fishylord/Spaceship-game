@@ -26,7 +26,13 @@ public:
     void toggle_free();
     void look(float right, float up) { free_yaw_ += right; free_pitch_ = std::clamp(free_pitch_ + up, -89.f, 89.f); }  // degrees, in free mode or while looking around
     void move(Vec3 own_axes_m);                       // free mode
-    void look_around(bool on) { if (looking_ && !on) free_yaw_ = free_pitch_ = 0; looking_ = on; }
+    void look_around(bool on) {
+        if (orbit_ && on != looking_) { if (on) { kept_[0] = free_yaw_; kept_[1] = free_pitch_; } else { free_yaw_ = kept_[0]; free_pitch_ = kept_[1]; } }
+        else if (looking_ && !on) free_yaw_ = free_pitch_ = 0;
+        looking_ = on;
+    }
+    void orbit(bool on, Vec3 nose);  // for ships with turrets: the view stays where the mouse left it while the ship turns
+    float zoom = 1;                  // how much closer things look
     Json json() const;
 
     // For screenshots: {"follow": path}, {"orbit": path, "distance_m", "az_deg", "el_deg"}, {"frame": [paths]}, {"player": true}.
@@ -40,8 +46,8 @@ private:
     Quat chase_rot_;
     std::string chased_;
     CameraMode before_free_ = CameraMode::Chase;
-    float free_yaw_ = 0, free_pitch_ = 0;
-    bool looking_ = false;
+    float free_yaw_ = 0, free_pitch_ = 0, zoomed_ = 1, kept_[2]{};
+    bool looking_ = false, orbit_ = false;
     std::optional<View> fixed_;
     std::string fixed_anchor_;
     DVec3 fixed_offset_;

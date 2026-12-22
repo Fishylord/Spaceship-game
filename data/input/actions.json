@@ -7,7 +7,7 @@
   "throttle_zero": {"help": "Stop", "group": "Speed", "cmd": "helm.set_throttle", "args": {"value": 0}},
   "throttle_full": {"help": "Full speed", "group": "Speed", "cmd": "helm.set_throttle", "args": {"value": 1}},
 
-  "aim": {"help": "Aim: the nose follows", "group": "Turning", "cmd": "helm.face", "special": "aim"},
+  "aim": {"help": "Aim: the nose follows, or the turrets", "group": "Turning", "cmd": "helm.face", "special": "aim"},
   "pitch_up": {"help": "Nose up", "group": "Turning", "cmd": "helm.face", "hold": {"pitch": 1}},
   "pitch_down": {"help": "Nose down", "group": "Turning", "cmd": "helm.face", "hold": {"pitch": -1}},
   "turn_left": {"help": "Turn left", "group": "Turning", "cmd": "helm.face", "hold": {"yaw": -1}},
@@ -17,7 +17,10 @@
 
   "fire": {"help": "Fire (hold)", "group": "Guns", "cmd": "weapon.fire", "special": "fire"},
   "fire_adjust": {"help": "Fire adjustment on or off", "group": "Guns", "cmd": "weapon.set_adjust", "special": "adjust"},
-  "next_weapon": {"help": "Next weapon (for trying them)", "group": "Guns", "cmd": "weapon.select", "special": "next_weapon"},
+  "next_weapon": {"help": "Next weapon, or which turrets follow you", "group": "Guns", "cmd": "weapon.select", "special": "next_weapon"},
+  "lock_target": {"help": "Lock the target you point at, or let go", "group": "Guns", "cmd": "weapon.set_target", "special": "lock_target"},
+  "self_choose": {"help": "Other turrets pick targets themselves", "group": "Guns", "cmd": "weapon.set_self_choose", "special": "self_choose"},
+  "zoom": {"help": "Look closer (hold)", "group": "Guns", "special": "zoom"},
 
   "strafe_left": {"help": "Slide left", "group": "Sliding and drifting", "cmd": "helm.set_translation", "hold": {"right": -1}},
   "strafe_right": {"help": "Slide right", "group": "Sliding and drifting", "cmd": "helm.set_translation", "hold": {"right": 1}},
@@ -28,7 +31,7 @@
 
   "next_ship": {"help": "Fly the next ship", "group": "Ships and view", "cmd": "control.take", "special": "next_ship"},
   "next_camera": {"help": "Cockpit or chase view", "group": "Ships and view", "cmd": "camera.set_mode", "special": "next_camera"},
-  "look_around": {"help": "Look around (hold)", "group": "Ships and view", "special": "look_around"},
+  "look_around": {"help": "Look around (hold); turrets stay on their mark", "group": "Ships and view", "special": "look_around"},
   "free_mouse": {"help": "Free or catch the mouse", "group": "Ships and view", "special": "free_mouse"},
   "inspector": {"help": "Ship inspector", "group": "Ships and view", "cmd": "ui.open", "args": {"screen": "inspector", "toggle": true}},
   "ship_viewer": {"help": "Ship viewer: look at every ship and its parts", "group": "Ships and view", "cmd": "viewer.open", "args": {"toggle": true}},

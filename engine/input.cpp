@@ -268,8 +268,10 @@ void Input::let_go_of_ship() {
         if (turn_[0] != 0 || turn_[1] != 0) send_ship("helm.set_turn", {{"yaw", 0}, {"pitch", 0}}, 0);
         if (drift_ && !decoupled_) send_ship("helm.set_assist", {{"translation", true}}, 0);
         if (firing_) send_ship("weapon.fire", {{"on", false}}, 0);
+        if (gunner_ && look_sent_) send_ship("weapon.aim", Json::object(), 0);
     }
-    firing_ = false;
+    firing_ = gunner_ = false;
+    look_sent_.reset();
     sent_[0] = sent_[1] = sent_[2] = turn_[0] = turn_[1] = 0;
     turning_[0] = turning_[1] = drift_ = aim_changed_ = false;
     sent_s_ = -1;  // so that the new ship's own settings are read
@@ -299,6 +301,14 @@ void Input::act(const std::string& name, const Json& a, double time_s) {
     }
     else if (special == "adjust") { if (const SceneShip* s = scene.find(ship); s && s->has_guns) send_ship(cmd, {{"on", !s->fire.adjust}}, time_s); }
     else if (special == "next_weapon") { if (const SceneShip* s = scene.find(ship); s && s->has_guns) send_ship(cmd, Json::object(), time_s); }
+    else if (special == "lock_target") {
+        const SceneShip* s = scene.find(ship);
+        if (!s || !s->has_guns) return;
+        const SceneShip* o = pointed_at(*s);
+        if (o && !(s->fire.locked && s->fire.target.id == o->id)) send_ship(cmd, {{"target", o->path}}, time_s);
+        else if (s->fire.locked) send_ship("weapon.clear_target", Json::object(), time_s);
+    }
+    else if (special == "self_choose") { if (const SceneShip* s = scene.find(ship); s && s->has_guns) send_ship(cmd, {{"on", !s->fire.self_choose}}, time_s); }
     else if (special == "next_camera") camera_.next_mode();
     else if (special == "decoupled") {
         decoupled_ = !decoupled_;
@@ -326,6 +336,49 @@ float Input::held_sum(const std::string& cmd, const char* field) const {
         if (a != actions_.end() && a->value("cmd", "") == cmd && a->contains("hold")) sum += (*a)["hold"].value(field, 0.f);
     }
     return std::clamp(sum, -1.f, 1.f);
+}
+
+const SceneShip* Input::pointed_at(const SceneShip& s) const {
+    const View& view = camera_.view();
+    const Vec3 way = gunner_ || !aim ? forward_of(gunner_ ? view.rot : s.rot1) : *aim;
+    const DVec3 from = gunner_ ? view.pos : s.pos1;
+    const SceneShip* best = nullptr;
+    float least = 12;  // degrees past its edge
+    for (const SceneShip& o : feed_.scene().ships) {
+        if (o.id == s.id || o.destroyed) continue;
+        const Vec3 d = to_float(o.pos1 - from);
+        const float reach = length(d), off = std::atan2(length(cross(way, d)), dot(way, d)) / kRadPerDeg, edge = std::asin(std::min(1.f, 0.6f * o.type->radius_m / std::max(1.f, reach))) / kRadPerDeg;
+        const float miss = off - edge;
+        if (miss < least) { least = std::max(miss, off * 0.02f - 1); best = &o; }
+    }
+    return best;
+}
+
+// The spot under the reticle: a hull if there is one, else as far away as the target, else somewhere far off.
+void Input::point_turrets(const SceneShip& s) {
+    const Scene& scene = feed_.scene();
+    if (scene.tick == look_tick_) return;
+    const View& view = camera_.view();
+    const DVec3 way = to_double(forward_of(view.rot));
+    const double most = 60000;
+    double reach = 9000;
+    if (const auto o = std::ranges::find(scene.ships, s.fire.target.id, &SceneShip::id); s.fire.target.id && o != scene.ships.end())
+        if (const double along = dot(o->pos1 - view.pos, way); along > 0) reach = along;
+    double nearest = most;
+    for (const SceneShip& o : scene.ships) {
+        if (o.id == s.id) continue;
+        const DVec3 d = o.pos1 - view.pos;
+        const double along = dot(d, way);
+        if (along < -o.type->radius_m || along - o.type->radius_m > nearest || length(d - way * along) > o.type->radius_m) continue;
+        const DQuat to = conjugate(to_double(o.rot1));
+        if (const auto hit = o.type->shape.first(rotate(to, d * -1.0), rotate(to, way * most - d))) nearest = std::min(nearest, hit->when * most);
+    }
+    if (nearest < most) reach = nearest;
+    const Vec3 spot = to_float(view.pos + way * reach - s.pos1);
+    if (look_sent_ && s.fire.looking && length(spot - *look_sent_) < 3e-4f * length(spot)) return;
+    look_sent_ = spot;
+    look_tick_ = scene.tick;
+    send_ship("weapon.aim", {{"point", {{"right_m", spot.x}, {"up_m", spot.y}, {"fwd_m", -spot.z}}}}, mouse_s_);
 }
 
 void Input::update(double dt) {
@@ -359,7 +412,8 @@ void Input::update(double dt) {
         if (const SceneShip* s = scene.find(ship); s && s->has_guns) { send_ship("weapon.fire", {{"on", fire}}, newest); firing_ = fire; }
 
     camera_.look_around(doing.contains("look_around"));
-    const float per_count = bindings_.value("aim", Json::object()).value("deg_per_count", 0.05f) * bindings_.value("aim", Json::object()).value("sensitivity", 1.f);
+    camera_.zoom = doing.contains("zoom") ? bindings_.value("aim", Json::object()).value("zoom", 5.f) : 1.f;
+    const float per_count = 1 / camera_.zoom * bindings_.value("aim", Json::object()).value("deg_per_count", 0.05f) * bindings_.value("aim", Json::object()).value("sensitivity", 1.f);
     const float turn_right = mouse_x_ * per_count, turn_up = -mouse_y_ * per_count;
     mouse_x_ = mouse_y_ = 0;
     if (camera_.mode == CameraMode::Free) {
@@ -379,6 +433,8 @@ void Input::update(double dt) {
     }
     const Pose pose = feed_.pose(*s, true);
     const Vec3 nose = forward_of(pose.rot);
+    gunner_ = s->has_guns && s->type->guns.empty();
+    camera_.orbit(gunner_, nose);
 
     // Someone else may fly it too: follow what they set, unless we have just set something ourselves.
     if (now - sent_s_ > 0.5 && !drift_) {
@@ -388,7 +444,10 @@ void Input::update(double dt) {
         else if (!s->helm.aiming) aim.reset();
     }
 
-    if (doing.contains("look_around")) camera_.look(turn_right, turn_up);
+    if (gunner_) {
+        camera_.look(turn_right, turn_up);
+        if (!doing.contains("look_around") && camera_.mode != CameraMode::Fixed) point_turrets(*s);  // a camera set down somewhere is not the gunner's view
+    } else if (doing.contains("look_around")) camera_.look(turn_right, turn_up);
     else if (turn_right != 0 || turn_up != 0) {
         if (!aim) aim = nose;
         const Quat view = camera_.view().rot;

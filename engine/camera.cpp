@@ -96,6 +96,12 @@ Camera::Camera(Access& access, SceneFeed& feed) : feed_(feed) {
     }
 }
 
+void Camera::orbit(bool on, Vec3 nose) {
+    if (on && !orbit_) { free_yaw_ = std::atan2(nose.x, -nose.z) / kRadPerDeg; free_pitch_ = std::asin(std::clamp(nose.y, -1.f, 1.f)) / kRadPerDeg; }
+    if (!on && orbit_) free_yaw_ = free_pitch_ = 0;
+    orbit_ = on;
+}
+
 void Camera::next_mode() { mode = mode == CameraMode::Chase ? CameraMode::Cockpit : CameraMode::Chase; }
 
 void Camera::toggle_free() {
@@ -114,7 +120,7 @@ View Camera::chase(const SceneShip& s, const Pose& p) const {
     const float d = std::max(chase_lengths * s.type->length_m, 6.f);
     View v;
     v.fov_deg = fov_deg;
-    v.rot = normalized(chase_rot_ * from_yaw_pitch_roll(looking_ ? free_yaw_ : 0, looking_ ? free_pitch_ : 0, 0));
+    v.rot = orbit_ ? from_yaw_pitch_roll(free_yaw_, free_pitch_, 0) : normalized(chase_rot_ * from_yaw_pitch_roll(looking_ ? free_yaw_ : 0, looking_ ? free_pitch_ : 0, 0));
     v.pos = p.pos + to_double(rotate(v.rot, {0, d * 0.22f, d}));
     return v;
 }
@@ -136,15 +142,18 @@ void Camera::update(double dt, std::optional<Vec3> aim) {
     }
     if (!s) { view_.pos = {0, 30, 120}; view_.rot = {}; view_.fov_deg = fov_deg; return; }
     const Pose p = feed_.pose(*s, true);
+    zoomed_ += (zoom - zoomed_) * float(1 - std::exp(-dt * 14));
+    auto narrow = [&] { view_.fov_deg = 2 * std::atan(std::tan(view_.fov_deg * 0.5f * kRadPerDeg) / zoomed_) / kRadPerDeg; };
     if (mode == CameraMode::Cockpit) {
         Vec3 eye{0, s->type->height_m * 0.25f, 0};
         view_.fov_deg = fov_deg;
         if (s->type->cameras.is_array())
             for (const auto& c : s->type->cameras)
                 if (c.value("kind", "") == "cockpit" && c.contains("at")) { eye = {c["at"].value("right_m", 0.f), c["at"].value("up_m", 0.f), -c["at"].value("fwd_m", 0.f)}; }
-        view_.rot = normalized(p.rot * from_yaw_pitch_roll(looking_ ? free_yaw_ : 0, looking_ ? free_pitch_ : 0, 0));
+        view_.rot = orbit_ ? from_yaw_pitch_roll(free_yaw_, free_pitch_, 0) : normalized(p.rot * from_yaw_pitch_roll(looking_ ? free_yaw_ : 0, looking_ ? free_pitch_ : 0, 0));
         view_.pos = p.pos + rotate(to_double(p.rot), to_double(eye));
         view_.hide = s->path;
+        narrow();
         return;
     }
     Quat goal = p.rot;
@@ -155,6 +164,7 @@ void Camera::update(double dt, std::optional<Vec3> aim) {
     if (chased_ != s->path) { chased_ = s->path; chase_rot_ = goal; }
     chase_rot_ = slerp(chase_rot_, goal, lag_s > 0 ? float(1 - std::exp(-dt / lag_s)) : 1.f);
     view_ = chase(*s, p);
+    narrow();
 }
 
 Json Camera::json() const {

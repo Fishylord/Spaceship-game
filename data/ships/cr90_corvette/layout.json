@@ -8,8 +8,8 @@
   "shield": { "facings": 6, "strength": 8000, "recharge_per_s": 360, "delay_s": 3 },
   "parts": { "engine_hp": 1500, "gun_hp": 800 },
   "turrets": {
-    "twin": {"name": "Double turbolaser turret", "hp": 120},
-    "small": {"name": "Single turbolaser", "hp": 60}
+    "twin": {"name": "Double turbolaser turret", "hp": 120, "weapon": "turbolaser_light", "turn_dps": 40, "turn_dps2": 80, "raise_dps": 30, "lowest_deg": -6, "highest_deg": 80},
+    "small": {"name": "Single turbolaser", "hp": 60, "weapon": "turbolaser_light", "turn_dps": 55, "turn_dps2": 120, "raise_dps": 40, "lowest_deg": -6, "highest_deg": 80}
   },
   "zones": [
     {"id": "head_upper", "right_m": [-10, 10], "up_m": [1, 10], "fwd_m": [62, 85], "holds": "Bridge"},

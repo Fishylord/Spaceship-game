@@ -10,7 +10,8 @@ struct SceneEngine {
     float output_frac{}, force_max_n{};
     bool thruster{};
 };
-struct SceneTurret { u32 index{}; float health_frac = 1, stopped_deg{}; };
+struct SceneTurret { u32 index{}; float health_frac = 1, turn_deg{}, raise_deg{}, turn_dps{}, raise_dps{}, loaded = 1, aim_m{}; TurretState state{}; };
+struct SceneTear { u64 ship{}; Vec3 at, normal; float strain{}, quiet_s{}; };
 struct SceneShip {
     u64 id{};
     std::string path;
@@ -42,6 +43,7 @@ struct Scene {
     std::shared_ptr<const Catalog> catalog;
     std::vector<SceneShip> ships;
     std::vector<SceneShot> shots;
+    std::vector<SceneTear> tears;
     const SceneShip* find(std::string_view path) const {
         for (const auto& s : ships) if (s.path == path) return &s;
         return nullptr;

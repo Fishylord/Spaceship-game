@@ -1,7 +1,7 @@
 ---
 title: HUD
 area: 04-control/ui
-milestones: [M3, M4, M5]
+milestones: [M2, M3, M4, M5]
 depends_on: [04-control/ui/ui-framework.md, 04-control/piloting/camera.md, 02-simulation/ship-systems/sensors.md]
 status: draft
 ---
@@ -40,6 +40,21 @@ The HUD shows what needs action now, near the centre, and everything else at the
 ### Capital
 
 The [bridge layout](../piloting/flying-capital-ships.md#bridge-screen): top line heading, roll and speed with time to reach; bottom strip shields, weapon groups, damage list and threat timers; 3D view above with ghost, salvo tracks and turret pips.
+
+### Turret rings (built)
+
+On a ship with turrets every turret shows where its barrels point **now**, at the distance it is aiming for, so the rings slide towards the cross as the turrets turn.
+
+| Mark | Meaning |
+| --- | --- |
+| Green ring | On target: it hits what the cross is on |
+| Amber ring | Still turning |
+| Small red cross | Its own hull is in the way |
+| Grey ring | The mark is out of range |
+| Bright arc on the ring | Reload: empty after a shot, a full circle when loaded |
+| Number | Turrets sharing this ring, when they aim at one spot |
+
+Each kind of gun has its own ring size, so rings on one spot nest. A line under the cross counts the blocked turrets. The box at the lower left lists every weapon with its reload and how many turrets are on target. Corners with "Locked" mark the locked ship, and the small ring beside it is where to aim. The idea of one marker per turret follows naval games.
 
 ### 3D markers
 
@@ -115,11 +130,13 @@ R4: up to 300 markers in one instanced draw; 0.3 ms CPU and 0.2 ms GPU (estimate
 
 ## Build steps
 
-1. M3: reticle, lead, bracket, speed, shields, hull, off-screen arrows, alerts.
-2. M3: situation card and wing state.
-3. M4: part schematic and message log.
-4. M5: capital layout, merging, HUD levels.
+1. [x] M2: turret rings, reload, weapon list, lock corners.
+2. M3: reticle, lead, bracket, speed, shields, hull, off-screen arrows, alerts.
+3. M3: situation card and wing state.
+4. M4: part schematic and message log.
+5. M5: capital layout, merging, HUD levels.
 
 ## Sources
 
-None beyond the linked documents. Layout follows common space-sim practice (from memory).
+- [World of Warships: gunnery and aiming](https://wiki.wargaming.net/en/Ship:Gunnery_and_Aiming): marks for each turret, locking a target. Ideas only.
+- The rest of the layout follows common space-sim practice (from memory).

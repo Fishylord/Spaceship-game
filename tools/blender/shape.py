@@ -5,7 +5,7 @@ glow and the size of the fine panel pattern the shader adds up close.
 """
 import json, os, struct
 import numpy as np
-import solid
+import arcs, solid
 from solid import Skin
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -286,7 +286,9 @@ def openness(part, rays=20, reach=None, rng=None):
 
 def finish(ship, parts, skin, turrets=(), made_by=None):
     """Writes both files of a ship: model.mesh to look at, and shape.json to hit. parts: {name: Part}; the first is the ship itself,
-    the others are turrets, which need a skin of their own. turrets: (part, place, normal, heading_deg, sway_deg)."""
+    the others are turrets.Gun. turrets: (part, place, normal, heading_deg), where they stand."""
+    guns = {k: g for k, g in parts.items() if hasattr(g, "muzzles")}
+    parts = {n: q for k, g in parts.items() for n, q in (((k, g.house), (k + "_guns", g.guns)) if k in guns else ((k, g),))}
     names, head, blobs, first_v, first_t = list(parts), [], [], 0, 0
     folder = os.path.join(SHIPS, ship)
     with open(os.path.join(folder, "layout.json"), encoding="utf-8") as f: layout = json.load(f)
@@ -317,9 +319,8 @@ def finish(ship, parts, skin, turrets=(), made_by=None):
     with open(path + ".new", "wb") as f:
         f.write(struct.pack("<4s4I", b"SSGM", 2, len(names), first_v, first_t * 3))
         f.write(b"".join(head) + b"".join(b[0] for b in blobs) + b"".join(b[1] for b in blobs))
-    kinds = {}
-    for k in names[1:]: kinds[k] = [b for b, _ in parts[k].skin.bodies]
-    solid.write(os.path.join(folder, "shape.json"), made_by or f"data/ships/{ship}/model.py", pieces, kinds, turrets, fitted)
+    free = arcs.free(pieces, guns, turrets, layout, long)
+    solid.write(os.path.join(folder, "shape.json"), made_by or f"data/ships/{ship}/model.py", pieces, guns, turrets, free, fitted)
     os.replace(path + ".new", path)
     print(f"  {len(turrets)} turrets, {os.path.getsize(path) / 1e6:.1f} MB; solid shape: {len(pieces)} bodies ({added} added for small gear), {sum(len(b[1]) for _, b in pieces):,} triangles")
     print(f"  fit: model to shape {fitted['model']}, shape to model {fitted['shape']}")

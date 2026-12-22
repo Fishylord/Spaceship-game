@@ -11,7 +11,7 @@ struct ViewConstants {  // must match shaders/common.slang
 };
 struct GlowConstants { float pixel[2], a, b; };  // must match shaders/down.slang and post.slang
 static_assert(sizeof(ViewConstants) <= 128);
-enum Kind : int { kFlame, kRound, kBolt, kDisc, kFire };  // must match shaders/plume.slang
+enum Kind : int { kFlame, kRound, kBolt, kDisc, kFire, kTear };  // must match shaders/plume.slang
 constexpr float kNear = 0.1f, kDustBox = 160;
 constexpr u32 kDustCount = 1400, kMaxFlames = 32768, kMaxInstances = 16384, kMaxParts = 2048, kSamples = 4, kGlowSteps = 5;
 
@@ -231,11 +231,18 @@ void Renderer::add_ships(const View& view, const SceneShip* shown, float height_
             const Vec3 place = at + rotate(p.rot, foot);
             const float reach = std::max(length(part.low), length(part.high));
             if (!part_index || pixels(place, reach) < 1.5f) continue;
-            Quat turn = turret_rotation(u.up, dead ? t.stopped_deg : turret_turn(u.pos_m, u.heading_deg, u.sway_deg, now));
+            const float since = shown || dead ? 0 : std::clamp(float(now - double(feed_.scene().tick) * kTickSeconds) - (s.path == input_.ship ? 0.f : float(kTickSeconds)), -1.f / 60, 0.03f);
+            Quat turn = turret_rotation(u.up, t.turn_deg + t.turn_dps * since);
             if (dead) turn = normalized(turn * from_yaw_pitch_roll(0, -7.f - float(t.index % 5), float(t.index % 7) - 3));
             const float own[4] = {dead ? 0.22f : look[0], dead ? 0.f : look[1], look[2], shown ? 10.f + float(first_turret_ + t.index) : 0.f};
             auto turned = [&](Vec3 v) { return rotate(p.rot, rotate(turn, v)); };
             add(mesh, part_index, turned({1, 0, 0}), turned({0, 1, 0}), turned({0, 0, 1}), place, own, visible && seen(place, reach));
+            if (const u32 guns = mesh.guns_of_kind[u.kind]) {  // the barrels tilt about their pivot
+                const Quat tilt = to_float(rotation({(t.raise_deg + t.raise_dps * since) * kRadPerDeg, 0, 0}));
+                const Vec3 pivot = s.type->turret_kinds[u.kind].pivot;
+                auto raised = [&](Vec3 v) { return turned(rotate(tilt, v)); };
+                add(mesh, guns, raised({1, 0, 0}), raised({0, 1, 0}), raised({0, 0, 1}), place + turned(pivot - rotate(tilt, pivot)), own, visible && seen(place, reach + length(pivot)));
+            }
         }
     };
     if (shown) draw(*shown, {});
@@ -293,6 +300,17 @@ void Renderer::add_effects(const View& view, std::vector<Flame>& flames) {
         const Vec3 ahead = to_float(way * (1 / speed));
         const float half = std::min(s.length_m * 0.5f, speed * (s.age_s + 0.01f) * 0.5f);
         put(kBolt, to_float(s.pos + s.velocity * (past - lag) - view.pos) - ahead * half, s.width_m * 1.8f, ahead * half, colour_of(s.colour) * 14.f);
+    }
+
+    for (const SceneTear& t : scene.tears) {  // the net where it is strained, and the holes in it
+        const SceneShip* s = nullptr;
+        for (const SceneShip& o : scene.ships) if (o.id == t.ship) { s = &o; break; }
+        if (!s || s->destroyed || s->path == view.hide) continue;
+        const Pose p = feed_.pose(*s, s == own);
+        const auto& net = scene.catalog->rules.net;
+        const float hole = net.hole_radius(s->type->radius_m, std::max(0.6f, t.strain)), fresh = std::exp(-t.quiet_s * 1.2f), open = net.opening(t.strain);
+        const Vec3 out = rotate(p.rot, t.normal), at = to_float(p.pos - view.pos) + rotate(p.rot, t.at) + out * (hole * 0.22f);
+        put(kTear, at, hole * 1.9f, out, Vec3{0.12f, 0.42f, 1.f} * (0.25f * std::min(1.f, t.strain) + 1.6f * fresh * std::min(1.f, 0.3f + t.strain)), std::min(0.999f, open) + float(u32(length(t.at) * 7) % 32));
     }
 
     static constexpr float lives[] = {0.07f, 3.f, 0.4f, 0.45f, 1.3f, 0.35f, 4.f};  // by Flash::Kind, seconds
@@ -494,6 +512,61 @@ void Renderer::handle_input(double dt) {
 }
 
 // The aim point, the nose and where the ship is really going. Drawn each frame from the newest mouse position.
+// Where every turret points, as rings that travel to the reticle. The arc round a ring fills while the gun loads. Rings of the
+// same kind that lie on one another become one, with their number.
+void Renderer::turret_markers(const SceneShip& own, const Pose& pose, const View& view, float s, const std::function<std::optional<std::pair<float, float>>(Vec3)>& on_screen) {
+    const float cx = float(gpu_.width()) * 0.5f, cy = float(gpu_.height()) * 0.5f;
+    for (const float q : {0.f, 0.5f, 1.f, 1.5f}) {  // the reticle
+        const float a = q * std::numbers::pi_v<float>, x = std::cos(a), y = std::sin(a);
+        panels_.path({{cx + x * 5 * s, cy + y * 5 * s}, {cx + x * 14 * s, cy + y * 14 * s}}, 0xffffffff, 2 * s, false);
+    }
+    struct Group { u32 kind; TurretState state; float x, y, loaded; int count; };
+    std::vector<Group> groups;
+    int blocked = 0, far = 0;
+    const Quat to_view = conjugate(view.rot);
+    for (const SceneTurret& t : own.turrets) {
+        if (t.health_frac <= 0 || t.aim_m <= 0) continue;
+        if (t.state == TurretState::HullInTheWay) ++blocked;
+        if (t.state == TurretState::TooFar) ++far;
+        const TurretType& u = own.type->turrets[t.index];
+        const TurretKind& k = own.type->turret_kinds[u.kind];
+        const Quat turn = turret_rotation(u.up, t.turn_deg), tilt = to_float(rotation({t.raise_deg * kRadPerDeg, 0, 0}));
+        const Vec3 pivot = u.pos_m + rotate(turn, k.pivot), along = rotate(turn, rotate(tilt, Vec3{0, 0, -1}));
+        const Vec3 place = to_float(pose.pos - view.pos) + rotate(pose.rot, pivot + along * t.aim_m);
+        if (rotate(to_view, place).z > 0) continue;
+        const auto at = on_screen(place);
+        if (!at || at->first < 0 || at->second < 0 || at->first > 2 * cx || at->second > 2 * cy) continue;
+        const float near = (k.reach_m > 12 ? 16.f : 26.f) * s;
+        const auto g = std::ranges::find_if(groups, [&](const Group& o) { return o.kind == u.kind && o.state == t.state && std::hypot(o.x / float(o.count) - at->first, o.y / float(o.count) - at->second) < near; });
+        if (g == groups.end()) groups.push_back({u.kind, t.state, at->first, at->second, t.loaded, 1});
+        else { g->x += at->first; g->y += at->second; g->loaded += t.loaded; ++g->count; }
+    }
+    std::vector<float> sizes;  // the biggest guns get the biggest rings; no two kinds the same, so that rings on the reticle lie inside each other
+    for (const auto& k : own.type->turret_kinds) sizes.push_back(k.reach_m);
+    std::ranges::sort(sizes);
+    std::vector<std::pair<float, float>> arc;
+    for (const Group& g : groups) {
+        const float x = g.x / float(g.count), y = g.y / float(g.count), loaded = g.loaded / float(g.count);
+        const auto rank = std::ranges::find(sizes, own.type->turret_kinds[g.kind].reach_m) - sizes.begin();
+        u32 same = 0;
+        for (u32 i = 0; i < g.kind; ++i) same += own.type->turret_kinds[i].reach_m == own.type->turret_kinds[g.kind].reach_m;
+        const float r = (13.f + 4.f * float(rank + same)) * s;
+        const u32 tone = g.state == TurretState::OnTarget ? 0xff7ae05cu : g.state == TurretState::HullInTheWay ? 0xff5a5affu : g.state == TurretState::TooFar ? 0xffb0a090u : 0xff47b3ffu;  // 0xAABBGGRR
+        if (g.state == TurretState::HullInTheWay) {  // these cannot fire there: a small cross, out of the way of the rest
+            const float k = 4 * s;
+            if (std::hypot(x - cx, y - cy) > 24 * s) for (const float q : {-1.f, 1.f}) panels_.path({{x - k, y - k * q}, {x + k, y + k * q}}, (tone & 0xffffff) | 0xa0000000, 1.5f * s, false);
+            continue;
+        }
+        panels_.ring(x, y, r, (tone & 0xffffff) | 0x50000000, 1.2f * s);
+        arc.clear();
+        const int n = std::max(1, int(std::round(40 * loaded)));
+        for (int i = 0; i <= n; ++i) { const float a = (float(i) / 40 - 0.25f) * 2 * std::numbers::pi_v<float>; arc.emplace_back(x + r * std::cos(a), y + r * std::sin(a)); }
+        if (loaded > 0.01f) panels_.path(arc, tone, (loaded >= 0.999f ? 2.6f : 2.f) * s, false);
+        if (g.count > 1 && std::hypot(x - cx, y - cy) > 60 * s) panels_.label(x + r + 14 * s, y - 9 * s, std::format("{}", g.count), tone);
+    }
+    if (blocked || far) panels_.label(cx, cy + 70 * s, (blocked ? std::format("{} blocked by the hull", blocked) : "") + (blocked && far ? ", " : "") + (far ? std::format("{} out of range", far) : ""), 0xffb0c0d0);
+}
+
 void Renderer::draw_markers() {
     const Scene& scene = feed_.scene();
     const View view = viewer_.on ? viewer_.view() : camera_.view();
@@ -516,7 +589,8 @@ void Renderer::draw_markers() {
         const Pose p = feed_.pose(*own, true);
         const Vec3 nose = forward_of(p.rot);
         if (const auto at = on_screen(nose)) panels_.cross(at->first, at->second, 9 * s, 0xffdbe6f0);
-        if (const auto at = on_screen(input_.aim.value_or(nose))) panels_.ring(at->first, at->second, 15 * s, 0xffffb758, 2 * s);
+        if (input_.gunner()) turret_markers(*own, p, view, s, on_screen);
+        else if (const auto at = on_screen(input_.aim.value_or(nose))) panels_.ring(at->first, at->second, 15 * s, 0xffffb758, 2 * s);
         if (length(own->velocity) > 5) {
             const Vec3 going = to_float(normalized(own->velocity));
             if (const auto at = on_screen(going)) panels_.diamond(at->first, at->second, 8 * s, 0xff70e08a);
@@ -525,15 +599,16 @@ void Renderer::draw_markers() {
         const FireControl& f = own->fire;
         if (own->has_guns && f.adjust && f.solved && f.target.id) {
             const Vec3 x = rotate(p.rot, {1, 0, 0}), y = rotate(p.rot, {0, 1, 0});
+            const Vec3 lead = f.lead + (input_.gunner() ? to_float(p.pos - view.pos) : Vec3{});  // from far behind a great ship, the place counts and not only the direction
             const float a = std::sqrt(std::max(0.01f, f.area_rr)), b = f.area_ru / a, c = std::sqrt(std::max(0.01f, f.area_uu - b * b));
             const u32 tone = f.in_reach ? 0xff5ce07a : 0xb047b3ff;
             std::vector<std::pair<float, float>> ring;
             for (int i = 0; i < 40; ++i) {
                 const float q = float(i) / 40 * 2 * std::numbers::pi_v<float>, u = 1.5f * std::cos(q), t = 1.5f * std::sin(q);
-                if (const auto at = on_screen(f.lead + x * (a * u) + y * (b * u + c * t))) ring.push_back(*at);
+                if (const auto at = on_screen(lead + x * (a * u) + y * (b * u + c * t))) ring.push_back(*at);
             }
             if (ring.size() == 40) panels_.path(ring, tone, 1.5f * s, true);
-            if (const auto at = on_screen(f.lead)) {
+            if (const auto at = on_screen(lead)) {
                 panels_.cross(at->first, at->second, 5 * s, tone);
                 panels_.label(at->first + 34 * s, at->second - 24 * s, std::format("{:.0f}%", 100 * f.chance), tone);
             }
@@ -547,7 +622,7 @@ void Renderer::draw_markers() {
         if (!at) continue;
         const float far = length(d), size = o.type->radius_m / far / tan_y * h * 0.5f;
         const std::string distance = far < 1000 ? std::format("{:.0f} m", far) : std::format("{:.1f} km", far / 1000);
-        const bool target = own && own->has_guns && own->fire.target.id == o.id;
+        const bool target = own && own->has_guns && own->fire.target.id == o.id, locked = target && own->fire.locked;
         float low = at->second + std::max(std::min(size * 0.35f, h * 0.3f), 10 * s), middle = at->first;
         if (target) {  // corners round what can be seen of the target
             const Pose p = feed_.pose(o, false);
@@ -562,7 +637,8 @@ void Renderer::draw_markers() {
             if (whole) {
                 const float cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, rx = std::max((x1 - x0) / 2 + 4 * s, 14 * s), ry = std::max((y1 - y0) / 2 + 4 * s, 14 * s), k = std::min(rx, ry) * 0.4f;
                 for (const auto& [sx, sy] : {std::pair{-1.f, -1.f}, {1.f, -1.f}, {1.f, 1.f}, {-1.f, 1.f}})
-                    panels_.path({{cx + sx * rx, cy + sy * (ry - k)}, {cx + sx * rx, cy + sy * ry}, {cx + sx * (rx - k), cy + sy * ry}}, 0xff4a62ff, 1.5f * s, false);
+                    panels_.path({{cx + sx * rx, cy + sy * (ry - k)}, {cx + sx * rx, cy + sy * ry}, {cx + sx * (rx - k), cy + sy * ry}}, 0xff4a62ff, (locked ? 2.5f : 1.2f) * s, false);
+                if (locked) panels_.label(cx, cy - ry - 24 * s, "Locked", 0xff4a62ff);
                 middle = std::clamp(cx, 120 * s, w - 120 * s);
                 low = cy + ry;
             } else { middle = w * 0.5f; low = h * 0.05f; }  // too close to go round it: its name moves to the top

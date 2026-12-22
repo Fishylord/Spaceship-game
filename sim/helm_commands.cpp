@@ -233,7 +233,6 @@ void register_helm_commands(CommandRegistry& r) {
                 if (x.world.get<Turret>(id)) {
                     Turret& t = x.tx->edit<Turret>(id);
                     const bool stood = t.health_frac > 0;
-                    if (stood && a.health_frac <= 0) t.stopped_deg = turret_turn(t, double(x.world.tick) * kTickSeconds);
                     t.health_frac = a.health_frac;
                     if (stood != (a.health_frac > 0)) x.world.emit(stood ? "turret.destroyed" : "turret.restored", a.ship.id, {{"turret", x.world.get<Name>(id)->id}, {"kind", t.kind}});
                     continue;
@@ -342,9 +341,32 @@ std::optional<Json> ship_view(const World& w, u64 id, std::string_view name) {
         j["shown_mps"] = std::round(ahead_mps < -0.5 * speed ? -speed : speed) + 0.0;  // below zero: flying backwards
         j["weapon"] = "";
         j["adjust"] = false;
+        j["guns"] = Json::array();
+        j["target"] = "";
+        j["locked"] = false;
+        j["self_choose"] = false;
         if (const FireControl* f = w.get<FireControl>(id)) {
             j["adjust"] = f->adjust;
             for (const u64 p : w.children(id)) if (const Gun* g = w.get<Gun>(p)) { if (const WeaponType* fitted = w.catalog->weapon(g->weapon)) j["weapon"] = fitted->name; break; }
+            if (type != w.catalog->ships.end() && type->second.guns.empty() && type->second.armed()) {  // per weapon: how many turrets follow, are on the mark and are loaded
+                const WeaponType* one = f->chosen.empty() ? nullptr : w.catalog->weapon(f->chosen);
+                j["weapon"] = one ? one->name : "All turrets";
+                j["self_choose"] = f->self_choose;
+                struct Row { int all = 0, ready = 0, on = 0; double load = 0; };
+                std::map<std::string, Row> rows;
+                for (const u64 p : w.children(id)) if (const Turret* u = w.get<Turret>(p); u && u->health_frac > 0 && u->index < type->second.turrets.size())
+                    if (const WeaponType* g = w.catalog->weapon(type->second.turret_kinds[type->second.turrets[u->index].kind].weapon)) {
+                        Row& r = rows[g->id];
+                        ++r.all; r.ready += u->wait_s <= 0; r.on += u->state == TurretState::OnTarget; r.load += 1 - std::clamp(u->wait_s / g->interval_s, 0.f, 1.f);
+                    }
+                j["guns"] = Json::array();
+                for (const auto& k : type->second.turret_kinds) if (const auto r = rows.find(k.weapon); r != rows.end() && r->second.all) {
+                    j["guns"].push_back({{"name", w.catalog->weapon(k.weapon)->name}, {"all", r->second.all}, {"on", r->second.on}, {"ready", r->second.ready}, {"load_pct", tidy(100 * r->second.load / r->second.all)}, {"chosen", f->chosen.empty() || f->chosen == k.weapon}});
+                    r->second.all = 0;
+                }
+            }
+            j["target"] = f->target.id ? w.path_of(f->target.id).substr(w.path_of(f->target.id).rfind('/') + 1) : "";
+            j["locked"] = f->locked;
         }
         if (const Hull* h = w.get<Hull>(id)) j["hull_pct"] = tidy(100 * h->structure / std::max(1.f, h->structure_max));
         if (const Shield* shield = w.get<Shield>(id); shield && shield->strength > 0) {

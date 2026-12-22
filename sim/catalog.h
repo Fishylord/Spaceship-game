@@ -29,10 +29,22 @@ struct GunType {
 struct TurretKind {
     std::string id, name;
     float hp{}, reach_m{};         // reach_m: of a ball round its foot that holds it
-    HitShape shape;                // looking forward, standing on its -y side
-    std::vector<SolidBody> house;  // without the barrels: what ships bump into
+    HitShape shape;                // of the house, looking forward, standing on its -y side
+    HitShape guns;                 // of the barrels when level; they tilt about the pivot
+    std::vector<SolidBody> house;  // what ships bump into
+    std::string weapon;            // in data/weapons.json; empty: it cannot shoot
+    float turn_dps{}, turn_dps2{}, raise_dps{}, lowest_deg{}, highest_deg{};
+    Vec3 pivot;                    // of the barrels, in the frame of the house
+    std::vector<Vec3> muzzles;     // when level
 };
-struct TurretType { std::string id; u32 kind{}, zone{}; Vec3 pos_m, up; float heading_deg{}, sway_deg{}; };
+constexpr int kArcSteps = 72;      // one value every 5 degrees round the turret, from straight behind over the left
+struct TurretType {
+    std::string id; u32 kind{}, zone{}; Vec3 pos_m, up; float heading_deg{};
+    // How far the barrels must be raised, in degrees: so that a shot does not hit the own ship, and so that they do not touch it.
+    // 99: no way. Worked out when the model is built.
+    std::array<i8, kArcSteps> shot_free{}, barrel_free{};
+};
+float arc_at(const std::array<i8, kArcSteps>& arc, float turn_deg);  // the stricter of the two nearest directions
 
 // What a shot does when it arrives. A weapon may combine all of them; the type decides shields and ricochets.
 enum class DamageType : u8 { Plasma, Piercing, PiercingExplosive, Explosive, Flak };
@@ -45,19 +57,28 @@ struct WeaponType {
     float penetration_mm{}, depth_m{};                 // of the piercing part, once inside
     float blast_radius_m{}, fuse_depth_m{};            // fuse_depth_m: how far inside it bursts
     float proximity_m{};                               // bursts this far in front of a target
+    float shield = 1, rip = 1;                         // on top of what its damage type does to shields
     u32 fragments{};                                   // thrown forward in a cone when it bursts
     float fragment_damage{}, fragment_mm{}, cone_deg{};
     u32 colour{};                                      // 0xRRGGBB
     float length_m{}, width_m{};
 };
 struct WeaponRules {
-    struct Type { float shield = 1; bool ricochets = false; };
+    struct Type { float shield = 1; bool ricochets = false; float rip = 1; };
     std::array<Type, 5> types;
     struct { float kelvin_per_heat = 625, soften_k = 800, melt_k = 1800, melt_whole_plate_k = 1500, soft_share = 0.7f, patch_m = 20, cool_s = 4, shield_heat = 0.5f, shield_cool_s = 6; } heat;
     struct {
         float find_deg = 15, keep_deg = 22, range_factor = 1.2f, manoeuvre_memory_s = 1.2f, evasion_calm = 0.12f, evasion_jinking = 0.45f, track_error_mrad = 6, track_floor = 0.2f, track_settle_s = 1,
               speed_error = 0.01f, own_turn_error = 0.02f, accel_smooth_s = 0.2f, silhouette_fill = 0.23f;
     } aim;
+    struct {  // how a shield tears where it is hit, and heals. See docs/02-simulation/defence-damage/shields/shield-net.md
+        float hold = 2.1f, hold_power = 0.67f, weak_hold = 0.35f, hole_m = 0.5f, hole_power = 0.65f, open_strain = 2.5f, most_strain = 16, edge_rip = 0.35f, start_strain = 0.002f, heal_per_s = 0.12f, heal_wait_s = 0.6f, heal_cost = 0.3f;
+        float hole_radius(float ship_radius_m, float strain) const { return hole_m * std::pow(ship_radius_m, hole_power) * std::sqrt(strain); }
+        float opening(float strain) const { const float a = std::clamp((strain - 1) / (open_strain - 1), 0.f, 1.f); return a * a * (3 - 2 * a); }
+        // What share of a hit gets through a tear, this far from its middle.
+        float leak(float ship_radius_m, float strain, float off_m) const { const float r = hole_radius(ship_radius_m, strain); return strain <= 1 ? 0.f : opening(strain) * std::clamp((r - off_m) / (0.35f * r), 0.f, 1.f); }
+    } net;
+    struct { float on_target_deg = 0.6f, choose_s = 0.5f, lock_range_factor = 3; } turrets;
 };
 const std::array<const char*, 5>& damage_type_names();
 
@@ -86,6 +107,7 @@ struct ShipType {
     std::vector<TurretType> turrets;
     Json visual, cameras;          // for the renderer
     float radius_m{};              // of a ball around the origin that holds the whole hull
+    bool armed() const { return std::ranges::any_of(turret_kinds, [](const TurretKind& k) { return !k.weapon.empty(); }); }  // with turrets that shoot
     u64 content_hash{};
     Json json() const;
 

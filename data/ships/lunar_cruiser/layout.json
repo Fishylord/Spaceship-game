@@ -8,8 +8,8 @@
   "shield": { "facings": 1, "strength": 200000, "recharge_per_s": 300, "delay_s": 0 },
   "parts": { "engine_hp": 20000, "gun_hp": 5000 },
   "turrets": {
-    "lance": {"name": "Lance turret", "hp": 25000},
-    "defence": {"name": "Defence turret", "hp": 1200}
+    "lance": {"name": "Lance turret", "hp": 25000, "weapon": "lance", "turn_dps": 8, "turn_dps2": 8, "raise_dps": 6, "lowest_deg": -3, "highest_deg": 65},
+    "defence": {"name": "Defence turret", "hp": 1200, "weapon": "defence_gun", "turn_dps": 70, "turn_dps2": 200, "raise_dps": 60, "lowest_deg": -5, "highest_deg": 85}
   },
   "zones": [
     {"id": "prow_tip_upper", "right_m": [-200, 200], "up_m": [0, 300], "fwd_m": [2250, 2700], "strength": 1.6, "holds": "Three torpedo tubes, augur array"},

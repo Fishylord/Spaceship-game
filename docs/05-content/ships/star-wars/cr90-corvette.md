@@ -94,7 +94,7 @@ A brave escort: fast for its size and hard on fighters from the flanks, but outm
 
 ## Build steps
 
-1. M4: hull, 6 turrets with arcs, 11 engines, one reactor, power and heat.
+1. [~] M4: the hull and 6 turrets with arcs are built (M2); 11 engines, one reactor, power and heat.
 2. M4: component damage and ship inspector view.
 3. M4: break at the neck into two physics bodies.
 4. M10: interior-lit windows, decals, wear.

@@ -18,18 +18,18 @@ A 1.6 km escort with a dorsal laser battery, dense point defence and a light voi
 | Mass, crew | about 6 million t, 26,000 | 40kwiki | medium |
 | Tabletop profile | weapons battery strength 4 (left, front, right), turrets 2, shields 1 | [BFG Remastered fleets](https://specialist-arms.com/bfg/BFG-Remastered-Official-Fleets_WIP.pdf) | medium: community copy of the game profile |
 | Battery type | laser-based | BFG Remastered fleets | medium |
-| Physical gun counts | 4 twin battery turrets, 32 point defence | this page | estimate |
+| Physical gun counts | 4 twin battery turrets, 50 point defence | this page | estimate |
 | Height | 500 m | this page | estimate |
 
 ## Layout
 
-Origin is the centre of mass, 750 m ahead of the stern. No source gives physical gun counts, so the game strength 4 is read as 8 barrels and turret rating 2 as 32 point-defence mounts. All positions are estimates. The battery uses weapon id `laser_battery` ([baselines](../../../00-foundation/baselines.md#weapons)). Shield, armour and damage values: [defence and damage](../../../02-simulation/defence-damage/README.md). Flight numbers: [handling profiles](../../../02-simulation/flight/handling-profiles.md).
+Origin is the centre of mass, 750 m ahead of the stern. No source gives physical gun counts, so the game strength 4 is read as 8 barrels and turret rating 2 as 50 point-defence mounts. All positions are estimates. The battery uses weapon id `laser_battery` ([baselines](../../../00-foundation/baselines.md#weapons)). Shield, armour and damage values: [defence and damage](../../../02-simulation/defence-damage/README.md). Flight numbers: [handling profiles](../../../02-simulation/flight/handling-profiles.md).
 
 | Part | Count | right_m | up_m | fwd_m | Note |
 | --- | --- | --- | --- | --- | --- |
-| Laser weapons battery turret (twin) | 4 | 0 | 110 | 450 to -90 | dorsal ridge; bears forward, port and starboard |
-| Point defence turret, dorsal | 16 | ±70 | 85 | 600 to -600 |  |
-| Point defence turret, ventral | 16 | ±70 | -85 | 600 to -600 |  |
+| Laser weapons battery turret (twin) | 4 | 0 | 126 | 400, 315, 35, -165 | dorsal ridge; bears forward, port and starboard |
+| Point defence turret, dorsal | 28 | ±70 | 85 | 600 to -600 |  |
+| Point defence turret, ventral | 22 | ±70 | -85 | 600 to -600 |  |
 | Plasma drive nozzle | 4 | ±45 | ±45 | -740 | four |
 | Manoeuvring thruster bank, bow | 2 | ±75 | 0 | 620 |  |
 | Manoeuvring thruster bank, stern | 2 | ±95 | 0 | -600 |  |
@@ -78,6 +78,10 @@ The hull is divided into 3D blocks that can each be breached, gutted or torn off
 - Buttresses at regular spacing along the flanks, long arched window rows, an eagle on the prow.
 - Build from repeating bays (one buttress, one window row) from the kit so the whole side reads as architecture.
 
+![battery turrets on the ridge](../../../images/blender-recipes/2026-12-22%20sword%20turrets.png)
+
+*2026-12-22: the battery turrets on the ridge, with a row of shrines between the pairs. All 54 turrets aim and fire.*
+
 ## Combat character
 
 A screen ship: stays near a cruiser, kills fighters and torpedoes, dies if it duels capital guns.
@@ -88,7 +92,7 @@ A screen ship: stays near a cruiser, kills fighters and torpedoes, dies if it du
 
 ## Build steps
 
-1. M9: hull from the bay kit; battery turrets, point defence, void shield.
+1. [~] M9: hull from the bay kit; battery turrets, point defence, void shield. Built in M2 except the void layers.
 2. M9: escort doctrine for captain AI.
 3. M10: ornament and lit windows.
 

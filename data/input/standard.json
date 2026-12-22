@@ -6,7 +6,7 @@
       "key:p": "pause", "key:period": "step", "key:minus": "slower", "key:equals": "faster", "key:backslash": "normal_speed"
     },
     "fighter": {
-      "mouse:move": "aim", "mouse:left": "fire", "key:k": "fire_adjust", "key:g": "next_weapon", "mouse:wheel": "throttle_fine",
+      "mouse:move": "aim", "mouse:left": "fire", "key:k": "fire_adjust", "key:g": "next_weapon", "key:t": "lock_target", "key:y": "self_choose", "mouse:right": "zoom", "mouse:wheel": "throttle_fine",
       "key:lshift": "throttle_up", "key:lctrl": "throttle_down", "key:x": "throttle_zero", "key:z": "throttle_full",
       "key:w": "pitch_up", "key:s": "pitch_down", "key:a": "turn_left", "key:d": "turn_right", "key:left": "strafe_left", "key:right": "strafe_right",
       "key:q": "roll_left", "key:e": "roll_right", "key:b": "drift", "key:v": "decoupled", "key:c": "next_camera", "key:lalt": "look_around"
@@ -18,5 +18,5 @@
     }
   },
   "speed": {"first_per_s": 0.2, "most_per_s": 1.0, "build_s": 1.2, "wait_at_zero_s": 0.4},
-  "aim": {"deg_per_count": 0.05, "limit_deg": 60, "cockpit_limit_deg": 32}
+  "aim": {"deg_per_count": 0.05, "limit_deg": 60, "cockpit_limit_deg": 32, "zoom": 5}
 }

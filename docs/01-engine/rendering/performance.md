@@ -150,15 +150,15 @@ The tables above are the budgets. Timers and markers must cost under 0.05 ms a f
 
 | View | Card, ms | Program, ms |
 | --- | --- | --- |
-| First flight, all eight ship types | 1.4 | 0.6 |
-| Star Destroyer, whole | 1.6 | 0.6 |
-| Over its deck | 4.2 | 0.6 |
-| At its terraces | 4.0 (worst 4.1) | 0.7 |
-| Its engines | 1.7 | 0.7 |
-| Lunar cruiser, broadside | 1.5 | 0.7 |
-| 60 fighters shooting | 2.1 (worst 2.2) | 0.7 |
+| First flight, all eight ship types | 1.6 | 0.5 |
+| Star Destroyer, whole | 1.8 | 0.5 |
+| Over its deck | 4.6 (worst 4.8) | 0.5 |
+| At its terraces | 4.3 (worst 4.4) | 0.6 |
+| Its engines | 1.9 | 0.6 |
+| Lunar cruiser, broadside | 1.8 | 0.6 |
+| 60 fighters shooting | 2.3 (worst 2.4) | 0.7 |
 
-The Star Destroyer in these numbers has 2.7 million triangles, four times as many as in the first measurement. Ships are drawn twice, first only their depth, then their light where nothing is in front. Without that first pass the terraces take 12.1 ms, because surfaces that end up hidden cast eight rays per pixel too.
+The Star Destroyer in these numbers has 2.5 million triangles, four times as many as in the first measurement. Ships are drawn twice, first only their depth, then their light where nothing is in front. Without that first pass the terraces take 12.1 ms, because surfaces that end up hidden cast eight rays per pixel too.
 
 ## Build steps
 

@@ -10,7 +10,7 @@ status: draft
 
 ## Summary
 
-Each mount is a two-axis servo with rate, acceleration and stop limits, working in the frame of a moving, rotating ship. Own-hull blocking is baked into one bit mask per mount, so the runtime check is one bit read. Lead is solved exactly for constant velocity and then corrected for target acceleration and gravity.
+Each mount is a two-axis servo with rate, acceleration and stop limits, working in the frame of a moving, rotating ship. Two small tables per mount keep shots and barrels clear of the ship's own hull. Lead is solved exactly for constant velocity and then corrected for target acceleration and gravity.
 
 ## Design
 
@@ -48,18 +48,28 @@ angle  += w * dt            (at a stop: clamp angle, set w = 0)
 - Power loss scales `w_max` and `accel`. A degraded traverse component does the same.
 - A mount is **on target** when the angle between barrel and aim direction is below `max(fire_tolerance, target angular radius)`.
 
-### Own-hull occlusion mask
+### Clear of its own hull
 
-One bit per direction: can a shot leave this mount without hitting its own ship.
+A turret must neither hit its own ship nor push its barrels through it. Both are measured on the [solid shape](../../../05-content/asset-pipeline/blender-recipes.md) when the model is built (`tools/blender/arcs.py`), with every other turret standing in the way as well.
 
-- Grid: 360 azimuth × 180 elevation cells of 1°. 64,800 bits = 8,100 bytes per mount.
-- 135 mounts = 1.09 MB. 530 mounts unshared = 4.3 MB. Ships of the same type share masks.
-- Bake: a data tool casts rays from the muzzle arc against the hull collision shapes. Each neighbouring turret is added as a fixed cylinder covering its whole sweep. Blocked cells are grown by one cell to cover muzzle offset.
-- File: `data/ships/<ship>/arcs.bin`, a built output keyed by a hash of the hull recipe.
-- Runtime: fire is allowed only if the bit at the current barrel angle is set. Target choice reads the bit at the desired angle.
-- Damage: when a hull zone leaves the ship, affected masks are rebaked on a job. The new mask takes effect exactly 120 ticks later (the tick waits if the job is late), so replays match. A full mount is 64,800 rays, about 65 ms on one core (estimate).
+- Each turret gets two tables of 72 whole degrees, one entry per 5° of turn: `shot_free`, the lowest angle at which a shot from every barrel clears the ship, and `barrel_free`, the lowest angle at which the barrels themselves are free.
+- 144 bytes per turret, kept in `shape.json`. They replace the planned bit mask of 8,100 bytes: hulls block from below, so one lowest angle per direction says it all ([D-033](../../../00-foundation/decisions.md)).
+- On the way to a mark the barrels rise in time for what is coming, and take the other way round where an obstacle is higher than they can lift.
+- Before each shot the turret also looks along every barrel at the exact angle. If its own ship is there, it does not fire.
+- A turret whose mark lies behind the hull goes as near as it can and reports `hull_in_the_way`. So port turrets never swing across the deck to fire to starboard.
+- When a hull zone leaves the ship, the tables stay as they are. They are then too careful, never too bold.
 
-Turrets do not block each other exactly. The fixed cylinder is conservative.
+States: `rest`, `turning`, `on_target`, `hull_in_the_way`, `too_far`, `no_target`.
+
+### Who points a turret
+
+| Order | Then |
+| --- | --- |
+| The pilot looks at a spot (`weapon.aim`) and the turret's weapon is among the chosen ones | It turns there, with the lead of the locked target added |
+| Otherwise, if `self_choose` is on | It takes the nearest hostile its own side can reach, looks round every 0.5 s, and fires by itself |
+| Otherwise | It goes back to its rest direction |
+
+All barrels of a turret fire together. Reloading runs on while it turns.
 
 ### Lead
 
@@ -111,17 +121,23 @@ Multi-barrel turrets toe each barrel in to the intercept point, limited to 2°. 
 
 Weapons with `shot_mass_kg > 0` apply `-shot_mass * s * dir` as an impulse at the mount, which pushes and turns the ship. Energy weapons have zero mass. A 1 t macrocannon shell at 2,000 m/s on a 28-million-tonne ship changes its speed by 0.07 mm/s, so this matters only for small ships with big guns.
 
+![rings where turrets aim](../../../images/aiming-and-arcs/2026-12-22%20turret%20rings.png)
+
+*2026-12-22: each ring is a turret's aim, or several on the same spot; the bright arc is its reload.*
+
 ## Parameters
 
 | Name | Starting value | Range | Source |
 | --- | --- | --- | --- |
 | Fighter gimbal | ±3° | 0 to 10° | tuned |
-| Light turbolaser traverse / accel | 45°/s, 90°/s² | 20 to 90 | estimate |
-| Heavy turbolaser turret | 15°/s, 20°/s² | 5 to 30 | estimate |
-| Point defence mount | 120°/s, 360°/s² | 60 to 200 | estimate |
+| XX-9 and NK-7 batteries, traverse / accel | 45°/s, 90°/s² | 20 to 90 | estimate |
+| Heavy turbolaser turret | 14°/s, 16°/s² | 5 to 30 | estimate |
+| Heavy ion, quad, medium | 12, 16 and 28°/s | 5 to 40 | estimate |
+| Lance turret | 8°/s, 8°/s² | 3 to 20 | estimate |
+| Defence turret | 70°/s, 200°/s² | 60 to 200 | estimate |
 | CR90 turret | 40°/s, 80°/s² | 20 to 90 | estimate |
 | Macrocannon broadside | 3°/s, arc ±30° | 1 to 10 | estimate |
-| Fire tolerance | 0.2° | 0.05 to 2° | tuned |
+| Fire tolerance, `on_target_deg` | 0.6° | 0.05 to 2° | tuned |
 | Dispersion, light / heavy / fighter / PD | 1.5 / 1.0 / 2 / 4 mrad | 0.2 to 10 | tuned |
 | Solution bias start / floor (regular) | 6 / 2 mrad | 0.5 to 20 | tuned |
 | Settling time (regular) | 4 s | 1 to 10 s | tuned |
@@ -129,56 +145,57 @@ Weapons with `shot_mass_kg > 0` apply `-shot_mass * s * dir` as an impulse at th
 ## Data
 
 ```cpp
-struct WeaponMount { u32 ship; Vec3 pivot; Quat base; float az, el, w_az, w_el;
-                     u32 mask_id; u8 barrels; RandomStream rng; };
-struct FiringArc   { float az_min, az_max, el_min, el_max; };
+struct Turret { Vec3 pos_m, up; float heading_deg, health_frac, turn_deg, raise_deg, turn_dps, raise_dps, wait_s;
+                TurretState state; ShipRef target; float aim_m; };
 ```
 
 ```json
-{ "id": "dorsal_07", "weapon": "turbolaser_heavy", "barrels": 2, "axis": "up",
-  "at": { "right_m": 62, "up_m": 118, "fwd_m": -240 },
-  "arc": { "az_deg": [-170, 170], "el_deg": [-5, 85] },
-  "traverse_dps": 15, "traverse_accel_dps2": 20, "hp": 6000 }
+{ "heavy_dual": { "name": "Dual heavy turbolaser turret", "hp": 6000, "weapon": "turbolaser_heavy",
+  "turn_dps": 14, "turn_dps2": 16, "raise_dps": 10, "lowest_deg": -4, "highest_deg": 70 } }
 ```
+
+This is per kind of turret, in `layout.json` of the ship. Places, rest directions and tables come from the model.
 
 ## Commands
 
 | Command | Arguments | Effect |
 | --- | --- | --- |
-| `weapon.aim` | `mount`, `direction` or `point` | Sets a manual aim intent for a controlled mount |
-| `weapon.fire` | `mount` or `group`, `down` | Holds or releases the trigger |
+| `weapon.aim` | `ship`, `point` | Points the turrets at a spot; without a point they go to rest |
+| `weapon.set_self_choose` | `ship`, `on` | Turrets that do not follow the pilot choose targets and fire |
+| `weapon.fire` | `ship`, `on` | Holds or releases the trigger |
 | `weapon.set_convergence` | `ship`, `distance_m` | Sets fixed-gun convergence range |
 
 ## Queries and events
 
 | Path or event | Returns or carries |
 | --- | --- |
-| `/ships/<id>/turrets/<mount>` | Angles, rates, on-target flag, reload, target, `shots_fired`, and `blocked_by`: `none`, `outside_arc`, `own_hull`, `friendly`, `no_target`, `out_of_range`, `traversing`, `reloading`, `no_power`, `no_ammo`, `destroyed`, `hold_fire` |
-| `/ships/<id>/turrets/<mount>/arc` | The mask, for the firing-arc debug view |
+| `/ships/<id>/turrets/<mount>` | Angles, rates, reload, state, target, distance and health |
 | `weapon.fired` | Projectile id, mount, barrel index, weapon id, muzzle position and velocity, target, tick |
 
 ## Performance
 
-Scene R4: 530 servos and lead solves at 60 Hz, under 0.1 ms. Mounts are stored as arrays grouped by ship, processed in parallel by ship. Masks cost at most 4.3 MB.
+Scene R4: 530 servos and lead solves at 60 Hz, under 0.1 ms. Mounts are stored as arrays grouped by ship, processed in parallel by ship. The tables take 144 bytes each.
 
 ## Tests
 
 | Test | Setup | Passes when |
 | --- | --- | --- |
-| Slew time | 15°/s, 20°/s² turret turns 90° | Settles in 6.75 s ± 0.05, overshoot < 0.1° |
+| Slew time | A heavy turret, 14°/s, turns 94.7° | Within 0.3 s of the reckoned 7.6 s (measured 7.4), no overshoot |
 | Hold while rolling | Fixed target, ship rolls 10°/s | Error < 0.1° after 1 s |
 | Lead | No error, target at constant velocity, 5 km | 100 of 100 bolts pass within 1 m |
 | Accelerating target | Constant 10 m/s², `k_a` = 1 | Miss < 2 m at 5 km |
-| Own hull | Every mount fires across its whole arc | Zero hits on own ship |
-| Arc image | Debug view of one Star Destroyer mount | Matches reference image |
+| Own hull | All turrets of four ships aim all round and fire | No hit on the own ship in 12,737 shots |
+| Barrels | The same, looking along each barrel at each step | No barrel inside the hull in 70,980 looks |
+| Led fire | A target crossing at 300 m/s, 6 km away | 12% of shots hit; none without the lead |
+| Own choice | One hostile on each side | Port turrets take port, starboard take starboard, none across |
 
 ## Build steps
 
-1. [~] M2: Mount components and servo, driven by a fixed direction, 135 instances. They are parts with health that turn the same way for the eye and for hits; the servo and aiming are missing.
+1. [x] M2: Mount components and servo, tilting barrels, aiming by the pilot or by themselves, firing and reloading.
 2. [x] M3: Muzzle velocity, constant-velocity lead, fighter gimbal and convergence. Built in M2 as [fire adjustment](../fire-adjustment.md).
-3. M4: Mask bake tool, runtime bit test, debug view.
+3. [x] M4: Tables of free directions and the look along the barrels. Built in M2.
 4. M4: Acceleration correction, aim error, recoil.
-5. M5: Rebake after hull zones separate.
+5. M5: New tables after hull zones separate.
 
 ## Sources
 

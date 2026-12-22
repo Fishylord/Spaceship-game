@@ -1,9 +1,10 @@
 # Shields
 
-Two kinds, chosen per ship file. Strengths are in the [master table](../README.md#master-strength-table).
+Two kinds, chosen per ship file, and one rule for both: a shield rips where it is hit. Strengths are in the [master table](../README.md#master-strength-table).
 
 | Document | Covers |
 | --- | --- |
+| [The shield as a net](shield-net.md) | Tears where fire lands, holes, healing, every balance value |
 | [Deflector](deflector.md) | Facings with energy pools, recharge, shifting (Star Wars) |
 | [Void](void.md) | Stacked layers that collapse and re-raise (Warhammer) |
 

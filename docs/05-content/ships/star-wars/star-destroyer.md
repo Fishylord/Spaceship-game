@@ -37,13 +37,13 @@ Origin is the centre of mass, 600 m ahead of the stern. Half-width at any point 
 | XX-9 heavy turbolaser battery, ventral edge | 20 | ±160 to ±410 | -22 to -26 | 400 to -370 | |
 | NK-7 ion cannon, dorsal line | 30 | ±100 to ±344 | 26 to 43 | 520 to -430 | second row inboard |
 | NK-7 ion cannon, ventral line | 30 | ±106 to ±330 | -30 to -47 | 450 to -430 | |
-| Dual heavy turbolaser turret | 6 | ±240 | 48 to 57 | -172 to -304 | on the deck beside the superstructure, three to a side |
-| Dual heavy ion turret | 2 | ±240 | 44 | -106 | just ahead of the turbolaser rows |
+| Dual heavy turbolaser turret | 6 | ±240 | 44 to 53 | -106 to -238 | in stepped wells beside the superstructure, three to a side |
+| Dual heavy ion turret | 2 | ±240 | 58 | -304 | behind the turbolasers, last in each row |
 | Quad heavy turbolaser | 2 | ±70 | 57 | 200 | dorsal, ahead of the superstructure |
 | Triple medium turbolaser | 3 | 0 | 60 to 45 | 318 to 560 | dorsal centreline |
 | Medium turbolaser | 2 | 0 | -44 to -37 | 555 to 640 | ventral centreline |
 
-60 + 60 + 6 + 2 + 2 + 3 + 2 = 135. Weapon ids: XX-9 uses `turbolaser_battery`; dual and quad heavy use `turbolaser_heavy`; triple and medium use `turbolaser_light`; NK-7 and dual ion use `ion_cannon`.
+60 + 60 + 6 + 2 + 2 + 3 + 2 = 135. Weapon ids: XX-9 uses `turbolaser_battery`, dual heavy `turbolaser_heavy`, quad `turbolaser_quad`, triple and medium `turbolaser_medium`, NK-7 `ion_battery`, dual ion `ion_heavy`.
 
 ### Tractor beams: exactly 10
 
@@ -67,7 +67,7 @@ Origin is the centre of mass, 600 m ahead of the stern. Half-width at any point 
 | Command bridge | 1 | 0 | 268 | -304 | front of the head |
 | Tractor targeting array and scanner | 1 | 0 | 318 | -340 | between the domes |
 | Forward sensor arrays | 1 | 0 | 5 | 940 |  |
-| Main solar ionisation reactor | 1 | 0 | -110 | -170 | ventral bulb, radius about 60 m |
+| Main solar ionisation reactor | 1 | 0 | -110 | -170 | ventral bulb, 150 m wide, 37 m below the hull |
 | Backup engine reactor | 1 | 0 | -20 | -500 |  |
 | Weapons reactor | 1 | 0 | 20 | -120 |  |
 | Bow auxiliary reactor | 1 | 0 | 0 | 620 |  |
@@ -81,7 +81,7 @@ Origin is the centre of mass, 600 m ahead of the stern. Half-width at any point 
 The hull is divided into 3D blocks that can each be breached, gutted or torn off. The model is described in [zones, components and parts](../../../02-simulation/defence-damage/ship-structure.md).
 
 <!-- zones:start -->
-42 zones and 113 joints. Generated from [layout.json](../../../../data/ships/isd_imperial_1/layout.json); edit it there.
+42 zones and 114 joints. Generated from [layout.json](../../../../data/ships/isd_imperial_1/layout.json); edit it there.
 
 | Zone | Count | right_m | up_m | fwd_m | Structure, each | Holds |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -106,12 +106,12 @@ The hull is divided into 3D blocks that can each be breached, gutted or torn off
 | `stern_core_lower` | 1 | -140 to 140 | -127 to 0 | -600 to -390 | 35,000 | Two emergency engines, backup reactor, rear shield generator |
 | `stern_inner_upper` | 2 | ±140 to ±310 | 0 to 92 | -560 to -390 | 17,000 | One main engine, ion cannons, tractor beam |
 | `stern_inner_lower` | 2 | ±140 to ±310 | -92 to 0 | -560 to -390 | 17,000 | Outer engine mounts, ion cannons |
-| `reactor_bulb` | 1 | -60 to 60 | -126 to -92 | -232 to -108 | 18,000 | Main reactor |
+| `reactor_bulb` | 1 | -88 to 88 | -135 to -92 | -258 to -82 | 21,000 | Main reactor |
 | `terrace_front` | 1 | -120 to 120 | 92 to 128 | 26 to 232 | 15,000 | Lower forward deck, gallery |
 | `terrace_side` | 2 | ±168 to ±228 | 92 to 118 | -492 to 26 | 13,000 | Crew quarters, turret control |
 | `terrace_fwd` | 1 | -168 to 168 | 92 to 152 | -250 to 26 | 25,000 | Troop decks, workshops |
 | `terrace_aft` | 1 | -168 to 168 | 92 to 152 | -536 to -250 | 25,000 | Crew, workshops, supplies |
-| `terrace_top` | 1 | -125 to 125 | 152 to 212 | -476 to -4 | 29,000 | Officers' decks, power for the tower |
+| `terrace_top` | 1 | -125 to 125 | 152 to 212 | -476 to -4 | 28,000 | Officers' decks, power for the tower |
 | `tower_neck` | 1 | -38 to 38 | 212 to 240 | -600 to -346 | 9,700 | Lifts and power lines to the bridge |
 | `bridge` | 1 | -50 to 50 | 240 to 330 | -436 to -298 | 11,000 | Command bridge, scanner |
 | `dome` | 2 | ±50 to ±136 | 240 to 328 | -434 to -298 | 11,000 | One shield generator dome |
@@ -119,14 +119,15 @@ The hull is divided into 3D blocks that can each be breached, gutted or torn off
 
 ## Shape recipe
 
-[model.py](../../../../data/ships/isd_imperial_1/model.py), 2.4 million triangles for the hull. Proportions were measured off pictures of the film model and of careful fan models, listed under Sources; nothing was copied from them.
+[model.py](../../../../data/ships/isd_imperial_1/model.py), 2.5 million triangles. Proportions were measured off pictures of the film model and of careful fan models, listed under Sources; nothing was copied from them.
 
 - Hull: two shallow pyramids, 12 m thick at the edge, that meet over a recessed trench. The stern is swept forwards towards the corners. The slanted edge carries four rows of long plates, the decks have large thin plates cut to follow the edges of the hull.
 - Superstructure: eight sloping roofs in tiers, each with overhanging edges over a wall of broken ledges, ribs, tanks and short rows of lights. A gallery runs along the ridge in front, and a block with five deep slots stands in the prow of the second tier.
 - Tower: a fin with a ribbed, ladder-like back, and a six-sided head whose front is a frame around layers of machinery. The bridge is a block in its middle with one dark band of windows. Two geodesic domes stand on rings of struts with a scanner between them.
 - Roof and deck details are things, not scattered boxes: sunken bays with machinery and beams, bundles of pipes that bend and end in junction boxes, plates with cut corners and bolts, round hatches, and a few groups of small gear (`fittings` in `tools/blender/kit.py`).
 - Stern: three nozzles of 58 m radius and four of 27 m, on a wall of machinery under the overhanging plates.
-- Belly: two hangars with lit walls, and the reactor bulb.
+- Belly: two hangars with lit walls, and the reactor bulb: a dome of eight petals with a cap, in a raised collar.
+- Turrets (`tools/blender/turrets.py`): the great ones are flat, eight-sided houses with two heavy barrels and ribbed sleeves, sunk in round wells beside the superstructure; the ion pair carries balls with wide, short muzzles; the quads and triples stand on low drums; the small batteries are narrow houses with thin barrels. Barrels tilt apart from the house.
 - Every one of the 135 turrets is a part of its own with its own health. See [turret damage](../../../02-simulation/defence-damage/ship-structure.md).
 
 ## Combat character
@@ -141,6 +142,10 @@ A fortress that wins face to face and dies to what gets behind it.
 
 *2026-12-22: the rebuilt terraces, with one turret shot out.*
 
+![turrets](../../../images/star-destroyer/2026-12-22%20turrets%20tracking.png)
+
+*2026-12-22: the starboard batteries follow a cruiser; ion bolts leave at the upper left.*
+
 ![components](../../../images/star-destroyer/2026-12-22%20components.png)
 
 *2026-12-22: the same model in the ship viewer, coloured by component.*
@@ -148,7 +153,7 @@ A fortress that wins face to face and dies to what gets behind it.
 ## Build steps
 
 1. [x] M2: grey hull at true size, 135 instanced turret placeholders from this table, sun and shadows.
-2. M4: ship file, arcs, fire control groups on a cut-down test version.
+2. [~] M4: ship file, arcs, fire control groups on a cut-down test version. The guns aim, fire and stay clear of the hull since M2; groups are missing.
 3. M5: full recipe, greebles, hangar openings, reactor, domes, section break-up.
 4. M6: captain AI keeps the aft quarter covered; squadrons launch from the hangar.
 5. M10: final materials, window lights, engine effects.
@@ -162,4 +167,5 @@ A fortress that wins face to face and dies to what gets behind it.
 
 - [Archivum: Imperial I-class Star Destroyer](https://starwars.archivum.wiki/article/Imperial_I-class_Star_Destroyer)
 - [Star Wars Technical Commentaries: towers](https://www.theforce.net/swtc/towers.html): shape of the tower, the domes and the scanner. Looked at only.
+- [Star Wars Technical Commentaries: Star Destroyers](https://www.theforce.net/swtc/isd.html): the order and shape of the heavy turrets, the reactor dome. Looked at only.
 - [Fractalsponge: Imperator class](https://fractalsponge.net/imperator-class-star-destroyer/): drawings from all sides, used for proportions. Looked at only.

@@ -95,11 +95,14 @@ const Meshes::Ship& Meshes::of(const ShipType& type, nvrhi::ICommandList* cmd) {
         // Which part of the model each kind of turret is.
         Mesh& close = m.ship.close;
         close.of_kind.clear();
+        close.guns_of_kind.clear();
         m.ship.detailed = !close.parts.empty();
         for (const auto& k : type.turret_kinds) {
             const auto p = std::ranges::find(close.parts, k.id, &Part::name);
             if (p == close.parts.end()) { if (m.ship.detailed) log_warn("the model of {} has no turret called {}: build it again with tools/models.ps1", type.id, k.id); m.ship.detailed = false; }
             close.of_kind.push_back(u32(p - close.parts.begin()));
+            const auto g = std::ranges::find(close.parts, k.id + "_guns", &Part::name);
+            close.guns_of_kind.push_back(g == close.parts.end() ? 0 : u32(g - close.parts.begin()));
         }
         std::vector<MeshVertex> v;
         Mesh solid;
@@ -116,6 +119,7 @@ const Meshes::Ship& Meshes::of(const ShipType& type, nvrhi::ICommandList* cmd) {
         };
         part("hull", type.shape);
         for (const auto& k : type.turret_kinds) if (!k.shape.empty()) { solid.of_kind.push_back(u32(solid.parts.size())); part(k.id, k.shape); } else solid.of_kind.push_back(0);
+        for (const auto& k : type.turret_kinds) if (!k.guns.empty()) { solid.guns_of_kind.push_back(u32(solid.parts.size())); part(k.id + "_guns", k.guns); } else solid.guns_of_kind.push_back(0);
         std::vector<u32> order(v.size());
         for (const Part& p : solid.parts) for (u32 i = 0; i < p.indices; ++i) order[p.first_index + i] = i;
         upload(solid, type.id + "_solid", std::as_bytes(std::span(v)), std::as_bytes(std::span(order)), cmd);
@@ -123,7 +127,7 @@ const Meshes::Ship& Meshes::of(const ShipType& type, nvrhi::ICommandList* cmd) {
         m.ship.triangles = 0;
         const Mesh& shown = m.ship.detailed ? close : m.ship.solid;
         for (const Part& p : shown.parts) if (&p == shown.parts.data()) m.ship.triangles += p.indices / 3;
-        for (const auto& u : type.turrets) m.ship.triangles += shown.parts[shown.of_kind[u.kind]].indices / 3;
+        for (const auto& u : type.turrets) m.ship.triangles += (shown.parts[shown.of_kind[u.kind]].indices + (shown.guns_of_kind[u.kind] ? shown.parts[shown.guns_of_kind[u.kind]].indices : 0)) / 3;
         m.turrets = u32(type.turrets.size());
     }
     return m.ship;

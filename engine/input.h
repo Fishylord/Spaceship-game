@@ -19,6 +19,7 @@ public:
     std::string ship;                                        // the one being flown: a path, or empty
     std::optional<Vec3> aim;                                 // where the player points, in system axes
     bool mouse_free = false, developer_panels = false;
+    bool gunner() const { return gunner_; }                  // the ship has turrets: the mouse points them and the keys steer
     bool drifting() const { return drift_; }
     bool decoupled() const { return decoupled_; }
     float throttle() const { return throttle_; }
@@ -36,6 +37,8 @@ private:
     void send_ship(const std::string& cmd, Json args, double time_s);
     void set_throttle(float v, double time_s);
     std::string context() const;
+    void point_turrets(const SceneShip& s);
+    const SceneShip* pointed_at(const SceneShip& s) const;   // the ship closest to where the player looks
     std::string action_of(const std::string& input) const;
     float held_sum(const std::string& cmd, const char* field) const;
 
@@ -52,7 +55,9 @@ private:
     float throttle_ = 0;                   // the setting that stays, even while drifting
     float sent_throttle_ = 0, sent_[3]{}, turn_[2]{};  // last sent: throttle; right, up, roll; the turn keys, sideways and up
     float speed_way_ = 0, speed_held_s_ = 0, zero_wait_s_ = 0;  // the speed keys: which way, for how long, and the stop at zero
-    bool firing_ = false, aim_changed_ = false, turning_[2]{}, drift_ = false, decoupled_ = false;
+    bool firing_ = false, aim_changed_ = false, turning_[2]{}, drift_ = false, decoupled_ = false, gunner_ = false;
+    std::optional<Vec3> look_sent_;        // the last spot given to the turrets
+    u64 look_tick_ = 0;
     double sent_s_ = -1;                   // when we last changed the helm ourselves
     u64 face_tick_ = 0, throttle_tick_ = 0;
     float camera_speed_ = 60;

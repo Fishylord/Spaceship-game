@@ -29,13 +29,7 @@ energy -= taken
 passed_share = 1 - taken / drain
 ```
 
-**Bleed-through.** Below 25% a facing leaks:
-
-```text
-bleed = 0.5 * (1 - energy / (0.25 * capacity))     0 at 25%, 0.5 at empty
-```
-
-The `bleed` share of each hit skips the shield and goes to armour; the rest is absorbed as above. At zero energy everything passes. Ion bleeds the same way and reaches components. Bleed-through also lets the crew see a facing failing.
+**Leaks.** A facing does not leak evenly. It rips where fire lands, more easily when it is drained, and lets shots through there: [the shield as a net](shield-net.md) (D-031). At zero energy everything passes. Ion passes through holes the same way and reaches components.
 
 ### Recharge and shifting
 
@@ -69,7 +63,6 @@ Generators are components (a Star Destroyer has 2 domes). Each supplies an equal
 | Name | Starting value | Range | Source |
 | --- | --- | --- | --- |
 | Capacity and output | per ship | — | [master table](../README.md#master-strength-table) |
-| Bleed start / maximum | 25% / 0.5 | 0 to 50% / 0 to 1 | tuned |
 | `ion_shield_factor` | 0.5 | 0 to 2 | tuned |
 | `pass_speed_mps` | 150 | 50 to 300 | tuned |
 | Standoff | 3 / 15 / 40 m | 1 to 100 m | estimate |
@@ -114,7 +107,6 @@ Scene R4: absorption is constant time per hit; recharge over about 700 facings a
 | Test | Setup | Passes when |
 | --- | --- | --- |
 | Drain | 100 bolts of 150 on a full 300,000 facing, no recharge | 285,000 left, nothing passes |
-| Bleed | Facing held at 12.5% | 25% ± 0.1% of damage reaches armour |
 | Shift conserves | Shift for 10 s | Total stored energy unchanged |
 | Fly under | Fighter enters at 100 m/s and fires | No shield event, hull hit |
 | Ram | Fighter enters at 300 m/s | Bounced, both damaged |
@@ -123,7 +115,7 @@ Scene R4: absorption is constant time per hit; recharge over about 700 facings a
 ## Build steps
 
 1. M3: Fighter facings, absorb, recharge, events.
-2. M4: Six facings, distribution, shift, bleed, ion, generators.
+2. M4: Six facings, distribution, shift, ion, generators.
 3. M5: Capital surface, pass-through craft.
 
 ## Open questions

@@ -138,8 +138,21 @@ struct Build {
             if (!kinds->is_object()) r.report("E002", "turrets", "should name kinds of turret");
             else for (const auto& [name, v] : kinds->items()) {
                 Reader k(v, file, "turrets." + name, errors);
-                t.turret_kinds.push_back({name, k.text("name"), float(k.number("hp", {}, 0.1)), 0, {}, {}});
+                TurretKind one;
+                one.id = name;
+                one.name = k.text("name");
+                one.hp = float(k.number("hp", {}, 0.1));
+                if (k.get("weapon")) {
+                    one.weapon = k.text("weapon");
+                    if (weapons && !weapons->contains(one.weapon)) k.report("E102", "weapon", std::format("is {}, which is not in data/weapons.json", one.weapon));
+                }
+                one.turn_dps = float(k.number("turn_dps", 20, 0.1, 720));
+                one.turn_dps2 = float(k.number("turn_dps2", 30, 0.1, 5000));
+                one.raise_dps = float(k.number("raise_dps", 15, 0.1, 720));
+                one.lowest_deg = float(k.number("lowest_deg", -5, -30, 30));
+                one.highest_deg = float(k.number("highest_deg", 80, 10, 89));
                 k.finish();
+                t.turret_kinds.push_back(std::move(one));
             }
         }
         const Json* zones = r.get("zones", true);
@@ -220,7 +233,7 @@ struct Build {
         Reader r(j, file, "", errors);
         r.get("made_by");
         if (const Json* f = r.get("fit")) t.fit = *f;
-        const Json *pieces = r.get("pieces", true), *kinds = r.get("turret_shapes"), *turrets = r.get("turrets");
+        const Json *pieces = r.get("pieces", true), *kinds = r.get("turret_shapes"), *barrels = r.get("turret_guns"), *turrets = r.get("turrets");
         r.finish();
         if (!pieces) return;
         auto body = [](const Json& b, u32 zone, HitShape& to) {
@@ -245,15 +258,27 @@ struct Build {
                     k.house.push_back(body(p, 0, k.shape));
                     for (const Vec3& q : k.house.back().points) k.reach_m = std::max(k.reach_m, length(q));
                 }
-                if (k.house.size() > 2) k.house.resize(2);  // foot and house; the rest are barrels
                 k.shape.build();
+                if (barrels && barrels->contains(k.id)) {
+                    const Json& g = (*barrels)[k.id];
+                    auto vec = [](const Json& v) { return Vec3{v.at(0).get<float>(), v.at(1).get<float>(), v.at(2).get<float>()}; };
+                    k.pivot = vec(g.at("pivot"));
+                    for (const auto& m : g.at("muzzles")) { k.muzzles.push_back(vec(m)); k.reach_m = std::max(k.reach_m, length(k.muzzles.back())); }
+                    for (const auto& p : g.at("bodies")) body(p, 0, k.guns);
+                    k.guns.build();
+                }
+                if (!k.weapon.empty() && k.muzzles.empty()) { r.report("E102", "turret_guns", std::format("has no barrels for {}, which has a weapon. Build the model again with tools/models.ps1 {}", k.id, t.id)); return; }
             }
             for (const auto& u : *turrets) {
                 const std::string kind = u.at("kind");
                 const auto k = std::ranges::find(t.turret_kinds, kind, &TurretKind::id);
                 if (k == t.turret_kinds.end()) { r.report("E102", "turrets", std::format("uses the kind {}, which layout.json does not name", kind)); return; }
                 auto vec = [&](const char* key) { const Json& v = u.at(key); return Vec3{v.at(0).get<float>(), v.at(1).get<float>(), v.at(2).get<float>()}; };
-                TurretType one{u.at("id"), u32(k - t.turret_kinds.begin()), 0, vec("at"), normalized(vec("up")), u.value("heading_deg", 0.f), u.value("sway_deg", 0.f)};
+                TurretType one{u.at("id"), u32(k - t.turret_kinds.begin()), 0, vec("at"), normalized(vec("up")), u.value("heading_deg", 0.f), {}, {}};
+                for (const auto& [name, to] : {std::pair{"shot_free", &one.shot_free}, std::pair{"barrel_free", &one.barrel_free}}) {
+                    to->fill(-90);
+                    if (u.contains(name)) for (size_t i = 0; i < kArcSteps; ++i) (*to)[i] = u[name].at(i).get<i8>();
+                }
                 // It stands on the zone just below its foot.
                 const Vec3 foot = one.pos_m - one.up * (t.length_m * 0.002f);
                 float nearest = 1e30f;
@@ -544,6 +569,7 @@ static void read_weapons(const Json& j, Catalog& to, std::vector<Error>& errors)
             Reader one = t.inside(damage_type_names()[i]);
             to.rules.types[i].shield = float(one.number("shield", {}, 0, 100));
             const Json* b = one.get("ricochets");
+            to.rules.types[i].rip = float(one.number("rip", {}, 0, 100));
             to.rules.types[i].ricochets = b && b->is_boolean() && b->get<bool>();
             one.finish();
         }
@@ -562,6 +588,11 @@ static void read_weapons(const Json& j, Catalog& to, std::vector<Error>& errors)
     numbers("fire_control", {{"find_deg", &a.find_deg}, {"keep_deg", &a.keep_deg}, {"range_factor", &a.range_factor}, {"manoeuvre_memory_s", &a.manoeuvre_memory_s}, {"evasion_calm", &a.evasion_calm}, {"evasion_jinking", &a.evasion_jinking},
                              {"track_error_mrad", &a.track_error_mrad}, {"track_floor", &a.track_floor}, {"track_settle_s", &a.track_settle_s}, {"speed_error", &a.speed_error}, {"own_turn_error", &a.own_turn_error},
                              {"accel_smooth_s", &a.accel_smooth_s}, {"silhouette_fill", &a.silhouette_fill}});
+    auto& n = to.rules.net;
+    numbers("shield_net", {{"hold", &n.hold}, {"hold_power", &n.hold_power}, {"weak_hold", &n.weak_hold}, {"hole_m", &n.hole_m}, {"hole_power", &n.hole_power}, {"open_strain", &n.open_strain}, {"most_strain", &n.most_strain},
+                           {"edge_rip", &n.edge_rip}, {"start_strain", &n.start_strain}, {"heal_per_s", &n.heal_per_s}, {"heal_wait_s", &n.heal_wait_s}, {"heal_cost", &n.heal_cost}});
+    if (n.open_strain <= 1 || n.most_strain < n.open_strain) r.report("E002", "shield_net.open_strain", "should be above 1 and not above most_strain");
+    numbers("turrets", {{"on_target_deg", &to.rules.turrets.on_target_deg}, {"choose_s", &to.rules.turrets.choose_s}, {"lock_range_factor", &to.rules.turrets.lock_range_factor}});
     Reader list = r.inside("weapons");
     for (const auto& [id, v] : list.j->items()) {
         if (id == "note") continue;
@@ -580,6 +611,8 @@ static void read_weapons(const Json& j, Catalog& to, std::vector<Error>& errors)
         for (const auto& [name, f] : std::initializer_list<std::pair<const char*, float*>>{{"spread_deg", &t.spread_deg}, {"swing_deg", &t.swing_deg}, {"cone_deg", &t.cone_deg}}) *f = float(w.number(name, 0, 0, 80));
         for (const auto& [name, f] : std::initializer_list<std::pair<const char*, float*>>{{"shell_kg", &t.shell_kg}, {"pierce", &t.pierce}, {"blast", &t.blast}, {"heat", &t.heat}, {"penetration_mm", &t.penetration_mm}, {"depth_m", &t.depth_m},
                  {"blast_radius_m", &t.blast_radius_m}, {"fuse_depth_m", &t.fuse_depth_m}, {"proximity_m", &t.proximity_m}, {"fragment_damage", &t.fragment_damage}, {"fragment_mm", &t.fragment_mm}}) *f = float(w.number(name, 0, 0, 1e7));
+        t.shield = float(w.number("shield", 1, 0, 100));
+        t.rip = float(w.number("rip", 1, 0, 100));
         t.fragments = u32(w.number("fragments", 0, 0, 1000));
         t.length_m = float(w.number("length_m", 5, 0.1, 1000));
         t.width_m = float(w.number("width_m", 0.2, 0.01, 100));
@@ -593,6 +626,12 @@ static void read_weapons(const Json& j, Catalog& to, std::vector<Error>& errors)
         to.weapons.emplace(id, std::move(t));
     }
     r.finish();
+}
+
+float arc_at(const std::array<i8, kArcSteps>& arc, float turn_deg) {
+    const float step = 360.f / kArcSteps, at = std::fmod(std::fmod(turn_deg + 180, 360.f) + 360, 360.f) / step;
+    const int low = int(at) % kArcSteps;
+    return float(std::max(arc[size_t(low)], arc[size_t((low + 1) % kArcSteps)]));
 }
 
 float turn_gain(const Handling& h) { return std::min(8.0f, 1 / h.spool_s); }  // 1/(4 x thruster time), which is a quarter of the main engines'

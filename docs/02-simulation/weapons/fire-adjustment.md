@@ -54,7 +54,9 @@ Each shot is aimed at a random place inside the area, in proportion to the odds.
 
 ### Choosing the target
 
-The nearest hostile to the nose within `find_deg` is followed until it leaves `keep_deg` or range. Each ship looks round five times a second, not all at once, so 1,200 armed ships stay cheap. Changing target starts the tracking error again.
+The nearest hostile to the nose within `find_deg` is followed until it leaves `keep_deg` or range. Each ship looks round five times a second, not all at once, so 1,200 armed ships stay cheap. Changing target starts the tracking error again. `T` [locks](turrets/fire-control.md) one ship instead, which is then kept wherever the ship points.
+
+On ships with turrets the same prediction leads every turret, each from its own place and with its own shot speed.
 
 ## Parameters
 
@@ -104,8 +106,9 @@ One solution per armed ship per tick. With 100 ships and 5,000 shots the whole w
 ## Build steps
 
 1. [x] M2: Prediction area, chance, spread of shots, limits, key and markers.
-2. M3: Choosing targets by key; power and sensor damage make the area larger.
-3. M4: The same prediction for [turrets](turrets/aiming-and-arcs.md), with crew skill.
+2. [x] M3: Choosing targets by key. Built in M2.
+3. M3: Power and sensor damage make the area larger.
+4. [~] M4: The same prediction for [turrets](turrets/aiming-and-arcs.md), done in M2; crew skill is missing.
 
 ## Open questions
 

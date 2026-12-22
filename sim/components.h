@@ -55,6 +55,7 @@ struct Shield {  // energy per facing; ships with two facings use fore and aft, 
     float fore{}, aft{}, port{}, starboard{}, dorsal{}, ventral{};
     float quiet_s{};  // since the last hit
     float heat{};     // 0 to 1, from plasma: a hot shield recharges slower
+    bool mend{};      // closes every tear in the net at the next tick
 };
 struct Zone {  // one 3D block of the hull with the armour in front of it
     Vec3 low, high;
@@ -67,23 +68,34 @@ struct Gun {
     float hp_max{}, health_frac = 1;
     float wait_s{};
 };
+enum class TurretState : u8 { Rest, Turning, OnTarget, HullInTheWay, TooFar, NoTarget };
 struct Turret {  // a gun house that turns on the hull and can be shot off
     std::string kind;       // a kind in the ship's layout.json
     u32 index{};            // in ShipType::turrets
     Vec3 pos_m, up;
-    float heading_deg{}, sway_deg{};
+    float heading_deg{};    // where it points at rest
     float hp_max{}, health_frac = 1;
-    float stopped_deg{};    // where it was pointing when it was destroyed
+    float turn_deg{}, raise_deg{};    // where it points: from straight ahead to the right, and up from its deck
+    float turn_dps{}, raise_dps{};
+    float wait_s{};         // until it is loaded
+    TurretState state{};
+    EntityRef target;       // its own choice, when the ship lets turrets choose
+    float aim_m{};          // how far away the spot is that it aims at; 0 at rest
 };
-float turret_turn(Vec3 pos_m, float heading_deg, float sway_deg, double seconds);  // of one that works
-float turret_turn(const Turret& t, double seconds);           // degrees from straight ahead. Until turrets aim (M3) they sweep to and fro
-Quat turret_rotation(Vec3 up, float turn_deg);                // in the ship's frame
+Quat turret_rotation(Vec3 up, float turn_deg);                // of the house, in the ship's frame
+struct TurretAxes { Vec3 ahead, side, up; };                  // turn 0, turn 90 and straight up, in the ship's frame
+TurretAxes turret_axes(Vec3 up);
 
 struct FireControl {
     bool firing{};
     bool adjust = true;        // the computer leads the target; off: the guns fire straight ahead
     float convergence_m = 500; // where the barrels cross when firing straight ahead
     EntityRef target;
+    bool locked{};             // the pilot chose this target: it is kept wherever the ship points
+    bool looking{};            // turrets follow `look`; otherwise they rest
+    Vec3 look;                 // the spot the pilot points at, from the ship, in system axes, metres
+    bool self_choose{};        // turrets that do not follow the pilot pick their own targets and fire
+    std::string chosen;        // the weapon whose turrets follow the pilot; empty: all
     u32 next_gun{};
     float gap_s{}, track_s{};
     DVec3 seen_velocity;       // of the target, last tick
@@ -103,6 +115,13 @@ struct Shot {  // a bolt or shell in flight. Not an entity: thousands live in on
     DVec3 pos_m, velocity_mps;
 };
 const TypeDef& shot_type();
+struct Tear {  // a weak spot in a ship's shield, where its net was hit. Not an entity either
+    EntityRef ship;
+    Vec3 at, normal;   // on the hull, in the ship's frame
+    float strain{};    // 1: the net rips. The hole widens from there on
+    float quiet_s{};   // since the last hit here
+};
+const TypeDef& tear_type();
 
 struct FlightComputer {
     Vec3 wanted_force_n, got_force_n, wanted_torque_nm, got_torque_nm;

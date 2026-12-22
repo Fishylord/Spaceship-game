@@ -51,7 +51,7 @@ Rules: no global binding uses a modifier. Fighter and Free camera use `LShift` a
 | --- | --- | --- |
 | Mouse move | Aim point | `helm` |
 | `LMB` | Fire primary | `weapon` |
-| `RMB` | Fire secondary | `weapon` |
+| `RMB` | Look closer (hold), 5 times | `camera` |
 | `MMB` | Target under reticle | `weapon` |
 | Wheel | Throttle, fine | `helm` |
 | `LShift` | Faster | `helm` |
@@ -70,11 +70,11 @@ Rules: no global binding uses a modifier. Fighter and Free camera use `LShift` a
 | `V` | Decoupled toggle | `helm` |
 | `N` | Level to horizon or surface | `helm` |
 | `F` | Match target speed | `helm` |
-| `T` | Target nearest to reticle | `weapon` |
+| `T` | Lock the ship nearest to the line of sight, again to let go | `weapon` |
 | `R` | Next hostile | `weapon` |
-| `Y` | Target my attacker | `weapon` |
+| `Y` | Turrets that do not follow you choose targets and fire, on or off | `weapon` |
 | `U` | Next subsystem | `weapon` |
-| `G` | Next weapon, to try them all; weapon grouping from M3 | `weapon` |
+| `G` | Next weapon; on a ship with turrets, which of them follow you | `weapon` |
 | `K` | [Fire adjustment](../../02-simulation/weapons/fire-adjustment.md) on or off | `weapon` |
 | `Mouse4` | Countermeasure, from M3 | `weapon` |
 | `1` | Power to weapons | `power` |
@@ -95,6 +95,8 @@ Rules: no global binding uses a modifier. Fighter and Free camera use `LShift` a
 | `LAlt` | Free look (hold) | `camera` |
 
 Sliding up and down has no key for now (the user's choice, 2026-12-22). The actions `strafe_up` and `strafe_down` still exist and can be bound.
+
+**Ships with turrets.** The mouse looks round and points the turrets, and only the keys steer the ship ([D-032](../../00-foundation/decisions.md)). `LAlt` lets you look round without moving them; letting go brings the view back.
 
 **Speed keys.** `LShift` and `LCtrl` move the set speed, slowly at first and faster while held. The pace is the same for every ship; how fast the ship then follows depends on its engines and mass. Slowing down waits at zero for a moment before going into reverse, so stopping is easy. The values are under `speed` in `data/input/standard.json`:
 

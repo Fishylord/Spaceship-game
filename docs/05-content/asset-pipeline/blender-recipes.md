@@ -27,30 +27,32 @@ blender --background --factory-startup --python-exit-code 1 ^
 
 ### As built in M2
 
-`tools\models.ps1 [ship ...]` runs the portable Blender 5.2.6 in `C:\b\ssg\tools\blender`, all ships at the same time: 36 seconds for eight. A running game picks up a new model within a second.
+`tools\models.ps1 [ship ...]` runs the portable Blender 5.2.6 in `C:\b\ssg\tools\blender`, all ships at the same time. The Star Destroyer takes longest, about 80 seconds, half of it for the arcs of its 135 turrets. A running game picks up a new model within a second.
 
 | File | Holds |
 | --- | --- |
 | `tools/blender/shape.py` | Plates, boxes, rods, wedges, turned shapes, smooth sheets, openness, saving |
 | `tools/blender/solid.py` | The solid shape: convex bodies, cut along the zones, and how well they fit |
+| `tools/blender/turrets.py` | Turrets: houses, barrels that tilt apart from them, where they pivot and where shots leave |
+| `tools/blender/arcs.py` | For each turret and direction: how low it can fire and lower its barrels without touching the ship |
 | `tools/blender/foreign.py` | [Models made elsewhere](adding-a-ship.md) |
-| `tools/blender/kit.py`, `gothic.py` | Parts shared by many ships: plated faces, windows, nozzles, turrets; buttresses, cathedrals, pinnacles |
+| `tools/blender/kit.py`, `gothic.py` | Parts shared by many ships: plated faces, windows, nozzles; buttresses, cathedrals, prows, pinnacles |
 | `data/ships/<ship>/model.py` | The recipe of a ship |
 | `data/ships/<ship>/model.mesh` | The model: hull and kinds of turret, corners, triangles. Not in the repository, since a recipe rebuilds it |
-| `data/ships/<ship>/shape.json` | The solid shape by zone, the shapes and places of the turrets, and the measured fit |
+| `data/ships/<ship>/shape.json` | The solid shape by zone, the shapes, places and [free directions](../../02-simulation/weapons/turrets/aiming-and-arcs.md) of the turrets, and the measured fit |
 
 Our own file replaces glTF ([D-027](../../00-foundation/decisions.md)). A corner takes 24 bytes and carries colour, openness, roughness, metal, glow and the size of the fine plate pattern that the shader adds up close.
 
 | Ship | Triangles | Turrets drawn |
 | --- | --- | --- |
-| Imperial I Star Destroyer | 2,680,000 | 135 |
-| Lunar cruiser | 293,000 | 86 |
-| T-65B X-wing | 112,000 | — |
-| Sword frigate | 108,000 | 54 |
-| Millennium Falcon | 99,000 | — |
-| CR90 corvette | 84,000 | 6 |
-| Fury interceptor | 69,000 | — |
-| TIE fighter | 42,000 | — |
+| Imperial I Star Destroyer | 2,465,000 | 135 |
+| Lunar cruiser | 655,000 | 84 |
+| T-65B X-wing | 111,000 | — |
+| Sword frigate | 306,000 | 54 |
+| Millennium Falcon | 131,000 | — |
+| CR90 corvette | 155,000 | 6 |
+| Fury interceptor | 154,000 | — |
+| TIE fighter | 40,000 | — |
 
 ![Millennium Falcon](../../images/blender-recipes/2026-12-22%20falcon.png)
 

@@ -3,7 +3,8 @@ import bmesh
 import numpy as np
 from shape import *
 import kit
-from kit import Face, cladding, clutter, fittings, turret, unit
+from kit import Face, cladding, clutter, fittings, unit
+import turrets
 
 HULL, PALE, GREY, DARK, STEEL, GOLD = rgb("#aeb0b0"), rgb("#bcbdbb"), rgb("#8d9091"), rgb("#3a3d40"), rgb("#74787b"), rgb("#ffc560")
 BOW, STERN, WIDE, CORNER, EDGE = 1000.0, -600.0, 492.5, -415.0, 12.0
@@ -271,7 +272,7 @@ S3 = lambda x, f: 92 - .22 * (x - 150)
 
 def superstructure(p, skin):
     low = lambda x, f: float(top(np.array(x), f))
-    deck(p, skin, [(0, 146), (103, 111), (120, 20), (120, -10)], D1, low, ["terrace_front"])
+    deck(p, skin, [(0, 146), (103, 111), (120, 20), (120, -10), (0, -10)], D1, low, ["terrace_front"], open_=3)
     deck(p, skin, [(150, 24), (184, -18), (184, -96), (150, -96)], S3, low, ["terrace_side"], open_=2, small=9)
     deck(p, skin, [(150, -30), (201, -83), (201, -470), (150, -488)], S1, low, ["terrace_side"], open_=3)
     deck(p, skin, [(180, -326), (227, -338), (227, -476), (180, -492)], S2, low, ["terrace_side"], open_=3, small=9)
@@ -505,16 +506,46 @@ def stern(p, skin):
 
 
 def belly(p, skin):
-    c = np.array([0, float(bottom(np.array(0.), -170)) + 46, -170.0])
-    a = np.linspace(np.arccos(46 / 62) + .02, 0, 9)
-    p.turned(c, (0, -1, 0), [(62 * np.cos(q), 62 * np.sin(q)) for q in a], [HULL * (1 if i % 2 else .93) for i in range(8)], 72, rough=.55, metal=.2, fine=1.0)
-    for i in range(16):
-        w = i / 16 * 2 * np.pi
-        q = np.linspace(.12, .7, 8)
-        d = np.stack([np.sin(q) * np.cos(w), -np.cos(q), np.sin(q) * np.sin(w)], 1)
-        p.rods(c + d[:-1] * 62.3, c + d[1:] * 62.3, .7, STEEL, 8, rough=.5, metal=.4)
-    a8 = np.arange(10) * np.pi / 5
-    skin.hull([[(62 * np.sin(q) * np.cos(w), c[1] - 62 * np.cos(q), -170 + 62 * np.sin(q) * np.sin(w)) for w in a8] for q in (a[0], .45, .1)], ["reactor_bulb"])
+    # The dome of the main reactor: 150 m wide where it leaves the belly, 37 m deep. Eight great petals, a cap, and a collar that follows the hull.
+    R, F = 94.5, -170.0
+    c = np.array([0, float(bottom(np.array(0.), F)) - 37 + R, F])
+    on_ball = lambda q, w, lift=0.: c + np.stack([np.sin(q) * np.cos(w), -np.cos(q), np.sin(q) * np.sin(w)], -1) * np.reshape(R + lift, (-1, 1) if np.ndim(lift) else ())
+    steps = np.radians([68, 60, 52, 45, 37, 29, 21.5, 14, 13, 8.5, 7.5, 0])
+    p.turned(c, (0, -1, 0), [((R - .5) * np.cos(q), (R - .5) * np.sin(q)) for q in steps], [GREY * .8] * 11, 96, rough=.6, metal=.3, fine=.8)
+    for i in range(8):
+        w0, w1 = (i + .035) * np.pi / 4, (i + .965) * np.pi / 4
+        for j, (q0, q1) in enumerate(((66, 53.5), (52.8, 41), (40.3, 28), (27.3, 15.2))):         # each petal in four courses, every course in two or three plates
+            n = 3 if j < 2 else 2
+            for e in range(n):
+                a, b = w0 + (w1 - w0) * (e + .012) / n, w0 + (w1 - w0) * (e + .988) / n
+                p.sheet(lambda u, v: on_ball(np.radians(q0 + (q1 - q0) * u), a + (b - a) * v), 5, 6, (0, 1), (0, 1), (HULL if (i + e) % 2 else PALE) * rng.uniform(.93, 1.03), lift=0, edge=.8, rough=.5, metal=.15, fine=.9)
+        w = np.full(12, i * np.pi / 4); q = np.radians(np.linspace(64, 14.5, 12))                  # the great ribs, with bolts
+        z = on_ball(q, w, .5)
+        p.rods(z[:-1], z[1:], 1.5, PALE, 10, rough=.5, metal=.3, fine=.6)
+        p.boxes(on_ball(q, w, .9), [[2.4, 1.0, 1.1]], np.stack([-np.sin(w), w * 0, np.cos(w)], 1), (on_ball(q, w) - c) / R, np.cross(np.stack([-np.sin(w), w * 0, np.cos(w)], 1), (on_ball(q, w) - c) / R), STEEL, .7, rough=.5, metal=.45, fine=.4)
+        for q0, k in ((47, 4), (34, 3)):
+            v = i * np.pi / 4 + rng.uniform(.12, .66, k)
+            z = on_ball(np.full(k, np.radians(q0)) + rng.normal(0, .03, k), v)
+            n = (z - c) / R
+            clutter(p, rng, z, np.stack([-np.sin(v), v * 0, np.cos(v)], 1), n, np.cross(np.stack([-np.sin(v), v * 0, np.cos(v)], 1), n), rng.uniform(.9, 2.4, (k, 2)), rng.uniform(.5, 1.4, k), GREY, longest=5)
+    for q0, r in ((53.1, .7), (40.6, .7), (27.6, .7), (14.6, 1.3)):
+        w = np.linspace(0, 2 * np.pi, 97); z = on_ball(np.full(97, np.radians(q0)), w, .2)
+        p.rods(z[:-1], z[1:], r, STEEL, 8, rough=.5, metal=.4)
+    p.turned(on_ball(np.array([0.]), np.array([0.]))[0] + [0, 3.0, 0], (0, -1, 0), [(0, 23), (2.2, 22.4), (2.8, 20.6), (3.6, 13), (3.4, 12), (4.6, 11.4), (5.2, 5), (4.4, 4.4), (4.4, 0)], [PALE, STEEL, HULL, DARK, PALE, PALE, DARK, STEEL], 48, rough=.5, metal=.25, fine=.8)
+    # The collar: three steps in the plating round the dome, notched at the ribs.
+    w = np.linspace(0, 2 * np.pi, 97)
+    ring = lambda r, up: np.stack([r * np.cos(w), bottom(r * np.cos(w), F + r * np.sin(w)) - up, F + r * np.sin(w)], 1)
+    for (r0, u0), (r1, u1), tone in (((79, 1.0), (81, 5.5), DARK), ((81, 5.5), (87, 5.5), PALE), ((87, 5.5), (88, 3.4), GREY), ((88, 3.4), (95, 3.4), HULL), ((95, 3.4), (96, 1.6), GREY), ((96, 1.6), (104, 1.6), PALE), ((104, 1.6), (105, 0), GREY)):
+        A, B = ring(r0, u0), ring(r1, u1)
+        out = np.stack([np.cos(w[:-1]), w[:-1] * 0 - (1.0 if u0 == u1 else .1), np.sin(w[:-1])], 1) if r0 > 80 else np.stack([-np.cos(w[:-1]), w[:-1] * 0 - .1, -np.sin(w[:-1])], 1)
+        p.quads(np.stack([A[:-1], A[1:], B[1:], B[:-1]], 1), kit.tones(rng, 96, tone, .025), .85, outward=out, rough=.6, metal=.2, fine=.9)
+    a16 = (np.arange(16) + .5) * np.pi / 8
+    d, e = np.stack([np.cos(a16), a16 * 0, np.sin(a16)], 1), np.stack([-np.sin(a16), a16 * 0, np.cos(a16)], 1)
+    z = np.stack([91.5 * np.cos(a16), bottom(91.5 * np.cos(a16), F + 91.5 * np.sin(a16)) - 4.4, F + 91.5 * np.sin(a16)], 1)
+    p.boxes(z, [[4.5, 1.2, 2.6]], e, (0, -1, 0), d, GREY, .6, rough=.5, metal=.4, fine=.5)
+    clutter(p, rng, z - [0, 1.0, 0], e, (0, -1, 0), d, rng.uniform(.8, 1.8, (16, 2)), rng.uniform(.6, 2, 16), STEEL, longest=4)
+    a12 = np.arange(16) * np.pi / 8
+    skin.hull([[tuple(z) for z in on_ball(np.full(16, np.radians(q)), a12, .4)] for q in (66, 45, 30, 15)] + [[(4 * np.cos(q), c[1] - R - 1.8, F + 4 * np.sin(q)) for q in a12]], ["reactor_bulb"])
     # The hangars: deep bays with lit walls, frames and docking arms.
     for f0, f1, w in HOLES:
         low = [float(bottom(np.array(0.), f)) for f in (f0, f1)]
@@ -537,33 +568,81 @@ def belly(p, skin):
                 p.boxes(((q0 + q1) / 2)[None], [[np.linalg.norm(q1 - q0) / 2, 1.6, 2.6]], unit(q1 - q0), unit(np.cross(unit(q1 - q0), (0, 0, 1.0)) * (1 if np.cross(unit(q1 - q0), (0, 0, 1.0))[1] < 0 else -1)), (0, 0, 1), PALE, .8, rough=.6, metal=.2, fine=.8)
 
 
+GREAT = (-106, -172, -238, -304)
+
+
+def well(p, skin, s, x, places, zones):
+    """The seats of the great turrets: round wells in three steps, sunk into one raised strip with notched corners and rails between them."""
+    n = unit([s * 113 * 1415 / 1600 / WIDE, 1, 113 / 1600])
+    r, up = 27.0, 3.6
+    for f in places:
+        o = np.array([s * x, ground(s * x, f), f], float)
+        a = unit(np.cross(n, (0, 0, 1.0))); b = np.cross(a, n)
+        at = lambda u, v, h=0.: o + a * np.reshape(u, (-1, 1)) + b * np.reshape(v, (-1, 1)) + n * np.reshape(h, (-1, 1))
+        w = np.arange(33) * np.pi / 16
+        q = np.maximum(np.abs(np.cos(w)), np.abs(np.sin(w)))
+        lim = np.minimum(32.5 / np.maximum(q, 1e-6), 38.5)                                   # a square with its corners cut off
+        A, B = at(np.cos(w) * r, np.sin(w) * r, up), at(np.cos(w) * lim, np.sin(w) * lim, up)
+        p.quads(np.stack([A[:-1], A[1:], B[1:], B[:-1]], 1), kit.tones(rng, 32, PALE, .02), 1, outward=n[None], rough=.6, metal=.15, fine=1.0)
+        L = at(np.cos(w) * (lim + .8), np.sin(w) * (lim + .8), -1.0)
+        p.quads(np.stack([B[:-1], B[1:], L[1:], L[:-1]], 1), GREY, .7, outward=(B[:-1] + B[1:]) / 2 - o, rough=.6, metal=.2, fine=.8)
+        p.turned(o, n, [(up, r), (up + .7, r - .3), (up + .7, r - 1.3), (up - .8, r - 1.6), (up - .8, r - 3.0), (up - 2.0, r - 3.3), (up - 2.0, r - 4.4), (.7, r - 4.8), (.7, 0)], [STEEL, PALE, GREY, HULL, GREY, HULL, DARK * 1.6, GREY], 48, rough=.6, metal=.25, fine=.7)
+        w = np.arange(24) * np.pi / 12
+        d, e = np.cos(w)[:, None] * a + np.sin(w)[:, None] * b, -np.sin(w)[:, None] * a + np.cos(w)[:, None] * b
+        p.boxes(o + d * (r - 2.3) + n * (up - .6), [[.5, .3, .7]], e, n, d, STEEL, .5, rough=.5, metal=.45, fine=.3)
+        for su in (-1, 1):
+            for sv in (-1, 1):                                                              # pads in the corners, each with its own machinery
+                c = at([su * 25.0], [sv * 25.0], up)
+                p.boxes(c + n * .5, [[3.4, .5, 3.4]], unit(a + b * su * sv), n, unit(b - a * su * sv), HULL, .7, rough=.6, metal=.2, fine=.7)
+                k = 6
+                clutter(p, rng, at(su * 25 + rng.uniform(-2.4, 2.4, k), sv * 25 + rng.uniform(-2.4, 2.4, k), up + 1.0), a, n, b, rng.uniform(.4, 1.0, (k, 2)), rng.uniform(.4, 1.6, k), STEEL, longest=2.4)
+            c = at([su * 30.2], [0.], up + .55)
+            p.boxes(c, [[.8, .55, 15]], a, n, b, HULL * .95, .8, rough=.6, metal=.2, fine=.6)
+        ring = lambda rad, h: [tuple(z) for z in at(np.cos(np.arange(8) * np.pi / 4 + np.pi / 8) * rad, np.sin(np.arange(8) * np.pi / 4 + np.pi / 8) * rad, h)]
+        skin.hull([ring(26.5, -2.5), ring(24.5, .7)], zones)                                 # the floor, and a low wall round it
+        for i in range(16):
+            t = np.array([i, i + 1]) * np.pi / 8
+            q = np.maximum(np.abs(np.cos(t)), np.abs(np.sin(t))); m = np.minimum(32.5 / q, 38.5)
+            skin.add(np.concatenate([at(np.cos(t) * k, np.sin(t) * k, h) for k, h in ((r - 1.0, up), (m, up), (r - 1.0, -2.0), (m, -2.0))]), zones)
+
+
+def seat(p, skin, at, n, up):
+    """A stepped round seat for a turret on the ridge."""
+    p.turned(at - n * 2.5, n, [(0, 17), (3.2, 17), (3.4, 16.2), (3.4, 14.6), (3.9, 14.4), (3.9, 0)], [GREY, STEEL, HULL, GREY, PALE], 8, rough=.6, metal=.2, fine=.8)
+    w = np.arange(16) * np.pi / 8
+    a = unit(np.cross(n, (0, 0, 1.0))); b = np.cross(a, n)
+    d, e = np.cos(w)[:, None] * a + np.sin(w)[:, None] * b, -np.sin(w)[:, None] * a + np.cos(w)[:, None] * b
+    p.boxes(at + d * 13.5 + n * 1.5, [[.7, .4, .6]], e, n, d, STEEL, .5, rough=.5, metal=.45, fine=.3)
+    skin.hull([[tuple(at + (np.cos(q) * a + np.sin(q) * b) * 16.5 + n * h) for q in np.arange(8) * np.pi / 4] for h in (-2.0, 1.1)])
+
+
 def build():
     ship, skin = Part(), Skin()
     hull(ship, skin); trench(ship); superstructure(ship, skin); tower(ship, skin); stern(ship, skin); belly(ship, skin)
-    parts = {"hull": ship, "battery": turret(9, 2, 11, 2.6), "ion_small": turret(8, 1, 10, 0, True), "heavy_dual": turret(34, 2, 40, 10), "ion_dual": turret(34, 2, 32, 11, True), "heavy_quad": turret(30, 4, 34, 5.5), "medium": turret(20, 3, 24, 4.6)}
+    parts = {"hull": ship, "battery": turrets.battery(), "ion_small": turrets.ion_ball(), "heavy_dual": turrets.great(1, (-8.6, 8.6), 2.1), "ion_dual": turrets.great(2, (-8.6, 8.6), 2.3, True),
+             "heavy_quad": turrets.great(4, (-10.4, -6.6, 6.6, 10.4), 1.35), "medium": turrets.axial()}
     guns = []
+    slope_at = lambda s, up: unit([s * 113 * 1415 / 1600 / WIDE, 1, 113 / 1600]) if up > 0 else unit([s * 115 * 1415 / 1600 / WIDE, -1, 115 / 1600])
 
-    def put(part, x, f, up, heading, sway):
-        s = np.sign(x)
-        slope = unit([s * 113 * 1415 / 1600 / WIDE, 1, 113 / 1600]) if up > 0 else unit([s * 115 * 1415 / 1600 / WIDE, -1, 115 / 1600])
+    def put(part, x, f, up, heading, lift=.3):
         y = ground(x, f) if up > 0 else float(bottom(np.array(x), f))
-        guns.append((part, (x, y + up * .3, f), slope, heading, sway))
+        guns.append((part, np.array([x, y, f]) + slope_at(np.sign(x), up) * lift, slope_at(np.sign(x), up), heading))
     line = lambda n, x0, x1, f0, f1: zip(np.linspace(x0, x1, n), np.linspace(f0, f1, n))
     for s in (1, -1):
-        for x, f in line(20, 104, 424, 600, -374): put("battery", s * x, f, 1, s * 70, 40)
-        for x, f in line(10, 160, 410, 400, -370): put("battery", s * x, f, -1, s * 70, 40)
-        for x, f in line(15, 100, 344, 520, -430): put("ion_small", s * x, f, 1, s * 60, 35)
-        for x, f in line(15, 106, 330, 450, -430): put("ion_small", s * x, f, -1, s * 60, 35)
-        for f in (-172, -238, -304): put("heavy_dual", s * 240, f, 1, s * 75, 30)
-        put("ion_dual", s * 240, -106, 1, s * 60, 30)
-        put("heavy_quad", s * 70, 200, 1, s * 25, 30)
-    for f in (318, 430, 560): guns.append(("medium", (0, ground(0, f) - .4, f), (0, 1, .07), 0, 45))
-    for f in (555, 640): guns.append(("medium", (0, float(bottom(np.array(0.), f)) + .4, f), (0, -1, .07), 0, 45))
+        for x, f in line(20, 104, 424, 600, -374): put("battery", s * x, f, 1, s * 70)
+        for x, f in line(10, 160, 410, 400, -370): put("battery", s * x, f, -1, s * 70)
+        for x, f in line(15, 100, 392, 520, -430): put("ion_small", s * x, f, 1, s * 60)
+        for x, f in line(15, 106, 330, 450, -430): put("ion_small", s * x, f, -1, s * 60)
+        for f in GREAT[:3]: put("heavy_dual", s * 240, f, 1, s * 75, .9)      # three pairs of lasers, and behind them one of ion cannons
+        put("ion_dual", s * 240, GREAT[3], 1, s * 75, .9)
+        put("heavy_quad", s * 70, 200, 1, s * 25, .9)
+        well(ship, skin, s, 240, GREAT, None)
+        well(ship, skin, s, 70, (200,), None)
+    for f in (318, 430, 560):
+        guns.append(("medium", (0, ground(0, f) + 1.2, f), unit((0, 1, .07)), 0))
+        seat(ship, skin, np.array([0, ground(0, f), f]), unit((0, 1, .07)), 1)
+    for f in (555, 640):
+        guns.append(("medium", (0, float(bottom(np.array(0.), f)) - 1.2, f), unit((0, -1, .07)), 0))
+        seat(ship, skin, np.array([0, float(bottom(np.array(0.), f)), f]), unit((0, -1, .07)), -1)
     assert len(guns) == 135, len(guns)
-    for s in (1, -1):  # round seats for the great turrets
-        for f in (-106, -172, -238, -304):
-            y = ground(s * 240, f)
-            ship.turned(np.array([s * 240., y - 1.5, f]), unit([s * .2, 1, .07]), [(0, 27), (2.0, 27), (2.4, 25), (2.4, 0)], [GREY, PALE, HULL], 8, rough=.6, metal=.2, fine=.8)
-            w = np.arange(16) * np.pi / 8
-            clutter(ship, rng, np.stack([s * 240 + 24 * np.cos(w), y + .6 - np.cos(w) * 24 * .2 * s, f + 24 * np.sin(w)], 1), (1, 0, 0), (0, 1, 0), (0, 0, 1), rng.uniform(.8, 2.2, (16, 2)), rng.uniform(1, 2.4, 16), STEEL, longest=4)
     finish("isd_imperial_1", parts, skin, guns)

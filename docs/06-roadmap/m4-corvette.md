@@ -32,7 +32,7 @@ The first ship with crewed turrets, a power network, heat, sensors and internal 
 ## Tasks
 
 <!-- steps:start -->
-0 of 50 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+1 of 51 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
 
 ### Engine
 
@@ -62,7 +62,9 @@ The first ship with crewed turrets, a power network, heat, sensors and internal 
 - [Hull break-up](../02-simulation/defence-damage/hull-breakup.md)
   - [ ] CR90 break at the neck; loads after a joint is lost.
 - [Deflector shields](../02-simulation/defence-damage/shields/deflector.md)
-  - [ ] Six facings, distribution, shift, bleed, ion, generators.
+  - [ ] Six facings, distribution, shift, ion, generators.
+- [The shield as a net](../02-simulation/defence-damage/shields/shield-net.md)
+  - [ ] Generators: a lost dome weakens the hold on its sides; crews choose what to mend first.
 - [Zones, components and parts](../02-simulation/defence-damage/ship-structure.md)
   - [ ] Parts for every component class; zone states on the CR90; power routes across joints.
 - [Handling profiles](../02-simulation/flight/handling-profiles.md)
@@ -83,13 +85,13 @@ The first ship with crewed turrets, a power network, heat, sensors and internal 
 - [Beams and ion](../02-simulation/weapons/beams-and-ion.md)
   - [ ] Ion load on components, ion bolts, recovery.
 - [Fire adjustment](../02-simulation/weapons/fire-adjustment.md)
-  - [ ] The same prediction for turrets, with crew skill.
+  - [ ] The same prediction for turrets, done in M2; crew skill is missing. *(being built)*
 - [Guided weapons](../02-simulation/weapons/guided-weapons.md)
   - [ ] Seeker limits, decoys, augmented term, proximity fuse.
 - [Point defence](../02-simulation/weapons/point-defence.md)
   - [ ] Roles, threat list, assignment against proton torpedoes and fighters.
 - [Turret aiming and arcs](../02-simulation/weapons/turrets/aiming-and-arcs.md)
-  - [ ] Mask bake tool, runtime bit test, debug view.
+  - [x] Tables of free directions and the look along the barrels. Built in M2.
   - [ ] Acceleration correction, aim error, recoil.
 - [Fire control](../02-simulation/weapons/turrets/fire-control.md)
   - [ ] Scoring, lazy greedy, ledger, friendly check.
@@ -127,9 +129,9 @@ The first ship with crewed turrets, a power network, heat, sensors and internal 
   - [ ] provenance check and ship inspector display.
   - [ ] `extends` and `overrides`; load a second ship with no code change.
 - [CR90 corvette](../05-content/ships/star-wars/cr90-corvette.md)
-  - [ ] hull, 6 turrets with arcs, 11 engines, one reactor, power and heat.
+  - [ ] the hull and 6 turrets with arcs are built (M2); 11 engines, one reactor, power and heat. *(being built)*
   - [ ] component damage and ship inspector view.
   - [ ] break at the neck into two physics bodies.
 - [Imperial I-class Star Destroyer](../05-content/ships/star-wars/star-destroyer.md)
-  - [ ] ship file, arcs, fire control groups on a cut-down test version.
+  - [ ] ship file, arcs, fire control groups on a cut-down test version. The guns aim, fire and stay clear of the hull since M2; groups are missing. *(being built)*
 <!-- steps:end -->

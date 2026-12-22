@@ -172,6 +172,7 @@ std::deque<ComponentDef> build() {
         t.field("ventral", &Shield::ventral);
         t.field("quiet_s", &Shield::quiet_s);
         t.field("heat", &Shield::heat).range(0, 1).doc("From plasma. A hot shield recharges slower");
+        t.field("mend", &Shield::mend).doc("Closes every tear in the net at the next tick");
         t.check_complete<Shield>();
     }
     {
@@ -201,10 +202,16 @@ std::deque<ComponentDef> build() {
         t.field("pos_m", &Turret::pos_m).in("m").doc("Its foot, in the ship's frame");
         t.field("up", &Turret::up).doc("Straight up from the hull there");
         t.field("heading_deg", &Turret::heading_deg);
-        t.field("sway_deg", &Turret::sway_deg).doc("How far it sweeps to each side");
         t.field("hp_max", &Turret::hp_max);
         t.field("health_frac", &Turret::health_frac).range(0, 1);
-        t.field("stopped_deg", &Turret::stopped_deg).doc("Where it pointed when it was destroyed");
+        t.field("turn_deg", &Turret::turn_deg).doc("Where it points, from straight ahead to the right");
+        t.field("raise_deg", &Turret::raise_deg).doc("How far its barrels are raised from the deck it stands on");
+        t.field("turn_dps", &Turret::turn_dps);
+        t.field("raise_dps", &Turret::raise_dps);
+        t.field("wait_s", &Turret::wait_s).doc("Until it is loaded");
+        t.field("state", &Turret::state).one_of({"rest", "turning", "on_target", "hull_in_the_way", "too_far", "no_target"});
+        t.field("target", &Turret::target).doc("Its own choice, when the ship lets turrets choose");
+        t.field("aim_m", &Turret::aim_m).doc("Distance to the spot it aims at; 0 at rest");
         t.check_complete<Turret>();
     }
     {
@@ -213,6 +220,11 @@ std::deque<ComponentDef> build() {
         t.field("adjust", &FireControl::adjust).doc("Fire adjustment. Off: guns fire straight ahead");
         t.field("convergence_m", &FireControl::convergence_m).range(10, 1e5);
         t.field("target", &FireControl::target);
+        t.field("locked", &FireControl::locked).doc("The pilot chose this target; it is kept wherever the ship points");
+        t.field("looking", &FireControl::looking).doc("Turrets follow the pilot");
+        t.field("look", &FireControl::look).in("m").doc("The spot the pilot points at, from the ship, in system axes");
+        t.field("self_choose", &FireControl::self_choose).doc("Turrets that do not follow the pilot pick targets and fire by themselves");
+        t.field("chosen", &FireControl::chosen).doc("The weapon whose turrets follow the pilot; empty: all");
         t.field("next_gun", &FireControl::next_gun).is_derived();
         t.field("gap_s", &FireControl::gap_s).is_derived();
         t.field("track_s", &FireControl::track_s).doc("How long this target has been followed");
@@ -235,14 +247,14 @@ std::deque<ComponentDef> build() {
 
 }  // namespace
 
-float turret_turn(Vec3 at, float heading_deg, float sway_deg, double seconds) {
-    return heading_deg + sway_deg * float(std::sin(std::fmod(seconds * 0.23 + at.x * 0.013 + at.z * 0.0071, 2 * 3.14159265358979323846)));
-}
-float turret_turn(const Turret& t, double seconds) { return t.health_frac <= 0 ? t.stopped_deg : turret_turn(t.pos_m, t.heading_deg, t.sway_deg, seconds); }
-Quat turret_rotation(Vec3 up, float turn_deg) {
+TurretAxes turret_axes(Vec3 up) {
     const Vec3 ahead = normalized(Vec3{0, 0, -1} - up * dot(Vec3{0, 0, -1}, up)), side = cross(ahead, up);
+    return {ahead, side.x < 0 ? side * -1.f : side, up};
+}
+Quat turret_rotation(Vec3 up, float turn_deg) {
+    const auto [ahead, side, top] = turret_axes(up);
     const float turn = turn_deg * kRadPerDeg;
-    const Vec3 fwd = ahead * std::cos(turn) + side * (std::sin(turn) * (side.x < 0 ? -1.f : 1.f)), x = cross(fwd, up), y = up, z = fwd * -1.f;
+    const Vec3 fwd = ahead * std::cos(turn) + side * std::sin(turn), x = cross(fwd, up), y = up, z = fwd * -1.f;
     // From three axes to a rotation.
     const float trace = x.x + y.y + z.z;
     Quat q;
@@ -253,6 +265,19 @@ Quat turret_rotation(Vec3 up, float turn_deg) {
     return normalized(q);
 }
 
+const TypeDef& tear_type() {
+    static const TypeDef type = [] {
+        TypeDef t = describe<Tear>("Tear", "A weak spot in a ship's shield.");
+        t.field("ship", &Tear::ship);
+        t.field("at", &Tear::at).in("m");
+        t.field("normal", &Tear::normal);
+        t.field("strain", &Tear::strain).doc("1: the net rips there");
+        t.field("quiet_s", &Tear::quiet_s);
+        t.check_complete<Tear>();
+        return t;
+    }();
+    return type;
+}
 const TypeDef& shot_type() {
     static const TypeDef type = [] {
         TypeDef t = describe<Shot>("Shot", "A bolt or shell in flight.");

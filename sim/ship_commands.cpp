@@ -66,6 +66,7 @@ static void fit_battle(Tx& tx, u64 id, const ShipType& type) {
         if (six) for (auto f : {&Shield::port, &Shield::starboard, &Shield::dorsal, &Shield::ventral}) s.*f = s.strength * share(old.*f, old.strength);
         s.quiet_s = old.strength > 0 ? old.quiet_s : 1e3f;
         s.heat = old.heat;
+        s.mend = old.mend;
         tx.edit<Shield>(id) = s;
     }
     for (const auto& z : type.zones) {
@@ -83,9 +84,9 @@ static void fit_battle(Tx& tx, u64 id, const ShipType& type) {
         const TurretType& u = type.turrets[i];
         const u64 p = part("turrets", u.id);
         const Turret old = w.get<Turret>(p) ? *w.get<Turret>(p) : Turret{};
-        tx.edit<Turret>(p) = {type.turret_kinds[u.kind].id, i, u.pos_m, u.up, u.heading_deg, u.sway_deg, type.turret_kinds[u.kind].hp, old.health_frac, old.stopped_deg};
+        tx.edit<Turret>(p) = {type.turret_kinds[u.kind].id, i, u.pos_m, u.up, u.heading_deg, type.turret_kinds[u.kind].hp, old.health_frac, old.hp_max > 0 ? old.turn_deg : u.heading_deg, old.hp_max > 0 ? old.raise_deg : std::clamp(arc_at(u.barrel_free, u.heading_deg), 0.f, type.turret_kinds[u.kind].highest_deg), 0, 0, old.wait_s, TurretState::Rest, {}, 0};
     }
-    if (!type.guns.empty() && !w.get<FireControl>(id)) tx.edit<FireControl>(id) = {};
+    if ((!type.guns.empty() || type.armed()) && !w.get<FireControl>(id)) tx.edit<FireControl>(id) = {};
     for (const u64 p : w.children(id)) if ((w.get<Zone>(p) || w.get<Gun>(p) || w.get<Turret>(p)) && !kept.contains(p)) tx.destroy(p);
 }
 

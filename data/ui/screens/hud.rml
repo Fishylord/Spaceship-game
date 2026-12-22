@@ -1,11 +1,17 @@
 <rml><head><title>Flight</title><link type="text/rcss" href="../base.rcss"/>
 <style>
-#speed_box { left: 30%; bottom: 40dp; width: 330dp; }
+#speed_box { left: 34%; bottom: 40dp; width: 330dp; }
 #state_box { right: 32%; bottom: 40dp; width: 310dp; }
 .big { font-size: 46dp; font-weight: bold; margin-right: 8dp; }
 .fill.back { background-color: #ffb347; }
 #hint { position: absolute; right: 24dp; bottom: 16dp; color: #8ea3b5; }
 .bar { width: 100%; margin: 8dp 0dp; }
+#guns_box { left: 24dp; bottom: 40dp; width: 450dp; font-size: 20dp; }
+#guns_box .row { padding: 2dp 0dp; }
+#guns_box .gun { width: 250dp; }
+#guns_box .bar { width: 70dp; height: 8dp; margin: 0dp 10dp 0dp 0dp; }
+#guns_box .fill { height: 8dp; }
+.off { opacity: 0.45; }
 </style></head>
 <body data-model="hud" q-source="/ships/{ship}/panel" q-rate="30">
 <div class="panel" id="speed_box" data-if="d.mass_kg > 0">
@@ -19,10 +25,17 @@
   <div data-if="d.weapon != ''">{{d.weapon}}</div>
   <div class="dim" data-if="d.weapon != '' && d.adjust">Fire adjustment on</div>
   <div class="warn" data-if="d.weapon != '' && !d.adjust">Fire adjustment off</div>
+  <div data-if="d.locked">Locked: {{d.target}}</div>
   <div class="dim">Shield {{d.shield_pct | round}}%, hull {{d.hull_pct | round}}%</div>
   <div class="dim">{{d.accel_mps2 | round}} m/s², turning {{d.turn_dps | round}}°/s</div>
   <div class="dim" data-if="!d.short">Engines {{d.alive}} of {{d.engine_count}}</div>
   <div class="warn" data-if="d.short">Engines {{d.alive}} of {{d.engine_count}}, at their limit</div>
+</div>
+<div class="panel" id="guns_box" data-if="d.mass_kg > 0 && d.guns.size > 0">
+  <div class="row" data-for="g : d.guns" data-class-off="!g.chosen">
+    <div class="gun">{{g.name}}</div><div class="bar"><div class="fill" data-style-width="g.load_pct + '%'"></div></div><div>{{g.on}} of {{g.all}} on</div>
+  </div>
+  <div class="dim" data-if="d.self_choose">The others pick their own targets</div>
 </div>
 <div id="hint">F1 shows all keys</div>
 </body></rml>

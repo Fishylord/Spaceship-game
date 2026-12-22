@@ -17,7 +17,7 @@ A 5 km line cruiser with broadside macrocannons and lances, six prow torpedo tub
 | Length, width | 5 km × 0.8 km | [Lexicanum](https://wh40k.lexicanum.com/wiki/Lunar_Cruiser_Cruiser), search excerpt | medium |
 | Mass, crew | 28 million t, about 95,000 | Lexicanum, search excerpt | medium |
 | Tabletop profile | per side: weapons battery strength 6 and lance strength 2; prow torpedoes strength 6; shields 2; turrets 2 | [BFG Remastered fleets](https://specialist-arms.com/bfg/BFG-Remastered-Official-Fleets_WIP.pdf) | medium: community copy of the game profile |
-| Physical counts | 12 macrocannons and 2 lance turrets per side, 6 tubes, 72 point defence | this page | estimate |
+| Physical counts | 12 macrocannons and 2 lance turrets per side, 6 tubes, 80 point defence | this page | estimate |
 | Height | 1,400 m | this page | estimate |
 
 ## Layout
@@ -30,12 +30,12 @@ Origin is the centre of mass, 2,300 m ahead of the stern. Counts are read from t
 | Macrocannon, port battery, lower deck | 6 | -330 | -80 | 900 to -600 |  |
 | Macrocannon, starboard battery, upper deck | 6 | 330 | 60 | 900 to -600 |  |
 | Macrocannon, starboard battery, lower deck | 6 | 330 | -80 | 900 to -600 |  |
-| Lance turret, port | 2 | -300 | 180 | 100 to -300 |  |
-| Lance turret, starboard | 2 | 300 | 180 | 100 to -300 |  |
+| Lance turret, port | 2 | -262 | 296 | 250 and -450 | on drums, above the battlements |
+| Lance turret, starboard | 2 | 262 | 296 | 250 and -450 |  |
 | Prow torpedo tube | 3 | -90 to 90 | 40 | 2600 | upper row |
 | Prow torpedo tube | 3 | -90 to 90 | -60 | 2600 | lower row |
-| Point defence turret, dorsal | 36 | ±200 | 260 | 1500 to -1500 |  |
-| Point defence turret, ventral | 36 | ±200 | -260 | 1500 to -1500 |  |
+| Point defence turret, dorsal | 36 | ±130 to ±230 | about 290 | 2150 to -1650 |  |
+| Point defence turret, ventral | 44 | ±130 to ±230 | about -300 | 2150 to -1650 |  |
 | Plasma drive nozzle | 4 | ±140 | ±140 | -2280 | four |
 | Manoeuvring thruster bank, bow | 2 | ±280 | 0 | 1900 |  |
 | Manoeuvring thruster bank, stern | 2 | ±300 | 0 | -1800 |  |
@@ -96,6 +96,8 @@ The hull is divided into 3D blocks that can each be breached, gutted or torn off
 - Details: buttresses, galleries of lit windows, statues, eagle prow plate, antenna forests.
 - Repeating 100 m bays from the kit, varied by seed; ornament instanced. This is the heaviest greeble load of any ship.
 
+**As built.** 84 turrets aim and fire: 4 lances and 80 defence turrets. The lances are armoured domes with three ribbed barrels, lit windows and a skull boss, on drums high enough to fire over the buttresses. The prow has a ram, gilded bands, a gallery and torpedo tubes; the flanks have flying buttresses and window tracery. The 24 broadside macrocannons and the torpedo tubes are part of the hull and do not fire yet.
+
 ## Combat character
 
 A broadside fighter: launch torpedoes while closing, then turn and circle. Its turn rate (0.6°/s) makes every manoeuvre a plan.
@@ -105,7 +107,7 @@ A broadside fighter: launch torpedoes while closing, then turn and circle. Its t
 
 ## Build steps
 
-1. M9: hull bays, macrocannon salvos, lances, torpedoes, void layers.
+1. [~] M9: hull bays, macrocannon salvos, lances, torpedoes, void layers. Hull and lances were built in M2.
 2. M9: broadside doctrine; fight the Star Destroyer and tune to the 8 to 15 minute target.
 3. M10: ornament, interior-lit ports, muzzle and drive effects.
 
@@ -117,4 +119,5 @@ A broadside fighter: launch torpedoes while closing, then turn and circle. Its t
 
 - [BFG Remastered fleet lists, a community compilation (PDF)](https://specialist-arms.com/bfg/BFG-Remastered-Official-Fleets_WIP.pdf)
 - [40kwiki: Lunar-class cruiser](https://40kwiki.github.io/wiki/Lunar-class_cruiser/), fan wiki
+- [Warhammer 40,000 ship artwork on ArtStation](https://www.artstation.com/artwork/EVr8mn), sent by the user: the style of prow and turrets. Looked at only.
 - [Baselines](../../../00-foundation/baselines.md)
