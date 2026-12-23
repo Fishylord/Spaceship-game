@@ -1,4 +1,4 @@
-#include "engine/synth.h"
+#include "engine/recordings.h"
 #include "base/files.h"
 
 #include <span>
@@ -52,11 +52,11 @@ float softened(float phase, float step) {  // takes the harsh edge off a jump in
     return 0;
 }
 
-const std::vector<std::string> kSources{"sine", "saw", "square", "noise", "brown", "crackle", "metal"};
+const std::vector<std::string> kSources{"file", "sine", "saw", "square", "noise", "brown", "crackle", "metal"};
 constexpr float kMetal[] = {1, 1.47f, 2.09f, 2.56f, 3.39f, 4.08f, 5.18f, 6.71f};  // of a struck plate: not in tune with each other
 
 // Adds one layer. For a loop, everything that swings does so a whole number of times, and noise is blended into its own start.
-void add_layer(std::vector<float>& out, const Json& j, Dice dice, float vary, bool loop) {
+void add_layer(std::vector<float>& out, const Json& j, Dice dice, float vary, bool loop, u32 variant) {
     const float length = float(out.size()) / kRate;
     const std::string src = j.value("src", "sine");
     const Json env = j.value("env", Json::object()), filter = j.value("filter", Json::object()), fm = j.value("fm", Json::object()), am = j.value("am", Json::object()), wobble = j.value("wobble", Json::object());
@@ -69,7 +69,21 @@ void add_layer(std::vector<float>& out, const Json& j, Dice dice, float vary, bo
     if (loop) pitch.from = pitch.to;
     Glide colour = glide(filter.value("freq_hz", Json()), 20000, filter.value("sweep_s", sweep));
     if (loop) colour.from = colour.to;
-    const bool noise = src == "noise" || src == "brown" || src == "crackle", metal = src == "metal";
+    // A recording: which one, where it starts, and how fast it runs. Slower is deeper and longer.
+    Samples tape;
+    double tape_at = 0;
+    Glide speed = glide(j.value("speed", Json()), 1, sweep);
+    if (src == "file") {
+        const Json takes = j.value("takes", Json::array());
+        if (takes.empty()) return;
+        const Json& take = takes[variant % takes.size()];
+        tape = find_recording(take.at(0).get<std::string>());
+        if (!tape || tape->empty()) return;
+        tape_at = take.size() > 1 ? take.at(1).get<double>() * kSoundRate : 0;
+        for (float* v : {&speed.from, &speed.to}) *v *= std::pow(2.f, vary * j.value("vary", 0.6f) / 12);
+        if (loop) speed.from = speed.to;
+    }
+    const bool noise = src == "noise" || src == "brown" || src == "crackle" || src == "file", metal = src == "metal";
     const int voices = metal ? int(std::size(kMetal)) : noise ? 1 : std::clamp(j.value("voices", 1), 1, 8);
     const float spread = j.value("spread", 0.3f);  // semitones between the outermost voices
     const float ratio = fm.value("ratio", 1.f), depth = fm.value("depth", 0.f), fade = fm.value("d", 0.f), am_hz = whole(am.value("hz", 0.01f)), am_depth = am.value("depth", 0.f), wobble_hz = whole(wobble.value("hz", 0.01f)), semis = wobble.value("semis", 0.f);
@@ -94,15 +108,23 @@ void add_layer(std::vector<float>& out, const Json& j, Dice dice, float vary, bo
     double am_phase = 0, wobble_phase = 0;
     if (loop) { am_phase = -double(lead) / kRate * am_hz; wobble_phase = -double(lead) / kRate * wobble_hz; }
     const size_t skip = size_t(delay * kRate);
-    float hz = pitch.from;
+    float hz = pitch.from, run = speed.from;
     for (size_t i = 0; i < count + lead; ++i) {
         const float t = float(i) / kRate;
         if (i % 16 == 0) {
             hz = pitch.at(t);
+            run = speed.at(t);
             if (filtered) for (Filter& one : f) one.tune(colour.at(t), q);
         }
         float x = 0;
-        if (src == "noise") x = dice.both();
+        if (tape) {
+            const double size = double(tape->size());
+            if (tape_at >= size - 1) { if (!loop) { if (i >= lead) made[i - lead] = 0; continue; } tape_at = std::fmod(tape_at, size - 1); }
+            const size_t n = size_t(tape_at);
+            x = (*tape)[n] + ((*tape)[n + 1] - (*tape)[n]) * float(tape_at - double(n));
+            tape_at += run;
+        }
+        else if (src == "noise") x = dice.both();
         else if (src == "brown") { brown += (dice.both() - brown) * 0.02f; x = brown * 7; }
         else if (src == "crackle") { if (dice.unit() < density / kRate) spark = dice.both() * (0.3f + 0.7f * dice.unit()) * 3; x = spark; spark *= 0.86f; }
         else {
@@ -177,31 +199,59 @@ float loudest(std::span<const float> x) {  // the loudest 50 ms, with the deep b
 
 std::vector<std::string> recipe_problems(const Json& r) {
     std::vector<std::string> out;
-    if (!r.is_object() || !r.contains("layers") || !r["layers"].is_array() || r["layers"].empty()) return {"needs a list of layers"};
+    if (!r.is_object() || !r.contains("layers") || !r["layers"].is_array() ) return {"needs a list of layers"};
+    if (r["layers"].empty()) return out;  // silent for now
     if (const Json l = r.value("length_s", Json()); !l.is_number() || l.get<float>() < 0.02f || l.get<float>() > 20) out.push_back("length_s should be from 0.02 to 20");
-    static const std::set<std::string> known{"src", "freq_hz", "sweep_s", "env", "filter", "fm", "am", "wobble", "voices", "spread", "vary", "gain", "delay_s", "per_s"};
+    static const std::set<std::string> known{"src", "freq_hz", "sweep_s", "env", "filter", "fm", "am", "wobble", "voices", "spread", "vary", "gain", "delay_s", "per_s", "takes", "speed"};
     for (const Json& l : r["layers"]) {
         if (!l.is_object()) { out.push_back("a layer should be an object"); continue; }
         if (const std::string src = l.value("src", "sine"); std::ranges::find(kSources, src) == kSources.end()) out.push_back("there is no src called " + src);
+        if (l.value("src", "") == "file") {
+            const Json takes = l.value("takes", Json());
+            if (!takes.is_array() || takes.empty() || !std::ranges::all_of(takes, [](const Json& t) { return t.is_array() && !t.empty() && t[0].is_string() && (t.size() < 2 || t[1].is_number()); })) out.push_back("a file layer needs takes, such as [[\"gun.wav\", 1.5]]: file and start in seconds");
+        }
         for (const auto& [key, v] : l.items()) if (!known.contains(key)) out.push_back("a layer has no setting called " + key);
         if (l.contains("filter")) if (const std::string t = l["filter"].value("type", ""); t != "low" && t != "band" && t != "high") out.push_back("filter type should be low, band or high");
     }
     return out;
 }
 
+// A finished clip of the player's: only trimmed, and made as loud as the rest.
+static void use_clip(Sound& s, const fs::path& file) {
+    const Samples tape = read_recording(file);
+    if (!tape) return;
+    size_t first = 0, last = std::min(tape->size(), size_t(30 * kSoundRate));
+    float peak = 0;
+    for (size_t i = 0; i < last; ++i) peak = std::max(peak, std::abs((*tape)[i]));
+    while (first < last && std::abs((*tape)[first]) < peak * 0.01f) ++first;
+    while (last > first && std::abs((*tape)[last - 1]) < peak * 0.002f) --last;
+    first -= std::min(first, size_t(0.003f * kRate));
+    if (last - first < 64) return;
+    if (!s.loop) { s.samples.assign(tape->begin() + i64(first), tape->begin() + i64(last)); return; }
+    const size_t blend = std::min((last - first) / 3, size_t(0.5f * kRate)), size = last - first - blend;  // the end runs into the start
+    s.samples.assign(tape->begin() + i64(first), tape->begin() + i64(first + size));
+    for (size_t i = 0; i < blend; ++i) { const float a = float(i) / float(blend) * float(kTau) * 0.25f; s.samples[i] = s.samples[i] * std::sin(a) + (*tape)[first + size + i] * std::cos(a); }
+}
+
 Sound make_sound(const Json& r, u32 variant) {
     Sound s;
     s.loop = r.value("loop", false);
-    s.samples.resize(size_t(r.value("length_s", 1.f) * kRate));
-    Dice dice{(u64(r.value("seed", 1u)) << 20) + variant * 7919ull + 17};
-    for (int i = 0; i < 8; ++i) dice.next();
-    const float vary = variant ? dice.both() : 0;
-    for (const Json& l : r["layers"]) { Dice own{dice.state ^ (u64(dice.next()) << 32)}; own.next(); add_layer(s.samples, l, own, vary, s.loop); }
-    if (const float drive = r.value("drive", 0.f); drive > 0) {  // pushed until it bends: louder, fuller and rougher
-        const float level = std::max(1e-6f, loudest(s.samples));
-        for (float& x : s.samples) x = std::tanh(x / level * drive * 0.5f);
+    const Json own = r.value("own", Json::array());
+    if (!own.empty()) use_clip(s, fs::path(own[variant % own.size()].at(0).get<std::string>()));
+    else if (r["layers"].empty()) return s;
+    else {
+        s.samples.resize(size_t(r.value("length_s", 1.f) * kRate));
+        Dice dice{(u64(r.value("seed", 1u)) << 20) + variant * 7919ull + 17};
+        for (int i = 0; i < 8; ++i) dice.next();
+        const float vary = variant ? dice.both() : 0;
+        for (const Json& l : r["layers"]) { Dice mine{dice.state ^ (u64(dice.next()) << 32)}; mine.next(); add_layer(s.samples, l, mine, vary, s.loop, variant); }
+        if (const float drive = r.value("drive", 0.f); drive > 0) {  // pushed until it bends: louder, fuller and rougher
+            const float level = std::max(1e-6f, loudest(s.samples));
+            for (float& x : s.samples) x = std::tanh(x / level * drive * 0.5f);
+        }
+        if (const Json e = r.value("echo", Json()); e.is_object() && !s.loop) echo(s.samples, e.value("size", 0.3f), e.value("mix", 0.2f));
     }
-    if (const Json e = r.value("echo", Json()); e.is_object() && !s.loop) echo(s.samples, e.value("size", 0.3f), e.value("mix", 0.2f));
+    if (s.samples.empty()) return s;
     if (!s.loop) {
         Filter deep;  // nothing below what speakers can move
         deep.kind = 2;

@@ -1,5 +1,5 @@
-// Makes every sound from a short text recipe in data/audio/sounds.json: tones and noise in layers, each with its own
-// rise and fall. The same recipe always gives the same samples. See docs/01-engine/audio.md.
+// Makes every sound from a short text recipe in data/audio/sounds.json: recordings, tones and noise in layers, each with
+// its own rise and fall. The same recipe always gives the same samples. See docs/01-engine/audio.md.
 #pragma once
 #include "base/base.h"
 
@@ -15,7 +15,7 @@ struct Sound {
     float seconds() const { return float(samples.size()) / kSoundRate; }
 };
 
-// Every sound comes out equally loud, so that how loud things are is decided in one place, the mix.
+// A recipe without layers is silent. Every other sound comes out equally loud, so that how loud things are is decided in one place, the mix.
 Sound make_sound(const Json& recipe, u32 variant);
 std::vector<std::string> recipe_problems(const Json& recipe);  // in words, empty if it is fine
 

@@ -57,8 +57,7 @@ void FileWatcher::run() {
         for (DWORD at = 0; bytes;) {
             const auto* info = reinterpret_cast<const FILE_NOTIFY_INFORMATION*>(buffer.data() + at);
             fs::path p = folder_ / std::wstring_view(info->FileName, info->FileNameLength / sizeof(wchar_t));
-            if (p.extension() != ".part" && info->Action != FILE_ACTION_REMOVED && info->Action != FILE_ACTION_RENAMED_OLD_NAME)
-                changed.insert(std::move(p));
+            if (p.extension() != ".part") changed.insert(std::move(p));  // also files that went away
             if (!info->NextEntryOffset) break;
             at += info->NextEntryOffset;
         }
