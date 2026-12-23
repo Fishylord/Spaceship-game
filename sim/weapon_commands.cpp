@@ -215,7 +215,7 @@ void register_weapon_commands(CommandRegistry& r) {
         struct Fly { EntityRef ship; u32 count = 12; };
         auto c = r.add<Fly>("hangar.launch", K::Intent, "Sends small ships out of a hangar, one after the other. They fight for the side of their carrier.");
         c.arg("ship", &Fly::ship).need().has("Ship");
-        c.arg("count", &Fly::count).range(1, 1000);
+        c.arg("count", &Fly::count).range(1, 1000).doc("From each of its hangars");
         c.example({{"ship", "/ships/red_1"}, {"count", 12}}).raises({"hangar.launched", "hangar.lost"}).see({"/ships/<id>/hangars"});
         c.apply([](Context& x, const Fly& a) {
             u32 stored = 0;

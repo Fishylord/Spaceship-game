@@ -121,7 +121,7 @@ You command fleets: formations and facings, orders, a plan drawn before the figh
   - [ ] missiles (built in M3), shield facing management, gunner AI. *(being built)*
   - [ ] cockpit and turret cameras.
 - [Mon Calamari star cruiser](../05-content/ships/star-wars/mon-calamari-cruiser.md)
-  - [ ] Craft that can be seen standing in the hangar.
+  - [ ] Craft on the deck that are really the ones that leave.
 - [Imperial I-class Star Destroyer](../05-content/ships/star-wars/star-destroyer.md)
   - [ ] captain AI keeps the aft quarter covered. TIEs launch from the hangar since M3; orders to squadrons are missing.
 - [Venator Star Destroyer](../05-content/ships/star-wars/venator.md)

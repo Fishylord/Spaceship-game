@@ -33,7 +33,7 @@ struct Range {
         return run("weapon.spawn_missile", a)["missile"];
     }
     u32 loaded(u64 id) { u32 n = 0; for (const u64 p : world.children(id)) if (const Launcher* l = world.get<Launcher>(p)) n += l->loaded; return n; }
-    const Hangar* hangar(u64 id) { for (const u64 p : world.children(id)) if (const Hangar* h = world.get<Hangar>(p)) return h; return nullptr; }
+    const Hangar* hangar(u64 id, int which = 0) { for (const u64 p : world.children(id)) if (const Hangar* h = world.get<Hangar>(p); h && which-- == 0) return h; return nullptr; }
 };
 
 }  // namespace
@@ -196,13 +196,16 @@ TEST_CASE("light guns go for fighters while heavy ones stay on the great ship") 
     f.ticks(90);
     std::map<std::string, std::array<int, 2>> on;  // at the great ship, at fighters
     std::map<u64, int> each;
-    for (const u64 p : f.world.children(s)) if (const Turret* t = f.world.get<Turret>(p); t && t->target.id) { ++on[t->kind][t->target.id != d]; if (t->target.id != d) ++each[t->target.id]; }
+    for (const u64 p : f.world.children(s)) if (const Turret* t = f.world.get<Turret>(p); t && t->target.id) {
+        if (t->target.id != d) ++each[t->target.id];
+        if (rotate(f.world.get<Transform>(s)->rot, t->up).z < -0.1f) ++on[t->kind][t->target.id != d];  // of those whose deck looks towards the great ship
+    }
     for (const auto& [kind, n] : on) MESSAGE(kind, ": ", n[0], " at the Star Destroyer, ", n[1], " at fighters");
     CHECK(on["defence"][1] > 0);
     CHECK(on["defence"][0] == 0);
     CHECK(on["light"][1] > 0);
     CHECK(on["heavy"][0] > 0);
-    CHECK(on["heavy"][1] * 3 < on["heavy"][0]);  // only those that cannot see it from where they stand
+    CHECK(on["heavy"][1] * 2 < on["heavy"][0]);  // only those with a bulge of the hull in the way
     CHECK(on["medium"][1] * 3 < on["medium"][0]);
     CHECK(each.size() >= 4);  // not all at the same one
 }
@@ -211,11 +214,11 @@ TEST_CASE("a hangar sends out fighters, takes them back, and makes them ready ag
     Range f;
     const u64 c = f.ship("mc_cruiser", "c", "a", {});
     REQUIRE(f.hangar(c));
-    CHECK(f.hangar(c)->stored == 36);
-    f.run("hangar.launch", {{"ship", "/ships/c"}, {"count", 4}});
+    CHECK(f.hangar(c)->stored == 18);  // one of its two flight decks
+    f.run("hangar.launch", {{"ship", "/ships/c"}, {"count", 2}});  // from each of its two decks
     f.ticks(60 * 14);
-    CHECK(f.hangar(c)->stored == 32);
-    CHECK(f.hangar(c)->out == 4);
+    CHECK(f.hangar(c)->stored + f.hangar(c, 1)->stored == 32);
+    CHECK(f.hangar(c)->out + f.hangar(c, 1)->out == 4);
     CHECK(f.seen["collision.impact"] == 0);
     const u64 x = f.world.id_of("/ships/c_1");
     REQUIRE(x);
@@ -236,7 +239,7 @@ TEST_CASE("a hangar sends out fighters, takes them back, and makes them ready ag
 
     f.run("hangar.recall", {{"ship", "/ships/c"}});
     f.ticks(60 * 120);
-    CHECK(f.hangar(c)->stored == 36);
+    CHECK(f.hangar(c)->stored == 18);  // one of its two flight decks
     CHECK(f.hangar(c)->out == 0);
     CHECK(f.seen["collision.impact"] == 0);
 }

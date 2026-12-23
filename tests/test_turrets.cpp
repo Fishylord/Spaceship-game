@@ -456,7 +456,7 @@ TEST_CASE("up close, turrets hit the spot under the reticle, whoever is locked a
     }
 }
 TEST_CASE("where a piece has broken off there is no hull left to hit, and no shield") {
-    for (const auto& [type, zone] : {std::pair{"isd_imperial_1", "terrace_aft"}, {"isd_imperial_1", "mid_core_upper"}, {"mc_cruiser", "belly_fore"}, {"mc_cruiser", "neck_upper_p"}}) {
+    for (const auto& [type, zone] : {std::pair{"isd_imperial_1", "terrace_aft"}, {"isd_imperial_1", "mid_core_upper"}, {"mc_cruiser", "belly_fore"}, {"mc_cruiser", "bow_flank_p"}}) {
         CAPTURE(std::string(type)); CAPTURE(std::string(zone));
         Deck d;
         const u64 s = d.ship(type, "s", "a", {});
@@ -500,7 +500,7 @@ TEST_CASE("great ships are hardest where most fire lands, and gunners rather tak
     d.ticks(2);
     auto holds = [&](const char* ship, const char* zone) { for (const ZoneBox& z : d.world.catalog->ships.at(ship).zones) if (z.id == zone) return z.structure; FAIL(zone); return 0.f; };
     for (const char* core : {"bridge", "tower_neck", "top_terrace", "terrace_front", "ridge_mid", "bow_ridge"}) { CAPTURE(core); CHECK(holds("isd_imperial_1", core) > 4 * holds("isd_imperial_1", "trench_mid_s")); }
-    for (const char* core : {"bridge", "nose", "fore_core_upper", "mid_core_upper", "dorsal_fore"}) { CAPTURE(core); CHECK(holds("mc_cruiser", core) > 1.4 * holds("mc_cruiser", "stern_wing_s")); }
+    for (const char* core : {"bridge", "nose", "prow", "fore_core_upper", "mid_fore_core_upper", "aft_core_upper", "dorsal_fore", "belly_mid"}) { CAPTURE(core); CHECK(holds("mc_cruiser", core) > 1.8 * holds("mc_cruiser", "stern_wing_s")); }
     // From straight ahead, with everything whole.
     const ShipType& type = d.world.catalog->ships.at("isd_imperial_1");
     std::map<std::string, float> worth;

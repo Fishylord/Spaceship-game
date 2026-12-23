@@ -98,14 +98,94 @@ class Body:
         return [g[k] for k in i]
 
 
+class Skinned(Body):
+    """A body given by its surface: rows of points from the bow backwards, each going once round from the keel (first and last point the same).
+    inside: the test whether points lie in it, as Body.holds."""
+    def __init__(self, grid, inside, front=True, back=False):
+        g = np.asarray(grid, float)
+        step = np.linalg.norm(np.diff(g, axis=0), axis=2).max(1)
+        self.long = step.sum()
+        self.girth = np.linalg.norm(np.diff(g, axis=1), axis=2).sum(1)
+        du = np.gradient(g, axis=0)
+        ring = np.concatenate([g[:, -2:-1], g, g[:, 1:2]], 1)
+        n = np.cross(ring[:, 2:] - ring[:, :-2], du)
+        n /= np.maximum(np.linalg.norm(n, axis=2, keepdims=True), 1e-12)
+        if np.sum(n * (g - g[:, :-1].mean(1)[:, None])) < 0: n = -n
+        if front: n[0] = (0, 0, 1)
+        if back: n[-1] = (0, 0, -1)
+        self.grid, self.normals, self.f, self.inside = g, n, g[:, :, 2].mean(1), inside
+
+    def holds(self, p, deep=0.0): return self.inside(np.asarray(p, float), deep)
+
+
+def merged(bodies, blend=7.0, fine=(3.5, 3.5)):
+    """Several bodies round one straight middle line as a single skin that flows from one into the other. All must hold the middle line where they are.
+    blend: 2 is very soft, 20 leaves an edge."""
+    f0, f1 = max(b.s[0, 0] for b in bodies), min(b.s[-1, 0] for b in bodies)
+    f = f0 + (f1 - f0) * (1 - np.cos(np.linspace(0, np.pi, 1500))) / 2
+    a = np.linspace(0, 2 * np.pi, 721)
+
+    def radius(f):
+        total = 0
+        for b in bodies:
+            q = b.section(np.clip(f, b.s[-1, 0], b.s[0, 0])) * (f <= b.s[0, 0])[:, None]
+            w, h = np.maximum(q[:, 2:3], 1e-6), np.maximum(np.where(-np.cos(a) > 0, q[:, 3:4], q[:, 4:5]), 1e-6)
+            r = ((np.abs(np.sin(a)) / w) ** b.square + (np.abs(np.cos(a)) / h) ** b.square) ** (-1 / b.square)
+            total = total + r ** blend
+        return total ** (1 / blend)
+    r = radius(f)
+    way = np.concatenate([[0], np.cumsum(np.sqrt(np.diff(f) ** 2 + np.diff(r[:, ::90], axis=0).__abs__().max(1) ** 2))])
+    f = np.interp(np.linspace(0, way[-1], max(8, int(way[-1] / fine[0])) + 1), way, f)
+    r = radius(f)
+    p = np.stack([r * np.sin(a), -r * np.cos(a), np.broadcast_to(f[:, None], r.shape)], 2)
+    d = np.concatenate([np.zeros((len(f), 1)), np.cumsum(np.linalg.norm(np.diff(p, axis=1), axis=2), axis=1)], 1)
+    nv = 2 * int(d[:, -1].max() / fine[1] / 2)
+    rows = [np.stack([np.interp(np.linspace(0, max(l[-1], 1e-9), nv + 1), l, q[:, i]) for i in range(3)], 1) if l[-1] > 1e-6 else np.repeat(q[:1], nv + 1, 0) for q, l in zip(p, d)]
+
+    def depth(q):
+        """How far points lie below the skin, measured from the middle line; less than 0 outside."""
+        q = np.asarray(q, float); flat = q.reshape(-1, 3)
+        c, s = -flat[:, 1], np.abs(flat[:, 0])
+        far = np.maximum(np.hypot(c, s), 1e-9)
+        c, s = c / far, s / far
+        total = 0
+        for b in bodies:
+            k = b.section(np.clip(flat[:, 2], b.s[-1, 0], b.s[0, 0])) * (flat[:, 2] <= b.s[0, 0])[:, None]
+            w, h = np.maximum(k[:, 2], 1e-6), np.maximum(np.where(c < 0, k[:, 3], k[:, 4]), 1e-6)
+            total = total + ((s / w) ** b.square + (np.abs(c) / h) ** b.square) ** (-blend / b.square)
+        d = total ** (1 / blend) - far
+        return np.where((flat[:, 2] > f1) & (flat[:, 2] < f0), d, -1e9).reshape(q.shape[:-1])
+    out = Skinned(np.array(rows), lambda q, deep: depth(q) > deep)
+    out.depth = depth
+    return out
+
+
+def crease(body, hull):
+    """The line along which a body comes out of a merged hull, as many short pieces: (starts, ends)."""
+    g = body.grid
+    d = hull.depth(g)
+    d = np.where(d < -1e8, 1.0, d)
+    cells = []
+    for a, b in (((0, 0), (1, 0)), ((1, 0), (1, 1)), ((1, 1), (0, 1)), ((0, 1), (0, 0))):
+        part = lambda m, q: m[q[0]:m.shape[0] - 1 + q[0], q[1]:m.shape[1] - 1 + q[1]]
+        da, db = part(d, a), part(d, b)
+        t = np.clip(da / np.where(np.abs(da - db) < 1e-9, 1e-9, da - db), 0, 1)[..., None]
+        cells.append((da * db < 0, part(g, a) + (part(g, b) - part(g, a)) * t))
+    hit = np.stack([c[0] for c in cells], -1); at = np.stack([c[1] for c in cells], -2)
+    two = hit.sum(-1) == 2
+    first = hit[two].argmax(-1); last = 3 - hit[two][:, ::-1].argmax(-1)
+    q = at[two]; i = np.arange(len(q))
+    return q[i, first], q[i, last]
+
+
 def hidden(others, points, deep):
     out = np.zeros(points.shape[:-1], bool)
     for b in others: out |= b.holds(points, deep)
     return out
 
 
-def under(p, body, tone, step=2, others=(), sink=.6, **k):
-    """The dark skin below the plates, `sink` metres down so that it never shows through them where they are flat and it is round."""
+def under(p, body, tone, step=2, others=(), sink=.6, holes=(), **k):
+    """The dark skin below the plates, `sink` metres down so that it never shows through them where they are flat and it is round. holes: bodies it must not reach into."""
     g, n = body.grid[::step], body.normals[::step]
     if (len(body.grid) - 1) % step: g, n = np.concatenate([g, body.grid[-1:]]), np.concatenate([n, body.normals[-1:]])
     g, n = g[:, ::step] if (g.shape[1] - 1) % step == 0 else g, n[:, ::step] if (n.shape[1] - 1) % step == 0 else n
@@ -115,6 +195,7 @@ def under(p, body, tone, step=2, others=(), sink=.6, **k):
     keep = ~hidden(others, g, 2.0).reshape(-1)
     t = np.concatenate([np.stack([q, q + 1, q + b + 1], 1), np.stack([q, q + b + 1, q + b], 1)])
     t = t[keep[t].any(1)]
+    if len(holes): t = t[~hidden(holes, g, 0).reshape(-1)[t].any(1)]
     g = g - n * sink
     p.add(g.reshape(-1, 3), n.reshape(-1, 3), facing(g.reshape(-1, 3), n.reshape(-1, 3), t), tone, **{**dict(rough=.7, metal=.3, fine=1), **k})
 
@@ -157,29 +238,6 @@ def patches(p, body, r, tones_, lift, paint=None, bend=11.0, drop=.95, **k):
         middle = top.mean(1)[:, None]
         away = ((top[:, rim] + top[:, nxt]) / 2 - middle).reshape(-1, 3)
         p.quads(quad, np.repeat(tones_[s] * .8, len(rim), 0), .75, outward=away, **k)
-
-
-def clad(p, rng, body, tones_, big, small, lifts, gap, others=(), band=90.0, paint=None, start=0.0, end=0.0, slim=1.0, **k):
-    """Covers a body with irregular curved plates in belts, leaving out what lies inside other bodies. tones_: colours by place. slim: how much longer than wide the plates are."""
-    u = start
-    out = []
-    girth = lambda a, b: body.girth[int(a / body.long * (len(body.girth) - 1)):int(np.ceil(b / body.long * (len(body.girth) - 1))) + 1].max()
-    while u < body.long - end - 1e-3:
-        to = u + band * rng.uniform(.75, 1.25)
-        if to > body.long - end - band * .45: to = body.long - end
-        round_ = girth(u, to)
-        r = rects(rng, u, to, 0, round_ * slim, big, small, .3) / [1, 1, slim, slim]
-        r = r + np.array([gap, -gap, gap, -gap]) / 2
-        r = r[(r[:, 1] - r[:, 0] > gap) & (r[:, 3] - r[:, 2] > gap)]
-        r[:, 2:] = r[:, 2:] / round_ + rng.random()
-        out.append(r); u = to
-    r = np.concatenate(out)
-    x, y = np.meshgrid([0, .5, 1], [0, .5, 1])
-    at, _ = body.at(r[:, 0:1] + (r[:, 1:2] - r[:, 0:1]) * x.ravel(), r[:, 2:3] + (r[:, 3:4] - r[:, 2:3]) * y.ravel())
-    keep = ~hidden(others, at, 2.0).all(1)
-    r, at = r[keep], at[keep]
-    patches(p, body, r, tones_(at.mean(1)), rng.choice(lifts, len(r)), paint, **k)
-    return r
 
 
 def eggs(p, at, n, way, size, tone, rows=5, segments=10, **k):

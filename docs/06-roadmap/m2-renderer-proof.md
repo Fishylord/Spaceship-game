@@ -127,7 +127,7 @@ A grey, full-size Star Destroyer with 135 turrets, sunlight, ray-traced shadows 
 - [Textures](../05-content/asset-pipeline/textures.md)
   - [x] flat materials and one tiling metal. Done as a plate pattern worked out in the shader.
 - [Mon Calamari star cruiser](../05-content/ships/star-wars/mon-calamari-cruiser.md)
-  - [x] Hull, blisters, pods, turrets, engines, zones, flight and weapons.
+  - [x] Hull, bulges, pods, turrets, engines, 100 zones, flight and weapons.
 - [Imperial I-class Star Destroyer](../05-content/ships/star-wars/star-destroyer.md)
   - [x] grey hull at true size, 135 instanced turret placeholders from this table, sun and shadows.
 - [Venator Star Destroyer](../05-content/ships/star-wars/venator.md)

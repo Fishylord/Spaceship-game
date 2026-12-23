@@ -22,7 +22,7 @@ A hangar belongs to a zone of the hull and holds a number of craft of one type. 
 | --- | --- | --- | --- |
 | Star Destroyer, main hangar | 48 TIE fighters | 16 | 1.5 s |
 | Star Destroyer, dropship and shuttle bays | 12 TIE fighters each | 4 each | 2.5 s |
-| Mon Calamari cruiser | 36 X-wings (estimate) | 12 | 2.5 s |
+| Mon Calamari cruiser, two flight decks | 18 X-wings each | 6 each | 2.5 s |
 | Venator, flight deck | 120 X-wings (estimate) | 16 | 1.2 s |
 | Venator, two side hangars and docking bay | 12 each | 2 each | 2.5 s |
 
@@ -114,7 +114,7 @@ Doors, in `layout.json`:
 
 | Command | Arguments | Effect |
 | --- | --- | --- |
-| `hangar.launch` | `ship`, `count` | Sends small ships out, one after the other |
+| `hangar.launch` | `ship`, `count` | Sends small ships out, `count` from each hangar, one after the other |
 | `hangar.recall` | `ship` | Calls them home; they stay |
 | `hangar.doors` | `ship`, `order`: `auto`, `open`, `shut`, `toggle`; `hangar` | Opens or shuts the doors of one hangar, or of all |
 | `hangar.land` | `ship`, `on` | A small ship asks to land, or takes it back |

@@ -406,60 +406,49 @@ def defence(seed, w):
 SEA, FOAM, REEF, DEEP = rgb("#6d7a85"), rgb("#8f999f"), rgb("#565f67"), rgb("#23282d")
 
 
-def shell(seed, k, barrels, long=1.35, ion=False):
-    """A Mon Calamari turret: a smooth egg-shaped house, blunt in front, with rounded cheeks, and barrels that stand out of a deep slit. k: radius of its foot."""
-    g = Gun(seed); p, rng, skin = g.house, g.rng, g.house.skin
-    big = k > 6
-    look = dict(rough=.5, metal=.3, fine=.25 if not big else .5)
-    drum(g, np.array([(0, 1.0), (.07, 1.0), (.10, .93), (.17, .91), (.20, .84)]) * k, [REEF, SEA, DEEP, REEF], 40 if big else 24, **look)
-    p.turned(np.array([0, .19 * k, 0]), (0, 1, 0), [(0, .85 * k), (.01 * k, 0)], REEF, 32, **look)
-    if big:
-        w = np.arange(20) * np.pi / 10
-        d, e = np.stack([np.cos(w), w * 0, np.sin(w)], 1), np.stack([-np.sin(w), w * 0, np.cos(w)], 1)
-        p.boxes(d * .885 * k + [0, .19 * k, 0], [np.array((.03, .02, .03)) * k], e, (0, 1, 0), d, FOAM, .5, rough=.45, metal=.5, fine=.2)
-    g.pivot = np.array([0, .50, .12]) * k
-
-    def egg(cx, w, h, front, back, tone, plates, low=.17):
-        """Half an egg on the deck, in two shells with a seam between them."""
-        def at(u, v):       # u: from the bow to the stern, v: from right to left
-            s = np.cos(u * np.pi); r = np.sin(u * np.pi)
-            z = np.where(s > 0, s * front, s * back)
-            return np.stack([cx + w * r * np.cos(v * np.pi), low * k + h * r * np.maximum(0, np.sin(v * np.pi)) ** .85, z], 1)
-        n = 22 if big else 12
-        p.sheet(at, n, n, (.02, .98), (0.0, 1.0), tone * .55, open_=.8, **look)
-        for a, b, c, d, _ in plates:
-            p.sheet(at, max(2, int((b - a) * n)), max(2, int((d - c) * n)), (a, b), (c, d), tone * rng.uniform(.93, 1.06), lift=.018 * k, edge=.02 * k, **look)
-        r = [[tuple(q) for q in at(np.full(9, u), np.linspace(0, 1, 9))] for u in (.04, .25, .5, .75, .96)]
-        skin.hull(r)
-        return at
-    cuts = [(.05, .30), (.31, .52), (.53, .74), (.75, .95)]
-    over = [(a, b, c, d, 0) for i, (a, b) in enumerate(cuts) for c, d in ([(.02, .30), (.31, .69), (.70, .98)] if i % 2 else [(.02, .49), (.50, .98)])]
-    slot = [q for q in over if q[0] > .3] + [(.05, .30, .02, .20, 0), (.05, .30, .80, .98, 0)]
-    top = egg(0, .60 * k, .66 * k, .52 * k, .84 * k, FOAM, slot)
+def pearl(seed, k, barrels, long=1.5, ion=False):
+    """A Mon Calamari ball turret, as it sits in the mouth of a pod: a sphere with a deep slit from front to top, standing in a ring. k: radius of the ball."""
+    g = Gun(seed); p, rng = g.house, g.rng
+    big = k > 4
+    n = 36 if big else 20 if k > 2.5 else 14
+    look = dict(rough=.48, metal=.32, fine=.35)
+    h = .52 * k
+    g.pivot = np.array([0, h, 0])
+    drum(g, np.array([(0, 1.12), (.10, 1.12), (.14, 1.05), (.14, .98), (.05, .96), (.05, .80)]) * k, [REEF, SEA, REEF, DEEP, DEEP], n, **look)
+    slit = (.13 * (barrels - 1) + .15) * k * (1.15 if ion else 1)
+    ball = lambda r, m: (lambda u, v: g.pivot + np.stack([u, np.sqrt(np.maximum(0, r * r - u * u)) * np.sin(v), np.sqrt(np.maximum(0, r * r - u * u)) * np.cos(v)], 1))      # u: across, v: turns over the top from the front
+    # Both cheeks, each of rings with a seam between them, so that the ball does not look cast in one piece.
+    cuts = np.array([slit, k * .46, k * .74, k * .93]) if big else np.array([slit, k * .70, k * .95])
     for s in (-1, 1):
-        egg(s * .56 * k, .24 * k, .42 * k, .62 * k, .60 * k, SEA, over[:7] if s > 0 else over[2:])
-        at = np.array([s * .76 * k, g.pivot[1] - .04 * k, g.pivot[2]])
-        p.turned(at, (s, 0, 0), np.array([(0, .15), (.05, .15), (.07, .11), (.05, .09), (.05, .04), (.09, 0)]) * k, [REEF, FOAM, REEF, DEEP, REEF], 18, rough=.45, metal=.5, fine=.2)
-    wide = .13 * k * (barrels - 1) + .17 * k
-    p.box((0, g.pivot[1] - .02 * k, .34 * k), (wide * 2, .30 * k, .46 * k), DEEP, .03 * k, rough=.7, metal=.3, fine=.2)      # the dark slit
-    for h in (-.19, .17): p.box((0, g.pivot[1] + h * k, .42 * k), (wide * 2.25, .07 * k, .42 * k), SEA, .025 * k, rough=.5, metal=.3, fine=.3)
-    ridge = top(np.linspace(.55, .85, 4), np.full(4, .5))
-    p.rods(ridge[:-1], ridge[1:], .035 * k, REEF, 8, rough=.45, metal=.5, fine=.2)
-    eye = top(np.array([.42]), np.array([.72]))[0]
-    p.turned(eye - [0, .03 * k, 0], (-.25, 1, .2), np.array([(0, .09), (.06, .085), (.10, .05), (.11, 0)]) * k, [REEF, FOAM, rgb("#33505e")], 14, rough=.3, metal=.4, fine=.1)
-    b, q = g.guns, .085 * k * (1.35 if ion else 1)
-    b.rods([g.pivot + [-wide * .95, 0, 0]], [g.pivot + [wide * .95, 0, 0]], .13 * k, REEF, 16, rough=.45, metal=.5, fine=.2)
-    L = long * k
+        for i, (a, b) in enumerate(zip(cuts, cuts[1:])):
+            x = np.linspace(a + (.012 * k if i else 0), b, 4 if big else 3)
+            p.turned(g.pivot, (s, 0, 0), [(q, np.sqrt(k * k - q * q) * (1 - .012 * (i % 2))) for q in x], FOAM * rng.uniform(.94, 1.04), n, **look)
+        e = cuts[-1]; r = np.sqrt(k * k - e * e)
+        p.turned(g.pivot, (s, 0, 0), [(e, r), (e + .02 * k, r * .86), (e - .02 * k, r * .80), (e + .05 * k, r * .3), (e + .05 * k, 0)], [REEF, DEEP, SEA, REEF], max(12, n // 2), **look)       # the bearing
+    inner = ball(k * .84, 0)
+    p.sheet(inner, 2, n // 2, (-slit, slit), (-.6, np.pi * .62), DEEP * .8, open_=.45, rough=.75, metal=.4, fine=.2)
+    outer = ball(k * 1.005, 0)
+    p.sheet(outer, 2, n // 2, (-slit, slit), (np.pi * .56, np.pi * 1.25), SEA, edge=.12 * k, **look)          # it closes again behind the top
+    for s in (-1, 1): p.sheet(ball(k * 1.02, 0), 2, n // 2, tuple(sorted((s * slit, s * (slit + .07 * k)))), (-.5, np.pi * .56), REEF, edge=.05 * k, **look)
+    if big:
+        for a in np.linspace(np.pi * .62, np.pi * 1.1, 4): p.boxes([outer(np.array([0.]), np.array([a]))[0]], [[slit * .7, .02 * k, .045 * k]], (1, 0, 0), (0, np.sin(a), np.cos(a)), (0, np.cos(a), -np.sin(a)), REEF, .7, **look)
+        eye = g.pivot + np.array([.62, .55, .52]) * k
+        p.turned(eye, (.62, .55, .52), np.array([(0, .11), (.06, .10), (.10, .06), (.11, 0)]) * k, [REEF, FOAM, rgb("#33505e")], 14, rough=.3, metal=.4, fine=.1)
+    a = np.arange(10) * np.pi / 5
+    g.house.skin.hull([[(np.cos(q) * k * r, y * k, np.sin(q) * k * r) for q in a] for r, y in ((1.05, 0), (1.0, .52), (.72, 1.21), (.2, 1.5))])
+    b, q = g.guns, .10 * k * (1.4 if ion else 1)
+    b.rods([g.pivot + [-slit * .98, 0, 0]], [g.pivot + [slit * .98, 0, 0]], .3 * k, REEF, 16, rough=.45, metal=.5, fine=.2)
+    L = long * k + k * .5
     for i in range(barrels):
-        x = (i - (barrels - 1) / 2) * .26 * k
+        x = (i - (barrels - 1) / 2) * .27 * k
         if ion:
-            barrel(g, x, 0, [(-.14 * k, 0), (-.14 * k, q * 1.3), (.34 * L, q * 1.25), (.37 * L, q * .85), (.62 * L, q * .8), (.66 * L, q * 1.15), (.92 * L, q * 1.35), (L, q * 1.15), (L, q * .8), (.86 * L, q * .5), (.85 * L, 0)],
-                   [REEF, SEA, REEF, REEF, FOAM, FOAM, REEF, DEEP, DEEP, rgb("#79b9ff")], 22, ((0, .6), (.6, 1)), fine=.2, glow=[0] * 8 + [.06, .35])
-            hoops(b, g.pivot + [x, 0, 0], q * 1.12, np.linspace(.42, .56, 3) * L, .04 * L, FOAM, 20)
+            barrel(g, x, 0, [(0, 0), (0, q * 1.3), (.45 * L, q * 1.25), (.48 * L, q * .85), (.66 * L, q * .8), (.70 * L, q * 1.15), (.93 * L, q * 1.35), (L, q * 1.15), (L, q * .8), (.86 * L, q * .5), (.86 * L, 0)],
+                   [REEF, SEA, REEF, REEF, FOAM, FOAM, REEF, DEEP, DEEP, rgb("#79b9ff")], 20 if big else 12, ((0, .6), (.6, 1)), fine=.2, glow=[0] * 8 + [.06, .35])
+            if big: hoops(b, g.pivot + [x, 0, 0], q * 1.12, np.linspace(.50, .62, 3) * L, .035 * L, FOAM, 18)
         else:
-            barrel(g, x, 0, [(-.14 * k, 0), (-.14 * k, q * 1.3), (.30 * L, q * 1.2), (.40 * L, q * .85), (.70 * L, q * .72), (.71 * L, q * .55), (.90 * L, q * .5), (.91 * L, q * .8), (L, q * .75), (L, q * .42), (.9 * L, q * .3), (.89 * L, 0)],
-                   [REEF, SEA, FOAM, REEF, REEF, REEF, DEEP * 1.5, REEF, DEEP, DEEP * .6, DEEP * .4], 18, ((0, .4), (.4, 1)), fine=.2)
-            hoops(b, g.pivot + [x, 0, 0], q * 1.0, np.linspace(.45, .62, 3) * L, .025 * L, FOAM, 18)
+            barrel(g, x, 0, [(0, 0), (0, q * 1.3), (.42 * L, q * 1.25), (.50 * L, q * .9), (.74 * L, q * .75), (.75 * L, q * .58), (.91 * L, q * .52), (.92 * L, q * .85), (L, q * .8), (L, q * .45), (.9 * L, q * .4), (.9 * L, 0)],
+                   [REEF, SEA, FOAM, REEF, REEF, REEF, DEEP * 1.5, REEF, DEEP, DEEP * .6, DEEP * .4], 16 if big else 10, ((0, .4), (.4, 1)), fine=.2)
+            if big: hoops(b, g.pivot + [x, 0, 0], q * 1.02, np.linspace(.53, .68, 3) * L, .022 * L, FOAM, 16)
     openness(g.house, 12, k * .8); openness(g.guns, 8, k * .5)
     return g
 

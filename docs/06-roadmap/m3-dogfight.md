@@ -123,7 +123,7 @@ The first real game: X-wings against TIEs, with weapons, shields, damage and sou
 ### Content
 
 - [Mon Calamari star cruiser](../05-content/ships/star-wars/mon-calamari-cruiser.md)
-  - [x] Hangar with 36 X-wings and a tractor beam, four torpedo tubes in the bow.
+  - [x] Two flight decks with gates, lamps and 36 X-wings, four torpedo tubes in the bow.
 - [TIE/ln starfighter](../05-content/ships/star-wars/tie-fighter.md)
   - [ ] ship file and grey hull; pilot AI flies it against the X-wing.
   - [ ] wing and pylon damage with mass change.
