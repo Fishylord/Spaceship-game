@@ -8,13 +8,40 @@ status: draft
 
 ## Summary
 
-Audio uses **miniaudio 0.11.26**, with our own event-to-voice layer on top. In vacuum, sound is presented as a cockpit simulation or a stylised exterior mix; in atmosphere it obeys distance, delay and Mach effects. All original sounds are synthesised from text recipes, and audio only reads the simulation.
+Audio uses our own small mixer on **WASAPI**, the sound system of Windows, with our own event-to-voice layer on top. In vacuum, sound is presented as a cockpit simulation or a stylised exterior mix; in atmosphere it obeys distance, delay and Mach effects. All original sounds are synthesised from text recipes, and audio only reads the simulation.
 
 ## Design
 
+### What is built now
+
+| Part | Where | What it does |
+| --- | --- | --- |
+| Recipes | `data/audio/sounds.json` | 54 sounds as text: layers of tones and noise. Also which weapon, hit, engine and alert uses which, and the mix. Saving the file changes the sounds in the running game |
+| Synthesis | `engine/synth.cpp` | Makes the samples when the game starts, in about half a second on four threads. All come out equally loud; loops have no seam |
+| Mixer | `engine/mixer.cpp` | 96 voices, four buses, slow motion, a limiter that sees 1.3 ms ahead. Alerts turn the rest down to 55% |
+| Output | `engine/sound_output.cpp` | WASAPI, about 30 ms behind the picture. Follows the device chosen in Windows. Without speakers it runs by the clock, so that a mix can still be recorded |
+| Choice | `engine/sounds.cpp` | Turns muzzle flashes, hits, bursts, engines, missiles and events into voices |
+
+- **Loudness.** `1 / (1 + (d / reach)^1.4)`. Each sound has its own `reach_m`: 150 m for a fighter's laser, 7 km for the end of a great ship. The own ship counts as 2.5 times nearer. High tones fade first.
+- **Passing by.** Pitch follows the speed towards the listener, as if sound travelled at 700 m/s: strong enough to hear a TIE go past.
+- **Too many.** Guns of one ship that fire in the same frame are one fuller sound. Each sound has a limit (`most`); the weakest gives way. What is left out feeds a distant rumble of battle.
+- **Great ships** are heard from their nearest part, drawn a third of the way towards their engines.
+- **Alerts:** missile coming (faster as it comes nearer), locked, lock lost, shield side down, shield torn, hull below 35%, part lost, guns empty, own missile struck, hangar.
+- **Pause, ship viewer, minimised window:** silent, except alerts.
+
+The player opens the sound screen with `F2` and turns sound off with `M`. The choices are kept in `runs/settings/sound.json`. Tests and games without a window are silent: they make no samples until something asks to play or record.
+
+The rest of this chapter also holds the plan for later: air, sonic booms, radio, music.
+
 ### Library
 
-miniaudio is one C file, public domain or MIT-0, with a mixer, a node graph, filters and 3D spatialisation, all of which Claude can read and change. Version 0.11.26 was released on 31 October 2026. FMOD and Wwise are not used: their content lives in authoring tools rather than text. Steam Audio would add head-related filtering and occlusion, which space does not need; revisit if headphone positioning proves poor.
+| Option | For | Against | Verdict |
+| --- | --- | --- | --- |
+| Own mixer on WASAPI | Nothing to download; every part can be read, tested and recorded; 600 lines | We look after it ourselves | **Chosen** |
+| miniaudio | One C file, mixer, filters, 3D | A dependency whose node graph and 3D we would replace anyway | Was the plan |
+| FMOD, Wwise | Strong tools | Content lives in authoring programs, not in text | No |
+
+Steam Audio would add head-related filtering and occlusion, which space does not need; revisit if headphone positioning proves poor.
 
 ### Pipeline
 
@@ -22,7 +49,7 @@ miniaudio is one C file, public domain or MIT-0, with a mixer, a node graph, fil
 sim events + snapshot -> emitter table -> grouping -> priority -> voices -> buses -> output
 ```
 
-Buses: `weapons`, `engines`, `impacts`, `world`, `cockpit`, `alerts`, `radio`, `music`, `ui`. Each has gain, low-pass and a limiter; `alerts` and `radio` duck the rest.
+Buses: `weapons`, `impacts`, `engines` and `alerts`; `radio` and `music` come later. `alerts` turns the rest down.
 
 ### Sound in space
 
@@ -95,40 +122,45 @@ Game states (`calm`, `tension`, `combat`, `victory`, `defeat`) drive stems that 
 
 ## Data
 
-A recipe is a small synthesis patch, rendered to a cached WAV at build time.
+A recipe is a small synthesis patch.
 
 ```json
-{ "id": "turbolaser_heavy_fire", "length_s": 1.4, "variants": 6, "seed": 3,
-  "layers": [
-    { "src": "sine", "freq_hz": [900, 60], "sweep_s": 0.5, "env": { "a_s": 0.002, "d_s": 0.5 }, "gain": 0.8 },
-    { "src": "noise", "filter": { "type": "bandpass", "freq_hz": [4000, 300], "q": 1.2 }, "env": { "a_s": 0.001, "d_s": 0.9 }, "gain": 0.5 },
-    { "src": "sine", "freq_hz": [55, 35], "env": { "a_s": 0.01, "d_s": 1.2 }, "gain": 0.7 } ],
-  "post": [ { "fx": "saturate", "drive": 1.6 }, { "fx": "reverb", "size": 0.3, "mix": 0.15 } ] }
+{ "laser_tie": {"bus": "weapons", "reach_m": 150, "gain": 1, "most": 8, "variants": 4, "length_s": 0.5, "drive": 2.2, "echo": {"size": 0.12, "mix": 0.18}, "layers": [
+  {"src": "square", "freq_hz": [3600, 430], "sweep_s": 0.17, "voices": 2, "fm": {"ratio": 2.03, "depth": 3.2, "d": 0.1}, "env": {"a": 0.001, "d": 0.26}, "filter": {"type": "band", "freq_hz": [4200, 1100]}, "gain": 0.6}]} }
 ```
 
-Starting set: fighter cannon (fast downward saw chirp plus click), ion cannon (ring-modulated tone with crackle), torpedo (noise whoosh with rising tone), shield hit (filtered bell partials), armour hit (noise burst with metallic resonances), explosion (brown noise with sub drop), lance (sustained detuned saws), macrocannon (double thump). Entity components: `AudioEmitter { sound_class, offset_m, size_m }`, kept in the engine, never in `sim`.
+| Setting of a layer | Meaning |
+| --- | --- |
+| `src` | `sine`, `saw`, `square`, `noise`, `brown` (deep noise), `crackle`, `metal` (a struck plate) |
+| `freq_hz`, `sweep_s` | One pitch, or from and to |
+| `env` | Seconds to rise `a`, stay `h` and fall `d` |
+| `fm`, `am`, `wobble` | Rougher tone, beating loudness, wavering pitch |
+| `filter` | `low`, `band` or `high`, with its own sweep |
+| `voices`, `spread` | Several of the same, slightly out of tune |
+
+All are our own designs in the spirit of each setting; no film or game recording is used or copied.
 
 ## Commands
 
 | Command | Arguments | Effect |
 | --- | --- | --- |
-| `audio.set_mix` | `bus`, `gain_frac` | Sets a bus volume |
-| `audio.set_mode` | `mode` (`auto`, `cockpit`, `exterior`, `silent`) | Chooses the space presentation |
-| `audio.play` | `sound_id`, `at?`, `gain_frac?` | Plays a sound for testing |
-| `audio.set_music` | `state`, `track?` | Overrides the music state |
-| `audio.render_recipe` | `sound_id`, `variant?` | Rebuilds a sound and returns its file path and levels |
-| `audio.capture` | `duration_s`, `path` | Records the final mix to WAV |
+| `audio.set_mix` | `bus`, `gain_frac` | How loud everything (`master`) or one bus is; kept |
+| `audio.set_mute` | `on?` | Sound off or on; switches over without `on` |
+| `audio.set_mode` | `mode` (`auto`, `cockpit`, `exterior`, `silent`) | Chooses the space presentation; kept |
+| `audio.play` | `sound_id`, `at?`, `gain_frac?` | Plays a sound to try it |
+| `audio.render_recipe` | `sound_id`, `variant?` | Makes one sound, returns its WAV file and levels |
+| `audio.capture` | `duration_s?`, `path?` | Records what is heard to WAV, also without speakers |
 
 ## Queries and events
 
 | Path or event | Returns or carries |
 | --- | --- |
 | `/audio/voices` | active voices with class, priority, gain |
-| `/audio/buses` | gains and peak levels |
-| `/audio/stats` | emitters, clusters, dropped, callback time |
-| `audio.underrun` | tick, block duration |
+| `/audio` | device, volumes, peaks, mode, mistakes in the recipes |
+| `/audio/stats` | voices playing, played and dropped, time to mix 10 ms, times the speakers ran dry |
+| `audio.captured` | file, peak, loudness, shares of low, middle and high tones |
 
-Claude cannot hear. It checks sound through these queries, captured WAV levels and spectrograms; taste is the user's call.
+Claude cannot hear. It checks sound through these queries, captured WAV levels and pictures from `tools/sound_sheet.py`; taste is the user's call.
 
 ## Performance
 
@@ -138,19 +170,21 @@ In R4: mixing under 1.5 ms of each 10 ms block on one thread, grouping under 0.3
 
 | Test | Setup | Passes when |
 | --- | --- | --- |
-| No simulation effect | run a scenario with audio on and off | identical state hashes |
-| Voice limit | 5,000 shot events in 1 s | at most 96 voices, no clipping above 0 dBFS |
-| Priority | missile alert during R4 | alert always has a voice |
+| Recipes (`tests/test_sound.cpp`) | every sound, twice | identical, equally loud, no seam in loops, every weapon has one; ships without their own engine sound use `other` |
+| Voice limit | 96 voices at full level | never above 0 dBFS, each ends by itself |
+| Hearing | places round a listener | fades with distance, right side, pitch rises and falls in passing |
+| Output | the computer's own speakers, with silence | no more than 3 gaps in 0.6 s |
+| Window (`tools/test_graphics.py --window`) | the real game, muted | sounds made, under 2 ms to mix 10 ms |
+| No simulation effect | sound reads the same copy of the state as the picture | nothing to write to |
 | Delay | gun at 3,430 m in air | onset 10.0 s ± 0.1 s |
 | Boom | pass at Mach 1.5 | one boom within 0.2 s of predicted time |
 | Stability | R4 for 10 min | zero underruns |
-| Recipes | render twice | identical files |
 
 ## Build steps
 
-1. M3: device, buses, `audio.play`, weapon and impact recipes, priority.
-2. M3: alerts and cockpit mode.
-3. M5: clustering, battle bed, capital engine layers, time-scale rules.
+1. [x] M3: device, buses, `audio.play`, weapon and impact recipes, priority.
+2. [x] M3: alerts and cockpit mode.
+3. [~] M5: clustering, battle bed, capital engine layers, time-scale rules. Built in M3 in a simple form: salvos, one far rumble, loops for great ships, slow motion.
 4. M8: air effects, delay, sonic boom.
 5. M10: radio voices, music states, final mix.
 
@@ -160,6 +194,6 @@ In R4: mixing under 1.5 ms of each 10 ms block on one thread, grouping under 0.3
 
 ## Sources
 
-- [miniaudio README](https://github.com/mackron/miniaudio) and [change log](https://github.com/mackron/miniaudio/blob/master/CHANGES.md)
+- [miniaudio README](https://github.com/mackron/miniaudio), looked at for the comparison
 - [Steam Audio licence](https://github.com/ValveSoftware/steam-audio/blob/master/LICENSE.md)
 - FMOD and Wwise workflow, and the speed of sound: from memory

@@ -217,7 +217,7 @@ void Battle::launch(const Body& me, FireControl& fc, const Body* target) {
             }
         }
     }
-    w_.flashes.push_back({Flash::Muzzle, me.rig->id, to_double(best->pos_m), best->axis, {}, best_weapon->width_m * 6, 0, best_weapon->colour});
+    w_.flashes.push_back({Flash::Muzzle, me.rig->id, to_double(best->pos_m), best->axis, {}, best_weapon->width_m * 6, 0, best_weapon->colour, best_weapon->code});
     w_.emit("missile.launched", me.rig->id, {{"weapon", best_weapon->id}, {"tube", w_.reg.get<Name>(best_e).id}, {"target", m.target.id ? w_.path_of(m.target.id) : ""}, {"left", best->loaded}});
     ++fc.shots;
     w_.send_off(std::move(m));

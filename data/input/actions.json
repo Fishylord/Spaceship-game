@@ -39,6 +39,8 @@
   "free_mouse": {"help": "Free or catch the mouse", "group": "Ships and view", "special": "free_mouse"},
   "inspector": {"help": "Ship inspector", "group": "Ships and view", "cmd": "ui.open", "args": {"screen": "inspector", "toggle": true}},
   "ship_viewer": {"help": "Ship viewer: look at every ship and its parts", "group": "Ships and view", "cmd": "viewer.open", "args": {"toggle": true}},
+  "sound": {"help": "Sound: how loud everything is", "group": "Ships and view", "cmd": "ui.open", "args": {"screen": "sound", "toggle": true}},
+  "mute": {"help": "Sound off or on", "group": "Ships and view", "cmd": "audio.set_mute", "args": {}},
   "battle": {"help": "Battle screen: add, set up and remove ships", "group": "Ships and view", "cmd": "battle.open", "args": {"toggle": true}},
   "show_keys": {"help": "This key menu", "group": "Ships and view", "cmd": "ui.open", "args": {"screen": "keys", "toggle": true}},
   "developer_panels": {"help": "Developer panels", "group": "Ships and view", "special": "developer_panels"},

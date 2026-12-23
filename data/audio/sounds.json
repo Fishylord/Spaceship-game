@@ -1,0 +1,278 @@
+{
+  "note": "Every sound of the game as a recipe; engine/synth.cpp makes them when the game starts, and again a moment after this file is saved. bus: which volume it follows. reach_m: how far away it is half as loud. most: how many at once. variants: slightly different versions. layers: src is sine, saw, square, noise, brown, crackle or metal; two frequencies: from, to, moving over sweep_s. See docs/01-engine/audio.md.",
+  "space": {"pass_speed_mps": 700, "own_nearer": 0.4, "cockpit_cut_hz": 2600, "cockpit_gain": 0.6},
+  "mix": {"master": 0.9, "weapons": 0.8, "impacts": 0.75, "engines": 0.42, "alerts": 1.15},
+  "weapons": {
+    "fighter_laser": {"sound": "laser_fighter"},
+    "tie_laser": {"sound": "laser_tie"},
+    "quad_laser": {"sound": "laser_quad"},
+    "lascannon": {"sound": "lascannon"},
+    "plasma_cannon": {"sound": "plasma_cannon"},
+    "autocannon_ap": {"sound": "autocannon", "pitch": 1.12},
+    "autocannon_aphe": {"sound": "autocannon", "pitch": 0.94},
+    "cannon_he": {"sound": "cannon"},
+    "flak_gun": {"sound": "flak"},
+    "turbolaser_heavy": {"sound": "turbolaser_heavy"},
+    "turbolaser_quad": {"sound": "turbolaser_heavy", "pitch": 1.22, "gain": 0.9},
+    "turbolaser_medium": {"sound": "turbolaser"},
+    "turbolaser_battery": {"sound": "turbolaser", "pitch": 1.25, "gain": 0.8},
+    "turbolaser_light": {"sound": "turbolaser_light"},
+    "mc_turbolaser_heavy": {"sound": "turbolaser_heavy", "pitch": 1.1},
+    "mc_turbolaser_medium": {"sound": "turbolaser", "pitch": 1.12},
+    "ion_heavy": {"sound": "ion_heavy"},
+    "ion_battery": {"sound": "ion_cannon"},
+    "macrocannon": {"sound": "macrocannon"},
+    "lance": {"sound": "lance"},
+    "laser_battery": {"sound": "laser_battery"},
+    "defence_gun": {"sound": "defence_gun"},
+    "proton_torpedo": {"sound": "torpedo_launch"},
+    "concussion_missile": {"sound": "missile_launch", "pitch": 1.1},
+    "fury_missile": {"sound": "missile_launch", "pitch": 0.85},
+    "heavy_torpedo": {"sound": "great_torpedo_launch", "pitch": 1.15},
+    "plasma_torpedo": {"sound": "great_torpedo_launch", "pitch": 0.85}
+  },
+  "hits": {
+    "shield": [[0, "shield_hit"], [5, "shield_hit_big"]],
+    "hull": [[0, "hull_hit"], [2, "hull_hit_big"]],
+    "ricochet": [[0, "ricochet"]],
+    "burst": [[0, "explosion_small"], [10, "explosion"], [45, "explosion_large"], [260, "explosion_huge"]],
+    "lost": [[0, "explosion"], [40, "explosion_large"], [250, "explosion_huge"]]
+  },
+  "engines": {
+    "x_wing_t65b": [{"sound": "xwing_roar", "gain": [0.22, 0.9], "pitch": [0.7, 1.25]}, {"sound": "xwing_whine", "gain": [0.14, 0.5], "pitch": [0.6, 1.5]}],
+    "tie_ln": [{"sound": "tie_howl", "gain": [0.12, 1], "pitch": [0.7, 1.3]}, {"sound": "tie_roar", "gain": [0.2, 0.6], "pitch": [0.75, 1.2]}],
+    "yt1300_falcon": [{"sound": "falcon_roar", "gain": [0.3, 1], "pitch": [0.75, 1.3]}, {"sound": "xwing_whine", "gain": [0.08, 0.3], "pitch": [0.4, 0.85]}],
+    "fury_interceptor": [{"sound": "fury_roar", "gain": [0.3, 1], "pitch": [0.75, 1.2]}],
+    "cr90_corvette": [{"sound": "corvette_roar", "gain": [0.35, 1], "pitch": [0.8, 1.15]}],
+    "isd_imperial_1": [{"sound": "great_rumble", "gain": [0.45, 1], "pitch": [0.85, 1.1]}],
+    "mc_cruiser": [{"sound": "mc_hum", "gain": [0.45, 0.9], "pitch": [0.85, 1.12]}, {"sound": "great_rumble", "gain": [0.1, 0.5], "pitch": [1, 1.25]}],
+    "lunar_cruiser": [{"sound": "gothic_rumble", "gain": [0.45, 1], "pitch": [0.85, 1.08]}],
+    "sword_frigate": [{"sound": "gothic_rumble", "gain": [0.4, 0.9], "pitch": [1.1, 1.4]}],
+    "other": [{"sound": "corvette_roar", "gain": [0.3, 1], "pitch": [0.8, 1.2]}]
+  },
+  "alerts": {"shield.down": "alert_shield_down", "shield.torn": "alert_shield_torn", "weapon.empty": "alert_empty", "target.lost": "alert_lock_lost", "missile.struck": "alert_struck", "engine.disabled": "alert_part_lost", "engine.fuel_empty": "alert_part_lost", "turret.destroyed": "alert_part_lost", "hangar.lost": "alert_part_lost", "hangar.caught": "alert_good", "hangar.landed": "alert_good", "hangar.launched": "alert_good", "locked": "alert_locked", "missile_coming": "alert_missile", "hull_low": "alert_hull"},
+  "others": {"own_hull": "own_hull", "bolt_pass": "bolt_pass", "missile_motor": "missile_motor", "jets": "jets", "battle": "battle_far"},
+  "sounds": {
+    "laser_fighter": {"bus": "weapons", "reach_m": 150, "gain": 1, "most": 8, "variants": 4, "length_s": 0.55, "drive": 1.6, "echo": {"size": 0.18, "mix": 0.22}, "layers": [
+      {"src": "saw", "freq_hz": [2600, 240], "env": {"a": 0.001, "d": 0.34}, "sweep_s": 0.24, "voices": 2, "spread": 0.25, "fm": {"ratio": 1.51, "depth": 2.2, "d": 0.12}, "filter": {"type": "low", "freq_hz": [7000, 900], "q": 1.1}, "gain": 0.8},
+      {"src": "noise", "env": {"a": 0.0005, "d": 0.05}, "filter": {"type": "band", "freq_hz": [5000, 1500], "q": 0.8, "sweep_s": 0.05}, "gain": 0.5},
+      {"src": "sine", "freq_hz": [190, 58], "env": {"a": 0.001, "d": 0.16}, "sweep_s": 0.08, "gain": 0.9}]},
+    "laser_tie": {"bus": "weapons", "reach_m": 150, "gain": 1, "most": 8, "variants": 4, "length_s": 0.5, "drive": 2.2, "echo": {"size": 0.12, "mix": 0.18}, "layers": [
+      {"src": "square", "freq_hz": [3600, 430], "env": {"a": 0.001, "d": 0.26}, "sweep_s": 0.17, "voices": 2, "spread": 0.4, "fm": {"ratio": 2.03, "depth": 3.2, "d": 0.1}, "filter": {"type": "band", "freq_hz": [4200, 1100], "q": 0.9}, "gain": 0.6},
+      {"src": "saw", "freq_hz": [1500, 170], "env": {"a": 0.001, "d": 0.28}, "sweep_s": 0.15, "filter": {"type": "low", "freq_hz": [5000, 700], "q": 1.4}, "gain": 0.7},
+      {"src": "noise", "env": {"a": 0.0005, "d": 0.04}, "filter": {"type": "high", "freq_hz": 3500, "q": 0.8}, "gain": 0.45}]},
+    "laser_quad": {"bus": "weapons", "reach_m": 170, "gain": 1, "most": 8, "variants": 4, "length_s": 0.5, "drive": 1.9, "echo": {"size": 0.2, "mix": 0.2}, "layers": [
+      {"src": "saw", "freq_hz": [1700, 170], "env": {"a": 0.001, "d": 0.28}, "sweep_s": 0.17, "voices": 2, "spread": 0.3, "fm": {"ratio": 1.26, "depth": 2, "d": 0.1}, "filter": {"type": "low", "freq_hz": [5200, 800], "q": 1.1}, "gain": 0.8},
+      {"src": "noise", "env": {"a": 0.0005, "d": 0.06}, "filter": {"type": "band", "freq_hz": [3000, 900], "q": 0.8, "sweep_s": 0.06}, "gain": 0.6},
+      {"src": "sine", "freq_hz": [150, 48], "env": {"a": 0.001, "d": 0.17}, "sweep_s": 0.08, "gain": 1}]},
+    "lascannon": {"bus": "weapons", "reach_m": 220, "gain": 1, "most": 6, "variants": 4, "length_s": 0.9, "drive": 1.8, "echo": {"size": 0.35, "mix": 0.3}, "layers": [
+      {"src": "noise", "env": {"a": 0.0003, "d": 0.05}, "filter": {"type": "high", "freq_hz": [1800, 4500], "q": 0.8, "sweep_s": 0.05}, "gain": 1},
+      {"src": "sine", "freq_hz": [6500, 140], "env": {"a": 0.0005, "d": 0.22}, "sweep_s": 0.09, "fm": {"ratio": 0.5, "depth": 1.5, "d": 0.1}, "gain": 0.8},
+      {"src": "crackle", "env": {"a": 0.02, "d": 0.5}, "per_s": 500, "filter": {"type": "band", "freq_hz": [4200, 1800], "q": 0.7}, "gain": 0.5},
+      {"src": "sine", "freq_hz": [120, 40], "env": {"a": 0.001, "d": 0.25}, "sweep_s": 0.1, "gain": 1}]},
+    "plasma_cannon": {"bus": "weapons", "reach_m": 170, "gain": 1, "most": 6, "variants": 4, "length_s": 0.9, "drive": 1.4, "echo": {"size": 0.25, "mix": 0.25}, "layers": [
+      {"src": "sine", "freq_hz": [70, 230], "env": {"a": 0.012, "d": 0.35}, "sweep_s": 0.25, "fm": {"ratio": 2, "depth": 1.6, "d": 0.3}, "gain": 1},
+      {"src": "noise", "env": {"a": 0.02, "d": 0.45}, "filter": {"type": "band", "freq_hz": [350, 1700], "q": 1.6, "sweep_s": 0.3}, "gain": 0.7},
+      {"src": "saw", "freq_hz": [95, 120], "env": {"a": 0.02, "d": 0.6}, "voices": 3, "spread": 0.5, "filter": {"type": "low", "freq_hz": 900, "q": 0.8}, "wobble": {"hz": 13, "semis": 0.4}, "gain": 0.35}]},
+    "autocannon": {"bus": "weapons", "reach_m": 200, "gain": 1, "most": 8, "variants": 4, "length_s": 0.5, "drive": 2.4, "echo": {"size": 0.2, "mix": 0.2}, "layers": [
+      {"src": "noise", "env": {"a": 0.0004, "d": 0.07}, "filter": {"type": "band", "freq_hz": [2600, 700], "q": 0.7, "sweep_s": 0.06}, "gain": 1},
+      {"src": "sine", "freq_hz": [210, 48], "env": {"a": 0.0005, "d": 0.14}, "sweep_s": 0.06, "gain": 1.1},
+      {"src": "metal", "freq_hz": 620, "env": {"a": 0.001, "d": 0.16}, "gain": 0.28},
+      {"src": "noise", "env": {"a": 0.01, "d": 0.25}, "filter": {"type": "low", "freq_hz": 900, "q": 0.8}, "gain": 0.25}]},
+    "cannon": {"bus": "weapons", "reach_m": 240, "gain": 1, "most": 6, "variants": 4, "length_s": 0.9, "drive": 2.4, "echo": {"size": 0.35, "mix": 0.28}, "layers": [
+      {"src": "noise", "env": {"a": 0.0005, "d": 0.14}, "filter": {"type": "low", "freq_hz": [3800, 500], "q": 0.8, "sweep_s": 0.1}, "gain": 1},
+      {"src": "sine", "freq_hz": [150, 36], "env": {"a": 0.0005, "d": 0.3}, "sweep_s": 0.1, "gain": 1.3},
+      {"src": "metal", "freq_hz": 330, "env": {"a": 0.001, "d": 0.3}, "gain": 0.22}]},
+    "flak": {"bus": "weapons", "reach_m": 260, "gain": 1, "most": 6, "variants": 4, "length_s": 0.8, "drive": 2, "echo": {"size": 0.3, "mix": 0.25}, "layers": [
+      {"src": "noise", "env": {"a": 0.001, "d": 0.11}, "filter": {"type": "low", "freq_hz": [2200, 350], "q": 0.9, "sweep_s": 0.08}, "gain": 1},
+      {"src": "sine", "freq_hz": [130, 42], "env": {"a": 0.001, "d": 0.22}, "sweep_s": 0.08, "gain": 1.2}]},
+    "turbolaser_light": {"bus": "weapons", "reach_m": 420, "gain": 1, "most": 8, "variants": 4, "length_s": 0.95, "drive": 1.9, "echo": {"size": 0.35, "mix": 0.3}, "layers": [
+      {"src": "saw", "freq_hz": [1300, 130], "env": {"a": 0.001, "d": 0.32}, "sweep_s": 0.2, "voices": 3, "spread": 0.3, "fm": {"ratio": 1.5, "depth": 2.4, "d": 0.18}, "filter": {"type": "low", "freq_hz": [5200, 600], "q": 1.1}, "gain": 0.8},
+      {"src": "noise", "env": {"a": 0.0005, "d": 0.09}, "filter": {"type": "band", "freq_hz": [2600, 700], "q": 0.8}, "gain": 0.5},
+      {"src": "sine", "freq_hz": [120, 38], "env": {"a": 0.001, "d": 0.32}, "sweep_s": 0.14, "gain": 1}]},
+    "turbolaser": {"bus": "weapons", "reach_m": 700, "gain": 1, "most": 8, "variants": 4, "length_s": 1.5, "drive": 2.1, "echo": {"size": 0.5, "mix": 0.33}, "layers": [
+      {"src": "saw", "freq_hz": [900, 82], "env": {"a": 0.002, "d": 0.5}, "sweep_s": 0.32, "voices": 3, "spread": 0.35, "fm": {"ratio": 1.5, "depth": 2.8, "d": 0.28}, "filter": {"type": "low", "freq_hz": [4200, 420], "q": 1.2}, "gain": 0.9},
+      {"src": "noise", "env": {"a": 0.001, "d": 0.16}, "filter": {"type": "band", "freq_hz": [1900, 450], "q": 0.8}, "gain": 0.55},
+      {"src": "sine", "freq_hz": [92, 29], "env": {"a": 0.002, "d": 0.55}, "sweep_s": 0.22, "gain": 1.2}]},
+    "turbolaser_heavy": {"bus": "weapons", "reach_m": 1100, "gain": 1, "most": 7, "variants": 4, "length_s": 2.6, "drive": 2.4, "echo": {"size": 0.75, "mix": 0.38}, "layers": [
+      {"src": "saw", "freq_hz": [620, 52], "env": {"a": 0.003, "d": 0.85}, "sweep_s": 0.5, "voices": 4, "spread": 0.4, "fm": {"ratio": 1.5, "depth": 3.2, "d": 0.45}, "filter": {"type": "low", "freq_hz": [3600, 300], "q": 1.3}, "gain": 1},
+      {"src": "noise", "env": {"a": 0.001, "d": 0.3}, "filter": {"type": "low", "freq_hz": [2400, 260], "q": 0.9, "sweep_s": 0.25}, "gain": 0.6},
+      {"src": "sine", "freq_hz": [74, 25], "env": {"a": 0.003, "d": 1.0}, "sweep_s": 0.35, "gain": 1.5},
+      {"src": "metal", "freq_hz": 96, "env": {"a": 0.004, "d": 1.2}, "gain": 0.2}]},
+    "ion_cannon": {"bus": "weapons", "reach_m": 700, "gain": 1, "most": 6, "variants": 4, "length_s": 1.4, "drive": 1.5, "echo": {"size": 0.45, "mix": 0.3}, "layers": [
+      {"src": "square", "freq_hz": [320, 95], "env": {"a": 0.004, "d": 0.6}, "sweep_s": 0.4, "fm": {"ratio": 3.7, "depth": 4.5, "d": 0.5}, "am": {"hz": 43, "depth": 0.7, "shape": "square"}, "filter": {"type": "band", "freq_hz": [2400, 600], "q": 0.7}, "gain": 0.7},
+      {"src": "crackle", "env": {"a": 0.002, "d": 0.8}, "per_s": 700, "filter": {"type": "high", "freq_hz": 1800, "q": 0.8}, "gain": 0.7},
+      {"src": "sine", "freq_hz": [110, 38], "env": {"a": 0.002, "d": 0.4}, "sweep_s": 0.2, "gain": 1}]},
+    "ion_heavy": {"bus": "weapons", "reach_m": 1000, "gain": 1, "most": 6, "variants": 4, "length_s": 2.4, "drive": 1.7, "echo": {"size": 0.7, "mix": 0.35}, "layers": [
+      {"src": "square", "freq_hz": [170, 48], "env": {"a": 0.01, "d": 1.1}, "sweep_s": 0.7, "fm": {"ratio": 3.7, "depth": 5, "d": 0.9}, "am": {"hz": 27, "depth": 0.75, "shape": "square"}, "filter": {"type": "band", "freq_hz": [1700, 350], "q": 0.7}, "gain": 0.8},
+      {"src": "crackle", "env": {"a": 0.005, "d": 1.4}, "per_s": 500, "filter": {"type": "band", "freq_hz": [4000, 1500], "q": 0.6}, "gain": 0.7},
+      {"src": "sine", "freq_hz": [80, 26], "env": {"a": 0.004, "d": 0.9}, "sweep_s": 0.4, "gain": 1.4}]},
+    "laser_battery": {"bus": "weapons", "reach_m": 800, "gain": 1, "most": 7, "variants": 4, "length_s": 1.6, "drive": 2.6, "echo": {"size": 0.6, "mix": 0.35}, "layers": [
+      {"src": "saw", "freq_hz": [1500, 95], "env": {"a": 0.001, "d": 0.45}, "sweep_s": 0.2, "voices": 3, "spread": 0.6, "fm": {"ratio": 0.5, "depth": 2.5, "d": 0.2}, "filter": {"type": "low", "freq_hz": [6000, 500], "q": 1}, "gain": 0.9},
+      {"src": "noise", "env": {"a": 0.0005, "d": 0.12}, "filter": {"type": "high", "freq_hz": [1500, 3000], "q": 0.8}, "gain": 0.8},
+      {"src": "sine", "freq_hz": [85, 30], "env": {"a": 0.001, "d": 0.5}, "sweep_s": 0.2, "gain": 1.2}]},
+    "macrocannon": {"bus": "weapons", "reach_m": 1500, "gain": 1, "most": 6, "variants": 4, "length_s": 4.2, "drive": 2.8, "echo": {"size": 0.95, "mix": 0.42}, "layers": [
+      {"src": "noise", "env": {"a": 0.001, "d": 0.4}, "filter": {"type": "low", "freq_hz": [1800, 160], "q": 0.8, "sweep_s": 0.3}, "gain": 1},
+      {"src": "sine", "freq_hz": [66, 21], "env": {"a": 0.002, "d": 1.3}, "sweep_s": 0.35, "gain": 1.7},
+      {"src": "brown", "env": {"a": 0.02, "d": 2.4}, "filter": {"type": "low", "freq_hz": [320, 70], "q": 0.8, "sweep_s": 1.5}, "gain": 1},
+      {"src": "noise", "env": {"a": 0.002, "d": 0.35}, "delay_s": 0.17, "filter": {"type": "low", "freq_hz": [900, 120], "q": 0.8}, "gain": 0.7},
+      {"src": "metal", "freq_hz": 58, "env": {"a": 0.003, "d": 2.0}, "delay_s": 0.1, "gain": 0.4}]},
+    "lance": {"bus": "weapons", "reach_m": 1700, "gain": 1, "most": 3, "variants": 4, "length_s": 3.4, "drive": 2.4, "echo": {"size": 0.85, "mix": 0.35}, "layers": [
+      {"src": "sine", "freq_hz": [240, 1900], "env": {"a": 0.25, "h": 0.05, "d": 0.18}, "sweep_s": 0.9, "wobble": {"hz": 31, "semis": 0.5}, "gain": 0.35},
+      {"src": "saw", "freq_hz": [118, 92], "env": {"a": 0.03, "h": 0.9, "d": 1.3}, "delay_s": 0.3, "sweep_s": 1.4, "voices": 6, "spread": 0.7, "filter": {"type": "low", "freq_hz": [3800, 700], "q": 1.2, "sweep_s": 1.6}, "gain": 1},
+      {"src": "noise", "env": {"a": 0.02, "h": 0.8, "d": 1.0}, "delay_s": 0.3, "filter": {"type": "band", "freq_hz": [3200, 1200], "q": 0.7, "sweep_s": 1.5}, "gain": 0.5},
+      {"src": "sine", "freq_hz": [58, 30], "env": {"a": 0.01, "h": 0.5, "d": 1.3}, "delay_s": 0.3, "sweep_s": 0.6, "gain": 1.4}]},
+    "defence_gun": {"bus": "weapons", "reach_m": 380, "gain": 1, "most": 7, "variants": 4, "length_s": 0.8, "drive": 2.5, "echo": {"size": 0.35, "mix": 0.25}, "layers": [
+      {"src": "noise", "env": {"a": 0.0005, "d": 0.1}, "filter": {"type": "low", "freq_hz": [3200, 420], "q": 0.8, "sweep_s": 0.08}, "gain": 1},
+      {"src": "sine", "freq_hz": [165, 40], "env": {"a": 0.0005, "d": 0.2}, "sweep_s": 0.08, "gain": 1.2},
+      {"src": "metal", "freq_hz": 410, "env": {"a": 0.001, "d": 0.22}, "gain": 0.2}]},
+    "missile_launch": {"bus": "weapons", "reach_m": 220, "gain": 1, "most": 6, "variants": 4, "length_s": 1.7, "drive": 1.6, "echo": {"size": 0.3, "mix": 0.2}, "layers": [
+      {"src": "noise", "env": {"a": 0.03, "h": 0.1, "d": 1.0}, "filter": {"type": "band", "freq_hz": [500, 2400], "q": 0.7, "sweep_s": 0.5}, "gain": 1},
+      {"src": "sine", "freq_hz": [130, 45], "env": {"a": 0.001, "d": 0.2}, "sweep_s": 0.08, "gain": 1},
+      {"src": "noise", "env": {"a": 0.0005, "d": 0.05}, "filter": {"type": "low", "freq_hz": 2500, "q": 0.8}, "gain": 0.5}]},
+    "torpedo_launch": {"bus": "weapons", "reach_m": 260, "gain": 1, "most": 6, "variants": 4, "length_s": 1.9, "drive": 1.3, "echo": {"size": 0.4, "mix": 0.3}, "layers": [
+      {"src": "noise", "env": {"a": 0.03, "h": 0.1, "d": 1.1}, "filter": {"type": "band", "freq_hz": [400, 1500], "q": 0.8, "sweep_s": 0.6}, "gain": 0.7},
+      {"src": "sine", "freq_hz": [260, 820], "env": {"a": 0.02, "d": 1.0}, "sweep_s": 0.7, "fm": {"ratio": 2.01, "depth": 1.8, "d": 0.9}, "wobble": {"hz": 17, "semis": 0.5}, "gain": 0.55},
+      {"src": "sine", "freq_hz": [140, 42], "env": {"a": 0.001, "d": 0.25}, "sweep_s": 0.09, "gain": 1}]},
+    "great_torpedo_launch": {"bus": "weapons", "reach_m": 1200, "gain": 1, "most": 4, "variants": 4, "length_s": 3.6, "drive": 2, "echo": {"size": 0.8, "mix": 0.35}, "layers": [
+      {"src": "noise", "env": {"a": 0.06, "h": 0.2, "d": 2.4}, "filter": {"type": "band", "freq_hz": [180, 900], "q": 0.7, "sweep_s": 1.2}, "gain": 1},
+      {"src": "sine", "freq_hz": [60, 24], "env": {"a": 0.003, "d": 0.8}, "sweep_s": 0.3, "gain": 1.6},
+      {"src": "metal", "freq_hz": 74, "env": {"a": 0.003, "d": 1.4}, "gain": 0.35},
+      {"src": "brown", "env": {"a": 0.05, "d": 2.4}, "filter": {"type": "low", "freq_hz": 240, "q": 0.8}, "gain": 0.8}]},
+    "missile_motor": {"bus": "engines", "reach_m": 90, "gain": 1, "most": 6, "variants": 1, "length_s": 2.0, "loop": true, "drive": 1.2, "layers": [
+      {"src": "noise", "filter": {"type": "band", "freq_hz": 1500, "q": 0.6}, "gain": 1},
+      {"src": "brown", "filter": {"type": "low", "freq_hz": 500, "q": 0.8}, "gain": 0.6},
+      {"src": "saw", "freq_hz": 140, "voices": 2, "spread": 0.4, "filter": {"type": "low", "freq_hz": 1600, "q": 0.8}, "am": {"hz": 31, "depth": 0.4}, "gain": 0.25}]},
+    "shield_hit": {"bus": "impacts", "reach_m": 140, "gain": 0.75, "most": 7, "variants": 4, "length_s": 0.8, "echo": {"size": 0.3, "mix": 0.3}, "layers": [
+      {"src": "sine", "freq_hz": [1250, 880], "env": {"a": 0.001, "d": 0.4}, "sweep_s": 0.2, "fm": {"ratio": 2.76, "depth": 2.2, "d": 0.18}, "gain": 0.7},
+      {"src": "crackle", "env": {"a": 0.001, "d": 0.3}, "per_s": 900, "filter": {"type": "high", "freq_hz": 2200, "q": 0.8}, "gain": 0.7},
+      {"src": "sine", "freq_hz": [240, 110], "env": {"a": 0.001, "d": 0.16}, "sweep_s": 0.1, "gain": 0.6}]},
+    "shield_hit_big": {"bus": "impacts", "reach_m": 650, "gain": 0.8, "most": 6, "variants": 4, "length_s": 2.0, "drive": 1.3, "echo": {"size": 0.65, "mix": 0.35}, "layers": [
+      {"src": "sine", "freq_hz": [330, 210], "env": {"a": 0.002, "d": 1.1}, "sweep_s": 0.5, "fm": {"ratio": 2.76, "depth": 3, "d": 0.6}, "wobble": {"hz": 7, "semis": 0.25}, "gain": 0.9},
+      {"src": "crackle", "env": {"a": 0.001, "d": 0.9}, "per_s": 600, "filter": {"type": "band", "freq_hz": [4000, 1500], "q": 0.6}, "gain": 0.8},
+      {"src": "sine", "freq_hz": [80, 34], "env": {"a": 0.002, "d": 0.6}, "sweep_s": 0.25, "gain": 1.2}]},
+    "hull_hit": {"bus": "impacts", "reach_m": 150, "gain": 0.85, "most": 7, "variants": 4, "length_s": 0.7, "drive": 1.9, "echo": {"size": 0.2, "mix": 0.2}, "layers": [
+      {"src": "noise", "env": {"a": 0.0004, "d": 0.09}, "filter": {"type": "low", "freq_hz": [4200, 700], "q": 0.8, "sweep_s": 0.07}, "gain": 1},
+      {"src": "metal", "freq_hz": 430, "env": {"a": 0.0005, "d": 0.4}, "gain": 0.45},
+      {"src": "sine", "freq_hz": [190, 60], "env": {"a": 0.0005, "d": 0.13}, "sweep_s": 0.07, "gain": 0.9},
+      {"src": "crackle", "env": {"a": 0.01, "d": 0.4}, "per_s": 220, "filter": {"type": "high", "freq_hz": 1600, "q": 0.8}, "gain": 0.4}]},
+    "hull_hit_big": {"bus": "impacts", "reach_m": 800, "gain": 0.9, "most": 6, "variants": 4, "length_s": 2.6, "drive": 2.2, "echo": {"size": 0.7, "mix": 0.35}, "layers": [
+      {"src": "noise", "env": {"a": 0.001, "d": 0.35}, "filter": {"type": "low", "freq_hz": [2200, 220], "q": 0.8, "sweep_s": 0.25}, "gain": 1},
+      {"src": "metal", "freq_hz": 88, "env": {"a": 0.002, "d": 1.7}, "gain": 0.6},
+      {"src": "sine", "freq_hz": [72, 26], "env": {"a": 0.001, "d": 0.8}, "sweep_s": 0.3, "gain": 1.4},
+      {"src": "crackle", "env": {"a": 0.05, "d": 1.6}, "per_s": 130, "filter": {"type": "band", "freq_hz": 1800, "q": 0.5}, "gain": 0.4}]},
+    "ricochet": {"bus": "impacts", "reach_m": 130, "gain": 0.6, "most": 4, "variants": 4, "length_s": 0.7, "echo": {"size": 0.25, "mix": 0.25}, "layers": [
+      {"src": "sine", "freq_hz": [4300, 1500], "env": {"a": 0.001, "d": 0.4}, "sweep_s": 0.45, "wobble": {"hz": 27, "semis": 0.5}, "gain": 0.7},
+      {"src": "metal", "freq_hz": 900, "env": {"a": 0.0005, "d": 0.25}, "gain": 0.6},
+      {"src": "noise", "env": {"a": 0.0003, "d": 0.03}, "filter": {"type": "high", "freq_hz": 3000, "q": 0.8}, "gain": 0.5}]},
+    "explosion_small": {"bus": "impacts", "reach_m": 260, "gain": 1, "most": 8, "variants": 4, "length_s": 1.4, "drive": 2.4, "echo": {"size": 0.4, "mix": 0.3}, "layers": [
+      {"src": "noise", "env": {"a": 0.001, "d": 0.4}, "filter": {"type": "low", "freq_hz": [3600, 240], "q": 0.7, "sweep_s": 0.35}, "gain": 1},
+      {"src": "sine", "freq_hz": [130, 34], "env": {"a": 0.001, "d": 0.4}, "sweep_s": 0.15, "gain": 1.3},
+      {"src": "crackle", "env": {"a": 0.03, "d": 0.8}, "per_s": 180, "filter": {"type": "band", "freq_hz": 2200, "q": 0.5}, "gain": 0.5}]},
+    "explosion": {"bus": "impacts", "reach_m": 700, "gain": 1, "most": 6, "variants": 4, "length_s": 2.8, "drive": 2.7, "echo": {"size": 0.65, "mix": 0.35}, "layers": [
+      {"src": "noise", "env": {"a": 0.002, "d": 0.9}, "filter": {"type": "low", "freq_hz": [2800, 150], "q": 0.7, "sweep_s": 0.8}, "gain": 1},
+      {"src": "sine", "freq_hz": [88, 25], "env": {"a": 0.001, "d": 0.9}, "sweep_s": 0.3, "gain": 1.5},
+      {"src": "brown", "env": {"a": 0.03, "d": 2.0}, "filter": {"type": "low", "freq_hz": [600, 90], "q": 0.7, "sweep_s": 1.2}, "gain": 0.9},
+      {"src": "crackle", "env": {"a": 0.08, "d": 1.7}, "per_s": 120, "filter": {"type": "band", "freq_hz": 1700, "q": 0.5}, "gain": 0.45}]},
+    "explosion_large": {"bus": "impacts", "reach_m": 2200, "gain": 1.15, "most": 4, "variants": 3, "length_s": 5.5, "drive": 3, "echo": {"size": 0.9, "mix": 0.4}, "layers": [
+      {"src": "noise", "env": {"a": 0.003, "d": 1.7}, "filter": {"type": "low", "freq_hz": [1900, 95], "q": 0.7, "sweep_s": 1.5}, "gain": 1},
+      {"src": "sine", "freq_hz": [62, 20], "env": {"a": 0.002, "d": 1.9}, "sweep_s": 0.6, "gain": 1.8},
+      {"src": "brown", "env": {"a": 0.05, "d": 4.2}, "filter": {"type": "low", "freq_hz": [420, 60], "q": 0.7, "sweep_s": 2.5}, "gain": 1.1},
+      {"src": "metal", "freq_hz": 47, "env": {"a": 0.01, "d": 3.0}, "delay_s": 0.12, "gain": 0.35},
+      {"src": "crackle", "env": {"a": 0.2, "d": 3.4}, "per_s": 80, "filter": {"type": "band", "freq_hz": 1300, "q": 0.5}, "gain": 0.35}]},
+    "explosion_huge": {"bus": "impacts", "reach_m": 7000, "gain": 1.3, "most": 2, "variants": 2, "length_s": 10, "drive": 3, "echo": {"size": 1, "mix": 0.45}, "layers": [
+      {"src": "noise", "env": {"a": 0.001, "d": 0.12}, "filter": {"type": "low", "freq_hz": 3000, "q": 0.8}, "gain": 0.5},
+      {"src": "noise", "env": {"a": 0.01, "d": 3.2}, "delay_s": 0.08, "filter": {"type": "low", "freq_hz": [1500, 60], "q": 0.7, "sweep_s": 3}, "gain": 1.1},
+      {"src": "sine", "freq_hz": [52, 18], "env": {"a": 0.004, "d": 4}, "sweep_s": 1.2, "delay_s": 0.06, "gain": 2.2},
+      {"src": "brown", "env": {"a": 0.1, "d": 8}, "filter": {"type": "low", "freq_hz": [320, 50], "q": 0.7, "sweep_s": 4}, "gain": 1.4},
+      {"src": "saw", "freq_hz": [44, 29], "env": {"a": 0.3, "d": 5}, "delay_s": 0.6, "sweep_s": 3, "fm": {"ratio": 1.41, "depth": 3.5}, "wobble": {"hz": 1.3, "semis": 2.5}, "filter": {"type": "low", "freq_hz": 420, "q": 0.8}, "gain": 0.35},
+      {"src": "metal", "freq_hz": 36, "env": {"a": 0.01, "d": 5}, "delay_s": 0.5, "gain": 0.4},
+      {"src": "crackle", "env": {"a": 0.4, "d": 6}, "per_s": 60, "filter": {"type": "band", "freq_hz": 1100, "q": 0.5}, "gain": 0.3}]},
+    "own_hull": {"bus": "impacts", "reach_m": 400, "gain": 0.9, "most": 4, "variants": 4, "length_s": 0.8, "drive": 1.6, "layers": [
+      {"src": "sine", "freq_hz": [105, 36], "env": {"a": 0.001, "d": 0.3}, "sweep_s": 0.1, "gain": 1.5},
+      {"src": "noise", "env": {"a": 0.002, "d": 0.16}, "filter": {"type": "low", "freq_hz": [700, 160], "q": 0.8}, "gain": 0.7},
+      {"src": "metal", "freq_hz": 175, "env": {"a": 0.002, "d": 0.45}, "gain": 0.3},
+      {"src": "crackle", "env": {"a": 0.03, "d": 0.4}, "per_s": 90, "filter": {"type": "band", "freq_hz": 1400, "q": 0.7}, "gain": 0.25}]},
+    "bolt_pass": {"bus": "impacts", "reach_m": 60, "gain": 0.7, "most": 4, "variants": 4, "length_s": 0.4, "layers": [
+      {"src": "noise", "env": {"a": 0.05, "d": 0.2}, "filter": {"type": "band", "freq_hz": [4200, 900], "q": 1.4, "sweep_s": 0.2}, "gain": 0.8},
+      {"src": "saw", "freq_hz": [1700, 420], "env": {"a": 0.04, "d": 0.2}, "sweep_s": 0.18, "voices": 2, "spread": 0.3, "filter": {"type": "low", "freq_hz": 3500, "q": 0.8}, "gain": 0.5}]},
+    "xwing_roar": {"bus": "engines", "reach_m": 130, "gain": 1, "most": 8, "variants": 1, "length_s": 3, "loop": true, "drive": 1.7, "layers": [
+      {"src": "noise", "filter": {"type": "band", "freq_hz": 420, "q": 0.5}, "gain": 0.8},
+      {"src": "saw", "freq_hz": 74, "voices": 4, "spread": 0.35, "filter": {"type": "low", "freq_hz": 620, "q": 0.9}, "am": {"hz": 19, "depth": 0.25}, "gain": 0.8},
+      {"src": "brown", "filter": {"type": "low", "freq_hz": 260, "q": 0.8}, "gain": 0.7}]},
+    "xwing_whine": {"bus": "engines", "reach_m": 110, "gain": 1, "most": 8, "variants": 1, "length_s": 3, "loop": true, "layers": [
+      {"src": "saw", "freq_hz": 310, "voices": 3, "spread": 0.18, "filter": {"type": "band", "freq_hz": 1250, "q": 1.6}, "wobble": {"hz": 3, "semis": 0.08}, "gain": 0.5},
+      {"src": "sine", "freq_hz": 930, "wobble": {"hz": 5, "semis": 0.1}, "gain": 0.25},
+      {"src": "noise", "filter": {"type": "band", "freq_hz": 3200, "q": 1}, "gain": 0.18}]},
+    "tie_howl": {"bus": "engines", "reach_m": 170, "gain": 1, "most": 8, "variants": 1, "length_s": 3, "loop": true, "drive": 2.2, "layers": [
+      {"src": "saw", "freq_hz": 233, "voices": 4, "spread": 0.75, "fm": {"ratio": 0.5, "depth": 1.4}, "filter": {"type": "band", "freq_hz": 980, "q": 1.5}, "wobble": {"hz": 7, "semis": 0.35}, "am": {"hz": 23, "depth": 0.3}, "gain": 0.8},
+      {"src": "saw", "freq_hz": 467, "voices": 2, "spread": 0.5, "filter": {"type": "band", "freq_hz": 1900, "q": 2}, "wobble": {"hz": 6, "semis": 0.4}, "gain": 0.35},
+      {"src": "noise", "filter": {"type": "band", "freq_hz": 1500, "q": 0.8}, "gain": 0.35}]},
+    "tie_roar": {"bus": "engines", "reach_m": 130, "gain": 1, "most": 8, "variants": 1, "length_s": 3, "loop": true, "drive": 1.6, "layers": [
+      {"src": "noise", "filter": {"type": "band", "freq_hz": 560, "q": 0.6}, "gain": 0.8},
+      {"src": "saw", "freq_hz": 92, "voices": 3, "spread": 0.5, "filter": {"type": "low", "freq_hz": 700, "q": 0.8}, "gain": 0.6}]},
+    "falcon_roar": {"bus": "engines", "reach_m": 200, "gain": 1, "most": 8, "variants": 1, "length_s": 3, "loop": true, "drive": 2, "layers": [
+      {"src": "brown", "filter": {"type": "low", "freq_hz": 330, "q": 0.8}, "gain": 1},
+      {"src": "saw", "freq_hz": 55, "voices": 5, "spread": 0.4, "filter": {"type": "low", "freq_hz": 520, "q": 1}, "am": {"hz": 13, "depth": 0.3}, "gain": 0.9},
+      {"src": "noise", "filter": {"type": "band", "freq_hz": 800, "q": 0.6}, "gain": 0.5}]},
+    "fury_roar": {"bus": "engines", "reach_m": 240, "gain": 1, "most": 8, "variants": 1, "length_s": 3, "loop": true, "drive": 2.8, "layers": [
+      {"src": "noise", "filter": {"type": "low", "freq_hz": 900, "q": 0.7}, "am": {"hz": 29, "depth": 0.35}, "gain": 1},
+      {"src": "saw", "freq_hz": 49, "voices": 4, "spread": 0.5, "filter": {"type": "low", "freq_hz": 480, "q": 0.8}, "gain": 0.8},
+      {"src": "square", "freq_hz": 98, "voices": 2, "spread": 0.3, "filter": {"type": "band", "freq_hz": 700, "q": 1}, "gain": 0.2}]},
+    "corvette_roar": {"bus": "engines", "reach_m": 420, "gain": 1, "most": 8, "variants": 1, "length_s": 4, "loop": true, "drive": 1.7, "layers": [
+      {"src": "brown", "filter": {"type": "low", "freq_hz": 260, "q": 0.8}, "gain": 1},
+      {"src": "saw", "freq_hz": 46, "voices": 5, "spread": 0.35, "filter": {"type": "low", "freq_hz": 380, "q": 0.8}, "gain": 0.8},
+      {"src": "noise", "filter": {"type": "band", "freq_hz": 620, "q": 0.6}, "gain": 0.3}]},
+    "great_rumble": {"bus": "engines", "reach_m": 1500, "gain": 1.5, "most": 8, "variants": 1, "length_s": 6, "loop": true, "drive": 1.5, "layers": [
+      {"src": "brown", "filter": {"type": "low", "freq_hz": 130, "q": 0.8}, "gain": 1.2},
+      {"src": "saw", "freq_hz": 31, "voices": 6, "spread": 0.4, "filter": {"type": "low", "freq_hz": 190, "q": 0.8}, "am": {"hz": 1.5, "depth": 0.2}, "gain": 0.9},
+      {"src": "sine", "freq_hz": 47, "wobble": {"hz": 0.5, "semis": 0.1}, "gain": 0.6},
+      {"src": "noise", "filter": {"type": "band", "freq_hz": 420, "q": 0.6}, "am": {"hz": 0.5, "depth": 0.5}, "gain": 0.12}]},
+    "mc_hum": {"bus": "engines", "reach_m": 1200, "gain": 1.5, "most": 8, "variants": 1, "length_s": 6, "loop": true, "layers": [
+      {"src": "sine", "freq_hz": 61, "fm": {"ratio": 2, "depth": 0.8}, "wobble": {"hz": 0.33, "semis": 0.12}, "gain": 0.8},
+      {"src": "sine", "freq_hz": 92, "am": {"hz": 0.67, "depth": 0.4}, "gain": 0.45},
+      {"src": "brown", "filter": {"type": "low", "freq_hz": 170, "q": 0.8}, "gain": 0.8}]},
+    "gothic_rumble": {"bus": "engines", "reach_m": 1600, "gain": 1.5, "most": 8, "variants": 1, "length_s": 6, "loop": true, "drive": 2.4, "layers": [
+      {"src": "brown", "filter": {"type": "low", "freq_hz": 150, "q": 0.8}, "am": {"hz": 2.5, "depth": 0.35}, "gain": 1.3},
+      {"src": "saw", "freq_hz": 27.5, "voices": 6, "spread": 0.6, "filter": {"type": "low", "freq_hz": 230, "q": 0.8}, "gain": 1},
+      {"src": "metal", "freq_hz": 55, "filter": {"type": "low", "freq_hz": 400, "q": 0.8}, "gain": 0.1},
+      {"src": "noise", "filter": {"type": "band", "freq_hz": 300, "q": 0.8}, "am": {"hz": 5, "depth": 0.6}, "gain": 0.2}]},
+    "jets": {"bus": "engines", "reach_m": 60, "gain": 0.5, "most": 8, "variants": 1, "length_s": 2, "loop": true, "layers": [
+      {"src": "noise", "filter": {"type": "band", "freq_hz": 2600, "q": 0.6}, "gain": 1},
+      {"src": "noise", "filter": {"type": "low", "freq_hz": 500, "q": 0.8}, "gain": 0.4}]},
+    "battle_far": {"bus": "impacts", "reach_m": 1000, "gain": 1, "most": 8, "variants": 1, "length_s": 8, "loop": true, "drive": 1.4, "layers": [
+      {"src": "brown", "filter": {"type": "low", "freq_hz": 190, "q": 0.8}, "am": {"hz": 0.75, "depth": 0.6}, "gain": 1},
+      {"src": "brown", "filter": {"type": "low", "freq_hz": 320, "q": 0.8}, "am": {"hz": 1.875, "depth": 0.8}, "gain": 0.8},
+      {"src": "crackle", "per_s": 14, "filter": {"type": "low", "freq_hz": 380, "q": 1.2}, "gain": 0.35}]},
+    "alert_missile": {"bus": "alerts", "reach_m": 1, "gain": 0.55, "most": 2, "variants": 1, "length_s": 0.13, "layers": [
+      {"src": "sine", "freq_hz": 1480, "env": {"a": 0.004, "h": 0.05, "d": 0.05}, "delay_s": 0, "vary": 0, "filter": {"type": "low", "freq_hz": 5000, "q": 0.8}, "gain": 1},
+      {"src": "sine", "freq_hz": 2220, "env": {"a": 0.004, "h": 0.05, "d": 0.04}, "delay_s": 0, "vary": 0, "filter": {"type": "low", "freq_hz": 5000, "q": 0.8}, "gain": 0.35}]},
+    "alert_locked": {"bus": "alerts", "reach_m": 1, "gain": 0.5, "most": 2, "variants": 1, "length_s": 0.34, "layers": [
+      {"src": "sine", "freq_hz": 880, "env": {"a": 0.004, "h": 0.05, "d": 0.05}, "delay_s": 0, "vary": 0, "filter": {"type": "low", "freq_hz": 5000, "q": 0.8}, "gain": 1},
+      {"src": "sine", "freq_hz": 1320, "env": {"a": 0.004, "h": 0.05, "d": 0.05}, "delay_s": 0.09, "vary": 0, "filter": {"type": "low", "freq_hz": 5000, "q": 0.8}, "gain": 1},
+      {"src": "sine", "freq_hz": 1760, "env": {"a": 0.004, "h": 0.05, "d": 0.1}, "delay_s": 0.18, "vary": 0, "filter": {"type": "low", "freq_hz": 5000, "q": 0.8}, "gain": 1}]},
+    "alert_lock_lost": {"bus": "alerts", "reach_m": 1, "gain": 0.4, "most": 2, "variants": 1, "length_s": 0.36, "layers": [
+      {"src": "sine", "freq_hz": 1100, "env": {"a": 0.004, "h": 0.05, "d": 0.07}, "delay_s": 0, "vary": 0, "filter": {"type": "low", "freq_hz": 5000, "q": 0.8}, "gain": 1},
+      {"src": "sine", "freq_hz": 740, "env": {"a": 0.004, "h": 0.05, "d": 0.12}, "delay_s": 0.13, "vary": 0, "filter": {"type": "low", "freq_hz": 5000, "q": 0.8}, "gain": 1}]},
+    "alert_shield_down": {"bus": "alerts", "reach_m": 1, "gain": 0.5, "most": 2, "variants": 1, "length_s": 1.0, "layers": [
+      {"src": "saw", "freq_hz": [760, 380], "env": {"a": 0.004, "h": 0.2, "d": 0.5}, "delay_s": 0, "vary": 0, "filter": {"type": "low", "freq_hz": 5000, "q": 0.8}, "gain": 1},
+      {"src": "saw", "freq_hz": [760, 380], "env": {"a": 0.004, "h": 0.1, "d": 0.4}, "delay_s": 0.45, "vary": 0, "filter": {"type": "low", "freq_hz": 5000, "q": 0.8}, "gain": 1}]},
+    "alert_shield_torn": {"bus": "alerts", "reach_m": 1, "gain": 0.32, "most": 2, "variants": 1, "length_s": 0.4, "layers": [
+      {"src": "saw", "freq_hz": [950, 620], "env": {"a": 0.004, "h": 0.05, "d": 0.25}, "delay_s": 0, "vary": 0, "filter": {"type": "low", "freq_hz": 5000, "q": 0.8}, "gain": 1}]},
+    "alert_hull": {"bus": "alerts", "reach_m": 1, "gain": 0.5, "most": 2, "variants": 1, "length_s": 0.9, "layers": [
+      {"src": "square", "freq_hz": 520, "env": {"a": 0.004, "h": 0.16, "d": 0.1}, "delay_s": 0, "vary": 0, "filter": {"type": "low", "freq_hz": 5000, "q": 0.8}, "gain": 1},
+      {"src": "square", "freq_hz": 392, "env": {"a": 0.004, "h": 0.16, "d": 0.1}, "delay_s": 0.3, "vary": 0, "filter": {"type": "low", "freq_hz": 5000, "q": 0.8}, "gain": 1}]},
+    "alert_part_lost": {"bus": "alerts", "reach_m": 1, "gain": 0.4, "most": 2, "variants": 1, "length_s": 0.5, "layers": [
+      {"src": "square", "freq_hz": 330, "env": {"a": 0.004, "h": 0.05, "d": 0.08}, "delay_s": 0, "vary": 0, "filter": {"type": "low", "freq_hz": 5000, "q": 0.8}, "gain": 1},
+      {"src": "square", "freq_hz": 247, "env": {"a": 0.004, "h": 0.05, "d": 0.18}, "delay_s": 0.16, "vary": 0, "filter": {"type": "low", "freq_hz": 5000, "q": 0.8}, "gain": 1}]},
+    "alert_empty": {"bus": "alerts", "reach_m": 1, "gain": 0.4, "most": 2, "variants": 1, "length_s": 0.22, "layers": [
+      {"src": "noise", "env": {"a": 0.0005, "d": 0.02}, "filter": {"type": "band", "freq_hz": 2600, "q": 1.5}, "gain": 0.6},
+      {"src": "metal", "freq_hz": 1500, "env": {"a": 0.0005, "d": 0.08}, "delay_s": 0.05, "gain": 0.4}]},
+    "alert_struck": {"bus": "alerts", "reach_m": 1, "gain": 0.4, "most": 2, "variants": 1, "length_s": 0.3, "layers": [
+      {"src": "sine", "freq_hz": 1180, "env": {"a": 0.004, "h": 0.05, "d": 0.05}, "delay_s": 0, "vary": 0, "filter": {"type": "low", "freq_hz": 5000, "q": 0.8}, "gain": 1},
+      {"src": "sine", "freq_hz": 1770, "env": {"a": 0.004, "h": 0.05, "d": 0.12}, "delay_s": 0.08, "vary": 0, "filter": {"type": "low", "freq_hz": 5000, "q": 0.8}, "gain": 1}]},
+    "alert_good": {"bus": "alerts", "reach_m": 1, "gain": 0.4, "most": 2, "variants": 1, "length_s": 0.6, "layers": [
+      {"src": "sine", "freq_hz": 660, "env": {"a": 0.004, "h": 0.05, "d": 0.12}, "delay_s": 0, "vary": 0, "filter": {"type": "low", "freq_hz": 5000, "q": 0.8}, "gain": 1},
+      {"src": "sine", "freq_hz": 990, "env": {"a": 0.004, "h": 0.05, "d": 0.25}, "delay_s": 0.13, "vary": 0, "filter": {"type": "low", "freq_hz": 5000, "q": 0.8}, "gain": 1}]}
+  }
+}

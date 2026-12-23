@@ -167,7 +167,7 @@ void SceneFeed::write() {  // simulation thread
         else if (e->type == "missile.launched") { const WeaponType* t = w.catalog->weapon(e->data.value("weapon", "")); text = (t ? t->name : "Missile") + (e->data.value("target", "").empty() ? " away, not locked" : " away"); }
         else if (e->type == "missile.shot_down") text = "Your missile was shot down";
         else if (e->type == "missile.spent") text = "Your missile missed";
-        else if (e->type == "missile.hit" && e->data.is_object()) { text = "Hit by a missile"; const std::string by = e->data.value("by", ""); fresh.push_back({e->type, by, std::string("Your missile hit ") + e->subject.substr(e->subject.rfind('/') + 1)}); }
+        else if (e->type == "missile.hit" && e->data.is_object()) { text = "Hit by a missile"; const std::string by = e->data.value("by", ""); fresh.push_back({"missile.struck", by, std::string("Your missile hit ") + e->subject.substr(e->subject.rfind('/') + 1)}); }
         else if (e->type == "weapon.empty") text = "Guns are empty";
         else if (e->type == "hangar.caught") { fresh.push_back({e->type, e->data.value("craft", ""), "Tractor beam has you"}); }
         else if (e->type == "hangar.landed") { fresh.push_back({e->type, e->data.value("craft", ""), "Landed: repairs, fuel and weapons"}); }

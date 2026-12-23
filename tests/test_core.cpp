@@ -365,7 +365,7 @@ TEST_CASE("queries find, filter and page") {
 
 TEST_CASE("scripts cannot reach outside the game or hang it") {
     auto outcome = [](const std::string& body) {
-        const fs::path file = fs::temp_directory_path() / "ssg_script_test.luau";
+        const fs::path file = own_temp() / "ssg_script_test.luau";
         write_text(file, "local function setup()\n" + body + "\nend\nsg.scenario{ setup = setup, limit_s = 0.1 }");
         const ScenarioResult r = run_scenario(file, pool());
         fs::remove(file);
@@ -382,7 +382,7 @@ TEST_CASE("scripts cannot reach outside the game or hang it") {
 }
 
 TEST_CASE("the file watcher reports a saved file") {
-    const fs::path dir = fs::temp_directory_path() / "ssg_watch_test";
+    const fs::path dir = own_temp() / "ssg_watch_test";
     fs::create_directories(dir);
     std::promise<std::vector<fs::path>> seen;
     std::once_flag once;
@@ -400,7 +400,7 @@ TEST_CASE("the file watcher reports a saved file") {
 }
 
 TEST_CASE("a broken ship file keeps the old values and names the file and line") {
-    const fs::path dir = fs::temp_directory_path() / "ssg_data_test";
+    const fs::path dir = own_temp() / "ssg_data_test";
     const fs::path file = dir / "ships" / "tie_ln" / "layout.json";
     write_text(file, *read_text(project_root() / "data" / "ships" / "tie_ln" / "layout.json"));
     write_text(dir / "materials.json", *read_text(project_root() / "data" / "materials.json"));

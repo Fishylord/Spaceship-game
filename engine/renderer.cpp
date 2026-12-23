@@ -46,9 +46,9 @@ Json spread(const std::deque<float>& values) {
 
 }  // namespace
 
-Renderer::Renderer(Gpu& gpu, Access& access, SceneFeed& feed, Window* window)
+Renderer::Renderer(Gpu& gpu, Access& access, SceneFeed& feed, Window* window, bool speakers)
     : gpu_(gpu), access_(access), feed_(feed), window_(window), shaders_(gpu, access), graph_(gpu), picture_graph_(gpu), camera_(access, feed), input_(access, feed, camera_), ui_(gpu, shaders_, access),
-      panels_(gpu, shaders_, access), meshes_(gpu), viewer_(access, feed), battles_(access, feed, input_, camera_) {
+      panels_(gpu, shaders_, access), meshes_(gpu), viewer_(access, feed), battles_(access, feed, input_, camera_), sounds_(access, feed, speakers) {
     auto* d = gpu_.device();
     nvrhi::BindingLayoutDesc l;
     l.visibility = nvrhi::ShaderType::All;
@@ -888,7 +888,11 @@ void Renderer::draw_markers() {
     else if (input_.drifting()) panels_.label(w * 0.5f, 42 * s, "Drift", 0xff47b3ff);
 
     const double now = seconds_since_start();
-    for (auto& e : feed_.take_events()) if (e.subject.empty() || (!input_.ship.empty() && e.subject.starts_with(input_.ship) && (e.subject.size() == input_.ship.size() || e.subject[input_.ship.size()] == '/')) || e.type == "ship.destroyed") messages_.emplace_back(now + 5, std::move(e.text));
+    for (auto& e : feed_.take_events()) {
+        const bool own = !input_.ship.empty() && e.subject.starts_with(input_.ship) && (e.subject.size() == input_.ship.size() || e.subject[input_.ship.size()] == '/');
+        if (own) sounds_.event(e.type);
+        if (own || e.subject.empty() || e.type == "ship.destroyed") messages_.emplace_back(now + 5, std::move(e.text));
+    }
     while (!messages_.empty() && (messages_.front().first < now || messages_.size() > 6)) messages_.pop_front();
     float y = h * 0.14f;
     for (const auto& [until, text] : messages_) { panels_.label(w * 0.5f, y, text, 0xff47b3ff); y += 22 * s; }
@@ -914,11 +918,14 @@ void Renderer::draw_frame() {
 
     graph_.collect_times();
     feed_.begin_frame(now);
-    for (SceneFlash& f : feed_.take_flashes()) effects_.push_back(std::move(f));
+    std::vector<SceneFlash> flashes = feed_.take_flashes();
+    sounds_.flashes(flashes);
+    for (SceneFlash& f : flashes) effects_.push_back(std::move(f));
     if (effects_.size() > 6000) effects_.erase(effects_.begin(), effects_.end() - 6000);
     camera_.ship = input_.ship.empty() ? camera_.ship : input_.ship;
     handle_input(std::min(ms / 1000, 0.1));
     camera_.update(std::min(ms / 1000, 0.1), input_.aim);
+    sounds_.update(camera_, input_.ship, viewer_.on);
     panels_.begin(ms);
     draw_markers();
     panels_.build(ms, graph_.times(), feed_.scene(), input_.ship);

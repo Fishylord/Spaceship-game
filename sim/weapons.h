@@ -11,6 +11,7 @@ struct Flash {  // for the picture only
     Vec3 along, drift;   // surface normal or direction of flight; drift: velocity in the system
     float size_m{}, heat{};
     u32 colour{};
+    u32 weapon{};        // the code of what fired, for its sound
 };
 
 // Where a target can be by the time a shot arrives.

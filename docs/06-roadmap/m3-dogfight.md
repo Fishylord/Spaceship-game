@@ -32,15 +32,15 @@ The first real game: X-wings against TIEs, with weapons, shields, damage and sou
 ## Tasks
 
 <!-- steps:start -->
-6 of 48 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+8 of 48 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
 
 ### Engine
 
 - [Command system](../01-engine/ai-access/command-system.md)
   - [ ] Authority and permission checks.
 - [Audio](../01-engine/audio.md)
-  - [ ] device, buses, `audio.play`, weapon and impact recipes, priority.
-  - [ ] alerts and cockpit mode.
+  - [x] device, buses, `audio.play`, weapon and impact recipes, priority.
+  - [x] alerts and cockpit mode.
 - [Determinism and replay](../01-engine/core/determinism-and-replay.md)
   - [ ] In-memory snapshot rings, as time control schedules them.
 - [Scripting](../01-engine/core/scripting.md)

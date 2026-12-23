@@ -2,7 +2,7 @@
   "note": "Which key does what. Saved changes apply at once. Actions are in actions.json.",
   "contexts": {
     "global": {
-      "key:esc": "free_mouse", "key:f1": "show_keys", "key:f8": "ship_viewer", "key:f9": "battle", "key:f5": "inspector", "key:f6": "free_camera", "key:f7": "next_ship", "key:f12": "developer_panels",
+      "key:esc": "free_mouse", "key:f1": "show_keys", "key:f2": "sound", "key:m": "mute", "key:f8": "ship_viewer", "key:f9": "battle", "key:f5": "inspector", "key:f6": "free_camera", "key:f7": "next_ship", "key:f12": "developer_panels",
       "key:p": "pause", "key:period": "step", "key:minus": "slower", "key:equals": "faster", "key:backslash": "normal_speed"
     },
     "fighter": {
