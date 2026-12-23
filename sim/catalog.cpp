@@ -825,7 +825,7 @@ static void read_weapons(const Json& j, Catalog& to, std::vector<Error>& errors)
                         {"range_forget_s", &to.rules.turrets.range_forget_s}, {"range_shift_keep", &to.rules.turrets.range_shift_keep},
                         {"range_dodge", &to.rules.turrets.range_dodge}, {"range_turn", &to.rules.turrets.range_turn}, {"battery_size", &to.rules.turrets.battery_size}, {"section_s", &to.rules.turrets.section_s},
                         {"section_keep", &to.rules.turrets.section_keep}, {"section_share", &to.rules.turrets.section_share}, {"section_join", &to.rules.turrets.section_join}, {"section_worn", &to.rules.turrets.section_worn},
-                        {"section_hurt", &to.rules.turrets.section_hurt}, {"section_gutted", &to.rules.turrets.section_gutted}});
+                        {"section_hurt", &to.rules.turrets.section_hurt}, {"section_gutted", &to.rules.turrets.section_gutted}, {"section_size", &to.rules.turrets.section_size}, {"section_large", &to.rules.turrets.section_large}});
     if (to.rules.turrets.range_shift_keep > 1) r.report("E002", "turrets.range_shift_keep", "should be from 0 to 1");
     auto& p = to.rules.pilots;
     numbers("pilots", {{"sight_m", &p.sight_m}, {"flee_m", &p.flee_m}, {"calm_s", &p.calm_s}, {"fight_share", &p.fight_share}, {"pass_m", &p.pass_m}, {"turn_back_m", &p.turn_back_m}, {"look_back_s", &p.look_back_s}, {"run_s", &p.run_s},

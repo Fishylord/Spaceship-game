@@ -142,8 +142,8 @@ The 80 components follow the parts one can see: each half of a door, each comman
 
 ## Combat character
 
-- A carrier with real guns. Shields 215,000 a side against a Star Destroyer's 300,000, hull 310,000 against 550,000, armour 350 mm against 500.
-- With guns alone it lost all eight duels with a Star Destroyer, after five minutes or so. With its fighters and their torpedoes it won four of eight.
+- A carrier with real guns. Shields 215,000 a side against a Star Destroyer's 300,000, hull 310,000 against 940,000, armour 350 mm against 500.
+- With guns alone it lost all eight duels with a Star Destroyer, after five minutes or so. Since the Star Destroyer got a harder core on 2026-12-24 its fighters no longer turn that: it lost all eight with them too, after four to six minutes.
 - Weak points: the two shield domes on top of the pods, and the flight deck while it is open. Whatever comes through the doors hits the hull from inside.
 - A door that is shot off leaves its opening free for good, and the hangar goes on.
 

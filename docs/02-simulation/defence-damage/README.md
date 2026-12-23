@@ -20,7 +20,7 @@ All other documents and ship files take these values from here. Damage units as 
 | TIE fighter | none | — | 140 | 3 mm | engine 30, cannon 15, reactor 40, cockpit 30 |
 | T-65B X-wing | deflector 2 facings × 80 | 1/s, 10 s delay | 160 | 5 mm | engine 30, cannon 15, astromech 20, reactor 40 |
 | CR90 | deflector 6 × 8,000 | 60/s per facing, 3 s delay | 53,000 | 20 mm | reactor 8,000, engine 1,500, bridge 2,000, turret 800 |
-| Imperial I Star Destroyer | deflector 6 × 300,000 | 2,000/s total; shift 1,000/s | 550,000 | 500 mm | reactor 60,000, dome 15,000, main engine 20,000, bridge 8,000, heavy turret 6,000, battery 1,500 |
+| Imperial I Star Destroyer | deflector 6 × 300,000 | 2,000/s total; shift 1,000/s | 940,000 | 500 mm | reactor 60,000, dome 15,000, main engine 20,000, bridge 8,000, heavy turret 6,000, battery 1,500 |
 | Lunar cruiser | 4 void layers × 50,000, from 2 generators | dissipate 300/s; re-raise 30 s | 700,000 | 700 mm sides, 1,500 mm prow | reactor 70,000, void generator 20,000, bridge 10,000 |
 | Millennium Falcon | deflector 2 facings × 600 | 6/s per facing, 5 s delay | 1,200 | 12 mm | engine 200, quad turret 100, cockpit 60, reactor 250 |
 | Fury interceptor | none | — | 2,500 | 25 mm | engine 250, lascannon 60, cockpit 150, reactor 400 |

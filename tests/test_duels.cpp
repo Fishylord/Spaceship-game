@@ -41,6 +41,7 @@ Report fight(Jobs& jobs, const Duel& d, u64 seed, int seconds) {
     std::string curve;
     std::map<std::string, int> count[2];  // events that concern each side's ships
     double torn[2]{};
+    int mark[2]{};
     u64 last = 0;
     for (int t = 0; t < seconds * 60 && out.end_s < 0; ++t) {
         loop.tick_once();
@@ -93,6 +94,14 @@ Report fight(Jobs& jobs, const Duel& d, u64 seed, int seconds) {
                     for (const u64 p : world.children(id[1 - i])) if (const Zone* zone = world.get<Zone>(p); zone && world.get<Name>(p)->id == type.zones[size_t(z)].id) s += std::format(" {} x{} ({:.0f}%, hold {:.2f}, armour {:.0f} of {:.0f} mm)", type.zones[size_t(z)].id, n, 100 * zone->structure / zone->structure_max, zone->hold, zone->armour_mm, zone->armour_max_mm);
             }
             std::puts(std::format("{} | {:.0f} m", s, length(world.get<Transform>(id[0])->pos_m - world.get<Transform>(id[1])->pos_m)).c_str());
+        }
+        // DUEL_ZONES: what is left of each ship when its hull is down to 75, 50 and 25%: zone, share of its structure, or "off".
+        if (std::getenv("DUEL_ZONES")) for (int i = 0; i < 2; ++i) {
+            const Hull& h = *world.get<Hull>(id[i]);
+            if (mark[i] > 2 || h.structure > h.structure_max * (0.75f - 0.25f * float(mark[i]))) continue;
+            std::string s = std::format("ZONES {} {} {} s:", i ? d.b : d.a, 75 - 25 * mark[i]++, t / 60);
+            for (const u64 p : world.children(id[i])) if (const Zone* z = world.get<Zone>(p); z && z->structure < z->structure_max) s += std::format(" {}={}", world.get<Name>(p)->id, z->hold > 0 ? std::format("{:.2f}", z->structure / z->structure_max) : "off");
+            std::puts(s.c_str());
         }
         if (t % 1800 == 1799) for (int i = 0; i < 2; ++i) curve += std::format("{}{:.0f}", i ? "/" : " ", 100 * world.get<Hull>(id[i])->structure / world.get<Hull>(id[i])->structure_max);
     }

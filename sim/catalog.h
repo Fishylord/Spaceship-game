@@ -180,7 +180,7 @@ struct WeaponRules {
     struct {
         float on_target_deg = 0.6f, choose_s = 0.5f, lock_range_factor = 3, aim_error_mrad = 4;
         float range_forget_s = 20, range_shift_keep = 0.6f, range_dodge = 0.5f, range_turn = 0.5f;  // finding the range. See docs/02-simulation/weapons/turrets/aiming-and-arcs.md
-        float battery_size = 6, section_s = 2, section_keep = 1.6f, section_share = 0.4f, section_join = 0.5f, section_worn = 2.5f, section_hurt = 1.5f, section_gutted = 0.5f;
+        float battery_size = 6, section_s = 2, section_keep = 1.6f, section_share = 0.4f, section_join = 0.5f, section_worn = 2.5f, section_hurt = 1.5f, section_gutted = 0.5f, section_size = 0, section_large = 0.15f;
     } turrets;
     struct {  // ships that fly themselves
         float sight_m = 60000, flee_m = 9000, calm_s = 30, fight_share = 0.4f, pass_m = 220, turn_back_m = 1700, look_back_s = 3, run_s = 6;

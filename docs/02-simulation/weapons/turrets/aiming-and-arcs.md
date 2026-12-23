@@ -101,6 +101,7 @@ It is lost when the target changes, over `range_forget_s` without fire, by a tar
 
 ```text
 worth = how squarely it can be seen
+      * how large it looks from there           (1 - section_size at worst; full from section_large x the radius of the ship)
       * (1 + section_hurt * hull lost)          (section_gutted if it is empty already)
       * (1 + section_worn * shield worn there)
       * 1.2 with a machine inside
@@ -174,6 +175,7 @@ Weapons with `shot_mass_kg > 0` apply `-shot_mass * s * dir` as an impulse at th
 | `range_dodge`, `range_turn` | 0.5, 0.5 | 0 to 5 | tuned |
 | `battery_size`, `section_s` | 6, 2 s | 1 to 30, 0.5 to 30 | tuned |
 | `section_worn`, `section_hurt`, `section_gutted` | 2.5, 1.5, 0.08 | 0 to 10 | tuned |
+| `section_size`, `section_large` | 0.8, 0.15 | 0 to 1, 0.01 to 1 | tuned |
 | `section_join`, `section_share`, `section_keep` | 0.5, 0.4, 1.6 | 0 to 3, 0 to 1, 1 to 5 | tuned |
 | Fighter gimbal | ±3° | 0 to 10° | tuned |
 | XX-9 and NK-7 batteries, traverse / accel | 45°/s, 90°/s² | 20 to 90 | estimate |

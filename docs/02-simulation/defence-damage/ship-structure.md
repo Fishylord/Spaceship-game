@@ -83,7 +83,9 @@ ship lost          = 60% of the total gone, or the reactor explodes, or no zone 
 | Breached | 1 to 50% | Open to space on the hit side: fires go out, crew work at half speed, armour there counts for nothing where it was holed |
 | Gutted | 0 | A wreck that still joins its neighbours. Components inside lose power. Later hits pass through at 80% to the zone behind |
 
-So firing at one spot digs a hole through the ship, while spreading fire wears the whole side down. Both are real choices. For scale, one X-wing wing holds about 38 and a laser bolt does 10; a Star Destroyer zone holds 9,000 to 39,000.
+**Core before edge.** `strength` in `layout.json` makes a zone hold more than its size says. On great ships the parts that take most of the fire hold most: on the Star Destroyer the tower, terraces, spine and bow, on the Mon Calamari cruiser the front, spine and belly. Trenches, wings and sides stay at about 1. A new great ship is tuned with `DUEL_ZONES=1 tests.exe -ns -tc="duels between*"`, which prints what is left of each zone at 75, 50 and 25% hull. Its shape should still be whole at half hull.
+
+So firing at one spot digs a hole through the ship, while spreading fire wears the whole side down. Both are real choices. For scale, one X-wing wing holds about 38 and a laser bolt does 10; a Star Destroyer zone holds 5,000 at the edge and up to 95,000 in the core.
 
 ### Components
 

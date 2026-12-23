@@ -492,3 +492,23 @@ TEST_CASE("where a piece has broken off there is no hull left to hit, and no shi
         CHECK(count(true) <= 2);
     }
 }
+
+TEST_CASE("great ships are hardest where most fire lands, and gunners rather take a section that looks large") {
+    Deck d;
+    const u64 s = d.ship("isd_imperial_1", "s", "a", {});
+    d.ship("mc_cruiser", "m", "b", {0, 0, -9000});
+    d.ticks(2);
+    auto holds = [&](const char* ship, const char* zone) { for (const ZoneBox& z : d.world.catalog->ships.at(ship).zones) if (z.id == zone) return z.structure; FAIL(zone); return 0.f; };
+    for (const char* core : {"bridge", "tower_neck", "top_terrace", "terrace_front", "ridge_mid", "bow_ridge"}) { CAPTURE(core); CHECK(holds("isd_imperial_1", core) > 4 * holds("isd_imperial_1", "trench_mid_s")); }
+    for (const char* core : {"bridge", "nose", "fore_core_upper", "mid_core_upper", "dorsal_fore"}) { CAPTURE(core); CHECK(holds("mc_cruiser", core) > 1.4 * holds("mc_cruiser", "stern_wing_s")); }
+    // From straight ahead, with everything whole.
+    const ShipType& type = d.world.catalog->ships.at("isd_imperial_1");
+    std::map<std::string, float> worth;
+    Rig rig{s, d.world.find(s)};
+    for (const u64 p : d.world.children(s)) if (d.world.get<Zone>(p)) rig.zones.push_back(d.world.find(p));
+    for (const Section& q : sections_seen(d.world, rig, type, d.world.hull_state(d.world.find(s), type), {0, 0, -9000})) worth[type.zones[q.zone].id] = std::max(worth[type.zones[q.zone].id], q.worth);
+    REQUIRE(worth["terrace_front"] > 0);
+    REQUIRE(worth["dome_s"] > 0);
+    CHECK(worth["terrace_front"] > worth["dome_s"]);
+    CHECK(worth["terrace_front"] > worth["bridge"]);
+}

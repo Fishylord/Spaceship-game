@@ -751,6 +751,10 @@ std::vector<Section> sections_seen(const World& w, const Rig& rig, const ShipTyp
         const Vec3 spot = to_float(eye + (end - eye) * hull->when);
         const float left = zone->structure / std::max(1e-6f, zone->structure_max);
         float worth = (0.5f + 0.5f * open) * (left > 0 ? 1 + rules.section_hurt * (1 - left) : rules.section_gutted) * (1 + rules.section_worn * shield_wear(w, rig.id, rig.e, type, spot, hull->normal));
+        // A small one is easy to miss from far away, so gunners rather take one that looks large.
+        const Vec3 size = type.zones[hull->zone].high - type.zones[hull->zone].low, from{std::abs(float(way.x)), std::abs(float(way.y)), std::abs(float(way.z))};
+        const float looks = std::sqrt(from.x * size.y * size.z + from.y * size.x * size.z + from.z * size.x * size.y) / std::max(1e-3f, rules.section_large * type.radius_m);
+        worth *= 1 - rules.section_size * (1 - std::clamp(looks, 0.f, 1.f));
         for (const ModuleType& m : type.modules) if (m.zone == hull->zone) { worth *= 1.2f; break; }  // something worth hitting behind it
         out.push_back({hull->zone, spot, hull->normal, worth});
     }
