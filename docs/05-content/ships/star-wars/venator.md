@@ -10,7 +10,7 @@ status: draft
 
 ## Summary
 
-The Republic's carrier and warship, 1,137 m long, with twin command pods on one tower and a flight deck under red doors that run half the length of the ship. It has 80 components, the most of any ship here, 68 turrets, ten engines, four hangars and 148 fighters in them. Its doors really open, and shots and fighters go through where they stood. The shape follows Ansel Hsiao's version of the ship on the page the user named, measured from his pictures and modelled in our own recipe.
+The Republic's carrier and warship, 1,137 m long, with twin command pods on one tower and a flight deck under red doors that run half the length of the ship. It has 80 components, the most of any ship here, 68 turrets, ten engines, four hangars and 156 fighters in them. Its doors really open, and shots and fighters go through where they stood. The shape follows Ansel Hsiao's version of the ship on the page the user named, measured from his pictures and modelled in our own recipe.
 
 ## Reference facts
 
@@ -24,7 +24,7 @@ The Republic's carrier and warship, 1,137 m long, with twin command pods on one 
 | Torpedoes | 4 heavy tubes | same | high |
 | Hangar | A passage of 500 m under doors in the deck, bays on both sides; late ships had smaller doors in the deck | same | high |
 | Tower | Two bridges: one runs the ship, one the fighters | same | high |
-| Fighters | Several types, hundreds in all; ours 148 X-wings, the only fighter of that side we have | same | estimate |
+| Fighters | Several types, hundreds in all; ours 156 X-wings, the only fighter of that side we have | same | estimate |
 | Mass | 16 million t | — | estimate, by volume against the Star Destroyer |
 
 ## Layout
