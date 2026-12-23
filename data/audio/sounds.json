@@ -53,33 +53,85 @@
   "alerts": {"shield.down": "alert_shield_down", "shield.torn": "alert_shield_torn", "weapon.empty": "alert_empty", "target.lost": "alert_lock_lost", "missile.struck": "alert_struck", "engine.disabled": "alert_part_lost", "engine.fuel_empty": "alert_part_lost", "turret.destroyed": "alert_part_lost", "hangar.lost": "alert_part_lost", "hangar.caught": "alert_good", "hangar.landed": "alert_good", "hangar.launched": "alert_good", "locked": "alert_locked", "missile_coming": "alert_missile", "hull_low": "alert_hull"},
   "others": {"own_hull": "own_hull"},
   "sounds": {
-    "laser_fighter": {"bus": "weapons", "reach_m": 150, "gain": 1, "most": 8, "layers": []},
-    "laser_tie": {"bus": "weapons", "reach_m": 150, "gain": 1, "most": 8, "layers": []},
-    "laser_quad": {"bus": "weapons", "reach_m": 170, "gain": 1, "most": 8, "layers": []},
+    "laser_fighter": {"bus": "weapons", "reach_m": 150, "gain": 1, "most": 8, "variants": 5, "length_s": 1.0, "drive": 2.4, "echo": {"size": 0.3, "mix": 0.2}, "layers": [
+      {"src": "file", "takes": [["07034208.wav", 0.972], ["07034208.wav", 7.644], ["07034208.wav", 12.136], ["07034208.wav", 18.808]], "speed": 1.0, "env": {"a": 0.0003, "d": 0.5}, "gain": 1.0},
+      {"src": "file", "takes": [["07034230.wav", 3.298], ["07034230.wav", 5.635], ["07034230.wav", 8.996], ["07034230.wav", 11.848], ["07034230.wav", 16.223]], "speed": 0.9, "env": {"a": 0.0003, "d": 0.16}, "gain": 0.8, "cable": {"stages": 620, "stiff": 0.9, "echoes": 1, "kept": 0.12}},
+      {"src": "file", "takes": [["07034230.wav", 11.848], ["07034230.wav", 16.223], ["07034230.wav", 3.298], ["07034230.wav", 5.635], ["07034230.wav", 8.996]], "speed": 1.15, "env": {"a": 0.0003, "d": 0.12}, "gain": 0.6, "cable": {"stages": 430, "stiff": 0.915}},
+      {"src": "file", "takes": [["07034208.wav", 7.644], ["07034208.wav", 18.808], ["07034208.wav", 0.972], ["07034208.wav", 12.136]], "speed": 0.55, "env": {"a": 0.001, "d": 0.3}, "gain": 0.5, "filter": {"type": "low", "freq_hz": 300, "q": 0.7}}]},
+    "laser_tie": {"bus": "weapons", "reach_m": 150, "gain": 1, "most": 8, "variants": 5, "length_s": 0.9, "drive": 2.8, "echo": {"size": 0.3, "mix": 0.2}, "layers": [
+      {"src": "file", "takes": [["07034230.wav", 11.848], ["07034230.wav", 16.223], ["07034230.wav", 3.298], ["07034230.wav", 5.635], ["07034230.wav", 8.996]], "speed": 1.2, "env": {"a": 0.0003, "d": 0.35}, "gain": 0.85},
+      {"src": "file", "takes": [["07034208.wav", 0.972], ["07034208.wav", 7.644], ["07034208.wav", 12.136], ["07034208.wav", 18.808]], "speed": 1.25, "env": {"a": 0.0003, "d": 0.12}, "gain": 0.85, "cable": {"stages": 820, "stiff": 0.86, "echoes": 1, "kept": 0.12}},
+      {"src": "file", "takes": [["07034230.wav", 3.298], ["07034230.wav", 5.635], ["07034230.wav", 8.996], ["07034230.wav", 11.848], ["07034230.wav", 16.223]], "speed": 1.4, "env": {"a": 0.0003, "d": 0.1}, "gain": 0.65, "cable": {"stages": 560, "stiff": 0.875}},
+      {"src": "file", "takes": [["07042156.wav", 0.313], ["07042157.wav", 0.320]], "speed": 1.0, "env": {"a": 0.0003, "d": 0.12}, "gain": 0.25, "cable": {"stages": 420, "stiff": 0.84}}]},
+    "laser_quad": {"bus": "weapons", "reach_m": 170, "gain": 1, "most": 8, "variants": 5, "length_s": 1.2, "drive": 2.3, "echo": {"size": 0.35, "mix": 0.2}, "layers": [
+      {"src": "file", "takes": [["07034230.wav", 11.848], ["07034230.wav", 16.223], ["07034230.wav", 3.298], ["07034230.wav", 5.635], ["07034230.wav", 8.996]], "speed": 0.75, "env": {"a": 0.0003, "d": 0.6}, "gain": 1.0},
+      {"src": "file", "takes": [["07034208.wav", 7.644], ["07034208.wav", 18.808], ["07034208.wav", 0.972], ["07034208.wav", 12.136]], "speed": 0.55, "env": {"a": 0.001, "d": 0.5}, "gain": 0.7, "filter": {"type": "low", "freq_hz": 400, "q": 0.7}},
+      {"src": "file", "takes": [["07034230.wav", 3.298], ["07034230.wav", 5.635], ["07034230.wav", 8.996], ["07034230.wav", 11.848], ["07034230.wav", 16.223]], "speed": 0.8, "env": {"a": 0.0003, "d": 0.16}, "gain": 0.75, "cable": {"stages": 540, "stiff": 0.915}},
+      {"src": "file", "takes": [["07034208.wav", 0.972], ["07034208.wav", 7.644], ["07034208.wav", 12.136], ["07034208.wav", 18.808]], "speed": 1.0, "env": {"a": 0.0003, "d": 0.12}, "gain": 0.5, "cable": {"stages": 380, "stiff": 0.93}}]},
     "lascannon": {"bus": "weapons", "reach_m": 220, "gain": 1, "most": 6, "layers": []},
     "plasma_cannon": {"bus": "weapons", "reach_m": 170, "gain": 1, "most": 6, "layers": []},
     "autocannon": {"bus": "weapons", "reach_m": 200, "gain": 1, "most": 8, "layers": []},
     "cannon": {"bus": "weapons", "reach_m": 240, "gain": 1, "most": 6, "layers": []},
     "flak": {"bus": "weapons", "reach_m": 260, "gain": 1, "most": 6, "layers": []},
-    "turbolaser_light": {"bus": "weapons", "reach_m": 420, "gain": 1, "most": 8, "layers": []},
-    "turbolaser": {"bus": "weapons", "reach_m": 700, "gain": 1, "most": 8, "layers": []},
-    "turbolaser_heavy": {"bus": "weapons", "reach_m": 1100, "gain": 1, "most": 7, "layers": []},
-    "ion_cannon": {"bus": "weapons", "reach_m": 700, "gain": 1, "most": 6, "layers": []},
-    "ion_heavy": {"bus": "weapons", "reach_m": 1000, "gain": 1, "most": 6, "layers": []},
+    "turbolaser_light": {"bus": "weapons", "reach_m": 420, "gain": 1, "most": 8, "variants": 5, "length_s": 1.5, "drive": 2.0, "echo": {"size": 0.45, "mix": 0.22}, "layers": [
+      {"src": "file", "takes": [["07034208.wav", 0.972], ["07034208.wav", 7.644], ["07034208.wav", 12.136], ["07034208.wav", 18.808]], "speed": 0.85, "env": {"a": 0.0004, "d": 0.8}, "gain": 1.0},
+      {"src": "file", "takes": [["07034208.wav", 7.644], ["07034208.wav", 18.808], ["07034208.wav", 0.972], ["07034208.wav", 12.136]], "speed": 0.5, "env": {"a": 0.002, "d": 0.6}, "gain": 0.6, "filter": {"type": "low", "freq_hz": 320, "q": 0.7, "steep": true}},
+      {"src": "file", "takes": [["07034230.wav", 3.298], ["07034230.wav", 5.635], ["07034230.wav", 8.996], ["07034230.wav", 11.848], ["07034230.wav", 16.223]], "speed": 1.0, "env": {"a": 0.0003, "d": 0.14}, "gain": 0.8, "cable": {"stages": 480, "stiff": 0.92}, "filter": {"type": "low", "freq_hz": 6000, "q": 0.7}}]},
+    "turbolaser": {"bus": "weapons", "reach_m": 700, "gain": 1.25, "most": 8, "variants": 5, "length_s": 2.4, "drive": 2.1, "echo": {"size": 0.6, "mix": 0.25}, "layers": [
+      {"src": "file", "takes": [["07010149.wav", 0.707]], "speed": [1.0, 0.75], "env": {"a": 0.0005, "d": 2.0}, "gain": 0.9, "sweep_s": 0.8},
+      {"src": "file", "takes": [["07034208.wav", 7.644], ["07034208.wav", 18.808], ["07034208.wav", 0.972], ["07034208.wav", 12.136]], "speed": 0.42, "env": {"a": 0.002, "d": 0.9}, "gain": 0.8, "filter": {"type": "low", "freq_hz": 240, "q": 0.7, "steep": true}},
+      {"src": "file", "takes": [["07034208.wav", 0.972], ["07034208.wav", 7.644], ["07034208.wav", 12.136], ["07034208.wav", 18.808]], "speed": 0.8, "env": {"a": 0.0003, "d": 0.25}, "gain": 0.85},
+      {"src": "file", "takes": [["07034230.wav", 3.298], ["07034230.wav", 5.635], ["07034230.wav", 8.996], ["07034230.wav", 11.848], ["07034230.wav", 16.223]], "speed": 0.85, "env": {"a": 0.0003, "d": 0.17}, "gain": 0.8, "cable": {"stages": 480, "stiff": 0.935}, "filter": {"type": "low", "freq_hz": 4800, "q": 0.7}}]},
+    "turbolaser_heavy": {"bus": "weapons", "reach_m": 1100, "gain": 1.7, "most": 7, "variants": 5, "length_s": 3.6, "drive": 2.2, "echo": {"size": 0.8, "mix": 0.28}, "layers": [
+      {"src": "file", "takes": [["07010149.wav", 0.707]], "speed": [0.72, 0.55], "env": {"a": 0.0005, "d": 3.4}, "gain": 1.0, "sweep_s": 1.2},
+      {"src": "file", "takes": [["07010149.wav", 0.707]], "speed": 0.3, "env": {"a": 0.004, "d": 2.2}, "gain": 0.9, "filter": {"type": "low", "freq_hz": 150, "q": 0.7, "steep": true}},
+      {"src": "file", "takes": [["07034208.wav", 0.972], ["07034208.wav", 7.644], ["07034208.wav", 12.136], ["07034208.wav", 18.808]], "speed": 0.6, "env": {"a": 0.0003, "d": 0.35}, "gain": 0.9},
+      {"src": "file", "takes": [["07034230.wav", 3.298], ["07034230.wav", 5.635], ["07034230.wav", 8.996], ["07034230.wav", 11.848], ["07034230.wav", 16.223]], "speed": 0.7, "env": {"a": 0.0003, "d": 0.2}, "gain": 0.75, "cable": {"stages": 450, "stiff": 0.95}, "filter": {"type": "low", "freq_hz": 3800, "q": 0.7}}]},
+    "ion_cannon": {"bus": "weapons", "reach_m": 700, "gain": 1, "most": 6, "variants": 4, "length_s": 2.2, "drive": 1.8, "echo": {"size": 0.6, "mix": 0.3}, "layers": [
+      {"src": "file", "takes": [["07010149.wav", 0.707]], "speed": [0.8, 0.5], "env": {"a": 0.002, "d": 1.5}, "gain": 0.9, "sweep_s": 0.5, "filter": {"type": "low", "freq_hz": 900, "q": 0.7}},
+      {"src": "file", "takes": [["07042156.wav", 0.313], ["07042157.wav", 0.320]], "speed": [0.55, 0.3], "env": {"a": 0.002, "d": 1.4}, "gain": 0.55, "sweep_s": 0.9, "cable": {"stages": 300, "stiff": 0.9, "echoes": 1, "kept": 0.5}},
+      {"src": "file", "takes": [["07034208.wav", 0.972], ["07034208.wav", 7.644], ["07034208.wav", 12.136], ["07034208.wav", 18.808]], "speed": 0.7, "env": {"a": 0.0003, "d": 0.25}, "gain": 0.75, "cable": {"stages": 900, "stiff": 0.94, "echoes": 1, "kept": 0.2}, "filter": {"type": "low", "freq_hz": 3000, "q": 0.7}}]},
+    "ion_heavy": {"bus": "weapons", "reach_m": 1000, "gain": 1.5, "most": 6, "variants": 4, "length_s": 3.4, "drive": 1.9, "echo": {"size": 0.8, "mix": 0.32}, "layers": [
+      {"src": "file", "takes": [["07010149.wav", 0.707]], "speed": [0.6, 0.38], "env": {"a": 0.002, "d": 2.6}, "gain": 1.0, "sweep_s": 0.8, "filter": {"type": "low", "freq_hz": 600, "q": 0.7}},
+      {"src": "file", "takes": [["07010149.wav", 0.707]], "speed": 0.28, "env": {"a": 0.005, "d": 2.0}, "gain": 0.8, "filter": {"type": "low", "freq_hz": 140, "q": 0.7, "steep": true}},
+      {"src": "file", "takes": [["07042156.wav", 0.313], ["07042157.wav", 0.320]], "speed": [0.36, 0.2], "env": {"a": 0.002, "d": 2.2}, "gain": 0.5, "sweep_s": 1.4, "cable": {"stages": 400, "stiff": 0.92, "echoes": 1, "kept": 0.5}},
+      {"src": "file", "takes": [["07034208.wav", 0.972], ["07034208.wav", 7.644], ["07034208.wav", 12.136], ["07034208.wav", 18.808]], "speed": 0.55, "env": {"a": 0.0003, "d": 0.3}, "gain": 0.75, "cable": {"stages": 1000, "stiff": 0.955, "echoes": 1, "kept": 0.2}, "filter": {"type": "low", "freq_hz": 2200, "q": 0.7}}]},
     "laser_battery": {"bus": "weapons", "reach_m": 800, "gain": 1, "most": 7, "layers": []},
     "macrocannon": {"bus": "weapons", "reach_m": 1500, "gain": 1, "most": 6, "layers": []},
     "lance": {"bus": "weapons", "reach_m": 1700, "gain": 1, "most": 3, "layers": []},
     "defence_gun": {"bus": "weapons", "reach_m": 380, "gain": 1, "most": 7, "layers": []},
-    "missile_launch": {"bus": "weapons", "reach_m": 220, "gain": 1, "most": 6, "layers": []},
-    "torpedo_launch": {"bus": "weapons", "reach_m": 260, "gain": 1, "most": 6, "layers": []},
+    "missile_launch": {"bus": "weapons", "reach_m": 220, "gain": 1, "most": 6, "variants": 3, "length_s": 1.7, "drive": 1.7, "echo": {"size": 0.45, "mix": 0.22}, "layers": [
+      {"src": "file", "takes": [["00008097.wav", 14.997], ["00008097.wav", 21.666], ["00008097.wav", 2.221]], "speed": [1.2, 0.9], "env": {"a": 0.002, "d": 1.5}, "gain": 1.0, "sweep_s": 0.5},
+      {"src": "file", "takes": [["07034208.wav", 0.972], ["07034208.wav", 7.644], ["07034208.wav", 12.136], ["07034208.wav", 18.808]], "speed": 0.8, "env": {"a": 0.0005, "d": 0.35}, "gain": 0.7}]},
+    "torpedo_launch": {"bus": "weapons", "reach_m": 260, "gain": 1, "most": 6, "variants": 3, "length_s": 1.9, "drive": 1.7, "echo": {"size": 0.5, "mix": 0.25}, "layers": [
+      {"src": "file", "takes": [["00008097.wav", 14.997], ["00008097.wav", 21.666], ["00008097.wav", 2.221]], "speed": [1.5, 0.75], "env": {"a": 0.004, "d": 1.6}, "gain": 1.0, "sweep_s": 0.7},
+      {"src": "file", "takes": [["07010149.wav", 0.707]], "speed": 0.8, "env": {"a": 0.001, "d": 0.9}, "gain": 0.7, "filter": {"type": "low", "freq_hz": 500, "q": 0.7}},
+      {"src": "file", "takes": [["07034208.wav", 0.972], ["07034208.wav", 7.644], ["07034208.wav", 12.136], ["07034208.wav", 18.808]], "speed": 0.8, "env": {"a": 0.0003, "d": 0.09}, "gain": 0.5, "cable": {"stages": 700, "stiff": 0.94}}]},
     "great_torpedo_launch": {"bus": "weapons", "reach_m": 1200, "gain": 1, "most": 4, "layers": []},
-    "engine_x_wing": {"bus": "engines", "reach_m": 130, "gain": 1, "most": 8, "loop": true, "layers": []},
-    "engine_tie": {"bus": "engines", "reach_m": 170, "gain": 1, "most": 8, "loop": true, "layers": []},
-    "engine_falcon": {"bus": "engines", "reach_m": 200, "gain": 1, "most": 8, "loop": true, "layers": []},
+    "engine_x_wing": {"bus": "engines", "reach_m": 130, "gain": 1, "most": 8, "loop": true, "variants": 1, "length_s": 8, "drive": 1.6, "layers": [
+      {"src": "file", "takes": [["07047101.wav", 0]], "speed": 0.62, "gain": 0.9, "grains": {"from_s": 33.5, "to_s": 39, "size_s": 0.8, "spread": 0.3}, "filter": {"type": "low", "freq_hz": 4200, "q": 0.7}},
+      {"src": "file", "takes": [["07038020.wav", 0]], "speed": 0.7, "gain": 1.0, "grains": {"from_s": 6, "to_s": 40, "size_s": 1.5, "spread": 0.3}, "filter": {"type": "low", "freq_hz": 700, "q": 0.7}}]},
+    "engine_tie": {"bus": "engines", "reach_m": 170, "gain": 1, "most": 8, "loop": true, "variants": 1, "length_s": 8, "drive": 1.8, "layers": [
+      {"src": "file", "takes": [["07062089.wav", 0]], "speed": 0.62, "gain": 1.0, "grains": {"from_s": 26.95, "to_s": 28.3, "size_s": 0.45, "spread": 0.5}},
+      {"src": "file", "takes": [["07062089.wav", 0]], "speed": 0.42, "gain": 0.7, "grains": {"from_s": 33.0, "to_s": 34.0, "size_s": 0.6, "spread": 0.4}},
+      {"src": "file", "takes": [["00008116.wav", 0]], "speed": 0.9, "gain": 0.7, "grains": {"from_s": 0.5, "to_s": 3.5, "size_s": 0.8, "spread": 0.3}},
+      {"src": "file", "takes": [["07038020.wav", 0]], "speed": 0.55, "gain": 0.55, "grains": {"from_s": 6, "to_s": 40, "size_s": 1.5, "spread": 0.3}, "filter": {"type": "low", "freq_hz": 350, "q": 0.7}}]},
+    "engine_falcon": {"bus": "engines", "reach_m": 200, "gain": 1, "most": 8, "loop": true, "variants": 1, "length_s": 8, "drive": 1.7, "layers": [
+      {"src": "file", "takes": [["07038020.wav", 0]], "speed": 0.85, "gain": 1.0, "grains": {"from_s": 6, "to_s": 40, "size_s": 1.5, "spread": 0.3}, "filter": {"type": "low", "freq_hz": 2600, "q": 0.7}},
+      {"src": "file", "takes": [["07047101.wav", 0]], "speed": 0.5, "gain": 0.55, "grains": {"from_s": 33, "to_s": 39, "size_s": 0.8, "spread": 0.3}, "filter": {"type": "low", "freq_hz": 3500, "q": 0.7}},
+      {"src": "file", "takes": [["07034089.wav", 70]], "speed": 1.0, "gain": 0.35}]},
     "engine_fury": {"bus": "engines", "reach_m": 240, "gain": 1, "most": 8, "loop": true, "layers": []},
-    "engine_corvette": {"bus": "engines", "reach_m": 420, "gain": 1, "most": 8, "loop": true, "layers": []},
-    "engine_star_destroyer": {"bus": "engines", "reach_m": 1500, "gain": 1, "most": 8, "loop": true, "layers": []},
-    "engine_mon_calamari": {"bus": "engines", "reach_m": 1200, "gain": 1, "most": 8, "loop": true, "layers": []},
+    "engine_corvette": {"bus": "engines", "reach_m": 420, "gain": 1.8, "most": 8, "loop": true, "variants": 1, "length_s": 10, "drive": 1.6, "layers": [
+      {"src": "file", "takes": [["07038020.wav", 0]], "speed": 0.6, "gain": 1.0, "grains": {"from_s": 6, "to_s": 40, "size_s": 2, "spread": 0.3}, "filter": {"type": "low", "freq_hz": 1500, "q": 0.7}},
+      {"src": "file", "takes": [["07034089.wav", 70]], "speed": 0.7, "gain": 0.5}]},
+    "engine_star_destroyer": {"bus": "engines", "reach_m": 1500, "gain": 2.8, "most": 8, "loop": true, "variants": 1, "length_s": 14, "drive": 1.6, "layers": [
+      {"src": "file", "takes": [["07034089.wav", 70]], "speed": 0.42, "gain": 1.0, "filter": {"type": "low", "freq_hz": 1500, "q": 0.7}},
+      {"src": "file", "takes": [["07038020.wav", 0]], "speed": 0.3, "gain": 1.0, "grains": {"from_s": 8, "to_s": 40, "size_s": 3, "spread": 0.3}, "filter": {"type": "low", "freq_hz": 140, "q": 0.7, "steep": true}},
+      {"src": "file", "takes": [["07034089.wav", 92]], "speed": 0.75, "gain": 0.6},
+      {"src": "file", "takes": [["07038020.wav", 0]], "speed": 0.5, "gain": 0.45, "grains": {"from_s": 8, "to_s": 40, "size_s": 2, "spread": 0.3}, "filter": {"type": "band", "freq_hz": 420, "q": 0.5}}]},
+    "engine_mon_calamari": {"bus": "engines", "reach_m": 1200, "gain": 2.5, "most": 8, "loop": true, "variants": 1, "length_s": 12, "drive": 1.4, "layers": [
+      {"src": "file", "takes": [["07034089.wav", 92]], "speed": 0.62, "gain": 1.0, "filter": {"type": "low", "freq_hz": 1800, "q": 0.7}},
+      {"src": "file", "takes": [["07038020.wav", 0]], "speed": 0.38, "gain": 0.8, "grains": {"from_s": 8, "to_s": 40, "size_s": 3, "spread": 0.3}, "filter": {"type": "low", "freq_hz": 190, "q": 0.7, "steep": true}}]},
     "engine_gothic": {"bus": "engines", "reach_m": 1600, "gain": 1, "most": 8, "loop": true, "layers": []},
     "shield_hit": {"bus": "impacts", "reach_m": 140, "gain": 0.75, "most": 7, "variants": 4, "length_s": 0.8, "echo": {"size": 0.3, "mix": 0.3}, "layers": [
       {"src": "sine", "freq_hz": [1250, 880], "env": {"a": 0.001, "d": 0.4}, "sweep_s": 0.2, "fm": {"ratio": 2.76, "depth": 2.2, "d": 0.18}, "gain": 0.7},
@@ -94,7 +146,7 @@
       {"src": "metal", "freq_hz": 430, "env": {"a": 0.0005, "d": 0.4}, "gain": 0.45},
       {"src": "sine", "freq_hz": [190, 60], "env": {"a": 0.0005, "d": 0.13}, "sweep_s": 0.07, "gain": 0.9},
       {"src": "crackle", "env": {"a": 0.01, "d": 0.4}, "per_s": 220, "filter": {"type": "high", "freq_hz": 1600, "q": 0.8}, "gain": 0.4}]},
-    "hull_hit_big": {"bus": "impacts", "reach_m": 800, "gain": 0.9, "most": 6, "variants": 4, "length_s": 2.6, "drive": 2.2, "echo": {"size": 0.7, "mix": 0.35}, "layers": [
+    "hull_hit_big": {"bus": "impacts", "reach_m": 800, "gain": 0.7, "most": 6, "variants": 4, "length_s": 2.6, "drive": 2.2, "echo": {"size": 0.7, "mix": 0.35}, "layers": [
       {"src": "noise", "env": {"a": 0.001, "d": 0.35}, "filter": {"type": "low", "freq_hz": [2200, 220], "q": 0.8, "sweep_s": 0.25}, "gain": 1},
       {"src": "metal", "freq_hz": 88, "env": {"a": 0.002, "d": 1.7}, "gain": 0.6},
       {"src": "sine", "freq_hz": [72, 26], "env": {"a": 0.001, "d": 0.8}, "sweep_s": 0.3, "gain": 1.4},

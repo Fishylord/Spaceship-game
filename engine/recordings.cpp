@@ -60,10 +60,16 @@ std::vector<float> decode(const fs::path& file) {
     return out;
 }
 
+std::mutex mutex;
+int keepers = 0;
+std::vector<Samples> kept;
+
 }  // namespace
 
+KeepRecordings::KeepRecordings() { std::scoped_lock lock(mutex); ++keepers; }
+KeepRecordings::~KeepRecordings() { std::scoped_lock lock(mutex); if (!--keepers) kept.clear(); }
+
 Samples read_recording(const fs::path& file) {
-    static std::mutex mutex;
     static std::map<std::string, std::weak_ptr<const std::vector<float>>> known;
     std::error_code gone;
     const auto when = fs::last_write_time(file, gone);
@@ -75,6 +81,7 @@ Samples read_recording(const fs::path& file) {
     if (x.empty()) { log_warn("sounds: {} cannot be read", shown_path(file)); return nullptr; }
     Samples made = std::make_shared<const std::vector<float>>(std::move(x));
     known[key] = made;
+    if (keepers) kept.push_back(made);
     return made;
 }
 
