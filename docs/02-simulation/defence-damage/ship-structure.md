@@ -46,8 +46,8 @@ Not this: slices                This: blocks in length, height and width
 A zone is a box in the ship's frame, with a range on each of the three axes. The build trims it to the hull shape, so a box at the edge of a wedge becomes a wedge. Rules:
 
 - Boxes should not overlap. Round slanted parts they may, by up to a third of the smaller one, since the recipe names the zone of each solid body; a door lies in the box of its opening. `check_docs.py` makes sure that no engine or tube lies in two. Every component sits in exactly one zone, found from its position, so ship files do not repeat it. A position exactly on a shared face belongs to the higher side.
-- Two zones that share a face are joined. **Joints are found, not written**, and each knows its contact area. This gives a 3D web: a Star Destroyer has 42 zones and 105 joints.
-- A ship has at most 120 zones; the Venator has 80, the most so far.
+- Two zones that share a face are joined. **Joints are found, not written**, and each knows its contact area. This gives a 3D web: a Star Destroyer has 100 zones and 283 joints.
+- A ship has at most 120 zones; the Star Destroyer has 100, the most so far.
 - `doors` lists zones that move while a hangar opens ([hangars](../ship-systems/hangars.md#doors)).
 - `apart` lists zones that touch but are not joined. An X-wing's upper and lower wings are the main case.
 - Zones follow what people see: a wing, a tower, a dome, an engine quarter. They need not be equal, and they need not line up in a grid.
@@ -62,7 +62,7 @@ A zone is a box in the ship's frame, with a range on each of the three axes. The
 | Fury interceptor | 14 | 23 | Prow, canopy, core, roots, wings, fins, engines |
 | CR90 corvette | 17 | 28 | Head, neck, 4 body blocks, reactor room, 5 engine blocks |
 | Sword frigate | 28 | 64 | Prow, 2 gun decks of 6, core, tower, 4 drive quarters |
-| Star Destroyer | 42 | 105 | 6 bands along the hull, each split upper and lower and up to 5 across; terraces, tower, domes, reactor bulb |
+| Star Destroyer | 100 | 283 | Raised decks, core and belly in bands; 7 trench sections a side; each terrace, engine, dome and head wing; hangars and 4 doors; reactor bulb |
 | Lunar cruiser | 46 | 103 | Prow, 3 gun decks of 6, 2 engineering decks of 6, spire, 4 drive quarters |
 
 The boxes are in `data/ships/<ship>/layout.json`, and each ship page has the table. `python tools/shipdata.py` checks them.

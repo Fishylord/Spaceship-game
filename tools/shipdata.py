@@ -43,7 +43,12 @@ def volume(zone):
 
 
 def contact(a, b):
-    """Shared face area of two boxes in m2, and the axis they meet on. (0, None) if they do not touch."""
+    """Shared face area of two boxes in m2, and the axis they meet on. (0, None) if they do not touch.
+    Boxes that reach into each other hold together too, as in the game: across the way in which they do so least."""
+    deep = [min(x[1], y[1]) - max(x[0], y[0]) for x, y in zip(a["box"], b["box"])]
+    if min(deep) > EPS:
+        axis = deep.index(min(deep))
+        return deep[0] * deep[1] * deep[2] / deep[axis], axis
     for axis in range(3):
         if abs(a["box"][axis][1] - b["box"][axis][0]) < EPS or abs(b["box"][axis][1] - a["box"][axis][0]) < EPS:
             area = 1.0

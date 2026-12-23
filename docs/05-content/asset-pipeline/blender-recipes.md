@@ -27,7 +27,7 @@ blender --background --factory-startup --python-exit-code 1 ^
 
 ### As built in M2
 
-`tools\models.ps1 [ship ...]` runs the portable Blender 5.2.6 in `C:\b\ssg\tools\blender`, all ships at the same time. The Star Destroyer takes longest, about 80 seconds, half of it for the arcs of its 135 turrets. A running game picks up a new model within a second.
+`tools\models.ps1 [ship ...]` runs the portable Blender 5.2.6 in `C:\b\ssg\tools\blender`, all ships at the same time. The Star Destroyer takes longest, about three minutes: 100 zones, 1,716 solid bodies and the arcs of 135 turrets. A running game picks up a new model within a second.
 
 | File | Holds |
 | --- | --- |
@@ -45,7 +45,7 @@ Our own file replaces glTF ([D-027](../../00-foundation/decisions.md)). A corner
 
 | Ship | Triangles | Turrets drawn |
 | --- | --- | --- |
-| Imperial I Star Destroyer | 2,465,000 | 135 |
+| Imperial I Star Destroyer | 3,254,000 | 135 |
 | Lunar cruiser | 655,000 | 84 |
 | T-65B X-wing | 111,000 | — |
 | Sword frigate | 306,000 | 54 |
@@ -75,7 +75,7 @@ While a recipe adds visible plates, it also gives its `Skin` the plain body unde
 | Millennium Falcon | 696 | 0.15 m |
 | Fury interceptor | 488 | 0.24 m |
 | CR90 corvette | 200 | 0.46 m |
-| Star Destroyer | 330 | 3.6 m of 1,600 |
+| Star Destroyer | 1,716 | 3.3 m of 1,600 |
 | Sword frigate | 359 | 4.4 m of 1,600 |
 | Lunar cruiser | 414 | 15 m of 5,000 |
 

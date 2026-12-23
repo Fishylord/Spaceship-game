@@ -10,7 +10,7 @@ status: draft
 
 ## Summary
 
-The Republic's carrier and warship, 1,137 m long, with twin command pods on one tower and a flight deck under red doors that run half the length of the ship. It has 80 components, the most of any ship here, 68 turrets, ten engines, four hangars and 156 fighters in them. Its doors really open, and shots and fighters go through where they stood. The shape follows Ansel Hsiao's version of the ship on the page the user named, measured from his pictures and modelled in our own recipe.
+The Republic's carrier and warship, 1,137 m long, with twin command pods on one tower and a flight deck under red doors that run half the length of the ship. It has 80 components, 68 turrets, ten engines, four hangars and 156 fighters in them. Its doors really open, and shots and fighters go through where they stood. The shape follows Ansel Hsiao's version of the ship on the page the user named, measured from his pictures and modelled in our own recipe.
 
 ## Reference facts
 
@@ -64,7 +64,7 @@ How doors work is in [hangars](../../../02-simulation/ship-systems/hangars.md#do
 The 80 components follow the parts one can see: each half of a door, each command pod, dome and neck, the large engines and the wings can be shot off alone.
 
 <!-- zones:start -->
-80 zones and 157 joints. Generated from [layout.json](../../../../data/ships/venator/layout.json); edit it there.
+80 zones and 247 joints. Generated from [layout.json](../../../../data/ships/venator/layout.json); edit it there.
 
 | Zone | Count | right_m | up_m | fwd_m | Structure, each | Holds |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -143,7 +143,7 @@ The 80 components follow the parts one can see: each half of a door, each comman
 ## Combat character
 
 - A carrier with real guns. Shields 215,000 a side against a Star Destroyer's 300,000, hull 310,000 against 550,000, armour 350 mm against 500.
-- With guns alone it lost seven of eight duels with a Star Destroyer, and the eighth had no winner in ten minutes. With its fighters and their torpedoes it won seven of eight, after three to seven minutes.
+- With guns alone it lost all eight duels with a Star Destroyer, after five minutes or so. With its fighters and their torpedoes it won four of eight.
 - Weak points: the two shield domes on top of the pods, and the flight deck while it is open. Whatever comes through the doors hits the hull from inside.
 - A door that is shot off leaves its opening free for good, and the hangar goes on.
 

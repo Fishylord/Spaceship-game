@@ -3,7 +3,7 @@ import numpy as np
 from shape import *
 
 WINDOW = rgb("#ffe6b8")
-unit = lambda v: np.asarray(v, float) / max(1e-12, np.linalg.norm(v))
+unit = lambda v: np.asarray(v, float) / np.maximum(1e-12, np.linalg.norm(v, axis=-1, keepdims=True))  # one vector, or one per row
 
 
 def tones(rng, n, base, spread=.045):

@@ -8,7 +8,7 @@ status: draft
 
 ## Summary
 
-A 1,600 m wedge with 135 gun mounts, 10 tractor beams, seven engines and hangars for 72 fighters. Its grey hull and 135 instanced turrets are the renderer proof at M2; the full ship arrives at M5.
+A 1,600 m wedge with 100 components, 135 gun mounts, 10 tractor beams, seven engines and three hangars for 72 fighters, each hangar behind doors that really open. The shape follows Ansel Hsiao's version of the ship, seen from all sides and measured on his straight-on views, with the details of the Imperial I. It is modelled in our own recipe.
 
 ## Reference facts
 
@@ -27,21 +27,21 @@ A 1,600 m wedge with 135 gun mounts, 10 tractor beams, seven engines and hangars
 
 ## Layout
 
-Origin is the centre of mass, 600 m ahead of the stern. Half-width at any point is `492.5 × (1000 − fwd) / 1600` m; every mount is inside that outline. All positions are estimates placed by eye. A mirrored line lists one side; counts include both. Shield, armour and damage values: [defence and damage](../../../02-simulation/defence-damage/README.md). Flight numbers: [handling profiles](../../../02-simulation/flight/handling-profiles.md).
+The origin is the centre of mass, 600 m ahead of the stern. Half-width at a point is `22 + 0.3325 × (1000 − fwd)` m, less 21 to 24 m in the two steps of the edge (fwd 545 to 342 and 60 to 4). The upper hull rises 0.204 m for every metre inwards from the edge, the belly falls 0.208 m. Overall 1,600 × 985 × 455 m. A mirrored line lists one side; counts include both. Shield, armour and damage values: [defence and damage](../../../02-simulation/defence-damage/README.md). Flight numbers: [handling profiles](../../../02-simulation/flight/handling-profiles.md).
 
 ### Guns: exactly 135 mounts
 
 | Part | Count | right_m | up_m | fwd_m | Note |
 | --- | --- | --- | --- | --- | --- |
-| XX-9 heavy turbolaser battery, dorsal edge | 40 | ±104 to ±424 | 19 to 23 | 600 to -374 | inboard of the side trench |
-| XX-9 heavy turbolaser battery, ventral edge | 20 | ±160 to ±410 | -22 to -26 | 400 to -370 | |
-| NK-7 ion cannon, dorsal line | 30 | ±100 to ±344 | 26 to 43 | 520 to -430 | second row inboard |
-| NK-7 ion cannon, ventral line | 30 | ±106 to ±330 | -30 to -47 | 450 to -430 | |
-| Dual heavy turbolaser turret | 6 | ±240 | 44 to 53 | -106 to -238 | in stepped wells beside the superstructure, three to a side |
-| Dual heavy ion turret | 2 | ±240 | 58 | -304 | behind the turbolasers, last in each row |
-| Quad heavy turbolaser | 2 | ±70 | 57 | 200 | dorsal, ahead of the superstructure |
-| Triple medium turbolaser | 3 | 0 | 60 to 45 | 318 to 560 | dorsal centreline |
-| Medium turbolaser | 2 | 0 | -44 to -37 | 555 to 640 | ventral centreline |
+| XX-9 heavy turbolaser battery, dorsal | 40 | ±104 to ±424 | 23 to 24 | 600 to -374 | two thirds of the way out from the middle |
+| XX-9 heavy turbolaser battery, ventral | 20 | ±160 to ±451 | -25 to -17 | 400 to -370 | |
+| NK-7 ion cannon, dorsal | 30 | ±116 to ±448 | 17 | 640 to -360 | 26 m inside the edge |
+| NK-7 ion cannon, ventral | 30 | ±124 to ±206 | -29 to -72 | 452 to -432 | beside the hangars and the reactor |
+| Dual heavy turbolaser turret | 6 | ±233 | 42 to 54 | -120 to -218 | on eight-sided bases beside the terraces, three to a side |
+| Dual heavy ion turret | 2 | ±233 | 59 | -267 | behind the turbolasers, last in each row |
+| Quad heavy turbolaser | 2 | ±86 | -44 | 372 | under the hull, ahead of the main hangar |
+| Triple medium turbolaser | 3 | 0 | 78 to 97 | 249 to 197 | in front of the terraces, each firing over the one ahead |
+| Medium turbolaser | 2 | ±19 | -13 | 956 | under the bow |
 
 60 + 60 + 6 + 2 + 2 + 3 + 2 = 135. Weapon ids: XX-9 uses `turbolaser_battery`, dual heavy `turbolaser_heavy`, quad `turbolaser_quad`, triple and medium `turbolaser_medium`, NK-7 `ion_battery`, dual ion `ion_heavy`.
 
@@ -49,112 +49,171 @@ Origin is the centre of mass, 600 m ahead of the stern. Half-width at any point 
 
 | Part | Count | right_m | up_m | fwd_m | Note |
 | --- | --- | --- | --- | --- | --- |
-| Q7 tractor projector, hangar ring | 6 | ±100 | -60 | 340 to 165 | around the ventral hangar |
-| Q7 tractor projector, bow ventral | 2 | ±30 | -30 | 700 |  |
-| Q7 tractor projector, dorsal aft | 2 | ±230 | 55 | -480 |  |
+| Q7 tractor projector, edge | 2 | ±330 | 0 | 25 | a ball of 8 m radius in the notch of the edge |
+| Q7 tractor projector, bow | 2 | ±14 | 7 | 967 | on the round decks of the bow |
+| Q7 tractor projector, hangar | 2 | ±93 | -72 | 128 | at the aft corners of the main hangar |
+| Q7 tractor projector, reactor | 4 | ±40 | -90 to -106 | -79 to -211 | round the collar of the reactor |
 
-### Engines, systems and hangars
+### Engines and systems
 
 | Part | Count | right_m | up_m | fwd_m | Note |
 | --- | --- | --- | --- | --- | --- |
-| Destroyer-I main engine | 1 | 0 | 0 | -596 | centre |
-| Destroyer-I main engine | 2 | ±221 | 0 | -545 | outer pair |
-| Gemon-4 emergency engine | 2 | ±112 | 47 | -540 | upper pair, between the main engines |
-| Gemon-4 emergency engine | 2 | ±112 | -47 | -540 | lower pair |
-| ISD-72x shield generator dome | 2 | ±102 | 312 | -331 | on the head of the command tower, radius about 16 m |
-| Ventral deflector generator | 1 | 0 | -60 | -520 | ship rear |
-| Navigational deflector generator | 1 | 0 | -10 | 820 | under the tip |
-| Command bridge | 1 | 0 | 268 | -304 | front of the head |
-| Tractor targeting array and scanner | 1 | 0 | 318 | -340 | between the domes |
-| Forward sensor arrays | 1 | 0 | 5 | 940 |  |
-| Main solar ionisation reactor | 1 | 0 | -110 | -170 | ventral bulb, 150 m wide, 37 m below the hull |
-| Backup engine reactor | 1 | 0 | -20 | -500 |  |
-| Weapons reactor | 1 | 0 | 20 | -120 |  |
-| Bow auxiliary reactor | 1 | 0 | 0 | 620 |  |
-| Hyperdrive | 1 | 0 | 0 | -520 |  |
-| TIE hangar (72 craft) | 1 | 0 | -60 | 252 | main ventral opening, fwd 165 to 340 |
-| Attack and shuttle hangar | 1 | 0 | -50 | 442 | forward ventral opening, fwd 373 to 511 |
-| Forward shuttle bay | 1 | 0 | -30 | 600 |  |
+| Destroyer-I main engine | 1 | 0 | -2 | -548 | centre, nozzle radius 50 m |
+| Destroyer-I main engine | 2 | ±221 | -2 | -548 | outer pair |
+| Gemon-4 emergency engine | 2 | ±110 | 38 | -532 | upper pair, nozzle radius 31 m |
+| Gemon-4 emergency engine | 2 | ±110 | -40 | -532 | lower pair |
+| ISD-72x shield generator dome | 2 | ±102 | 312 | -324 | on the head of the command tower, radius 16 m |
+| Ventral deflector generator | 1 | 0 | -90 | -500 | ship rear |
+| Navigational deflector generator | 1 | 0 | -10 | 935 | under the bow |
+| Command bridge | 1 | 0 | 276 | -287 | front of the head |
+| Tractor targeting array and scanner | 1 | 0 | 318 | -320 | between the domes |
+| Main solar ionisation reactor | 1 | 0 | -100 | -145 | ball of 104 m across, 19 m below the hull |
+| Weapons reactor | 1 | 0 | 20 | -120 | |
+| Bow auxiliary reactor | 1 | 0 | -20 | 800 | |
+| Hyperdrive | 1 | 0 | 70 | -480 | |
+
+### Hangars and doors
+
+| Hangar | Opening | Holds | Out at once | Doors |
+| --- | --- | --- | --- | --- |
+| Main hangar | the great bay in the belly, always open; the racks lie above its ceiling | 48 | 16 | Two ribbed leaves of 91 by 26 m in the ceiling slide apart in 10 s |
+| Dropship bay | through the aft wall of the main hangar | 12 | 4 | One gate of 62 by 34 m rises, 9 s |
+| Shuttle bay | the small bay ahead of it | 12 | 4 | One gate of 34 by 21 m rises in its aft wall, 7 s |
+
+The main bay is 187 m long, 144 m wide and up to 57 m deep, with eight arched docks on each side and control rooms in its front wall. How doors work is in [hangars](../../../02-simulation/ship-systems/hangars.md#doors). In play, `O` opens and shuts them.
+
+![main hangar](../../../images/star-destroyer/2026-12-23%20main%20hangar%20open.png)
+
+*2026-12-23: the main hangar with all doors open: fighter racks above, dropship bay behind.*
 
 ## Zones
 
-The hull is divided into 3D blocks that can each be breached, gutted or torn off. The model is described in [zones, components and parts](../../../02-simulation/defence-damage/ship-structure.md).
+The 100 components follow the parts one can see: each terrace, trench section, dome, engine, low house and door can be breached, gutted or torn off alone. The model is described in [zones, components and parts](../../../02-simulation/defence-damage/ship-structure.md).
 
 <!-- zones:start -->
-42 zones and 114 joints. Generated from [layout.json](../../../../data/ships/isd_imperial_1/layout.json); edit it there.
+100 zones and 283 joints. Generated from [layout.json](../../../../data/ships/isd_imperial_1/layout.json); edit it there.
 
 | Zone | Count | right_m | up_m | fwd_m | Structure, each | Holds |
 | --- | --- | --- | --- | --- | --- | --- |
-| `bow_tip` | 1 | -84 to 84 | -32 to 32 | 760 to 1000 | 17,000 | Forward sensors, navigation deflector |
-| `bow_upper` | 1 | -178 to 178 | 0 to 52 | 490 to 760 | 23,000 | Auxiliary reactor, first batteries, medium turbolaser |
-| `bow_lower` | 1 | -178 to 178 | -52 to 0 | 490 to 760 | 23,000 | Shuttle bay, medium turbolasers, bow tractor beams |
-| `fore_core_upper` | 1 | -90 to 90 | 0 to 72 | 200 to 490 | 20,000 | Triple turbolasers |
-| `fore_core_lower` | 1 | -90 to 90 | -72 to 0 | 200 to 490 | 20,000 | TIE hangar, forward shuttle bay |
-| `fore_flank_upper` | 2 | ±90 to ±280 | 0 to 72 | 200 to 490 | 21,000 | Turbolaser batteries, ion cannons |
-| `fore_flank_lower` | 2 | ±90 to ±280 | -72 to 0 | 200 to 490 | 21,000 | Turbolaser batteries, ion cannons |
-| `mid_core_upper` | 1 | -120 to 120 | 0 to 92 | -90 to 200 | 27,000 | Quad turbolasers |
-| `mid_core_lower` | 1 | -120 to 120 | -92 to 0 | -90 to 200 | 27,000 | TIE racks, attack hangar, tractor beams |
-| `mid_flank_upper` | 2 | ±120 to ±380 | 0 to 92 | -90 to 200 | 28,000 | Batteries, heavy ion turret |
-| `mid_flank_lower` | 2 | ±120 to ±380 | -92 to 0 | -90 to 200 | 28,000 | Batteries, ion cannons |
-| `aft_core_upper` | 1 | -150 to 150 | 0 to 92 | -390 to -90 | 38,000 | Weapons reactor |
-| `aft_core_lower` | 1 | -150 to 150 | -92 to 0 | -390 to -90 | 38,000 | Main reactor feeds, rear hangar tractor |
-| `aft_inner_upper` | 2 | ±150 to ±310 | 0 to 92 | -390 to -90 | 22,000 | Three heavy turbolaser turrets, ion cannons |
-| `aft_inner_lower` | 2 | ±150 to ±310 | -92 to 0 | -390 to -90 | 22,000 | Ion cannons |
-| `aft_outer_upper` | 2 | ±310 to ±492.5 | 0 to 60 | -480 to -90 | 21,000 | Turbolaser batteries |
-| `aft_outer_lower` | 2 | ±310 to ±492.5 | -60 to 0 | -480 to -90 | 21,000 | Turbolaser batteries |
-| `stern_core_upper` | 1 | -140 to 140 | 0 to 92 | -600 to -390 | 29,000 | Centre main engine, two emergency engines, hyperdrive |
-| `stern_core_lower` | 1 | -140 to 140 | -127 to 0 | -600 to -390 | 35,000 | Two emergency engines, backup reactor, rear shield generator |
-| `stern_inner_upper` | 2 | ±140 to ±310 | 0 to 92 | -560 to -390 | 17,000 | One main engine, ion cannons, tractor beam |
-| `stern_inner_lower` | 2 | ±140 to ±310 | -92 to 0 | -560 to -390 | 17,000 | Outer engine mounts, ion cannons |
-| `reactor_bulb` | 1 | -88 to 88 | -135 to -92 | -258 to -82 | 21,000 | Main reactor |
-| `terrace_front` | 1 | -120 to 120 | 92 to 128 | 26 to 232 | 15,000 | Lower forward deck, gallery |
-| `terrace_side` | 2 | ±168 to ±228 | 92 to 118 | -492 to 26 | 13,000 | Crew quarters, turret control |
-| `terrace_fwd` | 1 | -168 to 168 | 92 to 152 | -250 to 26 | 25,000 | Troop decks, workshops |
-| `terrace_aft` | 1 | -168 to 168 | 92 to 152 | -536 to -250 | 25,000 | Crew, workshops, supplies |
-| `terrace_top` | 1 | -125 to 125 | 152 to 212 | -476 to -4 | 28,000 | Officers' decks, power for the tower |
-| `tower_neck` | 1 | -38 to 38 | 212 to 240 | -600 to -346 | 9,700 | Lifts and power lines to the bridge |
-| `bridge` | 1 | -50 to 50 | 240 to 330 | -436 to -298 | 11,000 | Command bridge, scanner |
-| `dome` | 2 | ±50 to ±136 | 240 to 328 | -434 to -298 | 11,000 | One shield generator dome |
+| `bow_head` | 1 | -40 to 40 | -34 to 26 | 930 to 1000 | 5,700 | Forward sensors, navigation deflector, two medium turrets, small tractor beams |
+| `bow_ridge` | 1 | -125 to 125 | 8 to 50 | 690 to 930 | 12,000 | Crest with its rail, sensor masts |
+| `bow_keel` | 1 | -125 to 125 | -50 to -8 | 690 to 930 | 12,000 | Auxiliary reactor, stores |
+| `trench_bow` | 2 | ±13 to ±104 | -8 to 8 | 760 to 944 | 5,500 | Sensors, signal lamps |
+| `ridge_fore` | 1 | -76 to 76 | 0 to 60 | 513 to 690 | 9,400 | Crew of the bow batteries |
+| `keel_fore` | 1 | -80 to 80 | -60 to 0 | 513 to 690 | 9,600 | Ammunition gas, bow tractor beams |
+| `fore_deck` | 2 | ±76 to ±186 | 8 to 48 | 513 to 690 | 7,000 | Turbolaser batteries, ion cannons |
+| `fore_belly` | 2 | ±80 to ±186 | -48 to -8 | 513 to 690 | 6,900 | Tanks |
+| `trench_fore` | 2 | ±75 to ±172 | -8 to 8 | 545 to 760 | 5,700 | Edge machinery, lookouts |
+| `ridge_mid` | 1 | -100 to 100 | -18 to 84 | 262 to 513 | 20,000 | Officers' mess, fighter control, gun crews |
+| `fore_core_lower` | 1 | -28 to 28 | -74 to -18 | 343 to 513 | 6,200 | Shuttle bay and its workshop |
+| `dock_house` | 2 | ±28 to ±84 | -76 to -18 | 385 to 526 | 6,000 | Quarters of the hangar crews |
+| `shoulder_deck` | 2 | ±100 to ±238 | 8 to 64 | 343 to 513 | 8,500 | Turbolaser batteries, workshops |
+| `shoulder_belly` | 2 | ±84 to ±238 | -68 to -8 | 343 to 513 | 9,300 | Quad turbolaser turret, batteries, ion cannons |
+| `trench_works` | 2 | ±140 to ±240 | -8 to 8 | 342 to 545 | 5,600 | Open repair yard in the notch of the edge |
+| `prow_battery` | 1 | -20 to 20 | 72 to 102 | 165 to 272 | 5,100 | Three triple turrets, each above the one ahead |
+| `main_bay` | 1 | -72 to 72 | -96 to 8 | 150 to 343 | 14,000 | Main hangar: fighter racks, lifts, control rooms |
+| `bay_wall` | 2 | ±72 to ±112 | -92 to -8 | 112 to 350 | 7,000 | Eight small docks, tractor beams |
+| `side_deck_fore` | 2 | ±100 to ±290 | 8 to 40 | 130 to 343 | 8,500 | Batteries, ion cannons |
+| `deck_house` | 2 | ±122 to ±230 | 40 to 64 | 118 to 218 | 5,400 | Turret control |
+| `side_belly_fore` | 2 | ±112 to ±290 | -80 to -8 | 130 to 343 | 13,000 | Batteries, ion cannons, fuel |
+| `trench_mid` | 2 | ±212 to ±334 | -8 to 8 | 62 to 342 | 6,300 | Edge machinery, docking ports |
+| `mid_core_upper` | 1 | -150 to 150 | 8 to 78 | 0 to 262 | 21,000 | Troop decks, workshops |
+| `mid_core_lower` | 1 | -112 to 112 | -100 to -8 | -60 to 112 | 15,000 | Transports, ground vehicles, gate to the main hangar |
+| `side_deck_mid` | 2 | ±163 to ±300 | 8 to 58 | -84 to 130 | 8,900 | Ion cannons, stores |
+| `side_belly_mid` | 2 | ±112 to ±214 | -88 to -8 | -84 to 130 | 9,800 | Ion cannons, supplies |
+| `wing_deck_fore` | 2 | ±300 to ±440 | 8 to 42 | -230 to 130 | 9,700 | Turbolaser batteries |
+| `wing_belly_fore` | 2 | ±214 to ±440 | -30 to -8 | -230 to 130 | 9,900 | Turbolaser batteries |
+| `trench_notch` | 2 | ±300 to ±354 | -14 to 14 | 0 to 62 | 5,000 | Great tractor beam projector |
+| `trench_aft` | 2 | ±325 to ±421 | -8 to 8 | -200 to 0 | 5,600 | Edge machinery |
+| `trench_stern` | 2 | ±392 to ±492.5 | -8 to 8 | -440 to -200 | 5,800 | Edge machinery, manoeuvring thrusters |
+| `bunker_s_fore` | 1 | 212 to 297 | -54 to -30 | -78 to -6 | 5,100 | Repair droids |
+| `bunker_s_aft` | 1 | 311 to 434 | -54 to -28 | -361 to -289 | 5,400 | Garbage and airlocks |
+| `bunker_p` | 1 | 248 to 342 | -58 to -30 | -258 to -183 | 5,300 | Boarding craft, round airlock |
+| `terrace_front` | 1 | -163 to 163 | 78 to 130 | 0 to 172 | 13,000 | Lower forward deck, gallery |
+| `command_block` | 1 | -47 to 47 | 124 to 166 | -9 to 62 | 5,500 | Gunnery command, observation post |
+| `side_gallery` | 2 | ±150 to ±206 | 50 to 82 | -84 to 14 | 5,200 | Gallery, crew quarters |
+| `terrace_fore` | 1 | -168 to 168 | 100 to 152 | -250 to 9 | 18,000 | Troop decks, workshops |
+| `terrace_aft` | 1 | -168 to 168 | 100 to 162 | -527 to -250 | 21,000 | Crew, workshops, supplies |
+| `side_terrace` | 2 | ±150 to ±206 | 56 to 118 | -466 to -84 | 8,500 | Power for the great turrets |
+| `aft_block` | 2 | ±196 to ±250 | 54 to 114 | -455 to -302 | 6,100 | Ammunition gas, turret control |
+| `top_fore` | 1 | -111 to 111 | 150 to 178 | -107 to -20 | 6,300 | Officers' decks |
+| `top_terrace` | 1 | -130 to 130 | 158 to 208 | -467 to -107 | 18,000 | Officers' decks, power for the tower |
+| `gun_deck` | 2 | ±204 to ±336 | 36 to 74 | -347 to -74 | 8,700 | Three heavy turbolaser turrets and one of ion cannons |
+| `aft_core_upper` | 1 | -150 to 150 | 0 to 100 | -444 to 0 | 52,000 | Weapons reactor |
+| `aft_core_lower` | 1 | -112 to 112 | -100 to 0 | -444 to -60 | 36,000 | Main reactor feeds, rear hangar tractor |
+| `reactor_bulb` | 1 | -78 to 78 | -119 to -92 | -225 to -65 | 10,000 | Main reactor |
+| `aft_flank_upper` | 2 | ±150 to ±290 | 8 to 44 | -420 to -84 | 9,600 | Capacitors |
+| `aft_flank_lower` | 2 | ±112 to ±248 | -88 to -8 | -444 to -84 | 16,000 | Ion cannons, coolant |
+| `wing_deck_aft` | 2 | ±290 to ±480 | 8 to 36 | -415 to -230 | 7,500 | Turbolaser batteries |
+| `wing_belly_aft` | 2 | ±248 to ±480 | -28 to -8 | -415 to -230 | 7,200 | Turbolaser batteries |
+| `tower_neck` | 1 | -26 to 26 | 170 to 285 | -450 to -336 | 5,300 | Lifts and power lines to the bridge |
+| `tower_back` | 1 | -26 to 26 | 126 to 284 | -600 to -450 | 6,600 | Lifts, cooling |
+| `bridge` | 1 | -46 to 46 | 225 to 306 | -388 to -286 | 5,500 | Command bridge |
+| `head_wing` | 2 | ±46 to ±134 | 232 to 297 | -384 to -286 | 5,100 | Command staff, sensors |
+| `scanner` | 1 | -46 to 46 | 302 to 331 | -346 to -306 | 3,500 | Tractor beam targeting array |
+| `dome` | 2 | ±84 to ±120 | 284 to 329 | -342 to -306 | 3,900 | One shield generator dome |
+| `stern_core_upper` | 1 | -160 to 160 | 50 to 126 | -600 to -400 | 23,000 | Hyperdrive, pipes |
+| `stern_core_lower` | 1 | -160 to 160 | -127 to -54 | -600 to -400 | 22,000 | Backup reactor, rear shield generator |
+| `stern_flank` | 2 | ±273 to ±434 | -60 to 60 | -520 to -400 | 11,000 | Radiators, tractor beam |
+| `engine_centre` | 1 | -52 to 52 | -54 to 50 | -552 to -440 | 8,200 | Main engine |
+| `engine_outer` | 2 | ±169 to ±273 | -54 to 50 | -552 to -420 | 8,800 | Main engine |
+| `engine_small` | 2 | ±78 to ±143 | -73 to 71 | -536 to -444 | 7,200 | Two emergency engines |
+| `tie_door` | 2 | ±0 to ±26 | -18 to -16 | 212 to 303 | 2,400 | Fighter doors in the ceiling of the main hangar |
+| `dropship_door` | 1 | -31 to 31 | -66 to -32 | 153 to 155.6 | 2,400 | Aft gate of the main hangar |
+| `boat_door` | 1 | -17 to 17 | -48 to -27 | 453 to 455.6 | 2,300 | Gate of the shuttle bay |
 <!-- zones:end -->
+
+![components](../../../images/star-destroyer/2026-12-23%20components.png)
+
+*2026-12-23: the 100 components in the ship viewer.*
 
 ## Shape recipe
 
-[model.py](../../../../data/ships/isd_imperial_1/model.py), 2.5 million triangles. Proportions were measured off pictures of the film model and of careful fan models, listed under Sources; nothing was copied from them.
+[model.py](../../../../data/ships/isd_imperial_1/model.py), 3.3 million triangles. Widths, heights and depths were read off six straight-on views of the same ship; nothing was copied from them.
 
-- Hull: two shallow pyramids, 12 m thick at the edge, that meet over a recessed trench. The stern is swept forwards towards the corners. The slanted edge carries four rows of long plates, the decks have large thin plates cut to follow the edges of the hull.
-- Superstructure: eight sloping roofs in tiers, each with overhanging edges over a wall of broken ledges, ribs, tanks and short rows of lights. A gallery runs along the ridge in front, and a block with five deep slots stands in the prow of the second tier.
-- Tower: a fin with a ribbed, ladder-like back, and a six-sided head whose front is a frame around layers of machinery. The bridge is a block in its middle with one dark band of windows. Two geodesic domes stand on rings of struts with a scanner between them.
-- Roof and deck details are things, not scattered boxes: sunken bays with machinery and beams, bundles of pipes that bend and end in junction boxes, plates with cut corners and bolts, round hatches, and a few groups of small gear (`fittings` in `tools/blender/kit.py`).
-- Stern: three nozzles of 58 m radius and four of 27 m, on a wall of machinery under the overhanging plates.
-- Belly: two hangars with lit walls, and the reactor bulb: a dome of eight petals with a cap, in a raised collar.
-- Turrets (`tools/blender/turrets.py`): the great ones are flat, eight-sided houses with two heavy barrels and ribbed sleeves, sunk in round wells beside the superstructure; the ion pair carries balls with wide, short muzzles; the quads and triples stand on low drums; the small batteries are narrow houses with thin barrels. Barrels tilt apart from the house.
-- Every one of the 135 turrets is a part of its own with its own health. See [turret damage](../../../02-simulation/defence-damage/ship-structure.md).
+- **Hull.** Two shallow pyramids, 12 m thick at the edge, over an open slit. Raised plates lie on the upper one: a crest with its rail, a strip along the ridge, wide plates beside the terraces, and two low houses with lit sides.
+- **Edge.** The slit is full of tanks, drums, pipes, lattices and houses with windows, up to 28 m deep. It is open to the side in the long step ahead of the terraces, and a tractor projector hangs in the notch behind it. Teeth, hoods and caps run along the rims, clamps along the stern.
+- **Bow.** Cut off blunt: a channel with a column of lamps between two stacks of round decks.
+- **Terraces.** Eight sloping roofs with thin rims over recessed walls. The walls are put together from sections, each with storeys and ledges of its own height, so that no line runs on for long. The end walls are smooth, one of them with a great wheel in a six-sided frame.
+- **Tower.** A fin with two ribbed rails up its back, and a lens-shaped head: a face of machinery with six dark windows between two beams, the bridge over a lit grille, two balls of flat plates on struts, and the crossed scanner of the Imperial I.
+- **Stern.** Hollow. Three bells of 50 m radius and four cones of 31 m, ribbed inside, with bright cores; leaning plates above and below a second slit; fans and cylinders over and under the middle engine.
+- **Belly.** Raised band along the keel, the reactor ball of eight petals in its collar, three low houses that differ from side to side, long houses beside the shuttle bay, and the hangars.
+- **Light sources.** 51 lamps in `ship.json`: warm in the main hangar, cold in the shuttle bay and at the bridge, dim in the edge. Those behind doors shine only as far as the doors are open ([lamps](../../../01-engine/rendering/lighting/many-lights.md#lamps-on-ships)).
+- **Turrets** (`tools/blender/turrets.py`): the great ones are flat houses on wide rings with two barrels in cradles, the ion pair has balls with wide muzzles, the triples have eight-sided houses, the small batteries narrow ones. Barrels tilt apart from the house. Every one of the 135 has its own health, see [turret damage](../../../02-simulation/defence-damage/ship-structure.md).
+
+![engines](../../../images/star-destroyer/2026-12-23%20engines.png)
+
+*2026-12-23: the hollow stern.*
 
 ## Combat character
 
 A fortress that wins face to face and dies to what gets behind it.
+
+| Eight duels of ten minutes, 2026-12-23 | Guns only | With fighters and torpedoes |
+| --- | --- | --- |
+| Against the Venator | won 8 | won 4, lost 4 |
+| Against the Mon Calamari cruiser | won 7, one without a winner | won 3, lost 5 |
+| Against the Lunar cruiser | no winner in 8; 6 to 61% of its own hull left | no winner in 8; 12 to 73% of its own hull left |
+
 - Ventral guns cannot fire upwards and dorsal guns cannot fire down; only centre and flank turrets concentrate broadside.
 - Weak against fighters: the XX-9 batteries can shoot at them but rarely hit, so its TIE wing does that job. The source also mentions aft point-defence lasers without giving a number, so they are not modelled yet and are not part of the 135.
 - Weak points: shield domes (lose a dome, lose facing strength), the reactor bulb (chain failure, about seven minutes to loss in the source), bridge, engines.
 - Blind spot: the aft quarter. Gun arcs stop at azimuth 150° and resume at 210°.
+- The hangars lie in the belly, so whatever comes from below finds them. A door that is shot off leaves its opening free for good, and the hangar goes on.
 
-![the terraces, tower and turrets](../../../images/star-destroyer/2026-12-22%20terraces.png)
+![the terraces, tower and turrets](../../../images/star-destroyer/2026-12-23%20terraces.png)
 
-*2026-12-22: the rebuilt terraces, with one turret shot out.*
+*2026-12-23: terraces, tower and the starboard row of great turrets.*
 
-![turrets](../../../images/star-destroyer/2026-12-22%20turrets%20tracking.png)
+![from the bow](../../../images/star-destroyer/2026-12-23%20from%20the%20bow.png)
 
-*2026-12-22: the starboard batteries follow a cruiser; ion bolts leave at the upper left.*
-
-![components](../../../images/star-destroyer/2026-12-22%20components.png)
-
-*2026-12-22: the same model in the ship viewer, coloured by component.*
+*2026-12-23: the whole ship.*
 
 ## Build steps
 
 1. [x] M2: grey hull at true size, 135 instanced turret placeholders from this table, sun and shadows.
 2. [~] M4: ship file, arcs, fire control groups on a cut-down test version. The guns aim, fire and stay clear of the hull since M2; groups are missing.
-3. M5: full recipe, greebles, hangar openings, reactor, domes, section break-up.
+3. [x] M5: full recipe, small structures, 100 zones, three hangars with doors, lamps, reactor, domes, break-up.
 4. M6: captain AI keeps the aft quarter covered. TIEs launch from the hangar since M3; orders to squadrons are missing.
 5. M10: final materials, window lights, engine effects.
 
@@ -165,7 +224,6 @@ A fortress that wins face to face and dies to what gets behind it.
 
 ## Sources
 
-- [Archivum: Imperial I-class Star Destroyer](https://starwars.archivum.wiki/article/Imperial_I-class_Star_Destroyer)
-- [Star Wars Technical Commentaries: towers](https://www.theforce.net/swtc/towers.html): shape of the tower, the domes and the scanner. Looked at only.
-- [Star Wars Technical Commentaries: Star Destroyers](https://www.theforce.net/swtc/isd.html): the order and shape of the heavy turrets, the reactor dome. Looked at only.
-- [Fractalsponge: Imperator class](https://fractalsponge.net/imperator-class-star-destroyer/): drawings from all sides, used for proportions. Looked at only.
+- [Archivum: Imperial I-class Star Destroyer](https://starwars.archivum.wiki/article/Imperial_I-class_Star_Destroyer): size, armament, systems.
+- [Fractalsponge](https://fractalsponge.net/) by Ansel Hsiao, named by the user: all pictures of his Star Destroyer (final version, its stages, the older model and the Devastator) looked at for proportions and detail. Nothing was copied, and no model was downloaded.
+- [Star Wars Technical Commentaries: towers](https://www.theforce.net/swtc/towers.html) and [Star Destroyers](https://www.theforce.net/swtc/isd.html): tower, domes, order of the heavy turrets. Looked at only.

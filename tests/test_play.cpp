@@ -97,7 +97,7 @@ TEST_CASE("in the ship viewer the mouse turns the ship, the wheel moves closer a
     }
     REQUIRE(viewer.on);
     REQUIRE(run("viewer.open", {{"ship", "isd_imperial_1"}})["ok"] == true);
-    REQUIRE(run("viewer.look", {{"az_deg", 0}, {"el_deg", 89}, {"distance", 1}})["ok"] == true);  // straight down on the deck
+    REQUIRE(run("viewer.look", {{"az_deg", 0}, {"el_deg", 89}, {"distance", 1}})["ok"] == true);  // straight down on the turrets ahead of the terraces
     frames(5);
     auto event = [&](InputEvent::Kind kind, float x, float y, bool down = false) { viewer.feed({kind, now, 0, x, y, down}, 1600, 900); };
     event(InputEvent::MousePlace, 800, 450);
@@ -105,7 +105,7 @@ TEST_CASE("in the ship viewer the mouse turns the ship, the wheel moves closer a
     event(InputEvent::Button, 0, 0, false);
     const Json picked = shown();
     MESSAGE("from above, the middle is ", picked["part"].dump(), ", ", picked["about"].dump());
-    CHECK(picked["part"] == "terrace_front");
+    CHECK(picked["part"] == "medium_05");
     CHECK(viewer.label()->text == picked["about_title"].get<std::string>());
     const View before = viewer.view();
     event(InputEvent::Button, 0, 0, true);
@@ -113,7 +113,7 @@ TEST_CASE("in the ship viewer the mouse turns the ship, the wheel moves closer a
     event(InputEvent::Button, 0, 0, false);
     const View turned = viewer.view();
     CHECK(length(turned.pos - before.pos) > 100);
-    CHECK(shown()["part"] == "terrace_front");  // a drag picks nothing
+    CHECK(shown()["part"] == "medium_05");  // a drag picks nothing
     event(InputEvent::Wheel, 0, 3);
     frames(60);
     CHECK(length(viewer.view().pos) < length(turned.pos) * 0.8);

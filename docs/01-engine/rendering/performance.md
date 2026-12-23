@@ -158,7 +158,7 @@ The tables above are the budgets. Timers and markers must cost under 0.05 ms a f
 | Lunar cruiser, broadside | 1.8 | 0.6 |
 | 60 fighters shooting | 2.3 (worst 2.4) | 0.7 |
 
-The Star Destroyer in these numbers has 2.5 million triangles, four times as many as in the first measurement. Ships are drawn twice, first only their depth, then their light where nothing is in front. Without that first pass the terraces take 12.1 ms, because surfaces that end up hidden cast eight rays per pixel too.
+The Star Destroyer in these numbers has 2.5 million triangles, four times as many as in the first measurement. With the model of 2026-12-23 (3.3 million triangles, 51 lamps) at 2560×1440 the card takes 7.6 ms over its deck (worst 8.6), 7.1 ms at its terraces and 4.5 ms for the whole ship. Ships are drawn twice, first only their depth, then their light where nothing is in front. Without that first pass the terraces take 12.1 ms, because surfaces that end up hidden cast eight rays per pixel too.
 
 ## Build steps
 

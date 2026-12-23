@@ -197,7 +197,7 @@ TEST_CASE("steady fire guts a zone, tears it off, and leaves marks of its own ki
     int gutted = -1, off = -1, n = 0;
     for (; n < 400 && off < 0; ++n) {
         const double u = random_unit(3, u64(n), Stream::Spread, 0, 0) - 0.5, v = random_unit(3, u64(n), Stream::Spread, 0, 1) - 0.5;
-        d.shot("turbolaser_heavy", {60 * u, 300, -870 + 120 * v}, {0, -3000, 0});
+        d.shot("turbolaser_heavy", {40 * u, 300, -958 + 40 * v}, {0, -3000, 0});
         d.ticks(6);
         if (gutted < 0 && d.count("zone.gutted")) gutted = n + 1;
         if (d.count("ship.broke")) off = n + 1;

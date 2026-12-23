@@ -211,13 +211,15 @@ def zone_of(v, pieces, layout):
     order = {z[0]: i for i, z in enumerate(zones_of(layout))}
     best, zone = np.full(len(v), np.inf), np.zeros(len(v), int)
     reach = layout["dimensions"]["length_m"] * .012
+    v32 = v.astype("f4"); along = np.argsort(v[:, 2], kind="stable"); sorted_f = v[along, 2]    # only the points beside a body are looked at
     for name, (p, t) in pieces:
         n = np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]])
         n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
-        d = np.einsum("ij,ij->i", n, p[t[:, 0]])
-        near = np.flatnonzero(np.all((v > p.min(0) - reach) & (v < p.max(0) + reach), axis=1))
+        d = np.einsum("ij,ij->i", n, p[t[:, 0]]).astype("f4"); n = n.astype("f4")
+        near = along[slice(*np.searchsorted(sorted_f, (p[:, 2].min() - reach, p[:, 2].max() + reach)))]
+        near = np.sort(near[np.all((v[near, :2] > p[:, :2].min(0) - reach) & (v[near, :2] < p[:, :2].max(0) + reach), axis=1)])
         if not len(near): continue
-        far = np.concatenate([(v[q] @ n.T - d).max(1) for q in np.array_split(near, len(near) // 100000 + 1)])
+        far = np.concatenate([(v32[q] @ n.T - d).max(1) for q in np.array_split(near, len(near) // 100000 + 1)])
         closer = far < best[near]
         best[near[closer]], zone[near[closer]] = far[closer], order[name]
     left = np.flatnonzero(np.isinf(best))

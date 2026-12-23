@@ -117,7 +117,7 @@ The blocks follow the shape: bulges are zones of their own and can be shot off. 
 
 - Shields of 330,000 a side against the Star Destroyer's 300,000, faster to recover, and in **three layers** that heal apart ([layers](../../../02-simulation/defence-damage/shields/shield-net.md#layers)). Each layer is weaker than a Star Destroyer's single one: 2 a square metre against 2.5. Hull 420,000 against 550,000, armour 340 mm against 500.
 - Its guns stand on its sides, so its captain likes to lie across the line to the foe and shows the other side when one is beaten.
-- Even with a Star Destroyer: in ten duels of six minutes each side was ahead in five.
+- Against a Star Destroyer it lost seven of eight duels with guns alone and won five of eight with its fighters.
 - Four shield projectors spread over the ship, so losing one costs little.
 - Many small guns: far better against fighters than a Star Destroyer.
 - Weak points: the belly bulge with the main reactor, and the open hangar in front of it.

@@ -20,7 +20,7 @@ The full Imperial Star Destroyer: 135 guns, 7 engines, shield domes, hangars and
 ## Exit test
 
 - R3 holds 60 fps with all guns firing, on a fixed camera path.
-- A Star Destroyer can lose engines, domes and turrets one by one, then break along any line of its 42 zones. Each piece keeps its working guns.
+- A Star Destroyer can lose engines, domes and turrets one by one, then break along any line of its 100 zones. Each piece keeps its working guns.
 - Falcon gunner seats work, and its turrets are blocked by its own hull.
 
 ## Risks
@@ -31,7 +31,7 @@ The full Imperial Star Destroyer: 135 guns, 7 engines, shield domes, hangars and
 ## Tasks
 
 <!-- steps:start -->
-0 of 49 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+1 of 49 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
 
 ### Engine
 
@@ -134,7 +134,7 @@ The full Imperial Star Destroyer: 135 guns, 7 engines, shield domes, hangars and
 - [Millennium Falcon (YT-1300f)](../05-content/ships/star-wars/millennium-falcon.md)
   - [ ] hull recipe, two turrets with occlusion masks, station control of each.
 - [Imperial I-class Star Destroyer](../05-content/ships/star-wars/star-destroyer.md)
-  - [ ] full recipe, greebles, hangar openings, reactor, domes, section break-up.
+  - [x] full recipe, small structures, 100 zones, three hangars with doors, lamps, reactor, domes, break-up.
 - [TIE/ln starfighter](../05-content/ships/star-wars/tie-fighter.md)
   - [ ] instanced squadrons and low-detail versions, spawned beside the Star Destroyer; launching from its hangar was built in M3.
 - [T-65B X-wing](../05-content/ships/star-wars/x-wing.md)

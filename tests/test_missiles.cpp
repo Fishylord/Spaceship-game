@@ -244,8 +244,8 @@ TEST_CASE("a hangar sends out fighters, takes them back, and makes them ready ag
 TEST_CASE("a hangar that is shot to pieces is lost with what is in it") {
     Range f;
     const u64 c = f.ship("isd_imperial_1", "c", "a", {});
-    CHECK(f.hangar(c)->stored == 72);
-    f.world.find_part<Zone>(f.world.id_of("/ships/c/zones/fore_core_lower"))->structure = 0;
+    CHECK(f.hangar(c)->stored == 48);
+    f.world.find_part<Zone>(f.world.id_of("/ships/c/zones/main_bay"))->structure = 0;
     f.ticks(2);
     CHECK(f.hangar(c)->lost);
     CHECK(f.hangar(c)->stored == 0);

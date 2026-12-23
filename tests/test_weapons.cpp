@@ -163,7 +163,7 @@ TEST_CASE("empty space beside a slanted hull is empty: no hits and no bumps") {
     const u64 d = r.ship("isd_imperial_1", "d", "empire", {});
     r.coast(d);
     r.no_shield(d);
-    // Inside the box of the zone fore_flank_upper, 40 m above the wedge.
+    // Inside the box of the zone shoulder_deck_s, 40 m above the wedge.
     const u64 x = r.ship("x_wing_t65b", "x", "rebel", {240, 62, -440});
     r.coast(x);
     r.shot("autocannon_ap", {270, 60, -700}, {0, 0, 1200});
@@ -195,8 +195,8 @@ TEST_CASE("a turret is a part of its own: it can be shot off, and then no longer
     // When the hull under it is gutted, everything standing on it goes too.
     u32 before = 0, after = 0;
     for (const u64 p : r.world.children(d)) if (const Turret* u = r.world.get<Turret>(p)) before += u->health_frac > 0;
-    for (const u64 p : r.world.children(d)) if (r.world.get<Name>(p)->id == "mid_core_upper") { Zone& z = *r.world.find_part<Zone>(p); z.structure = 0.01f; z.armour_mm = 0; }
-    r.shot("autocannon_aphe", {30, 300, -150}, {0, -1500, 0});
+    for (const u64 p : r.world.children(d)) if (r.world.get<Name>(p)->id == "side_deck_fore_s") { Zone& z = *r.world.find_part<Zone>(p); z.structure = 0.01f; z.armour_mm = 0; }
+    r.shot("autocannon_aphe", {190, 300, -250}, {0, -1500, 0});
     r.ticks(20);
     for (const u64 p : r.world.children(d)) if (const Turret* u = r.world.get<Turret>(p)) after += u->health_frac > 0;
     MESSAGE("turrets standing: ", before, " then ", after);

@@ -20,7 +20,8 @@ A hangar belongs to a zone of the hull and holds a number of craft of one type. 
 
 | Ship | Holds | Out at once | One every |
 | --- | --- | --- | --- |
-| Star Destroyer | 72 TIE fighters, six squadrons | 24 | 1.5 s |
+| Star Destroyer, main hangar | 48 TIE fighters | 16 | 1.5 s |
+| Star Destroyer, dropship and shuttle bays | 12 TIE fighters each | 4 each | 2.5 s |
 | Mon Calamari cruiser | 36 X-wings (estimate) | 12 | 2.5 s |
 | Venator, flight deck | 120 X-wings (estimate) | 16 | 1.2 s |
 | Venator, two side hangars and docking bay | 12 each | 2 each | 2.5 s |
@@ -97,7 +98,7 @@ struct Berth  { EntityRef home, hangar; BerthPhase phase; float timer_s; Vec3 fr
 ```
 
 ```json
-{ "id": "tie_hangar", "name": "TIE hangar", "zone": "fore_core_lower", "craft": "tie_ln", "count": 72, "most_out": 24,
+{ "id": "tie_hangar", "name": "Main hangar", "zone": "main_bay", "craft": "tie_ln", "count": 48, "most_out": 16,
   "launch_s": 1.5, "launch_mps": 80, "service_s": 30, "catch_m": 260, "most_m": 40, "at": {"right_m": 0, "up_m": -45, "fwd_m": 252}, "way": "down" }
 ```
 
