@@ -85,6 +85,7 @@ private:
     void shoot();
     std::pair<float, float> between(u64 shooter, const Body& target) const;
     bool friend_in_line(const Body& me, DVec3 from, DVec3 way, double reach) const;
+    static DVec3 looked_at(const Body& me, const FireControl& fc) { return to_double(fc.look) - rotate(me.rot1, me.move->com_m); }  // from the centre of mass, as everything here is
     const Body* body_of(u64 id) const { const auto it = by_id_.find(id); return it == by_id_.end() ? nullptr : &bodies_[it->second]; }
     void aim_battery(const Body& me, const Body& at, std::vector<entt::entity> guns);
     void run_turrets(const Body& me, FireControl& fc, const Body* target, const Prediction* guess);

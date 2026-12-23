@@ -161,6 +161,8 @@ struct FireControl {
     bool locked{};             // the pilot chose this target: it is kept wherever the ship points
     bool looking{};            // turrets follow `look`; otherwise they rest
     Vec3 look;                 // the spot the pilot points at, from the ship, in system axes, metres
+    EntityRef look_on;         // the ship whose hull is under the reticle; `look` then stays on the same place of it
+    Vec3 look_spot;            // that place, in its axes
     SelfChoose self_choose{};  // which turrets pick their own targets and fire
     std::string chosen;        // the weapon whose turrets follow the pilot; empty: all
     u32 next_gun{};

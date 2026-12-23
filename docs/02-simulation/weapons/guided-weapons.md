@@ -28,9 +28,9 @@ The motor pushes along the nose. To bend its path a missile has to point its mot
 
 ```text
 turn radius = speed^2 / thrust
-proton torpedo   650 m/s, 150 m/s2 : 2.8 km
-heavy torpedo    380 m/s,  25 m/s2 : 5.8 km
-plasma torpedo   300 m/s,  12 m/s2 : 7.5 km
+proton torpedo  1020 m/s, 320 m/s2 : 3.3 km
+heavy torpedo    950 m/s, 130 m/s2 : 6.9 km
+plasma torpedo   800 m/s,  75 m/s2 : 8.5 km
 X-wing           400 m/s           : about 0.3 km
 ```
 
@@ -100,11 +100,13 @@ In `weapons` of `data/weapons.json`, under `flight`; a change applies while the 
 
 | Weapon | Best speed | Thrust | Burn | Life | Turning | Hit points | Source |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Proton torpedo | 650 m/s | 150 m/s² | 7 s | 14 s | 55°/s | 14 | tuned |
-| Concussion missile | 900 m/s | 320 m/s² | 4.5 s | 9 s | 110°/s and 60 from jets | 9 | tuned |
-| Fury missile | 750 m/s | 210 m/s² | 6 s | 12 s | 70°/s | 20 | tuned |
-| Heavy proton torpedo | 380 m/s | 22 m/s² | 38 s | 60 s | 9°/s and 3 from jets | 700 | tuned |
-| Plasma torpedo | 300 m/s | 12 m/s² | 55 s | 90 s | 3.5°/s | 1,800 | tuned |
+| Proton torpedo | 1,020 m/s (Mach 3) | 320 m/s² | 6 s | 12 s | 80°/s | 14 | tuned |
+| Concussion missile | 1,360 m/s (Mach 4) | 480 m/s² | 5 s | 9 s | 110°/s and 60 from jets | 9 | tuned |
+| Fury missile | 1,190 m/s (Mach 3.5) | 360 m/s² | 6 s | 11 s | 70°/s | 20 | tuned |
+| Heavy proton torpedo | 950 m/s (Mach 2.8) | 130 m/s² | 16 s | 36 s | 14°/s and 3 from jets | 280 | tuned |
+| Plasma torpedo | 800 m/s (Mach 2.4) | 75 m/s² | 22 s | 50 s | 6°/s | 720 | tuned |
+
+The speeds follow real missiles, with Mach 1 as 340 m/s: [AIM-120](https://en.wikipedia.org/wiki/AIM-120_AMRAAM) about Mach 4, [SM-6](https://www.globalmilitary.net/compare/missiles/rim-161-sm-3-vs-rim-174-sm-6/) Mach 3.5, the heavy anti-ship missile [P-800](https://en.wikipedia.org/wiki/P-800_Oniks) Mach 2 to 2.9. The great torpedoes have fewer hit points than when they were slow, because they spend a third of the time under fire.
 
 `lead` is 4 (3 to 5, [JHU/APL](https://www.jhuapl.edu/sites/default/files/2024-09/29-01-Palumbo_Homing.pdf), [Wikipedia](https://en.wikipedia.org/wiki/Proportional_navigation)).
 
@@ -151,6 +153,7 @@ Scene R4: up to 300 guided weapons, under 0.1 ms.
 | Test | Setup | Passes when |
 | --- | --- | --- |
 | Crossing target | A ship flies steadily across | The torpedo hits |
+| Speed | Each kind flies straight on | Between Mach 2 and 4.5 after 5 to 14 s |
 | Overshoot | The target turns away late | It passes, cannot come back, and gives up |
 | Turning | Without fuel; with and without side jets | Straight on without fuel, slow turns without jets |
 | Air | Burnt out at full speed | It slows down in air and not in space |

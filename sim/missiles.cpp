@@ -211,7 +211,7 @@ void Battle::launch(const Body& me, FireControl& fc, const Body* target) {
             const Pilot* p = w_.reg.try_get<Pilot>(me.rig->e);
             if (p && !p->manned && p->stance != Stance::None && p->foe.id == target->rig->id && p->spot_zone >= 0) { m.zone = p->spot_zone; m.spot = p->spot; }
             else {
-                const DVec3 look = fc.looking && length(fc.look) > 1 ? to_double(fc.look) : way * (length(target->move->at1 - me.move->at1) + target->type->radius_m);
+                const DVec3 look = fc.looking && length(fc.look) > 1 ? looked_at(me, fc) : way * (length(target->move->at1 - me.move->at1) + target->type->radius_m);
                 if (const auto wall = touch(*target, eye, eye + rotate(to, look) * 1.05)) { m.zone = i32(wall->zone); m.spot = to_float(eye + rotate(to, look) * (1.05 * wall->when)); }
                 else if (const auto s = pick_section(w_, *target->rig, *target->type, target->gone, eye, me.rig->id, u32(w_.tick), 0.4f)) { m.zone = i32(s->zone); m.spot = s->spot; }
             }

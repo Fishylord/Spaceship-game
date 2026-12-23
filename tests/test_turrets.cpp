@@ -420,3 +420,34 @@ TEST_CASE("batteries agree on a section of a great ship, a few sections at a tim
     for (const auto& [b, n] : size) CHECK(n <= 6);
     CHECK(split * 4 <= int(by_battery.size()));
 }
+TEST_CASE("up close, turrets hit the spot under the reticle, whoever is locked and wherever the middle of the ship is") {
+    for (const char* type : {"isd_imperial_1", "mc_cruiser", "cr90_corvette"}) for (const double speed : {0.0, 150.0}) for (const bool other : {false, true}) {
+        CAPTURE(std::string(type)); CAPTURE(speed); CAPTURE(other);
+        Deck d;
+        const u64 s = d.ship(type, "s", "empire", {}), t = d.ship("mc_cruiser", "t", "rebel", {0, 1200, -1500}, {speed, 0, 0}, 90);
+        if (other) { d.ship("cr90_corvette", "far", "rebel", {3000, 1000, -5000}, {-300, 0, 0}); d.run("weapon.set_target", {{"ship", "/ships/s"}, {"target", "/ships/far"}}); }
+        const Vec3 bow{0, 0, -480};
+        d.run("weapon.aim", {{"ship", "/ships/s"}, {"on", "/ships/t"}, {"point", {{"fwd_m", 480}}}});  // once: it stays there by itself
+        d.ticks(480);
+        const FireControl& f = *d.world.get<FireControl>(s);
+        CHECK(d.world.path_of(f.target.id) == (other ? "/ships/far" : "/ships/t"));
+        const Transform& at = *d.world.get<Transform>(t);
+        const DVec3 spot = at.pos_m + to_double(rotate(at.rot, bow)) - d.world.get<Transform>(s)->pos_m;
+        CHECK(length(to_double(f.look) - spot) < 0.01);
+        double worst = 0;
+        int n = 0;
+        d.each(s, [&](const Turret& u, const TurretType&, const TurretKind& k, const ShipType&) {
+            if (u.state != TurretState::OnTarget || k.weapon.empty()) return;
+            const double fast = d.world.catalog->weapon(k.weapon)->speed_mps;
+            const DQuat turn = normalized(to_double(turret_rotation(u.up, u.turn_deg)));
+            const DVec3 from = to_double(u.pos_m) + rotate(turn, to_double(k.pivot)), way = rotate(turn, rotate(rotation({u.raise_deg / kDeg, 0, 0}), DVec3{0, 0, -1}));
+            DVec3 want = spot - from;
+            for (int i = 0; i < 4; ++i) want = spot - from + DVec3{speed * length(want) / fast, 0, 0};
+            worst = std::max(worst, length(want - way * dot(want, way)));
+            ++n;
+        });
+        MESSAGE(std::string(type), " at ", speed, " m/s", std::string(other ? ", another ship locked" : ""), ": ", n, " turrets, the worst points ", worst, " m beside the spot");
+        CHECK(n > 0);
+        CHECK(worst < (speed > 0 ? 20 : 2));  // on the move they trail a little, less than the 0.6 degrees at which they fire
+    }
+}

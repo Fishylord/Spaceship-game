@@ -11,7 +11,7 @@ struct Guided { std::string weapon; DVec3 at, velocity; Quat face; EntityRef own
 struct Air { float density = 0; };
 struct Rounds { EntityRef ship; float share = 1; };
 struct Choose { EntityRef ship; std::optional<SelfChoose> mode; };
-struct Aim { EntityRef ship; std::optional<DVec3> point; };
+struct Aim { EntityRef ship; std::optional<DVec3> point; EntityRef on; };
 struct Lock { EntityRef ship, target; };
 struct OnZone { EntityRef ship; std::string part; };
 
@@ -52,12 +52,19 @@ void register_weapon_commands(CommandRegistry& r) {
     {
         auto c = r.add<Aim>("weapon.aim", K::Intent, "Points the turrets at a spot. Each turns there as fast as it can and stays clear of its own hull. Without a point they go back to rest.");
         c.arg("ship", &Aim::ship).need().has("FireControl");
-        c.arg("point", &Aim::point).in("m").doc("From the ship, in the axes of the star system");
+        c.arg("point", &Aim::point).in("m").doc("From the ship, in the axes of the star system. With 'on': from that ship, in its own axes");
+        c.arg("on", &Aim::on).has("Hull").doc("The ship whose hull is under the reticle: the turrets stay on that place and lead for it");
         c.example({{"ship", "/ships/red_1"}, {"point", {{"fwd_m", 8000}}}}).see({"/ships/<id>/turrets", "/ships/<id>/weapons"});
         c.apply([](Context& x, const Aim& a) {
+            if (a.on.id && a.on.id == a.ship.id) return fail("bad_argument", "A ship cannot aim at itself.", "on");
             FireControl& f = *x.world.find_part<FireControl>(a.ship.id);
             f.looking = a.point.has_value();
-            f.look = a.point ? to_float(*a.point) : Vec3{};
+            f.look_on = a.point ? a.on : EntityRef{};
+            f.look = f.look_spot = a.point ? to_float(*a.point) : Vec3{};
+            if (f.look_on.id) {
+                const Transform &me = *x.world.get<Transform>(a.ship.id), &other = *x.world.get<Transform>(f.look_on.id);
+                f.look = to_float(other.pos_m + rotate(normalized(to_double(other.rot)), *a.point) - me.pos_m);
+            }
             return ok();
         });
     }

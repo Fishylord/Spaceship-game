@@ -58,6 +58,7 @@ private:
     float sent_throttle_ = 0, sent_[3]{}, turn_[2]{};  // last sent: throttle; right, up, roll; the turn keys, sideways and up
     float speed_way_ = 0, speed_held_s_ = 0, zero_wait_s_ = 0;  // the speed keys: which way, for how long, and the stop at zero
     bool firing_ = false, aim_changed_ = false, turning_[2]{}, drift_ = false, decoupled_ = false, gunner_ = false;
+    u64 look_on_ = 0;                      // whose hull it was on
     std::optional<Vec3> look_sent_;        // the last spot given to the turrets
     float sight_zoom_ = 0;                 // how much the gunsight magnifies; the wheel changes it while the sight is up
     u64 look_tick_ = 0;

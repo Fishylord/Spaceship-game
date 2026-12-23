@@ -295,6 +295,8 @@ std::deque<ComponentDef> build() {
         t.field("locked", &FireControl::locked).doc("The pilot chose this target; it is kept wherever the ship points");
         t.field("looking", &FireControl::looking).doc("Turrets follow the pilot");
         t.field("look", &FireControl::look).in("m").doc("The spot the pilot points at, from the ship, in system axes");
+        t.field("look_on", &FireControl::look_on).doc("The ship whose hull is under the reticle; look then stays on the same place of it");
+        t.field("look_spot", &FireControl::look_spot).in("m").doc("That place, in its axes");
         t.field("self_choose", &FireControl::self_choose).one_of({"off", "idle", "all"}).doc("Which turrets pick targets and fire by themselves: none, those the pilot has no use for, or all");
         t.field("chosen", &FireControl::chosen).doc("The weapon whose turrets follow the pilot; empty: all");
         t.field("next_gun", &FireControl::next_gun).is_derived();

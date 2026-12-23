@@ -65,7 +65,7 @@ States: `rest`, `turning`, `on_target`, `hull_in_the_way`, `too_far`, `no_target
 
 | Order | Then |
 | --- | --- |
-| The pilot looks at a spot (`weapon.aim`) and the turret's weapon is among the chosen ones | It turns there, with the lead of the locked target added |
+| The pilot looks at a spot (`weapon.aim`) and the turret's weapon is among the chosen ones | It turns there, with the lead of the ship whose hull is under the reticle added, or else of the target |
 | The pilot has it, but it cannot turn or reach there, and `self_choose` is `idle` or `all` | It chooses for itself |
 | Its weapon is not among the chosen ones, and `self_choose` is `idle` or `all` | It chooses for itself |
 | `self_choose` is `all` | Every turret chooses for itself, also those the pilot could point. The locked target comes first |
@@ -206,7 +206,7 @@ This is per kind of turret, in `layout.json` of the ship. Places, rest direction
 
 | Command | Arguments | Effect |
 | --- | --- | --- |
-| `weapon.aim` | `ship`, `point` | Points the turrets at a spot; without a point they go to rest |
+| `weapon.aim` | `ship`, `point`, `on` | Points the turrets at a spot; without a point they go to rest. With `on` the point is a place on the hull of that ship, and the turrets stay on it however it moves |
 | `weapon.set_self_choose` | `ship`, `mode?`: off, idle, all | Which turrets choose targets and fire: none, those the pilot is not using, or all; without `mode` the next one |
 | `weapon.fire` | `ship`, `on` | Holds or releases the trigger |
 | `weapon.set_convergence` | `ship`, `distance_m` | Sets fixed-gun convergence range |

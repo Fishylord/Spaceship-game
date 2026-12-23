@@ -39,14 +39,28 @@ struct Range {
 }  // namespace
 
 TEST_CASE("a torpedo finds a ship that flies steadily across") {
-    for (const char* weapon : {"proton_torpedo", "concussion_missile", "fury_missile"}) {
-        CAPTURE(weapon);
+    for (const char* weapon : {"proton_torpedo", "concussion_missile", "fury_missile"}) for (const double far : {1500.0, 2500.0, 3500.0}) for (const double fast : {0.0, 200.0, 350.0}) {
+        CAPTURE(std::string(weapon)); CAPTURE(far); CAPTURE(fast);
         Range f;
-        const u64 t = f.ship("yt1300_falcon", "t", "b", {-600, 0, -3500}, "none", 90, {200, 0, 0});
+        const u64 t = f.ship("yt1300_falcon", "t", "b", {-600, 0, -far}, "none", 90, {fast, 0, 0});
         f.missile(weapon, {}, {0, 0, -200}, t);
         f.ticks(60 * 9);
         CHECK(f.seen["missile.hit"] == 1);
         CHECK(f.world.missiles.empty());
+    }
+}
+
+TEST_CASE("missiles are as fast as real ones: Mach 2 to 4, within seconds") {
+    for (const auto& [weapon, seconds] : {std::pair{"proton_torpedo", 5}, {"concussion_missile", 5}, {"fury_missile", 5}, {"heavy_torpedo", 10}, {"plasma_torpedo", 14}}) {
+        CAPTURE(std::string(weapon));
+        Range f;
+        f.missile(weapon, {}, {}, 0);
+        f.ticks(60 * seconds);
+        REQUIRE(f.world.missiles.size() == 1);
+        const double mach = length(f.world.missiles[0].velocity_mps) / 340;
+        MESSAGE(std::string(weapon), ": Mach ", mach, " after ", seconds, " s");
+        CHECK(mach > 2);
+        CHECK(mach < 4.5);
     }
 }
 

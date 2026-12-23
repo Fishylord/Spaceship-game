@@ -536,7 +536,10 @@ void Battle::shoot() {
         if (!weapon) for (const auto e : me.rig->launchers) if (const Launcher& tube = w_.reg.get<Launcher>(e); tube.health_frac > 0) { weapon = w_.catalog->weapon(tube.weapon); ++alive; break; }  // nothing but torpedoes
         if (!weapon || !alive) { fc->solved = false; fc->target = {}; fc->locked = false; if (armed) run_turrets(me, *fc, nullptr, nullptr); continue; }
 
-        const DVec3 nose = armed && fc->looking && length(fc->look) > 1 ? normalized(to_double(fc->look)) : rotate(me.rot1, DVec3{0, 0, -1}), own_v = me.move->velocity;
+        const Body* pointed = armed && fc->looking && fc->look_on.id ? body_of(fc->look_on.id) : nullptr;  // whose hull the reticle is on
+        if (pointed) fc->look = to_float(pointed->at1 + rotate(pointed->rot1, to_double(fc->look_spot)) - me.at1);
+        const DVec3 looked = looked_at(me, *fc);
+        const DVec3 nose = armed && fc->looking && length(fc->look) > 1 ? normalized(looked) : rotate(me.rot1, DVec3{0, 0, -1}), own_v = me.move->velocity;
         // The target: whoever of another side is closest to the line of fire. The one we have is kept a little longer.
         // Each ship looks round five times a second, not all in the same tick; in between it only follows the target it has.
         const Body* target = nullptr;
@@ -556,7 +559,8 @@ void Battle::shoot() {
             if (held != by_id.end() && !seen[held->second].dead && length(seen[held->second].at - seen[mine].at) < weapon->range_m * rules.turrets.lock_range_factor + seen[held->second].radius) target = &bodies_[held->second];
             else { fc->locked = false; w_.emit("target.lost", me.rig->id, {{"target", held == by_id.end() ? "" : w_.path_of(fc->target.id)}}); }
         } else if (held != by_id.end()) consider(held->second, true);
-        if (!fc->locked && (w_.tick + me.rig->id) % kLookTicks == 0)
+        if (!fc->locked && pointed && !w_.reg.get<Hull>(pointed->rig->e).destroyed && w_.reg.get<Ship>(pointed->rig->e).side != w_.reg.get<Ship>(me.rig->e).side) target = pointed;  // however far its middle is from the reticle
+        else if (!fc->locked && (w_.tick + me.rig->id) % kLookTicks == 0)
             for (u32 i = 0; i < seen.size(); ++i) if (held == by_id.end() || i != held->second) consider(i, false);
         fc->solved = false;
         std::optional<Prediction> guess;
@@ -576,7 +580,8 @@ void Battle::shoot() {
             // On a big ship the computer works with the spot the pilot points at, not with the middle of the ship.
             DVec3 spot;
             bool spot_found = false;
-            if (armed && fc->looking) {  // the pilot points at a place where the target is now; the lead comes on top
+            if (target == pointed) { spot = me.move->at1 + looked - target->move->at1; spot_found = true; }
+            else if (armed && fc->looking) {  // the pilot points at a place where the target is now; the lead comes on top
                 const DVec3 from = rotate(conjugate(target->rot1), me.move->at1 - target->at1), ray = rotate(conjugate(target->rot1), nose * (length(target->move->at1 - me.move->at1) + t.radius_m));
                 if (const auto hull = touch(*target, from, from + ray)) { spot = target->at1 + rotate(target->rot1, from + ray * hull->when) - target->move->at1; spot_found = true; }
             } else if (t.radius_m > 60) {
@@ -849,6 +854,10 @@ void Battle::run_turrets(const Body& me, FireControl& fc, const Body* target, co
     const bool only_answers = pilot && !pilot->manned && (pilot->stance == Stance::Neutral || pilot->stance == Stance::Passive);  // shoots only at those who shot first
     const u64 every = std::max<u64>(1, u64(rules.turrets.choose_s / kDt)), often = std::max<u64>(1, u64(rules.turrets.section_s / std::max(0.01f, rules.turrets.choose_s)));
     const float crowd = std::max(0.1f, rules.missiles.crowd);
+    // The hull under the reticle is what the pilot shoots at, whichever target is locked.
+    const Body* pointed = fc.looking && fc.look_on.id ? body_of(fc.look_on.id) : nullptr;
+    const Body* goal = pointed ? pointed : target;
+    const DVec3 looked = looked_at(me, fc);
     std::map<u64, u32> on_ship, on_missile;  // how many turrets are at each small target already, so that not all go for one
     if (fc.self_choose != SelfChoose::Off) for (const auto e : me.rig->turrets) { const Turret& t = w_.reg.get<Turret>(e); if (t.health_frac <= 0) continue; if (t.missile) ++on_missile[t.missile]; else if (t.target.id) ++on_ship[t.target.id]; }
     std::map<std::pair<u32, u64>, std::vector<entt::entity>> agree;  // by battery and target: who has to agree on a section now
@@ -874,12 +883,12 @@ void Battle::run_turrets(const Body& me, FireControl& fc, const Body* target, co
         const Missile* shot_at = nullptr;
         auto bearing = [&](DVec3 d) { return bearing_of(axes, to_ship, d); };
         if (led) {
-            const DVec3 look = to_double(fc.look) - pivot;
+            const DVec3 look = looked - pivot;
             have = true;
-            if (target && fc.adjust && guess) {
-                const DVec3 v = target->move->velocity + cross(target->move->spin, me.move->at1 + to_double(fc.look) - target->move->at1) - carried;
-                std::tie(aim, flight) = meet(look, v, to_double(fc.seen_accel), weapon->speed_mps, tau);
-                spread = true;
+            if (goal && fc.adjust && (guess || goal != target)) {
+                const DVec3 v = goal->move->velocity + cross(goal->move->spin, me.move->at1 + looked - goal->move->at1) - carried;
+                std::tie(aim, flight) = meet(look, v, goal == target ? to_double(fc.seen_accel) : DVec3{}, weapon->speed_mps, tau);
+                spread = goal == target;
             } else { aim = look; flight = length(look) / weapon->speed_mps; }
             if (fc.self_choose == SelfChoose::Idle) {  // no use to the pilot from where it stands: it looks after itself
                 const auto [turn, raise] = bearing(aim);
@@ -951,7 +960,7 @@ void Battle::run_turrets(const Body& me, FireControl& fc, const Body* target, co
         if (!alone) { t.target = {}; t.missile = 0; t.section = -1; }
 
         // Finding the range: every salvo at the same target puts the next one closer. A target that weaves, or a turn of the own ship, spoils it.
-        const Body* fired_on = led ? target : at;
+        const Body* fired_on = led ? goal : at;
         if (!shot_at && (fired_on ? fired_on->rig->id : 0) != t.ranged_on.id) {
             if (fired_on) t.ranged = 0;
             if (fired_on || t.ranged <= 0) t.ranged_on = {fired_on ? fired_on->rig->id : 0};
@@ -1016,6 +1025,7 @@ void Battle::run_turrets(const Body& me, FireControl& fc, const Body* target, co
             const auto [x, y] = bell(2);
             const auto [right, up] = sideways(way);
             way = normalized(way + right * (x * weapon->spread_deg * spread_now * kRad) + up * (y * weapon->spread_deg * spread_now * kRad));
+            if (const DVec3 from = local + along * 0.5; touch(me, from, from + rotate(to_ship, way) * past)) way = barrel;  // its scatter would graze the own hull; along the barrel is clear
             w_.shots.push_back({id, {me.rig->id}, weapon->code, 0, u32(std::ceil(1.5 * weapon->range_m / weapon->speed_mps / kDt)), me.move->at1 + arm, me.move->velocity + cross(me.move->spin, arm) + way * double(weapon->speed_mps)});
             w_.flashes.push_back({Flash::Muzzle, me.rig->id, local, to_float(rotate(to_ship, barrel)), {}, weapon->width_m * 5, 0, weapon->colour});
             if (weapon->shell_kg > 0) {

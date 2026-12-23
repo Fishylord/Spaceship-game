@@ -386,32 +386,42 @@ const SceneShip* Input::pointed_at(const SceneShip& s) const {
     return best;
 }
 
-// The spot under the reticle: a hull if there is one, else as far away as the target, else somewhere far off.
+// The spot under the reticle, as the picture shows it. On a hull the turrets are told which ship and where on it, so that they stay
+// there however it moves. Beside one: as far away as the ship it only just misses, else as the target, else somewhere far off.
 void Input::point_turrets(const SceneShip& s) {
     const Scene& scene = feed_.scene();
     if (scene.tick == look_tick_) return;
     const View& view = camera_.view();
     const DVec3 way = to_double(forward_of(view.rot));
     const double most = 60000;
-    double reach = 9000;
+    double nearest = most, beside = 4 * kRadPerDeg, reach = 9000;
+    const SceneShip* on = nullptr;
     if (const auto o = std::ranges::find(scene.ships, s.fire.target.id, &SceneShip::id); s.fire.target.id && o != scene.ships.end())
         if (const double along = dot(o->pos1 - view.pos, way); along > 0) reach = along;
-    double nearest = most;
     for (const SceneShip& o : scene.ships) {
-        if (o.id == s.id) continue;
-        const DVec3 d = o.pos1 - view.pos;
-        const double along = dot(d, way);
-        if (along < -o.type->radius_m || along - o.type->radius_m > nearest || length(d - way * along) > o.type->radius_m) continue;
-        const DQuat to = conjugate(to_double(o.rot1));
-        if (const auto hit = o.type->shape.first(rotate(to, d * -1.0), rotate(to, way * most - d))) nearest = std::min(nearest, hit->when * most);
+        if (o.id == s.id || o.inside) continue;
+        const Pose at = feed_.pose(o, false);
+        const DVec3 d = at.pos - view.pos;
+        const double along = dot(d, way), off = length(d - way * along), radius = o.type->radius_m;
+        if (along > 0 && !o.destroyed) if (const double gap = std::atan2(std::max(0.0, off - radius), along) + 0.1 * std::atan2(off, along); gap < beside) { beside = gap; reach = along; }
+        if (along < -radius || along - radius > nearest || off > radius) continue;
+        const DQuat to = conjugate(normalized(to_double(at.rot)));
+        if (const auto hit = o.type->shape.first(rotate(to, d * -1.0), rotate(to, way * most - d), o.gone); hit && hit->when * most < nearest) { nearest = hit->when * most; on = &o; }  // not what has broken off
     }
-    if (nearest < most) reach = nearest;
+    if (on) reach = nearest;
     camera_.reticle_on(reach);
-    const Vec3 spot = to_float(view.pos + way * reach - s.pos1);
-    if (look_sent_ && s.fire.looking && length(spot - *look_sent_) < 3e-4f * length(spot)) return;
+    const DVec3 place = view.pos + way * reach;
+    Vec3 spot;
+    if (on) { const Pose at = feed_.pose(*on, false); spot = to_float(rotate(conjugate(normalized(to_double(at.rot))), place - at.pos)); }
+    else spot = to_float(place - feed_.pose(s, true).pos);
+    const u64 whose = on ? on->id : 0;
+    if (look_sent_ && s.fire.looking && whose == look_on_ && length(spot - *look_sent_) < 3e-4 * reach) return;
     look_sent_ = spot;
+    look_on_ = whose;
     look_tick_ = scene.tick;
-    send_ship("weapon.aim", {{"point", {{"right_m", spot.x}, {"up_m", spot.y}, {"fwd_m", -spot.z}}}}, mouse_s_);
+    Json args = {{"point", {{"right_m", spot.x}, {"up_m", spot.y}, {"fwd_m", -spot.z}}}};
+    if (on) args["on"] = on->path;
+    send_ship("weapon.aim", std::move(args), mouse_s_);
 }
 
 void Input::update(double dt) {
