@@ -2,7 +2,9 @@
 #include <doctest/doctest.h>
 
 #include "base/files.h"
+#include "engine/recordings.h"
 #include "engine/sounds.h"
+#include "tests/shared.h"
 
 using namespace ssg;
 
@@ -33,7 +35,7 @@ TEST_CASE("every sound has a recipe that works, and every weapon and ship has it
     CHECK(book->hit("nothing", 1) == nullptr);
 
     Json wrong = sound_file();
-    wrong["sounds"]["flak"]["layers"][0]["src"] = "trumpet";
+    wrong["sounds"]["explosion"]["layers"][0]["src"] = "trumpet";
     wrong["weapons"]["lance"]["sound"] = "lanse";
     problems.clear();
     SoundBook::read(wrong, problems);
@@ -49,6 +51,7 @@ TEST_CASE("sounds are made the same every time, equally loud, and loops have no 
         CAPTURE(id);
         for (const auto& made : t.made) {
             const auto& x = made->samples;
+            if (x.empty()) continue;  // no recording for it yet
             CHECK(std::ranges::all_of(x, [](float v) { return std::isfinite(v); }));
             const SoundLook look = look_at_sound(x);
             CHECK(look.peak <= 1.41f);
@@ -60,7 +63,7 @@ TEST_CASE("sounds are made the same every time, equally loud, and loops have no 
                 CHECK(std::abs(x[0] - x.back()) <= most * 1.05f);
             } else CHECK(std::abs(x.back()) < 0.01f);
         }
-        if (t.made.size() > 1) CHECK(t.made[0]->samples != t.made[1]->samples);
+        if (t.made.size() > 1 && !t.silent()) CHECK(t.made[0]->samples != t.made[1]->samples);
     }
     const Json& one = book->types.at("explosion").recipe;
     CHECK(make_sound(one, 2).samples == book->types.at("explosion").made[2]->samples);
@@ -132,6 +135,9 @@ TEST_CASE("the output runs on whatever this computer has, and records what it pl
     REQUIRE(m.start(0, &quiet, Bus::Weapons, {1, 1, 1, 20000}, false));  // silence, so that a test never makes a noise
     {
         SoundOutput out(m, true);
+        const double start = seconds_since_start();
+        while (m.heard() != m.sent() && seconds_since_start() < start + 15) std::this_thread::sleep_for(std::chrono::milliseconds(5));  // Windows takes its time to open the speakers
+        MESSAGE("first sound after ", seconds_since_start() - start, " s");
         const double end = seconds_since_start() + 0.6;
         while (seconds_since_start() < end) std::this_thread::sleep_for(std::chrono::milliseconds(20));
         MESSAGE("device: ", out.device(), ", ran dry ", out.gaps.load(), " times, 10 ms take ", out.cost_ms.load(), " ms");
@@ -148,4 +154,33 @@ TEST_CASE("the output runs on whatever this computer has, and records what it pl
     REQUIRE(tape);
     CHECK(tape->size() == size_t(0.2 * kSoundRate) * 2);
     CHECK(look_at_sound(*tape).peak > 0.1f);
+}
+
+TEST_CASE("recordings are read, cut, slowed and looped, and the player's own clips are found") {
+    const fs::path folder = own_temp() / "clips";
+    std::vector<float> x(kSoundRate, 0.f);  // half a second of nothing, then a tone in two channels
+    for (size_t i = kSoundRate / 2; i < x.size(); ++i) x[i] = 0.5f * float(std::sin(6.283185307 * 1000 * double(i / 2) / kSoundRate));
+    for (const char* name : {"gun 2.wav", "gun 1.wav", "gun.wav", "gunner.wav", "gun heavy.wav"}) REQUIRE(save_wav(folder / name, x, 2));
+    const auto clips = own_clips(folder, "gun");
+    REQUIRE(clips.size() == 3);
+    CHECK(clips[0].filename() == "gun 1.wav");
+    CHECK(own_clips(folder / "nowhere", "gun").empty());
+
+    const Samples tape = read_recording(clips[0]);
+    REQUIRE(tape);
+    CHECK(tape->size() == doctest::Approx(kSoundRate / 2).epsilon(0.01));
+    CHECK(read_recording(clips[0]) == tape);  // read once
+    CHECK(!read_recording(folder / "missing.wav"));
+
+    const Json clip = Json::array({Json::array({clips[0].string(), 1})}), take = Json::array({Json::array({clips[0].string(), 0.25})});
+    const Sound shot = make_sound({{"own", clip}}, 0);
+    CHECK(shot.seconds() == doctest::Approx(0.25).epsilon(0.05));  // the silence is cut off
+    const Sound loop = make_sound({{"loop", true}, {"own", clip}}, 0);
+    CHECK(loop.seconds() < shot.seconds());
+    CHECK(make_sound({{"layers", Json::array()}}, 0).samples.empty());
+
+    auto crossings = [](const Sound& s) { int n = 0; for (size_t i = 1; i < s.samples.size(); ++i) n += s.samples[i - 1] < 0 && s.samples[i] >= 0; return float(n) / s.seconds(); };
+    const Json layer = {{"src", "file"}, {"takes", take}, {"speed", 0.5}, {"vary", 0}, {"env", {{"d", 9}}}};
+    CHECK(crossings(make_sound({{"length_s", 0.4}, {"layers", Json::array({layer})}}, 0)) == doctest::Approx(500).epsilon(0.05));  // half as fast is an octave lower
+    CHECK(recipe_problems({{"length_s", 1}, {"layers", Json::array({Json{{"src", "file"}}})}}).size() == 1);
 }

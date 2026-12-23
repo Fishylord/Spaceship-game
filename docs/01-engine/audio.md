@@ -16,8 +16,10 @@ Audio uses our own small mixer on **WASAPI**, the sound system of Windows, with 
 
 | Part | Where | What it does |
 | --- | --- | --- |
-| Recipes | `data/audio/sounds.json` | 54 sounds as text: layers of tones and noise. Also which weapon, hit, engine and alert uses which, and the mix. Saving the file changes the sounds in the running game |
+| Recipes | `data/audio/sounds.json` | 48 sounds as text: layers of recordings, tones and noise. One without layers is silent until it has a recording. Also which weapon, hit, engine and alert uses which, and the mix. Saving the file changes the sounds in the running game |
 | Synthesis | `engine/synth.cpp` | Makes the samples when the game starts, in about half a second on four threads. All come out equally loud; loops have no seam |
+| Recordings | `engine/recordings.cpp` | WAV, MP3, FLAC and M4A, decoded by Windows. `data/audio/recordings` holds real recordings that recipes cut, slow down and layer; its README says where each is from |
+| Own clips | [`data/audio/own`](../../data/audio/own/README.md) | A file named like a sound, such as `turbolaser_heavy 1.wav`, takes its place while the game runs |
 | Mixer | `engine/mixer.cpp` | 96 voices, four buses, slow motion, a limiter that sees 1.3 ms ahead. Alerts turn the rest down to 55% |
 | Output | `engine/sound_output.cpp` | WASAPI, about 30 ms behind the picture. Follows the device chosen in Windows. Without speakers it runs by the clock, so that a mix can still be recorded |
 | Choice | `engine/sounds.cpp` | Turns muzzle flashes, hits, bursts, engines, missiles and events into voices |
@@ -138,7 +140,9 @@ A recipe is a small synthesis patch.
 | `filter` | `low`, `band` or `high`, with its own sweep |
 | `voices`, `spread` | Several of the same, slightly out of tune |
 
-All are our own designs in the spirit of each setting; no film or game recording is used or copied.
+A `file` layer has `takes`, a list of files with a start in seconds, one for each variant, and `speed`: below 1 is deeper and longer.
+
+**Guns and engines come from recordings only.** The first version made them from tones; the user found them artificial, one-dimensional and "techno", and the engines like drones, so all of those are gone (D-053). The film sounds began as recordings too: struck cables, an elephant and cars on a wet road, a slowed air conditioner. No film or game recording is downloaded or shipped; the player can add their own clips.
 
 ## Commands
 

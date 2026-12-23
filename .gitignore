@@ -30,5 +30,11 @@ __pycache__/
 # Built from the recipe in the same folder: tools/models.ps1
 /data/ships/*/model.mesh
 
+# Recordings: free for private use only, or the player's own, so they stay on this computer. See data/audio/recordings/README.md
+/data/audio/own/*
+/data/audio/recordings/*
+!/data/audio/own/README.md
+!/data/audio/recordings/README.md
+
 # A ship model in .obj form is source, not a build output
 !/data/ships/*/source.obj

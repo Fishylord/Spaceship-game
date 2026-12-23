@@ -11,7 +11,7 @@ add_library(slang_api SHARED IMPORTED)
 set_target_properties(slang_api PROPERTIES IMPORTED_IMPLIB "${installed}/lib/slang.lib" IMPORTED_LOCATION "${installed}/bin/slang.dll" INTERFACE_INCLUDE_DIRECTORIES "${installed}/include")
 
 ssg_library(engine)   # reads snapshots and published values; never writes simulation state
-target_link_libraries(engine PUBLIC access nvrhi imgui::imgui PRIVATE nvrhi_d3d12 Microsoft::DirectX-Headers Microsoft::DirectX-Guids slang_api PNG::PNG RmlUi::RmlUi d3d12 dxgi dwmapi ole32 avrt)
+target_link_libraries(engine PUBLIC access nvrhi imgui::imgui PRIVATE nvrhi_d3d12 Microsoft::DirectX-Headers Microsoft::DirectX-Guids slang_api PNG::PNG RmlUi::RmlUi d3d12 dxgi dwmapi ole32 avrt mfplat mfreadwrite mfuuid)
 
 add_executable(game WIN32 game/main.cpp)
 target_link_libraries(game PRIVATE engine)

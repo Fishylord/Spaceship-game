@@ -1,4 +1,5 @@
 #include "engine/sounds.h"
+#include "engine/recordings.h"
 #include "base/files.h"
 
 namespace ssg {
@@ -50,6 +51,12 @@ std::shared_ptr<SoundBook> SoundBook::read(const Json& file, std::vector<std::st
             t.loop = j.value("loop", false);
             t.recipe = j;
             for (const char* other : {"bus", "reach_m", "gain", "most", "variants"}) t.recipe.erase(other);  // changing these needs no new samples
+            if (const auto clips = own_clips(own_sounds_folder(), id); !clips.empty()) {  // the player's own take its place
+                t.recipe = {{"loop", t.loop}, {"own", Json::array()}};
+                std::error_code none;
+                for (const fs::path& c : clips) t.recipe["own"].push_back({c.string(), fs::last_write_time(c, none).time_since_epoch().count()});  // the time: so that a new version is noticed
+                t.variants = u32(std::min<size_t>(clips.size(), 16));
+            }
             b->types[id] = std::move(t);
         }
         auto find = [&](const std::string& where, const std::string& id) -> const SoundType* {
@@ -152,6 +159,7 @@ Sounds::Sounds(Access& access, SceneFeed& feed, bool speakers) : access_(access)
             wake();
             const SoundType& t = book_->types.at(a.sound_id);
             if (std::ranges::any_of(t.made, [](const auto& m) { return !m; }) || t.made.empty()) return fail("precondition_failed", "The sounds are still being made. Try again in a second.");
+            if (t.silent()) return fail("precondition_failed", std::format("There is no recording for {} yet.", t.id), "sound_id");
             play({&t, 0, a.at.value_or(ear_.pos), ear_.velocity, a.gain_frac, 1, true, 1});
             return ok();
         });
@@ -164,6 +172,7 @@ Sounds::Sounds(Access& access, SceneFeed& feed, bool speakers) : access_(access)
         c.check([known](Context&, const Render& a) { return known(a.sound_id); });
         c.apply([this, save_path](Context&, const Render& a) {
             const Sound s = make_sound(book_->types.at(a.sound_id).recipe, a.variant);
+            if (s.samples.empty()) return fail("precondition_failed", std::format("There is no recording for {} yet.", a.sound_id), "sound_id");
             const fs::path file = save_path("", std::format("{}_{}", a.sound_id, a.variant));
             if (!save_wav(file, s.samples, 1)) return fail("io_error", "The file could not be written.");
             return ok({{"path", shown_path(file)}, {"seconds", s.seconds()}, {"look", look_at_sound(s.samples).json()}});
@@ -241,7 +250,7 @@ std::optional<DVec3> Sounds::place(const Voice& v) const {
 
 void Sounds::play(const Wish& w) {
     const SoundType& t = *w.type;
-    if (t.made.empty() || !t.made[0]) return;
+    if (t.silent()) return;
     Voice v;
     v.type = &t;
     v.ship = w.ship;
@@ -346,7 +355,7 @@ void Sounds::flashes(std::span<const SceneFlash> fresh) {
 }
 
 void Sounds::loop(u64 key, const SoundType* type, DVec3 at, DVec3 velocity, float gain, float pitch, bool own) {
-    if (!type || type->made.empty() || !type->made[0]) return;
+    if (!type || type->silent()) return;
     Hearing h = hear(*book_, ear_, at, velocity, type->reach_m, own);
     h.left *= gain * type->gain;
     h.right *= gain * type->gain;
@@ -388,7 +397,7 @@ void Sounds::loops(const Camera& camera, const SceneShip* own) {
     far_ = std::max(0.f, far_ - far_ * dt * 0.9f);
     if (const auto b = book_->others.find("battle"); b != book_->others.end() && b->second.type && far_ > 0.01f && !ear_.silent) {
         const float g = std::min(0.8f, far_ * 0.5f);
-        if (!b->second.type->made.empty() && b->second.type->made[0]) wanted_.push_back({u64(1) << 61, b->second.type, {g * 0.7f, g * 0.7f, 1, ear_.cockpit ? 700.f : 2500.f}, g, false});
+        if (!b->second.type->silent()) wanted_.push_back({u64(1) << 61, b->second.type, {g * 0.7f, g * 0.7f, 1, ear_.cockpit ? 700.f : 2500.f}, g, false});
     }
     (void)camera;
 

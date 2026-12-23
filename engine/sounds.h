@@ -15,6 +15,7 @@ struct SoundType {                       // one entry of "sounds" in data/audio/
     bool loop = false;
     Json recipe;
     std::vector<std::shared_ptr<const Sound>> made;
+    bool silent() const { return made.empty() || !made[0] || made[0]->samples.empty(); }  // not made yet, or no recording
 };
 struct SoundBook {                       // the whole file
     std::map<std::string, SoundType> types;
