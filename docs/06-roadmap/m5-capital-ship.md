@@ -38,7 +38,7 @@ The full Imperial Star Destroyer: 135 guns, 7 engines, shield domes, hangars and
 - [Testing](../01-engine/ai-access/testing.md)
   - [ ] All reference scenes present so far, baselines, balance batches.
 - [Audio](../01-engine/audio.md)
-  - [ ] clustering, battle bed, capital engine layers, time-scale rules.
+  - [ ] clustering, battle bed, capital engine layers, time-scale rules. Built in M3 in a simple form: salvos, one far rumble, loops for great ships, slow motion. *(being built)*
 - [Determinism and replay](../01-engine/core/determinism-and-replay.md)
   - [ ] Bisect tool with per-system hashes.
 - [Explosions and debris](../01-engine/rendering/effects/explosions-and-debris.md)

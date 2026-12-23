@@ -58,7 +58,7 @@ void play(const Options& o, Window* window) {
     if (window) { g.window = window->handle(); window->size(g.width, g.height); }
     Gpu gpu(access, g);
     SceneFeed feed(access);
-    Renderer renderer(gpu, access, feed, window);
+    Renderer renderer(gpu, access, feed, window, window != nullptr);
     renderer.input().mouse_free = o.free_mouse;
 
     access.start_recording();
@@ -72,6 +72,7 @@ void play(const Options& o, Window* window) {
         if (below("input")) renderer.input().files_changed();
         if (below("ui")) renderer.ui().files_changed();
         if (below("battle.json")) renderer.battles().files_changed();
+        if (below("audio")) renderer.sounds().files_changed();
     });
     FileWatcher shaders(project_root() / "shaders", [&](const auto&) { renderer.shaders().files_changed(); });
 

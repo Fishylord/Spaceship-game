@@ -4,6 +4,7 @@
 #include "base/files.h"
 #include "engine/graph.h"
 #include "engine/image.h"
+#include "tests/shared.h"
 
 using namespace ssg;
 
@@ -21,7 +22,7 @@ TEST_CASE("pictures are saved as PNG and measured") {
     CHECK(s["black_frac"] == 0.5);
     CHECK(s["clipped_frac"] == 0.5);
     CHECK(s["brightness_mean"].get<double>() == doctest::Approx(0.5));
-    const fs::path file = fs::temp_directory_path() / "ssg_png_test.png";
+    const fs::path file = own_temp() / "ssg_png_test.png";
     REQUIRE(save_png(file, half));
     CHECK(read_text(file)->substr(1, 3) == "PNG");
     fs::remove(file);

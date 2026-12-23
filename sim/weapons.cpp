@@ -645,7 +645,7 @@ void Battle::shoot() {
             const auto [right, up] = sideways(way);
             way = normalized(way + right * (x * t->spread_deg * kRad) + up * (y * t->spread_deg * kRad));
             w_.shots.push_back({id, {me.rig->id}, t->code, 0, u32(std::ceil(1.5 * t->range_m / t->speed_mps / kDt)), muzzle, carried + way * double(t->speed_mps)});
-            w_.flashes.push_back({Flash::Muzzle, me.rig->id, to_double(gun.pos_m), {0, 0, -1}, {}, t->width_m * 5, 0, t->colour});
+            w_.flashes.push_back({Flash::Muzzle, me.rig->id, to_double(gun.pos_m), {0, 0, -1}, {}, t->width_m * 5, 0, t->colour, t->code});
             if (t->shell_kg > 0) {
                 RigidBody& b = w_.reg.get<RigidBody>(me.rig->e);
                 b.velocity_mps = b.velocity_mps - way * (t->shell_kg * t->speed_mps / me.move->mass_kg);
@@ -1026,7 +1026,7 @@ void Battle::run_turrets(const Body& me, FireControl& fc, const Body* target, co
             way = normalized(way + right * (x * weapon->spread_deg * spread_now * kRad) + up * (y * weapon->spread_deg * spread_now * kRad));
             if (const DVec3 from = local + along * 0.5; touch(me, from, from + rotate(to_ship, way) * past)) way = barrel;  // its scatter would graze the own hull; along the barrel is clear
             w_.shots.push_back({id, {me.rig->id}, weapon->code, 0, u32(std::ceil(1.5 * weapon->range_m / weapon->speed_mps / kDt)), me.move->at1 + arm, me.move->velocity + cross(me.move->spin, arm) + way * double(weapon->speed_mps)});
-            w_.flashes.push_back({Flash::Muzzle, me.rig->id, local, to_float(rotate(to_ship, barrel)), {}, weapon->width_m * 5, 0, weapon->colour});
+            w_.flashes.push_back({Flash::Muzzle, me.rig->id, local, to_float(rotate(to_ship, barrel)), {}, weapon->width_m * 5, 0, weapon->colour, weapon->code});
             if (weapon->shell_kg > 0) {
                 RigidBody& b = w_.reg.get<RigidBody>(me.rig->e);
                 b.velocity_mps = b.velocity_mps - way * (weapon->shell_kg * weapon->speed_mps / me.move->mass_kg);

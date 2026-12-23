@@ -59,6 +59,8 @@ try:
     sky, common = (os.path.join(folder, "shaders", f) for f in ("sky.slang", "common.slang"))
 
     if "--window" in sys.argv:
+        os.makedirs(os.path.join(folder, "runs", "settings"))
+        with open(os.path.join(folder, "runs", "settings", "sound.json"), "w", encoding="utf-8") as f: json.dump({"muted": True}, f)  # tests make no noise
         start(folder, "--free-mouse", mode="window")  # so that the test never catches the mouse of whoever is working here
         user32 = ctypes.windll.user32
         user32.PostMessageW.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_ssize_t]
@@ -81,6 +83,8 @@ try:
         user32.MonitorFromWindow.restype = ctypes.c_void_p
         check("the window is on the second monitor, if there is one", user32.GetSystemMetrics(80) < 2 or user32.MonitorFromWindow(window, 2) != user32.MonitorFromWindow(None, 1))
         check("the starting scene, the flight display and the keys are there", value("/ui")["screens"] == ["hud"] and value("/input")["flying"] == "/ships/red_1" and not value("/input")["problems"], value("/input"))
+        sound = wait(lambda: value("/audio/stats").get("ready") and value("/audio/stats"), 8)[0]
+        check("sound runs, muted here", sound and value("/audio")["on"] and value("/audio")["muted"] and not value("/audio")["problems"] and sound["mix_ms"] < 2 and sound["gaps"] < 5, value("/audio"))
         for i in range(60): user32.PostMessageW(window, 0x101 if i % 2 else 0x100, 0x41, 0x1E0001 | (0xC0000000 if i % 2 else 0)); time.sleep(0.031 + 0.0013 * (i % 13))
         time.sleep(0.6)
         late = value("/render/stats/input_to_picture")

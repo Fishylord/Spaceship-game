@@ -60,7 +60,7 @@ struct SceneMissile {
     std::vector<DVec3> trail;       // where its motor burnt, newest first
 };
 struct SceneFlash { Flash flash; double at_s{}; u32 seed{}; };  // at_s: simulated time
-struct SceneEvent { std::string type, subject, text; };  // short messages for the player; none is ever skipped
+struct SceneEvent { std::string type, subject, text; };  // short messages for the player; none is ever skipped. missile.struck: the subject's own missile hit someone
 
 struct Scene {
     u64 tick{};

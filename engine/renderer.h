@@ -7,6 +7,7 @@
 #include "engine/input.h"
 #include "engine/meshes.h"
 #include "engine/panels.h"
+#include "engine/sounds.h"
 #include "engine/ui.h"
 #include "engine/viewer.h"
 
@@ -14,12 +15,13 @@ namespace ssg {
 
 class Renderer {
 public:
-    Renderer(Gpu& gpu, Access& access, SceneFeed& feed, Window* window);  // adds the render, camera, input and ui commands
+    Renderer(Gpu& gpu, Access& access, SceneFeed& feed, Window* window, bool speakers);  // adds the render, camera, input and ui commands
     void frame();
     Shaders& shaders() { return shaders_; }
     Input& input() { return input_; }
     Ui& ui() { return ui_; }
     Battles& battles() { return battles_; }
+    Sounds& sounds() { return sounds_; }
     std::optional<Image> take_picture(u32 width, u32 height, bool ui, const View& view);
 
 private:
@@ -54,6 +56,7 @@ private:
     Meshes meshes_;
     Viewer viewer_;
     Battles battles_;
+    Sounds sounds_;
     nvrhi::BufferHandle part_buffer_;                        // what the viewer colours: boxes in the ship's frame
     std::vector<PartBox> part_boxes_;
     u32 first_zone_ = 0, first_turret_ = 0;

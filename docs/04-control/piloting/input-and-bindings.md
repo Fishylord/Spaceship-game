@@ -27,6 +27,8 @@ Rules: no global binding uses a modifier. Fighter and Free camera use `LShift` a
 | `Esc` | Back, close, menu | `ui` |
 | `Tab` | Toggle tactical view and your seat | `camera`, `ui` |
 | `F1` | Key menu: every key, in groups | `ui` |
+| `F2` | [Sound](../../01-engine/audio.md): how loud everything is | `ui` |
+| `M` | Sound off or on | `audio` |
 | `F2` | Return to your seat | `camera` |
 | `F3` | Tactical view | `ui` |
 | `F4` | Planning view | `ui` |
