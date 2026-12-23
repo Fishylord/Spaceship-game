@@ -5,6 +5,8 @@
 
 namespace ssg {
 
+const char* doing_text(Doing doing);  // for the list of ships: "attacking", then its foe
+
 class Battles {
 public:
     Battles(Access& access, SceneFeed& feed, Input& input, Camera& camera);  // adds the battle and scene commands

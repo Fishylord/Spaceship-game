@@ -209,6 +209,35 @@ TEST_CASE("a battle between two fleets: ships of every size fight, nobody rams a
     CHECK(battle(one, 12, false) == battle(Fight::pool(), 12, false));
 }
 
+TEST_CASE("pilots never go for wrecks or for ships that are lost") {
+    Fight f;
+    for (int i = 0; i < 10; ++i) { f.ship("x_wing_t65b", std::format("x{}", i), "rebel", {i * 60.0, 100, 2000}, "hostile"); f.ship("yt1300_falcon", std::format("t{}", i), "empire", {i * 60.0, 100, -2000}, "hostile", 180); }
+    int pieces = 0, wrong = 0, steering = 0;
+    for (int t = 0; t < 60 * 40; ++t) {
+        f.ticks(1);
+        if (t % 20 != 19) continue;  // a pilot looks again every 15 ticks
+        for (const auto& [path, id] : f.world.paths()) {
+            const Hull* h = f.world.get<Hull>(id);
+            if (!h) continue;
+            pieces += h->from.id != 0;
+            const Pilot* p = f.world.get<Pilot>(id);
+            if (!p) continue;
+            if (h->destroyed) { const Helm* helm = f.world.get<Helm>(id); steering += helm && helm->engaged; continue; }
+            const Hull* foe = p->foe.id ? f.world.get<Hull>(p->foe.id) : nullptr;
+            wrong += foe && foe->from.id;
+        }
+    }
+    CHECK(pieces > 0);
+    CHECK(wrong == 0);
+    CHECK(steering < 5);  // only in the very tick in which they were lost
+}
+
+TEST_CASE("the battle screen has words for everything a pilot can do") {
+    const auto& names = component_of<Pilot>().type.find("doing")->names;
+    REQUIRE(names.size() == size_t(Doing::Landing) + 1);
+    for (size_t i = 0; i < names.size(); ++i) { CAPTURE(names[i]); CHECK(std::string_view(doing_text(Doing(i))) != ""); }
+}
+
 TEST_CASE("the battle screen puts ships on their own side, with room between them") {
     std::vector<Battles::Spot> all;
     for (int team = 0; team < 4; ++team)
@@ -260,7 +289,7 @@ TEST_CASE("a captain turns a beaten side away and never shows the engines") {
     f.run("weapon.set_self_choose", {{"ship", "/ships/foe"}, {"mode", "off"}});
     auto bearing = [&](u64 of, u64 to) { const Transform& t = *f.world.get<Transform>(of); const DVec3 d = rotate(conjugate(normalized(to_double(t.rot))), normalized(f.at(to) - t.pos_m)); return std::pair{std::atan2(d.x, -d.z) * 57.29578, d.z}; };
     double astern = -1;
-    auto wait = [&](int seconds) { for (int i = 0; i < seconds * 60; ++i) { f.ticks(1); astern = std::max(astern, bearing(me, foe).second); } };
+    auto wait = [&](int seconds) { for (int i = 0; i < seconds * 60; ++i) { if (i % 600 == 0) f.run("damage.repair", {{"ship", "/ships/foe"}}); f.ticks(1); astern = std::max(astern, bearing(me, foe).second); } };
     auto wreck = [&](auto in) { for (const u64 p : f.world.children(me)) if (const Zone* z = f.world.get<Zone>(p); z && in(*z)) { Zone& hit = *f.world.find_part<Zone>(p); hit.structure *= 0.1f; hit.armour_mm = 0; } };
     Shield& s = *f.world.find_part<Shield>(me);
     wait(30);

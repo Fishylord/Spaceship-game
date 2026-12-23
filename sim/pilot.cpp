@@ -582,7 +582,8 @@ void run_pilots(World& w, Jobs& jobs) {
         const Transform& t = w.reg.get<Transform>(r.e);
         const Hull* hull = w.reg.try_get<Hull>(r.e);
         Pilot* p = w.reg.try_get<Pilot>(r.e);
-        Seen one{r.id, r.e, &r, t.pos_m, w.reg.get<RigidBody>(r.e).velocity_mps, normalized(to_double(t.rot)), &type->second, s->side, hull && hull->destroyed};
+        Seen one{r.id, r.e, &r, t.pos_m, w.reg.get<RigidBody>(r.e).velocity_mps, normalized(to_double(t.rot)), &type->second, s->side};
+        one.dead = hull && hull->destroyed;
         one.low = type->second.low;
         one.high = type->second.high;
         one.reach = type->second.radius_m;

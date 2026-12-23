@@ -13,7 +13,6 @@ struct Named { std::string name; };
 const std::vector<std::string> kStances{"hostile", "neutral", "passive", "none"};
 constexpr const char* kStanceNames[] = {"Nobody", "Neutral", "Hostile", "Passive"};  // as Stance
 constexpr const char* kStanceIds[] = {"none", "neutral", "hostile", "passive"};
-constexpr const char* kDoing[] = {"waiting", "closing in on", "attacking", "turning away from", "running from", "shooting back at"};
 
 std::string short_name(const std::string& path) { return path.substr(path.rfind('/') + 1); }
 Json place_json(DVec3 p) { return {{"right_m", std::round(p.x * 10) / 10}, {"up_m", std::round(p.y * 10) / 10}, {"fwd_m", std::round(-p.z * 10) / 10}}; }
@@ -328,6 +327,23 @@ std::string Battles::name_of(const std::string& side) const {
     return side;
 }
 
+#pragma warning(push)
+#pragma warning(error : 4062)  // something new that pilots can do does not build until it has its words here
+const char* doing_text(Doing doing) {
+    switch (doing) {
+        case Doing::Waiting: return "waiting";
+        case Doing::Closing: return "closing in on";
+        case Doing::Attacking: return "attacking";
+        case Doing::BreakingOff: return "turning away from";
+        case Doing::Fleeing: return "running from";
+        case Doing::LookingBack: return "shooting back at";
+        case Doing::Dodging: return "dodging a missile";
+        case Doing::Landing: return "flying home";
+    }
+    return "";
+}
+#pragma warning(pop)
+
 void Battles::update() {
     if (reload_) load();
     const Scene& scene = feed_.scene();
@@ -368,7 +384,7 @@ void Battles::update() {
         for (const Team& t : teams_) if (t.id == s->side) colour = t.colour;
         const std::string state = s->destroyed ? "lost" : std::format("hull {:.0f}%", 100 * s->hull_frac);
         j["ships"].push_back({{"path", s->path}, {"id", short_name(s->path)}, {"name", s->type->name}, {"colour", colour}, {"stance", s->manned ? "You" : kStanceNames[size_t(s->stance)]}, {"state", state}, {"lost", s->destroyed}, {"shield", !s->destroyed && s->shielded ? std::format("shield {:.0f}%", 100 * s->shield_frac) : ""},
-                              {"doing", s->destroyed ? "" : s->manned ? "flown by you" : s->stance == Stance::None ? "" : std::string(kDoing[size_t(s->doing)]) + (s->foe.empty() ? "" : " " + short_name(s->foe))}, {"can_fly", s->can_fly && !s->destroyed}});
+                              {"doing", s->destroyed ? "" : s->manned ? "flown by you" : s->stance == Stance::None ? "" : std::string(doing_text(s->doing)) + (s->foe.empty() || s->doing == Doing::Dodging || s->doing == Doing::Landing ? "" : " " + short_name(s->foe))}, {"can_fly", s->can_fly && !s->destroyed}});
     }
     j["more"] = order.size() > 80 ? order.size() - 80 : 0;
     j["total"] = order.size();

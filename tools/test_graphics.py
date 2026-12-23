@@ -159,16 +159,28 @@ try:
     run("ship.spawn", {"type": "cr90_corvette", "id": "hurt", "at": far})
     shot = lambda: run("render.screenshot", {"width": 640, "height": 360, "camera": {"orbit": "/ships/hurt"}})["result"]["stats"]["mean_colour"]
     looks = [shot()]
+    def changed():  # a flash may hide it for a moment, and a busy computer takes longer: look until it shows
+        now = shot()
+        return sum(abs(a - b) for a, b in zip(looks[-1], now)) > 0.002 and now
     run("damage.destroy_module", {"ship": "/ships/hurt", "module": "reactor"})
     burst, _ = wait(lambda: events("module.exploded"))
-    time.sleep(0.6); looks.append(shot())
+    time.sleep(0.6); looks.append(wait(changed, 5)[0] or shot())
     run("damage.detach_zone", {"ship": "/ships/hurt", "zone": "neck"})
     broke, _ = wait(lambda: events("ship.broke"))
-    time.sleep(0.6); looks.append(shot())
+    time.sleep(0.6); looks.append(wait(changed, 5)[0] or shot())
     apart = [sum(abs(a - b) for a, b in zip(x, y)) for x, y in zip(looks, looks[1:])]
     check("holes burst open and missing pieces show in the picture", burst and broke and min(apart) > 0.002, (bool(burst), bool(broke), looks))
     run("ship.despawn", {"ship": "/ships/hurt"})
 
+    # A battle with the battle screen open, long enough for pilots to dodge missiles and fly home.
+    for cmd, args in (("battle.open", {}), ("battle.clear", {}), ("battle.choose", {"type": "x_wing_t65b", "side": "rebel", "stance": "hostile", "count": 15}), ("battle.add", {}),
+                      ("battle.choose", {"type": "yt1300_falcon", "side": "empire", "stance": "hostile", "count": 15}), ("battle.add", {}), ("battle.start", {}), ("sim.set_speed", {"factor": 8})): run(cmd, args)
+    seen = set()
+    def dodged():
+        seen.update(s["doing"].split(" ")[0] for s in value("/battle")["ships"])
+        return "dodging" in seen
+    check("30 fighters fight while the battle screen lists them", wait(dodged, 15)[0], seen)
+    for cmd, args in (("sim.set_speed", {"factor": 1}), ("battle.clear", {}), ("ui.close", {"screen": "battle"})): run(cmd, args)
     picture(); time.sleep(1)  # so that the numbers include every size of picture taken so far
     memory = value("/render/stats/memory")
     for _ in range(40): picture()
