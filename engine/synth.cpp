@@ -291,6 +291,7 @@ Sound make_sound(const Json& r, u32 variant) {
         for (int i = 0; i < 8; ++i) dice.next();
         const float vary = variant ? dice.both() : 0;
         for (const Json& l : r["layers"]) { Dice mine{dice.state ^ (u64(dice.next()) << 32)}; mine.next(); add_layer(s.samples, l, mine, vary, s.loop, variant); }
+        if (loudest(s.samples) < 1e-6f) { s.samples.clear(); return s; }  // its recordings are not on this computer: no sound, like one without layers
         if (const float drive = r.value("drive", 0.f); drive > 0) {  // pushed until it bends: louder, fuller and rougher
             const float level = std::max(1e-6f, loudest(s.samples));
             for (float& x : s.samples) x = std::tanh(x / level * drive * 0.5f);

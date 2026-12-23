@@ -178,6 +178,8 @@ TEST_CASE("recordings are read, cut, slowed and looped, and the player's own cli
     const Sound loop = make_sound({{"loop", true}, {"own", clip}}, 0);
     CHECK(loop.seconds() < shot.seconds());
     CHECK(make_sound({{"layers", Json::array()}}, 0).samples.empty());
+    const Json absent = {{"src", "file"}, {"takes", Json::array({Json::array({"not on this computer.wav", 0})})}};
+    CHECK(make_sound({{"length_s", 1}, {"layers", Json::array({absent})}}, 0).samples.empty());
 
     auto crossings = [](const Sound& s) { int n = 0; for (size_t i = 1; i < s.samples.size(); ++i) n += s.samples[i - 1] < 0 && s.samples[i] >= 0; return float(n) / s.seconds(); };
     const Json layer = {{"src", "file"}, {"takes", take}, {"speed", 0.5}, {"vary", 0}, {"env", {{"d", 9}}}};
