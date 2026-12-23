@@ -8,7 +8,7 @@ import kit
 from kit import Face, cladding, clutter, fittings, unit
 import turrets
 
-HULL, PALE, GREY, DARK, STEEL, RED = rgb("#a6a8a8"), rgb("#bbbcba"), rgb("#868a8c"), rgb("#35383b"), rgb("#70757a"), rgb("#a8341a")
+HULL, PALE, GREY, DARK, STEEL, RED = rgb("#a6a8a8"), rgb("#bbbcba"), rgb("#868a8c"), rgb("#35383b"), rgb("#70757a"), rgb("#8e2f16")
 WHITE, AMBER, BLUE, SIGNAL = rgb("#fff3dc"), rgb("#ffb44a"), rgb("#a9ccff"), rgb("#ff3a1c")
 rng = np.random.default_rng(1137)
 X, Y, Z = np.eye(3)
@@ -20,7 +20,8 @@ KEEL_EDGE = [(41, 593), (58, 577), (189, 61), (128, -33), (150, -128), (285, -27
 fore_plane = lambda x, f: 21 - .2894 * (x - 19.6) - .0696 * (f - 593)
 aft_plane = lambda x, f: 69 - .212 * x + 0 * f
 CREASE = lambda x: -14.4 - 1.112 * x                                       # where they meet
-def top(x, f): x = np.abs(x); return np.minimum(np.minimum(fore_plane(x, f), aft_plane(x, f)), 61.)
+middle = lambda f: np.where(np.asarray(f) < 72, np.minimum(61., 53.5 + (59 - np.asarray(f)) * .116), 1e3)      # the flat strip behind the doors, rising to the tower
+def top(x, f): x = np.abs(x); return np.minimum(np.minimum(fore_plane(x, f), aft_plane(x, f)), middle(f))
 def bottom(x, f): x = np.abs(x); return np.maximum(np.maximum(-18.5 + .2594 * (x - 13) + .0736 * (f - 593), -73 + .235 * x), np.maximum(-64., -18.5 + .0900 * (f - 593)))
 door_x = lambda f: 19.6 + (593 - np.asarray(f, float)) * 29.4 / 520         # half width of the red doors
 crest = lambda f: fore_plane(door_x(f), f) + 4.2                            # and their height: a slab of its own on the deck
@@ -73,7 +74,7 @@ def works(p, a, b, low, high, deep, dense=1.0, lights=1.0, tone=GREY, skip=()):
     height = lambda s: (high[0] - low[0]) + ((high[1] - low[1]) - (high[0] - low[0])) * s
     free = lambda s, w=0: np.all([(s * long + w < u0) | (s * long - w > u1) for u0, u1 in skip], axis=0) if len(skip) else np.ones(len(s), bool)
     tall = float((high - low).mean())
-    p.quads(at([0, 1, 1, 0], [0, 0, 1, 1], -deep)[None], DARK * 1.1, .55, outward=n[None], rough=.7, metal=.35, fine=.7)
+    p.quads(at([0, 1, 1, 0], [0, 0, 1, 1], -deep)[None], DARK * 1.8, .6, outward=n[None], rough=.7, metal=.35, fine=.7)
     # Big plates and closed rooms on the back wall.
     k = int(long * tall / 60 * dense) + 1
     s, t = rng.random(k), rng.random(k)
@@ -163,17 +164,17 @@ def skin_plate(p, plan, s, height, out, tone=HULL, big=62, small=13, busy=1.0, l
     m = area(f.poly) / 1000 * busy
     some = lambda per: rng.poisson(m * per)
     taken = [((np.array([s * x, float(height(np.float64(x), np.float64(z))), z]) - f.o) @ np.stack([f.x, f.z], 1), r) for x, z, r in clear]
-    fittings(p, rng, f, GREY, .85, bays=some(.20), runs=some(.45), plates=some(.35), hatches=some(.35), clusters=some(1.3), pale=PALE, taken=taken)
+    fittings(p, rng, f, GREY, .85, bays=some(.035), runs=some(.38), plates=some(.35), hatches=some(.22), clusters=some(.85), pale=PALE, taken=taken)
     # A second, finer layer of patches: raised plates of their own colour, as on the film models.
-    k = int(m * 3.2)
+    k = int(m * 5)
     if k:
         uv = f.scatter(rng, k, 4)
         for q in uv:
             if any(np.hypot(*(q - c0)) < r for c0, r in taken): continue
-            w, h = rng.uniform(1.2, 5.5), rng.uniform(.8, 3)
+            w, h = np.exp(rng.normal(1.0, .5)), np.exp(rng.normal(.1, .4))
             if rng.random() < .5: w, h = h, w
             g = clip([q + [-w, -h], q + [w, -h], q + [w, h], q + [-w, h]], shrink(f.poly, 1))
-            if len(g) >= 3: p.plates([f.at(g)], f.n, rng.choice([.42, .55, .75]), tone * rng.choice([.84, .92, 1.0, 1.08], p=[.2, .25, .25, .3]), rough=.6, metal=.15, fine=.8)
+            if len(g) >= 3: p.plates([f.at(g)], f.n, rng.choice([.38, .44, .56]), tone * rng.choice([.88, .95, 1.0, 1.07], p=[.12, .28, .3, .3]), rough=.6, metal=.15, fine=.8)
     uv = f.scatter(rng, m * .5, 3)
     lit(p, f.at(uv, .8), f.x, f.n, f.z, .18)
     return f
@@ -215,14 +216,14 @@ def band(p, a, b, s, height, up, wide=24.0, fins=(), overlap=0.0):
         for i in range(count):
             q = a + d * (start + i * step) + inn * wide * .46
             if start + i * step > long - 3: break
-            L, h, w = 6.6, 2.7, .55
+            L, h, w = 5.0, 2.3, .6
             lean = unit(side + way * .22)                                                 # they point aft and inboard
             cross = np.cross(n, lean)
             F, B = P(q) + n * .6 - lean * L, P(q) + n * .6 + lean * L
             tip = B + n * h - lean * 1.2
             t = np.array([[F - cross * w, F + cross * w, tip + cross * w * .5, tip - cross * w * .5], [F - cross * w, tip - cross * w * .5, B - cross * w, B - cross * w], [F + cross * w, tip + cross * w * .5, B + cross * w, B + cross * w], [B - cross * w, B + cross * w, tip + cross * w * .5, tip - cross * w * .5]])
-            p.quads(t, GREY * .72, .8, outward=np.array([n, -cross, cross, lean]), rough=.55, metal=.35, fine=.5)
-            p.boxes((P(q) + n * .75)[None], [[2.0, .16, L * 1.15]], cross, n, lean, HULL * .95, .7, rough=.6, metal=.2, fine=.5)
+            p.quads(t, HULL * .92, .9, outward=np.array([n, -cross, cross, lean]), rough=.55, metal=.35, fine=.5)
+            p.boxes((P(q) + n * .78)[None], [[1.3, .12, L * 1.12]], cross, n, lean, GREY, .7, rough=.6, metal=.2, fine=.5)
 
 
 def rim(p, a, b, s, height, up, thick, back):
@@ -235,7 +236,7 @@ def rim(p, a, b, s, height, up, thick, back):
 
 
 FINS = {  # by edge of the outline: where groups of them begin, how many, how far apart
-    1: [(40, 4, 14), (170, 5, 13), (330, 4, 14), (440, 4, 14)], 2: [(18, 4, 15)], 3: [(14, 5, 15)], 4: [(16, 7, 16)]}
+    1: [(34, 4, 12), (150, 5, 12), (236, 4, 12), (330, 5, 12), (440, 5, 12)], 2: [(16, 6, 12)], 3: [(12, 6, 12)], 4: [(16, 8, 14)]}
 RED_WINGS = [((263, 251), (-317, -295, -281)), ((242, 230), (-314, -270, -260)), ((222, 208), (-311, -248, -236)), ((201, 187), (-308, -228, -214)), ((179, 165), (-304, -208, -190))]
 RED_BELLY = [(245, 229), (221, 204), (197, 181), (174, 158), (148, 131)]
 SEATS = [(75, -10), (80, -92), (83, -174), (86, -255)]                                          # the heavy turrets
@@ -254,7 +255,7 @@ def deck(p, skin):
         for q in ([(40, -33), (128, -33), (150, -128), (40, -128)], [(40, -128), (150, -128), (286, -274), (286, -321), (40, -334)]):
             skin_plate(p, below(q, -1), s, fore_plane, (0, 1, 0), clear=away)
             skin_plate(p, below(q, 1), s, aft_plane, (0, 1, 0), clear=away)
-        skin_plate(p, [(0, 56), (38, 56), (38, -333), (0, -333)], s, lambda x, f: top(x, f) * 0 + 61, (0, 1, 0), big=40, small=9)
+        skin_plate(p, [(0, -6), (40, -6), (40, -333), (0, -333)], s, lambda x, f: top(x, f) * 0 + 61, (0, 1, 0), big=40, small=9)
         for i, (a, b) in enumerate(zip(OUTLINE, OUTLINE[1:])):
             band(p, a, b, s, top, 1, 9.0 if i in (0, 5) else 24.0, FINS.get(i, ()))
             rim(p, a, b, s, top, 1, 5.0 if i else 3.0, 24)
@@ -262,10 +263,13 @@ def deck(p, skin):
         band(p, (286, -321), (150, -328), s, top, 1, 12)
         # The step up to the main deck, behind the doors and along the turrets.
         step = [(0, 57.5), (49, 71.5), (68, 62), (62, -20), (58, -60), (0, -60)]
-        h = lambda x, f: np.minimum(top(x, f) * 0 + 61.6, fore_plane(np.abs(x), f) + 5.0)
+        h = lambda x, f: np.minimum(np.minimum(middle(f), 61.) + .6, fore_plane(np.abs(x), f) + 5.0)
         q = np.array([(s * x, float(h(np.float64(x), np.float64(f))), f) for x, f in step])
-        cladding(p, rng, [q[1], q[2], q[3], q[4], (s * 40, float(h(np.float64(40), np.float64(-60))), -60), (s * 40, float(h(np.float64(40), np.float64(68))), 68)], (0, 1, 0), PALE, 30, 8, lifts=(.06, .12, .2, .3))
-        cladding(p, rng, [q[0], q[1], (s * 40, float(h(np.float64(40), np.float64(68))), 68), (s * 40, 61.6, -60), (0, 61.6, -60)], (0, 1, 0), PALE, 30, 8, lifts=(.06, .12, .2, .3))
+        H = lambda x, f: (s * x, float(h(np.float64(x), np.float64(f))), f)
+        for piece in ([(49, 71.5), (68, 62), (63, -6), (40, -6), (40, 68.9)], [(63, -6), (62, -20), (58, -60), (40, -60), (40, -6)], [(0, 57.5), (49, 71.5), (40, -6), (0, -6)], [(0, -6), (40, -6), (40, -60), (0, -60)]):
+            f = cladding(p, rng, [H(x, z) for x, z in piece], (0, 1, 0), PALE, 30, 8, lifts=(.06, .12, .2, .3))
+            m = area(f.poly) / 1000
+            fittings(p, rng, f, GREY, .7, runs=rng.poisson(m * .6), plates=rng.poisson(m * .8), hatches=rng.poisson(m * .5), clusters=rng.poisson(m * 1.5), pale=PALE)
         for a, b in zip(q[:4], q[1:5]):                                                    # its sloping face, white, with louvres
             down = lambda z: np.array([z[0], float(top(np.float64(abs(z[0])), np.float64(z[2]))) - 1.0, z[2]])
             m = np.array([s * 30, 0, 0.]); o = (a + b) / 2 - m; o[1] = 0
@@ -274,7 +278,7 @@ def deck(p, skin):
             k = int(np.linalg.norm(b - a) / 6)
             t = np.linspace(.08, .92, max(2, k))[:, None]
             p.boxes((a + (b - a) * t) * [1, 1, 1] - [0, 2.0, 0] + lean * .55, [[1.1, .35, 1.2]], unit(b - a), unit(o), Y, GREY, .6, rough=.6, metal=.3, fine=.4)
-        skin.add([tuple(z) for z in q] + [(z[0], z[1] - 7, z[2]) for z in q], ["mid_core_upper", "mid_flank_upper"])
+        for piece in ([(0, 57.5), (49, 71.5), (68, 62), (63, -6), (0, -6)], [(0, -6), (63, -6), (62, -20), (58, -60), (0, -60)]): skin.add([(a, b - e, c) for a, b, c in (H(x, z) for x, z in piece) for e in (0, 7)], ["mid_core_upper", "mid_flank_upper"])
         # The slot full of machinery across the shoulder.
         f0, f1, x0, x1 = SLOT
         t = lambda x, f: float(fore_plane(x, f))
@@ -295,7 +299,7 @@ def deck(p, skin):
         for (x0, x1), (fa, f_out, f_in) in RED_WINGS:
             for part, h in ((-1, fore_plane), (1, aft_plane)):
                 q = below([(x0, fa), (x1, fa), (x1, f_in), (x0, f_out)], part)
-                if len(q) >= 3 and area(q) > 1: skin_plate(p, q, s, h, (0, 1, 0), RED, 16, 5, 0, .42, .11)
+                if len(q) >= 3 and area(q) > 1: skin_plate(p, q, s, h, (0, 1, 0), RED, 16, 5, 0, .98, .11)
         # Great round devices with masts in notches of the edge, and long pipes on the deck.
         for f in (392, 344):
             x = edge(OUTLINE, f) - 3
@@ -319,7 +323,7 @@ def deck(p, skin):
             for part in (-1, 1):
                 z = below(q, part)
                 if len(z) >= 3 and area(z) > 4: slab(skin, mir(z), lower, top)
-        slab(skin, mir([(0, 59), (44, 66), (44, -333), (0, -333)]), lambda x, f: top(x, f) * 0 + 48, lambda x, f: top(x, f) * 0 + 61, ["mid_core_upper", "aft_core_upper"])
+        for a, b in ((62, -6), (-6, -333)): slab(skin, mir([(0, a), (44, a), (44, b), (0, b)]), lambda x, f: top(x, f) * 0 + 46, lambda x, f: middle(f), ["mid_core_upper", "aft_core_upper"])
 
 
 def belly(p, skin):
@@ -341,14 +345,14 @@ def belly(p, skin):
             q = [(0, K(f1), f1), (s * flat(f1), float(bottom(np.float64(flat(f1)), np.float64(f1))), f1), (s * flat(f0), float(bottom(np.float64(flat(f0)), np.float64(f0))), f0), (0, K(f0), f0)]
             face = cladding(p, rng, q, (0, -1, 0), HULL * .97, 40, 10, lifts=(.06, .12, .2, .3))
         for i, (a, b) in enumerate(zip(KEEL_EDGE, KEEL_EDGE[1:])):
-            band(p, a, b, s, bottom, -1, 9.0 if i in (0, 5) else 22.0, [(30, 3, 15)] if i in (1, 4) else ())
+            band(p, a, b, s, bottom, -1, 9.0 if i in (0, 5) else 22.0, {1: [(40, 5, 12), (190, 5, 12), (330, 5, 12), (440, 5, 12)], 2: [(20, 4, 14)], 3: [(16, 4, 14)], 4: [(20, 7, 14)]}.get(i, ()))
             rim(p, a, b, s, bottom, -1, 4.0 if i else 3.0, 24)
-        for x1, x0 in RED_BELLY: skin_plate(p, [(x0, -262), (x1, -262), (x1, -324), (x0, -324)], s, aft, (0, -1, 0), RED, 16, 5, 0, .42, .11)
-        for (wa, f1, wb, f0) in ((13, 588, 13, 71), (25, 466, 25, 421), (24, 301, 24, 218), (18, 380, 18, 340), (19, 180, 19, 140)):        # the red stripe down the keel, with its broader patches
-            for h, x0, x1 in ((lambda x, f: bottom(x, f), 0, min(wa, 13)), (lambda x, f: bottom(x, f), 13, wa)):
-                if x1 - x0 < 1: continue
+        for x1, x0 in RED_BELLY: skin_plate(p, [(x0, -262), (x1, -262), (x1, -324), (x0, -324)], s, aft, (0, -1, 0), RED, 16, 5, 0, .98, .11)
+        for (wa, f1, wb, f0) in ((13, 588, 13, 71), (25, 466, 25, 421), (24, 301, 24, 218), (17, 474, 17, 413), (17, 309, 17, 210)):        # the red stripe down the keel, with its broader patches
+            strip = lambda x, f: K(f) + (float(bottom(np.float64(flat(f)), np.float64(f))) - K(f)) * float(x) / flat(f)
+            for h, x0, x1 in ((strip, 0, wa),):
                 edges = np.linspace(f1, f0, max(2, int((f1 - f0) / 60) + 1))
-                for u, w in zip(edges, edges[1:]): skin_plate(p, [(x0, u), (x1, u), (x1, w), (x0, w)], s, h, (0, -1, 0), RED, 14, 4.5, 0, .5, .11)
+                for u, w in zip(edges, edges[1:]): skin_plate(p, [(x0, u), (x1, u), (x1, w), (x0, w)], s, h, (0, -1, 0), RED, 14, 4.5, 0, .8 if wa > 13 else .55, .11)
         mir = lambda q: [(s * x, f) for x, f in q]
         upper = lambda x, f: bottom(x, f) + 5
         for q in ([(0, 593), (41, 593), (58, 577), (0, 577)], [(0, 577), (58, 577), (123.4, 319), (0, 319)], [(0, 319), (123.4, 319), (189, 61), (44, 71), (0, 71)], [(44, 71), (189, 61), (128, -33), (44, -33)], [(44, -33), (128, -33), (150, -128), (36, -128)],
@@ -406,7 +410,7 @@ def ventral_bay(p, skin):
         p.boxes([[s * 16.2, ceil - .5, 2]], [[1.3, .9, 42]], X, -Y, Z, PALE, .8, rough=.6, metal=.2, fine=.5)
     for f in (-39, 43): p.boxes([[0, ceil - .5, f]], [[17.4, .9, 1.3]], X, -Y, Z, PALE, .8, rough=.6, metal=.2, fine=.5)
     skin.add([(x, h, f) for x in (-44, 44) for h in (-11, -9) for f in (-60, 71)], ["mid_core_lower"])
-    for x, f in ((-47, -66), (47, -66), (-47, 78), (47, 78)): p.turned(np.array([x, low(47, f), f]), -Y, [(0, 5), (1.2, 5), (1.6, 4.2), (2.2, 4)], [STEEL, PALE, HULL], 20, rough=.5, metal=.3, fine=.5)
+    for x, f in ((-47, -66), (47, -66), (-47, 78), (47, 78)): p.turned(np.array([x, low(47, f), f]), -Y, [(0, 5), (1.2, 5), (1.6, 4.2), (2.2, 4), (2.2, 3), (1.6, 2.8), (1.6, 0)], [STEEL, PALE, HULL, STEEL, GREY, DARK * 1.6], 20, rough=.5, metal=.3, fine=.5)
 
 
 def keel_trench(p, skin):
@@ -421,9 +425,14 @@ def keel_trench(p, skin):
     p.quads(np.array([[(-w, roof, -96), (w, roof, -96), (w, roof, -412), (-w, roof, -412)]]), DARK, .5, outward=-Y[None], rough=.7, metal=.4, fine=.8)
     for f, n in ((-96, -Z), (-412, Z)): kit.panel(p, rng, [(-w, -65, f), (w, -65, f), (w, roof, f), (-w, roof, f)], GREY, 10, 3, out=n, grit=1.5)
     skin.add([(x, h, f) for x in (-w, w) for h in (roof, -38) for f in (-94, -414)], ["reactor", "keel_aft"])
-    k = 620
+    for x0, x1 in ((-w - 9, 0), (0, w + 9)):                                       # the plate between the bay and the trench
+        q = [(x, float(bottom(np.float64(abs(x)), np.float64(f))) + .3 if x else -65.3, f) for x, f in ((x0, -59.5), (x1, -59.5), (x1, -97), (x0, -97))]
+        c = cladding(p, rng, q, (0, -1, 0), HULL * .97, 18, 6, lifts=(.06, .12, .2, .3))
+        fittings(p, rng, c, GREY, .6, runs=2, plates=2, hatches=2, clusters=4, pale=PALE)
+        skin.add([(x, y + e, f) for x, y, f in q for e in (0, 6)], ["keel_aft", "ventral_bay"])
+    k = 900
     at = np.stack([rng.uniform(-w + 2, w - 2, k), np.full(k, roof), rng.uniform(-408, -100, k)], 1)
-    clutter(p, rng, at, X, -Y, Z, np.clip(np.exp(rng.normal(.45, .55, (k, 2))), .4, 7), rng.uniform(2, 13, k), GREY, longest=22)
+    clutter(p, rng, at, X, -Y, Z, np.clip(np.exp(rng.normal(.45, .55, (k, 2))), .4, 7), rng.uniform(2, 16, k), HULL * .9, longest=22)
     for x, r, f0, f1, h in ((-19, 4.6, -190, -120, 9), (19, 4.6, -190, -120, 9), (-8, 5.6, -330, -215, 10), (9, 5.0, -345, -240, 11), (21, 3.4, -390, -230, 7), (-22, 3.4, -400, -240, 7), (0, 3.0, -205, -105, 14)):
         c = np.array([x, roof - h, f1])
         long = f1 - f0
@@ -457,17 +466,22 @@ def edges(p, skin):
             if s < 0: L, H = L[::-1], H[::-1]; skip = [(np.hypot(b[0] - a[0], b[1] - a[1]) - v, np.hypot(b[0] - a[0], b[1] - a[1]) - u) for u, v in skip]
             works(p, *ends, L, H, deep, dense, lights, tone, skip)
         mir = lambda q: [(s * x, f) for x, f in q]
-        wall((56.5, 583), (189, 61), 15, 1.25, .9)
-        wall((189, 61), (128, -33), 20, 1.1, 1.5)
-        wall((150, -128), (286, -274), 32, 1.05, 1.3)
+        wall((56.5, 583), (189, 61), 9.5, 1.25, .9, tone=HULL * .95)
+        wall((189, 61), (128, -33), 13, 1.1, 1.8, tone=GREY)
+        wall((150, -128), (286, -274), 22, 1.05, 1.0, tone=HULL * .98)
         wall((286, -274), (286, -321), 10, 1, .5)
+        e = ((111, -119), (134.5, -143.5)); e = e if s > 0 else tuple((-x, f) for x, f in e[::-1])                    # beside the hangar, where the wing begins
+        works(p, *e, (-43, -37)[::s], (30, 32)[::s], 2.5, 1.6, 1.4, HULL)
+        for f, x, r in ((-124, 119, 3.2), (-131, 124, 3.8), (-139, 131, 3.0)):
+            p.rods([[s * x, -40, f]], [[s * x, 30, f]], r, kit.tones(rng, 1, PALE, .05), 18, rough=.5, metal=.35, fine=.6)
+            for h in (-34, -18, -4, 10, 22): p.rods([[s * x, h - 1.2, f]], [[s * x, h + 1.2, f]], r * 1.12, STEEL, 18, rough=.5, metal=.5, fine=.4)
         # The body behind these walls.
         cut = lambda q: slab(skin, mir(q), lambda x, f: bottom(x, f) + 2, lambda x, f: top(x, f) - 3)
-        for q in ([(24, 566), (43, 566), (108.5, 319), (bay_x(319), 319), (bay_x(566), 566)], [(bay_x(319), 319), (108.5, 319), (169, 66), (bay_x(66), 66)]):
+        for q in ([(24, 570), (47, 570), (113, 319), (bay_x(319), 319), (bay_x(570), 570)], [(bay_x(319), 319), (113, 319), (175, 66), (bay_x(66), 66)]):
             slab(skin, mir(q), lambda x, f: top(x, f) * 0 + FLOOR, lambda x, f: top(x, f) - 3)
             slab(skin, mir([(max(x, 0), f) if i < 3 else (0, f) for i, (x, f) in enumerate(q)]), lambda x, f: bottom(x, f) + 2, lambda x, f: top(x, f) * 0 + FLOOR)
-        slab(skin, mir([(44, 66), (169, 66), (113, -40), (44, -40)]), lambda x, f: bottom(x, f) + 2, lambda x, f: top(x, f) - 3)
-        slab(skin, mir([(38, -122), (118, -122), (250, -285), (262, -308), (150, -322), (38, -326)]), lambda x, f: bottom(x, f) + 2, lambda x, f: top(x, f) - 3)
+        slab(skin, mir([(44, 66), (175, 66), (118, -36), (44, -36)]), lambda x, f: bottom(x, f) + 2, lambda x, f: top(x, f) - 3)
+        slab(skin, mir([(38, -120), (113, -120), (136, -145), (266, -285), (272, -308), (150, -322), (38, -326)]), lambda x, f: bottom(x, f) + 2, lambda x, f: top(x, f) - 3)
         # Large pieces that stand out from the machinery: docking drums, cranes and blocks, each with a thick foot.
         for f, r in ((540, 3.2), (500, 3.8), (452, 4.2), (380, 5.4), (356, 5.4), (300, 4.4), (262, 5.0), (214, 4.4), (170, 5.4), (132, 4.6), (96, 5.6)):
             x = edge(OUTLINE, f) - 7
@@ -580,7 +594,7 @@ def stern_wall(p, skin, s):
     for a, b in zip(xs, xs[1:]):
         fa, fb = wall(a), wall(b)
         q = np.array([(s * a, lo(a, -330), fa), (s * b, lo(b, -330), fb), (s * b, hi(b, -321), fb), (s * a, hi(a, -321), fa)])
-        cladding(p, rng, q, (0, 0, -1), rgb("#8b8680"), 22, 7, along=(0, 1, 0), lifts=(.1, .2, .35, .6))
+        cladding(p, rng, q, (0, 0, -1), GREY * 1.05, 22, 7, along=(0, 1, 0), lifts=(.1, .2, .35, .6))
         p.boxes([[s * b, (q[1][1] + q[2][1]) / 2, fb - 1.2]], [[1.0, 1.6, (q[2][1] - q[1][1]) / 2]], X, -Z, Y, GREY, .6, rough=.6, metal=.3, fine=.6)
         k = 6
         clutter(p, rng, np.stack([s * rng.uniform(a + 2, b - 2, k), rng.uniform(q[1][1] + 2, q[2][1] - 2, k), np.full(k, min(fa, fb) - .4)], 1), X, -Z, Y, rng.uniform(.5, 1.8, (k, 2)), rng.uniform(.5, 2, k), STEEL, longest=4)
@@ -634,7 +648,7 @@ def bow(p, skin):
             skin.hull([[(c[0] + a, c[1] + b, f) for a, b in ring8(3.8)] for f in (566, 583.6)], ["bow_cheek"])
         for y, r in ((8, 1.6), (4, 1.3), (-1, 1.7), (-6, 1.3)): p.rods([[s * 53.5, y, 560]], [[s * 52.5, y, 577]], r, PALE * .95, 12, rough=.5, metal=.35, fine=.4)
         # Lower edge plate.
-        p.boxes([[s * 40, -13.2, 578]], [[20, 1.0, 10]], unit([1, .25, -.2]), Y, Z, HULL, .8, rough=.6, metal=.2, fine=.7)
+        p.boxes([[s * 40, -13.2, 578]], [[19, 1.0, 9]], unit([1, .25 * s, -.2 * s]), Y, Z, HULL, .8, rough=.6, metal=.2, fine=.7)
     # The shelf: a lower lip with lights, a round table and equipment, and white strips that light the opening.
     w = 19.4
     p.box((0, -9.4, 592), (2 * w + 5, 8.6, 9), HULL, 1.1, rough=.6, metal=.18, fine=.8)
@@ -681,9 +695,10 @@ def hangar(p, skin):
             for t in (0, .5): p.boxes(((P(t, 0, .9) + P(t, 1, .9)) / 2)[None], [[.8, .9, (P(t, 1)[1] - P(t, 0)[1]) / 2]], d, N, Y, frame, .9, rough=.5, metal=.2, fine=.5)
             for h, r in ((.02, .8), (.36, .55), (.70, .55), (.985, .7)): p.boxes(((P(0, h, .9) + P(1, h, .9)) / 2)[None], [[np.linalg.norm(P(1, h) - P(0, h)) / 2, .9, r]], unit(P(1, h) - P(0, h)), N, unit(np.cross(unit(P(1, h) - P(0, h)), N)) * (1 if np.cross(unit(P(1, h) - P(0, h)), N)[1] > 0 else -1), frame, .9, rough=.5, metal=.2, fine=.5)
             for t0, t1 in ((.04, .46), (.54, .96)):
-                for h0, h1, g in ((.05, .33, .13), (.39, .67, .34), (.73, .955, .55)):
+                for h0, h1, g in ((.05, .33, .012), (.39, .67, .03), (.73, .955, .07)):
                     q = np.array([P(t0, h0, .15), P(t1, h0, .15), P(t1, h1, .15), P(t0, h1, .15)])
-                    p.quads(q[None], rgb("#c4dcff"), 1, outward=N[None], rough=.4, glow=g)
+                    p.quads(q[None], rgb("#aac4ec"), 1, outward=N[None], rough=.4, metal=.1, fine=.7, glow=g)
+                    if h0 > .7: lit(p, [(q[2] + q[3]) / 2 - Y * .7 + N * .2], d, N, Y, np.linalg.norm(q[1] - q[0]) * .46, .28, 1, BLUE, True)
                 p.boxes(((P(t0, .39, .6) + P(t1, .67, .6)) / 2)[None], [[np.linalg.norm(P(t1, .67) - P(t0, .39)) / 2, .2, .3]], unit(P(t1, .67) - P(t0, .39)), N, unit(np.cross(unit(P(t1, .67) - P(t0, .39)), N)), frame * .9, .8, rough=.5, metal=.3)
             k = 5                                                                     # gear at the foot of the wall
             clutter(p, rng, np.array([P(t, 0, 2.2) for t in rng.random(k)]), d, Y, N, rng.uniform(.4, 1.8, (k, 2)), rng.uniform(.6, 3, k), rgb("#8a94a2"), longest=4)
@@ -848,7 +863,7 @@ def hull_wall(p, q, out, tone=HULL, big=20, small=5.5, busy=1.0, along=(0, 1, 0)
     f = cladding(p, rng, q, out, tone, big, small, along=along, lifts=(.05, .10, .18, .32), gap=.14, spread=spread, fine=.7)
     m = area(f.poly) / 400 * busy
     some = lambda per: rng.poisson(m * per)
-    fittings(p, rng, f, GREY, .42, bays=some(.35), runs=some(.6), plates=some(.7), hatches=some(.35), clusters=some(1.8), pale=PALE)
+    fittings(p, rng, f, GREY, .42, bays=some(.09), runs=some(.6), plates=some(.7), hatches=some(.3), clusters=some(1.3), pale=PALE)
     for _ in range(rng.poisson(m * .30 * lights)):
         uv = f.scatter(rng, 6, 5)
         if len(uv) == 0: continue
@@ -916,35 +931,37 @@ def tower(p, skin):
         clutter(p, rng, c, X * s, f.n, unit(q[3] - q[0]), np.clip(np.exp(rng.normal(-.2, .45, (k, 2))), .25, 2.6), rng.uniform(.4, 2.2, k), GREY, longest=6)
         for x in (17.2, 25.4):                                                  # long pipes up the slope
             a, b = P(x, base + 1.4, -9 - (x - 15) * .4), P(x - 1.6, 128.6, -167 - (x - 15) * .3); p.rods([a], [b], .7, STEEL, 10, rough=.5, metal=.45, fine=.4)
-        q2 = [P(27, base, -14), P(42, base, -34), P(33, 134, -182), P(24, 134, -174)]
+        q2 = [P(27, base, -14), P(42, base, -34), P(33, 134, -169), P(24, 134, -168)]
         hull_wall(p, q2, (.4 * s, .5, .8), PALE, along=(0, .4, -.9), busy=1.2)
         a, b = (q2[0] + [0, 1, 0]), (q2[3])                                      # the step between the two
         p.boxes(((a + b) / 2)[None], [[.9, 1.6, np.linalg.norm(b - a) / 2]], X, unit(np.cross(X, b - a)) * (1 if np.cross(X, b - a)[1] > 0 else -1), unit(b - a), PALE, .8, rough=.6, metal=.16, fine=.6)
         # The outer wall, leaning inwards to the neck, with a deep bay of machinery at its foot.
-        hull_wall(p, [P(42, base, -34), P(57, base, -62), P(56, base + 2, -80), P(41.6, 134, -190), P(33, 134, -182)], (.7 * s, .4, .6), HULL, busy=1.3)
+        hull_wall(p, [P(42, base, -34), P(57, base, -62), P(41.6, 134, -170), P(33, 134, -169)], (.7 * s, .4, .6), HULL, busy=1.3)
         W = lambda z, y: 57 + (y - base) * (41.6 - 57) / (134 - base)              # half width of the wall at a height
-        bay = (-88, -150, base + 1.5, base + 27)
-        low = [P(W(0, y), y, z) for z, y in ((-80, base), (-186, base), (-186, 134), (-190, 134))]
         lean = unit([s, (57 - 41.6) / (134 - base), 0])
-        for (z0, y0), (z1, y1), (z2, y2), (z3, y3) in (((-62, base), (-88, base), (-88, base + 27), (-104, base + 27)), ((-150, base), (-186, base), (-186, base + 27), (-150, base + 27)), ((-103, base + 27), (-186, base + 27), (-186, 134), (-188, 134))):
-            pass
-        front = lambda y: -62 - (y - base) * (190 - 62) / (134 - base)             # its front edge climbs back
-        hull_wall(p, [P(W(0, base), base, -62), P(W(0, base), base, -88), P(W(0, base + 27), base + 27, front(base + 27))], lean, HULL)
+        front = lambda y: -62 - (y - base) * (170 - 62) / (134 - base)
+        inn = lambda y: -88 - (y - base) * 18 / 27                                # and so does that of the bay             # its front edge climbs back
+        hull_wall(p, [P(W(0, base), base, -62), P(W(0, base), base, -88), P(W(0, base + 27), base + 27, inn(base + 27)), P(W(0, base + 27), base + 27, front(base + 27))], lean, HULL)
         hull_wall(p, [P(W(0, base), base, -150), P(W(0, base), base, -188), P(W(0, base + 27), base + 27, -188), P(W(0, base + 27), base + 27, -150)], lean, HULL)
         hull_wall(p, [P(W(0, base + 27), base + 27, front(base + 27)), P(W(0, base + 27), base + 27, -188), P(W(0, 134), 134, -188), P(W(0, 134), 134, front(134))], lean, HULL, busy=1.2)
-        for h in (base + 2, base + 10, base + 18, base + 26):                       # platforms in the bay
-            p.boxes([P(W(0, h) - 5.5, h, -119)], [[6.5, .7, 30 - (h - base) * .15]], X, Y, Z, PALE if h > base + 20 else HULL, .7, rough=.6, metal=.2, fine=.5)
-            k = 24
-            clutter(p, rng, np.array([P(W(0, h) - a, h + .7, b) for a, b in zip(rng.uniform(1, 10, k), rng.uniform(-146, -92, k))]), X, Y, Z, np.clip(np.exp(rng.normal(-.1, .4, (k, 2))), .3, 2.4), rng.uniform(1, 6.5, k), GREY, longest=6)
-            skin.add([tuple(P(W(0, h) - a, h + b, z)) for a in (-.8, 12) for b in (-.7, .7) for z in (-90, -148)], ["tower_base"])
-        p.quads(np.array([[P(44, base, -88), P(44, base, -150), P(38, base + 27, -150), P(38, base + 27, -88)]]), DARK, .4, outward=X[None] * s, rough=.7, metal=.4, fine=.6)
-        for z in (-88, -150): p.quads(np.array([[P(44, base, z), P(57, base, z), P(51.4, base + 27, z), P(38, base + 27, z)]]), GREY * .7, .5, outward=(Z * (-1 if z == -88 else 1))[None], rough=.6, metal=.3, fine=.6)
-        for z in (-98, -112, -127, -140): p.rods([P(49, base, z)], [P(47, base + 26, z)], rng.uniform(1.3, 2.4), kit.tones(rng, 1, PALE, .06), 14, rough=.5, metal=.35, fine=.5)
-        windows(p, lambda a, b: np.stack([np.full_like(a, s * 44.2) - s * b * .2, base + 3 + b, -147 + a], 1), Z, X * s, Y, 2, 9, 54, 20)
-        skin.add([tuple(z) for z in (P(15, base - 1, -8), P(42, base - 1, -34), P(44, base - 1, -88), P(15, base - 1, -88), P(14, 128, -166), P(33, 134, -182), P(38, base + 27, -110), P(14, 128, -188), P(36, 134, -188))], ["tower_base"])
+        for h, wide in ((base + 1.6, 1.5), (base + 11, 3.5), (base + 20, .5)):         # platforms in the bay, each with cut corners and a kerb
+            z0, z1 = inn(h) - 1.5, -148.5; mid, L = (z0 + z1) / 2, (z0 - z1) / 2
+            x1 = W(0, h) + wide
+            for z, l, x in ((mid, L * .62, x1), (mid, L, x1 - 4)): p.boxes([P(x - 7, h, z)], [[7, .8, l]], X, Y, Z, PALE if h < base + 5 else HULL, .7, rough=.6, metal=.2, fine=.5)
+            p.boxes([P(x1 - .4, h + 1.2, mid)], [[.4, .5, L * .6]], X, Y, Z, STEEL, .7, rough=.5, metal=.4, fine=.3)
+            for z, r in zip(np.linspace(z0 - 6, z1 + 6, 4) + rng.uniform(-2, 2, 4), rng.uniform(1.4, 2.6, 4)):
+                p.turned(P(x1 - 6, h + .8, z), Y, [(0, r * 1.15), (.8, r * 1.15), (1.1, r), (4.4, r), (4.8, r * 1.08), (5.6, r * 1.08), (6.2, r * .5), (6.4, 0)], [STEEL, PALE, HULL, STEEL, PALE, GREY, STEEL], 20, rough=.5, metal=.35, fine=.4)
+            k = 34
+            clutter(p, rng, np.array([P(x1 - a, h + .8, b) for a, b in zip(rng.uniform(1.5, 11, k), rng.uniform(z1 + 2, z0 - 2, k))]), X, Y, Z, np.clip(np.exp(rng.normal(.1, .45, (k, 2))), .35, 3), rng.uniform(.6, 3.4, k), HULL * .92, longest=6)
+            skin.add([tuple(P(a, h + b, z)) for a in (x1 - 14, x1) for b in (-.8, .8) for z in (z0, z1)], ["tower_base"])
+        p.quads(np.array([[P(44, base, -88), P(44, base, -150), P(38, base + 27, -150), P(38, base + 27, -106)]]), DARK * 1.5, .5, outward=X[None] * s, rough=.7, metal=.4, fine=.6)
+        for z in (-88, -150): p.quads(np.array([[P(44, base, z), P(57, base, z), P(51.4, base + 27, z), P(38, base + 27, z)]]) + (np.array([[[0, 0, 0], [0, 0, 0], [0, 0, -18], [0, 0, -18.]]]) if z == -88 else 0), GREY, .6, outward=(Z * (-1 if z == -88 else 1))[None], rough=.6, metal=.3, fine=.6)
+        for z in (-110, -119, -131, -143): p.rods([P(47, base, z)], [P(44, base + 26, z)], rng.uniform(1.3, 2.4), kit.tones(rng, 1, PALE, .06), 14, rough=.5, metal=.35, fine=.5)
+        windows(p, lambda a, b: np.stack([np.full_like(a, s * 44.2) - s * b * .2, base + 3 + b, -147 + a], 1), Z, X * s, Y, 2, 9, 38, 20)
+        skin.add([tuple(z) for z in (P(15, base - 1, -8), P(42, base - 1, -34), P(44, base - 1, -88), P(15, base - 1, -88), P(14, 128, -166), P(33, 134, -182), P(38, base + 27, -106), P(14, 128, -188), P(41.6, 134, -170), P(41.6, 134, -188))], ["tower_base"])
         skin.add([tuple(P(x, y, z)) for x, y in ((15, base - 1), (44, base - 1), (38, base + 27), (15, base + 27)) for z in (-88, -188)], ["tower_base"])
-        skin.add([tuple(z) for z in (P(42, base - 1, -34), P(57, base - 1, -62), P(57, base - 1, -88), P(44, base - 1, -88), P(51.4, base + 27, front(base + 27)), P(38, base + 27, -100))], ["tower_base"])
-        skin.add([tuple(P(x, y, z)) for x, y, z in ((15, base + 27, -88), (51.4, base + 27, front(base + 27)), (51.4, base + 27, -188), (15, base + 27, -188), (15, 134, -186), (41.6, 134, -190))], ["tower_base", "buttress"])
+        skin.add([tuple(z) for z in (P(42, base - 1, -34), P(57, base - 1, -62), P(57, base - 1, -88), P(44, base - 1, -88), P(51.4, base + 27, front(base + 27)), P(51.4, base + 27, inn(base + 27)), P(38, base + 27, -106))], ["tower_base"])
+        skin.add([tuple(P(x, y, z)) for x, y, z in ((15, base + 27, -88), (51.4, base + 27, front(base + 27)), (51.4, base + 27, -188), (15, base + 27, -188), (15, 134, -170), (15, 134, -188), (41.6, 134, -170), (41.6, 134, -190))], ["tower_base", "buttress"])
         skin.add([tuple(P(x, y, z)) for x, y in ((44, base - 1), (57, base - 1), (51.4, base + 27), (38, base + 27)) for z in (-150, -188)], ["tower_base"])
         # The buttress behind: one great smooth plate that stands out a little, with long lines of ladders along its edges.
         q = [P(58.2, base, -186), P(58.2, base, -312), P(43, 134, -280), P(43, 134, -190)]
@@ -978,10 +995,10 @@ def neck(p, skin, s):
         j = (i + 1) % 4
         q = [lo[i], lo[j], hi[j], hi[i]]
         o = sum(q) / 4 - m; o[1] = 0
-        f = hull_wall(p, q, o, HULL, 14, 4, 1.4, lights=1.5)
-        k = int(area(f.poly) * .06)
+        f = hull_wall(p, q, o, HULL, 14, 4, 1.4, lights=.7)
+        k = int(area(f.poly) * .03)
         uv = f.scatter(rng, k, 1.5)
-        clutter(p, rng, f.at(uv, .2), f.x, f.n, f.z, np.clip(np.exp(rng.normal(-.25, .5, (len(uv), 2))), .2, 2.6), rng.uniform(.3, 2.2, len(uv)), GREY, longest=6)
+        clutter(p, rng, f.at(uv, .2), f.x, f.n, f.z, np.clip(np.exp(rng.normal(-.25, .5, (len(uv), 2))), .2, 2.6), rng.uniform(.3, 1.5, len(uv)), HULL * .9, longest=6)
         for t in (.18, .5, .82):                                                  # pipes and ladders up the neck
             a, b = lo[i] * (1 - t) + lo[j] * t + f.n * .8, hi[i] * (1 - t) + hi[j] * t + f.n * .8
             p.rods([a], [b], rng.uniform(.35, .8), kit.tones(rng, 1, STEEL, .1), 8, rough=.5, metal=.45, fine=.3)
@@ -1002,9 +1019,9 @@ def pod(p, skin, s):
     def ring(w, nose, tail, y, cut=9.):
         half = [(w * .52, nose), (w, nose - cut), (w * 1.02, tail + 12), (w * .80, tail)]
         return [P(x, y, z) for x, z in half] + [P(-x, y, z) for x, z in reversed(half)]
-    rings = [ring(13.0, -147, -250, 180.5), ring(17.6, -140.5, -254, 184.2), ring(18.4, -139, -256, 189.0), ring(17.0, -141, -255, 189.4), ring(17.0, -141, -255, 191.6), ring(18.6, -138.6, -256, 192.0), ring(18.0, -140, -256, 194.8),
+    rings = [ring(15.6, -143, -250, 180.6), ring(17.9, -139.8, -254, 182.4), ring(18.4, -139, -256, 189.0), ring(17.0, -141, -255, 189.4), ring(17.0, -141, -255, 191.6), ring(18.6, -138.6, -256, 192.0), ring(18.0, -140, -256, 194.8),
              ring(15.0, -152, -256, 199.5), ring(10.5, -166, -256, 204.5), ring(8.5, -178, -256, 207.0)]
-    tones_ = [HULL * .85, PALE, STEEL, DARK * .55, STEEL, PALE, HULL, PALE, HULL]
+    tones_ = [HULL * .85, PALE, PALE, DARK * .55, STEEL, PALE, HULL, PALE, HULL]
     for A, B, tone in zip(rings, rings[1:], tones_):
         m = (sum(A) + sum(B)) / 16
         for i in range(8):
@@ -1193,13 +1210,14 @@ def engines(p, skin):
             at = lambda t, q: c + d * (r * q) - Z * (long * t)
             p.boxes(at(.22, .965), [[r * .05, r * .035, long * .10]], e, d, Z, PALE, .7, rough=.5, metal=.35, fine=.4)         # clamps across the dark band
             for q in np.linspace(.14, .30, 7): p.turned(c - Z * long * q, -Z, [(0, r * .955), (long * .008, r * .97), (long * .016, r * .955)], STEEL * .8, m, rough=.5, metal=.5, fine=.3)
-            # Petals, each a long bent plate with a rib and a piston.
+            # Petals, each a long bent plate with a low rib; between them pistons.
+            shade = kit.tones(rng, k, PALE, .03)
             for t0, q0, t1, q1 in ((.42, .965, .64, .945), (.64, .945, .84, .862), (.84, .862, .985, .752)):
                 A, B = at(t0, q0), at(t1, q1); h = np.linalg.norm(B - A, axis=1)[0] / 2
                 D = (B - A) / (2 * h); N = np.cross(e, D); N *= np.sign(np.sum(N * d, 1, keepdims=True))
-                w0 = np.pi / k * r * (q0 + q1) / 2 * .86
-                p.boxes((A + B) / 2, [[w0, r * .022, h]], e, N, D, kit.tones(rng, k, PALE, .045), .8, rough=.5, metal=.28, fine=.6)
-                p.boxes((A + B) / 2 + N * r * .035, [[w0 * .30, r * .022, h * .92]], e, N, D, HULL, .7, rough=.5, metal=.3, fine=.5)
+                w0 = np.pi / k * r * (q0 + q1) / 2 * .90
+                p.boxes((A + B) / 2, [[w0, r * .020, h * 1.03]], e, N, D, shade, .8, rough=.5, metal=.28, fine=.6)
+                p.boxes((A + B) / 2 + N * r * .024, [[w0 * .34, r * .012, h * 1.0]], e, N, D, shade * .97, .7, rough=.5, metal=.3, fine=.5)
             half = np.pi / k
             d2, e2 = np.stack([np.cos(a + half), np.sin(a + half), a * 0], 1), np.stack([-np.sin(a + half), np.cos(a + half), a * 0], 1)
             A, B = c + d2 * r * 1.0 - Z * long * .44, c + d2 * r * .93 - Z * long * .74
@@ -1213,21 +1231,21 @@ def engines(p, skin):
             # The bare engine ahead of it: a dark core wrapped in pipes, tanks, boxes and rings.
             n_long = f0 - f1; core = r * .66
             p.turned(np.array([s * x, y, f0]), -Z, [(0, core * .9), (n_long * .25, core), (n_long * .92, core), (n_long, r * .82)], [DARK * 1.4, DARK * 1.5, GREY], m // 2, rough=.6, metal=.45, fine=.7)
-            count = int(n_long * r * .22) + 14
+            count = int(n_long * r * .34) + 20
             w, t = rng.uniform(0, 2 * np.pi, count), rng.uniform(.02, .97, count)
             D = np.stack([np.cos(w), np.sin(w), w * 0], 1); E = np.stack([-np.sin(w), np.cos(w), w * 0], 1)
-            clutter(p, rng, np.array([s * x, y, f0]) + D * core - Z * (t * n_long)[:, None], E, D, Z, np.clip(np.exp(rng.normal(np.log(r * .055), .5, (count, 2))) * [1, 1.7], .2, r * .22), rng.uniform(.06, .32, count) * r, GREY, longest=r * .5)
-            k = 16 if r > 12 else 9
+            clutter(p, rng, np.array([s * x, y, f0]) + D * core - Z * (t * n_long)[:, None], E, D, Z, np.clip(np.exp(rng.normal(np.log(r * .036), .45, (count, 2))) * [1, 1.9], .2, r * .12), rng.uniform(.05, .22, count) * r, HULL * .9, longest=r * .6)
+            k = 34 if r > 12 else 12
             w, t0 = np.sort(rng.uniform(0, 2 * np.pi, k)), rng.uniform(0, .45, k); t1 = np.minimum(.98, t0 + rng.uniform(.3, .6, k)); q = rng.uniform(.74, .90, k)
             D = np.stack([np.cos(w), np.sin(w), w * 0], 1); o = np.array([s * x, y, f0])
             for i in range(k):                                                     # long pipes that jump sideways once
-                w2 = w[i] + rng.choice([-1, 1]) * rng.uniform(.10, .25); D2 = np.array([np.cos(w2), np.sin(w2), 0]); tm = (t0[i] + t1[i]) / 2; rr = rng.uniform(.022, .05) * r
+                w2 = w[i] + rng.choice([-1, 1]) * rng.uniform(.10, .25); D2 = np.array([np.cos(w2), np.sin(w2), 0]); tm = (t0[i] + t1[i]) / 2; rr = rng.uniform(.018, .042) * r
                 pts = [o + D[i] * r * q[i] - Z * t0[i] * n_long, o + D[i] * r * q[i] - Z * tm * n_long, o + D2 * r * q[i] - Z * min(.97, tm + .06) * n_long, o + D2 * r * q[i] - Z * t1[i] * n_long]
                 p.rods(pts[:-1], pts[1:], rr, kit.tones(rng, 1, PALE if i % 3 else STEEL, .08), 8, rough=.45, metal=.45, fine=.3)
             for t in ((.18, .42, .66, .86) if n_long > 60 else (.4, .75)):          # rings that hold it together
                 p.turned(o - Z * t * n_long, -Z, [(0, core), (0, r * .86), (r * .10, r * .88), (r * .20, r * .86), (r * .20, core)], [GREY, HULL, HULL, GREY], m // 2, rough=.5, metal=.35, fine=.5)
             if n_long > 40:
-                for w in rng.uniform(0, 2 * np.pi, 5):
+                for w in rng.uniform(0, 2 * np.pi, 9):
                     D = np.array([np.cos(w), np.sin(w), 0]); t = rng.uniform(.1, .7); L = rng.uniform(.10, .2) * n_long
                     p.rods([o + D * r * .82 - Z * t * n_long], [o + D * r * .82 - Z * (t * n_long + L)], r * .13, kit.tones(rng, 1, PALE, .05), 14, rough=.5, metal=.35, fine=.5)
             ring = lambda q, f: [(s * x + q * np.cos(t), y + q * np.sin(t), f) for t in np.arange(12) * np.pi / 6]
@@ -1293,5 +1311,5 @@ def build():
         for x, f in ((44, 540), (70, 480), (92, 390), (116, 296), (136, 214), (160, 120), (150, 20), (128, -112), (190, -212), (232, -262), (262, -300), (150, -300)): put("defence", s, x, f, 1, 60, .9)
         for x, f in ((44, 540), (66, 470), (92, 380), (118, 280), (140, 190), (160, 100), (128, 0), (90, -90), (150, -200), (210, -280), (60, -330), (58, 60), (58, -70)): put("defence", s, x, f, -1, 60, .9)
         guns.append(("defence", np.array([s * 47, 185, -268.]) * [1, 1, 1], np.array([s * .95, .3, 0]) / np.hypot(.95, .3), s * 90)) if False else None
-        guns.append(("defence", np.array([s * 13.0, 69.3, -412.]), unit((s * .02, 1, -.2)), s * 150))
+        guns.append(("defence", np.array([s * 17.5, 67.6, -431.]), unit((s * .02, 1, -.2)), s * 150))
     finish("venator", {**parts, **doors()}, skin, guns)

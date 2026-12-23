@@ -6,7 +6,7 @@
       "key:p": "pause", "key:period": "step", "key:minus": "slower", "key:equals": "faster", "key:backslash": "normal_speed"
     },
     "fighter": {
-      "mouse:move": "aim", "mouse:left": "fire", "key:k": "fire_adjust", "key:g": "next_weapon", "key:t": "lock_target", "key:y": "self_choose", "key:f": "launch", "key:h": "hangar", "key:l": "land", "mouse:right": "zoom", "mouse:wheel": "camera_distance",
+      "mouse:move": "aim", "mouse:left": "fire", "key:k": "fire_adjust", "key:g": "next_weapon", "key:t": "lock_target", "key:y": "self_choose", "key:f": "launch", "key:h": "hangar", "key:o": "hangar_doors", "key:l": "land", "mouse:right": "zoom", "mouse:wheel": "camera_distance",
       "key:lshift": "throttle_up", "key:lctrl": "throttle_down", "key:x": "throttle_zero", "key:z": "throttle_full",
       "key:w": "pitch_up", "key:s": "pitch_down", "key:a": "turn_left", "key:d": "turn_right", "key:left": "strafe_left", "key:right": "strafe_right",
       "key:q": "roll_left", "key:e": "roll_right", "key:b": "drift", "key:v": "decoupled", "key:c": "next_camera", "key:lalt": "look_around"

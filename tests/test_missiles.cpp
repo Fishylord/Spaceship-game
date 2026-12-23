@@ -258,6 +258,7 @@ TEST_CASE("a battle with missiles and hangars is the same after saving and with 
         f.ship("mc_cruiser", "home", "a", {0, 0, 2500}, "hostile");
         f.ship("isd_imperial_1", "foe", "b", {0, 100, -2500}, "hostile", 180);
         f.ship("fury_interceptor", "fury", "b", {300, 100, -1500}, "hostile", 180);
+        f.ship("venator", "doors", "a", {1500, -200, 3000}, "hostile");  // its doors are on the move meanwhile
         f.ticks(60 * 14);
         CHECK(f.world.reg.view<Berth>().size() > 8);
         if (save) { World next(1); REQUIRE_FALSE(next.load_bytes(f.world.save_bytes())); CHECK(next.hash().total == f.world.hash().total); REQUIRE_FALSE(f.world.load(next.save())); }

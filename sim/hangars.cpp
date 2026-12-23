@@ -91,10 +91,10 @@ HullState World::hull_state(entt::entity ship, const ShipType& type) const {
 
 // Opens the doors of a hangar while a craft wants through, and shuts them when none has for a while. A wreck keeps them as they are.
 // Few craft use the hatch, if there is one. Returns whether the way is free.
-static bool run_doors(Hangar& h, const HangarType& kind, u32 leaving, bool landing, bool dead) {
+static bool run_doors(Hangar& h, const HangarType& kind, u32 leaving, bool landing, bool passing, bool dead) {
     if (kind.doors_s <= 0) { h.doors = h.hatch = 1; return true; }
     if (dead) return h.doors >= kWideOpen;
-    const bool need = leaving || landing;
+    const bool need = leaving || landing || passing;
     h.idle_s = need ? 0.f : std::min(1e3f, h.idle_s + kDt);
     const bool few = kind.hatch_s > 0 && leaving <= kind.hatch_for && !landing;
     bool doors = h.order == DoorOrder::Open, hatch = false;
@@ -142,17 +142,18 @@ void run_hangars(World& w) {
     for (One& o : hangars) {
         Hangar& h = *w.find_part<Hangar>(o.id);
         const HangarType& kind = o.type->hangars[h.index];
-        bool landing = false;
+        bool landing = false, passing = false;
         if (kind.doors_s > 0 && !o.dead) for (const auto& [id, e] : craft) {
             const Berth& b = w.reg.get<Berth>(e);
             if (b.phase == BerthPhase::Out) {  // it wants to land and is on its way here
                 const Transform& at = *w.get<Transform>(o.carrier);
                 landing |= w.reg.get<Ship>(e).side == o.side && length(w.reg.get<Transform>(e).pos_m - at.pos_m) < o.type->radius_m + kSeesComingM;
-            } else if (b.hangar.id == o.id) landing |= b.phase == BerthPhase::Leaving || b.phase == BerthPhase::Coming || (b.phase == BerthPhase::Inside && !h.recall && b.timer_s < kind.doors_s + 1);
+            } else if (b.hangar.id == o.id && b.phase == BerthPhase::Leaving) passing = true;
+            else if (b.hangar.id == o.id) landing |= b.phase == BerthPhase::Coming || (b.phase == BerthPhase::Inside && !h.recall && b.timer_s < kind.doors_s + 1);
         }
         const u32 leaving = h.lost ? 0 : std::min({h.wanted, h.stored, kind.most_out - std::min(kind.most_out, h.out)});
         const float doors = h.doors, hatch = h.hatch;
-        o.free = run_doors(h, kind, leaving, landing, o.dead);
+        o.free = run_doors(h, kind, leaving, landing, passing, o.dead);
         if (kind.doors_s <= 0) continue;
         if ((doors <= 0 && h.doors > 0) || (hatch <= 0 && h.hatch > 0)) w.emit("hangar.opening", o.carrier, {{"hangar", kind.id}, {"hatch", h.doors <= 0}});
         if ((doors > 0 && h.doors <= 0) || (hatch > 0 && h.hatch <= 0 && h.doors <= 0)) w.emit("hangar.closed", o.carrier, {{"hangar", kind.id}});
@@ -176,6 +177,8 @@ void run_hangars(World& w) {
             for (const One& o : hangars) {
                 Hangar& to = *w.find_part<Hangar>(o.id);
                 const HangarType& k = o.type->hangars[to.index];
+                const Hangar* own = b.home.id ? w.get<Hangar>(b.hangar.id) : nullptr;
+                if (own && !own->lost && own != &to) continue;  // everyone has a place of their own; guests are taken in anywhere
                 const auto m = o.free && o.side == w.reg.get<Ship>(e).side && type->length_m <= k.most_m ? mouth_of(w, o.carrier, to) : std::nullopt;
                 if (!m) continue;
                 const Transform& t = w.reg.get<Transform>(e);

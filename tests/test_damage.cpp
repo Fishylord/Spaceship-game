@@ -126,7 +126,7 @@ TEST_CASE("every zone of every ship is joined to the rest") {
         }
         INFO(id);
         CHECK(seen.size() == t.zones.size());
-        CHECK(t.zones.size() <= 64);
+        CHECK(t.zones.size() <= ZoneSet::kMost);
         CHECK(!t.modules.empty());
     }
 }

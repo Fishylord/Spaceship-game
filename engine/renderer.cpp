@@ -524,8 +524,26 @@ void Renderer::add_effects(const View& view, std::vector<Flame>& flames) {
 }
 
 // What glows lights up the hulls round it. Out of everything that does, the ones that matter most from here.
-void Renderer::add_lamps(const std::vector<Flame>& flames) {
+void Renderer::add_lamps(const View& view, const SceneShip* shown, const std::vector<Flame>& flames) {
     std::vector<std::pair<float, Lamp>> all;
+    auto shine = [&](const SceneShip& s, const Pose& p) {  // the lamps ships carry
+        if (s.type->lamps.empty() || s.destroyed || length(to_float(p.pos - view.pos)) > s.type->radius_m * 30) return;
+        for (const LampType& l : s.type->lamps) {
+            float on = l.strength;
+            if (l.zone >= 0 && s.now.gone.has(u32(l.zone))) continue;
+            if (l.hangar >= 0) {
+                float open = 0;
+                for (u32 i = 0; i < s.type->doors.size(); ++i) if (const DoorType& d = s.type->doors[i]; d.hangar == u32(l.hangar)) open = std::max(open, s.now.gone.has(d.zone) ? 1.f : s.now.open[i]);
+                on *= std::min(1.f, open * 3);
+            }
+            if (on <= 0) continue;
+            const Vec3 at = to_float(p.pos - view.pos) + rotate(p.rot, l.pos_m);
+            auto part = [&](int shift) { return std::pow(float(l.colour >> shift & 255) / 255, 2.2f) * on * l.reach_m * l.reach_m / 16; };
+            all.push_back({on * l.reach_m * l.reach_m / 16 / (dot(at, at) + l.reach_m * l.reach_m * 0.05f), {{at.x, at.y, at.z, l.reach_m}, {part(16), part(8), part(0), -l.size_m}}});
+        }
+    };
+    if (shown) shine(*shown, {});
+    else for (const SceneShip& s : feed_.scene().ships) if (!s.inside) shine(s, feed_.pose(s, s.path == input_.ship));
     for (const Flame& f : flames) {
         const int kind = int(f.along[3] + 0.5f);
         if (kind != kRound && kind != kFire && kind != kBolt) continue;
@@ -574,7 +592,7 @@ void Renderer::add_scene(Graph& graph, Tex target, const View& view, bool viewer
     if (!viewer || shown) add_ships(view, shown, h, v.right[3], v.up[3], *draws);
     else { instances_.clear(); ray_instances_.clear(); }
     if (!viewer) add_effects(view, flames);
-    add_lamps(flames);
+    add_lamps(view, shown, flames);
     if (!metal_) metal_ = make_metal(gpu_.device(), cmd_);
     cmd_->writeBuffer(lamp_buffer_, lamps_.data(), lamps_.size() * sizeof(Lamp));
     if (!instances_.empty()) cmd_->writeBuffer(instance_buffer_, instances_.data(), instances_.size() * sizeof(Instance));

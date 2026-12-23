@@ -7,6 +7,7 @@ end
 local function setup()
     add("mc_cruiser", "home", "rebel", "hostile", 0, 0, -3000, 0)
     add("isd_imperial_1", "destroyer", "empire", "hostile", 0, 100, 3000, 180)
+    add("venator", "carrier", "rebel", "hostile", 1800, -200, -3600, 0)
     add("cr90_corvette", "trader", "rebel", "passive", 900, 0, -1500, 0)
     add("sword_frigate", "bystander", "imperium", "neutral", -4000, 0, 0, 0)
     for i = 0, 3 do

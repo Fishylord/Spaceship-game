@@ -37,7 +37,7 @@ private:
     double missile_lag(const SceneMissile& m) const;
     void add_ships(const View& view, const SceneShip* shown, float height_px, float tan_x, float tan_y, std::vector<Draw>& draws);
     void add_marks(const View& view, float height_px, float tan_x, float tan_y);
-    void add_lamps(const std::vector<Flame>& flames);
+    void add_lamps(const View& view, const SceneShip* shown, const std::vector<Flame>& flames);
     void add_effects(const View& view, std::vector<Flame>& flames);
     void draw_markers();
     void turret_markers(const SceneShip& own, const Pose& pose, const View& view, float s, const std::function<std::optional<std::pair<float, float>>(Vec3)>& on_screen);

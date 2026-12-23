@@ -69,7 +69,7 @@ TEST_CASE("a turret turns as fast as its motors allow and stops exactly on the m
 }
 
 TEST_CASE("no turret ever hits its own ship, and no barrel passes through the hull") {
-    for (const char* type : {"isd_imperial_1", "lunar_cruiser", "sword_frigate", "cr90_corvette"}) {
+    for (const char* type : {"isd_imperial_1", "lunar_cruiser", "sword_frigate", "cr90_corvette", "venator"}) {
         CAPTURE(std::string(type));
         Deck d;
         const u64 s = d.ship(type, "s", "empire", {});
@@ -422,7 +422,7 @@ TEST_CASE("batteries agree on a section of a great ship, a few sections at a tim
     CHECK(split * 4 <= int(by_battery.size()));
 }
 TEST_CASE("up close, turrets hit the spot under the reticle, whoever is locked and wherever the middle of the ship is") {
-    for (const char* type : {"isd_imperial_1", "mc_cruiser", "cr90_corvette"}) for (const double speed : {0.0, 150.0}) for (const bool other : {false, true}) {
+    for (const char* type : {"isd_imperial_1", "mc_cruiser", "cr90_corvette", "venator"}) for (const double speed : {0.0, 150.0}) for (const bool other : {false, true}) {
         CAPTURE(std::string(type)); CAPTURE(speed); CAPTURE(other);
         Deck d;
         const u64 s = d.ship(type, "s", "empire", {}), t = d.ship("mc_cruiser", "t", "rebel", {0, 1200, -1500}, {speed, 0, 0}, 90);

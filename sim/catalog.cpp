@@ -621,6 +621,30 @@ struct Build {
                 g.finish();
             }
         }
+        if (const Json* list = r.get("lamps")) {
+            if (!list->is_array()) r.report("E002", "lamps", "should be a list");
+            else for (size_t i = 0; i < list->size(); ++i) {
+                Reader l((*list)[i], file, std::format("lamps[{}]", i), errors);
+                LampType one;
+                one.pos_m = l.point("at");
+                const std::string colour = l.text("colour");
+                if (colour.size() != 7 || colour[0] != '#') l.report("E002", "colour", "should look like #ff8800", colour);
+                else one.colour = u32(std::strtoul(colour.c_str() + 1, nullptr, 16));
+                one.reach_m = float(l.number("reach_m", {}, 0.1, 5000));
+                one.size_m = float(l.number("size_m", 1, 0.01, 1000));
+                one.strength = float(l.number("strength", 1, 0, 100));
+                if (const std::string zone = l.text("zone", false); !zone.empty()) {
+                    const auto z = std::ranges::find(t.zones, zone, &ZoneBox::id);
+                    if (z == t.zones.end()) l.report("E102", "zone", std::format("is {}, which is not one of the zones", zone)); else one.zone = i32(z - t.zones.begin());
+                }
+                if (const std::string hangar = l.text("hangar", false); !hangar.empty()) {
+                    const auto h = std::ranges::find(t.hangars, hangar, &HangarType::id);
+                    if (h == t.hangars.end()) l.report("E102", "hangar", std::format("is {}, which is not one of the hangars", hangar)); else one.hangar = i32(h - t.hangars.begin());
+                }
+                for (const Copy& c : copies(l, one.pos_m)) { LampType made = one; made.pos_m = flipped(one.pos_m, c.flip); t.lamps.push_back(made); }
+                l.finish();
+            }
+        }
         if (r.get("fuel")) {
             Reader f = r.inside("fuel");
             t.fuel_kg = f.number("capacity_kg", {}, 0);

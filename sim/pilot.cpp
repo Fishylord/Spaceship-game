@@ -258,10 +258,12 @@ struct Cockpit {
         double least = rules.pilots.home_m;
         for (const Seen& o : all) {
             if (o.dead || o.side != me.side || o.rig->hangars.empty()) continue;
+            const Berth* b = w.reg.try_get<Berth>(me.e);
+            const Hangar* own = b && b->home.id == o.id ? w.get<Hangar>(b->hangar.id) : nullptr;
             for (const auto e : o.rig->hangars) {
                 const Hangar& bay = w.reg.get<Hangar>(e);
                 if (bay.index >= o.type->hangars.size() || me.type->length_m > o.type->hangars[bay.index].most_m) continue;
-                const Berth* b = w.reg.try_get<Berth>(me.e);
+                if (own && !own->lost && own != &bay) continue;  // everyone has a place of their own
                 const double far = length(o.at - me.at) * (b && b->home.id == o.id ? 0.6 : 1);
                 if (far >= least) continue;
                 if (const auto m = mouth_of(w, o.id, bay)) { least = far; best = Home{&o, *m, &o.type->hangars[bay.index]}; }
@@ -297,7 +299,20 @@ struct Cockpit {
         const DVec3 d = me.at - m.at;
         const double out = dot(d, m.out), aside = length(d - m.out * out), reach = home->kind->catch_m;
         // First to a place in front of the opening, then slowly closer until the tractor beam has it.
-        const DVec3 stage = m.at + m.out * (reach * 0.7 + (out < reach * 0.3 ? home->carrier->type->radius_m * 0.25 : 0));
+        DVec3 stage = m.at + m.out * (reach * 0.7 + (out < reach * 0.3 ? home->carrier->type->radius_m * 0.25 : 0));
+        if (home->kind->doors_s > 0) {  // doors take their time: everyone waits in a place of their own, in a spiral round the first
+            u32 before = 0;
+            for (const Seen& o : all) if (o.id < me.id && o.side == me.side) if (const Berth* other = w.reg.try_get<Berth>(o.e)) before += other->asked && other->phase == BerthPhase::Out && other->hangar.id == b->hangar.id;
+            const double ring = std::min(reach * 0.5, 2.6 * me.type->radius_m * std::sqrt(double(before))), turn = before * 2.399963;
+            const DVec3 x = normalized(cross(std::abs(m.out.y) < 0.8 ? DVec3{0, 1, 0} : DVec3{1, 0, 0}, m.out)), y = cross(m.out, x);
+            stage = stage + x * (ring * std::cos(turn)) + y * (ring * std::sin(turn));
+        }
+        if (out < reach * 0.25) {  // behind the opening: round the carrier, not through it
+            const DVec3 off = d - m.out * out, way = aside > 1 ? off * (1 / aside) : rotate(home->carrier->rot, std::abs(m.out.y) < 0.8 ? DVec3{0, 1, 0} : DVec3{1, 0, 0}), local = rotate(conjugate(home->carrier->rot), way);
+            const ShipType& c = *home->carrier->type;
+            const double clear = std::abs(local.x) * c.width_m * 0.5 + std::abs(local.y) * c.height_m * 0.5 + std::abs(local.z) * c.length_m * 0.5 + me.type->radius_m + 40;
+            stage = m.at + way * std::max(aside, clear * 1.2) + m.out * (aside < clear ? out : reach * 0.7);
+        }
         const DVec3 to = stage - me.at;
         const double far = length(to), carried = dot(m.velocity, normalized(to));
         if (far > 2500) { weave(0.2); steer(to, 1); return true; }

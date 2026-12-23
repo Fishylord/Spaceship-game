@@ -8,7 +8,7 @@ Texture2D<float4> marks : register(t2);    // burnt black, bare metal, hole, glo
 Texture2D<float4> dents : register(t4);    // which way the surface is bent; w: how large the mark is
 Texture2D<float4> metals : register(t5);   // colour of the bare metal, times how bare it is; w: soot from all hits together
 Texture2D<float4> metal_skin : register(t6);  // how the surface leans (xy), where paint is worn through (z), grime (w): see engine/surfaces.h
-struct Lamp { float4 at, colour; };        // at.w: how far it reaches; colour.w: its size. The first one holds their number
+struct Lamp { float4 at, colour; };        // at.w: how far it reaches; colour.w: its size, below zero for a lamp of a ship, which casts shadows. The first one holds their number
 StructuredBuffer<Lamp> lamps_near : register(t7);
 SamplerState tiled : register(s0);
 
@@ -301,7 +301,7 @@ float4 ps_main(Pixel p) : SV_Target
     float3 light = 0;
     if (sun > 0) light = (matt * saturate(facing) + min(glint(n, to_eye, sun_direction, max(rough, 0.16), dark) * 3.14159, 14)) * sun * sun_colour * 1.9;
 
-    // Flames, bolts and blasts close by. They cast no shadows.
+    // Flames, bolts and blasts close by, which cast no shadows, and the lamps of ships, which do: else they would shine through hulls.
     int count = int(lamps_near[0].at.x);
     for (int k = 1; k <= count; ++k)
     {
@@ -312,7 +312,9 @@ float4 ps_main(Pixel p) : SV_Target
         float3 way = d / sqrt(max(d2, 1e-6));
         float amount = edge * edge / (d2 + one.colour.w * one.colour.w);
         float nl = saturate(dot(n, way) * 0.85 + 0.15);
-        light += one.colour.rgb * amount * (matt * nl + min(glint(n, to_eye, way, max(rough, 0.3), dark) * 3.14159, 6));
+        float3 gives = one.colour.rgb * amount * (matt * nl + min(glint(n, to_eye, way, max(rough, 0.3), dark) * 3.14159, 6));
+        if (one.colour.w < 0 && (max(gives.r, max(gives.g, gives.b)) < 0.004 || blocked(from, way, max(0, sqrt(d2) + one.colour.w * 0.5)))) continue;
+        light += gives;
     }
 
     // Space all round: matt light from everywhere, and what the metal mirrors: hulls close by, and beyond them the sky.

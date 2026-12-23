@@ -70,6 +70,12 @@ struct DoorType {  // a piece of the hull that swings or slides aside to open a 
     HitShape shape;                // shut
     std::vector<SolidBody> bodies;
 };
+struct LampType {  // lights up the hull round it
+    Vec3 pos_m;
+    u32 colour{};                  // 0xRRGGBB
+    float reach_m{}, size_m{}, strength{};  // strength: how bright a wall is at a quarter of its reach; sunlight is about 1
+    i32 zone = -1, hangar = -1;    // goes out with this part; seen only through the doors of this hangar
+};
 constexpr u32 kMostDoors = 12;
 struct HullState { ZoneSet gone; std::array<float, kMostDoors> open{}; };  // what a hull looks like now: lost zones, and how far each door is open
 struct Placed {  // a turn about the origin, then a shift
@@ -202,6 +208,7 @@ struct ShipType {
     std::vector<LauncherType> launchers;
     std::vector<HangarType> hangars;
     std::vector<DoorType> doors;
+    std::vector<LampType> lamps;
     u32 gun_rounds{};              // for all fixed guns together; 0: as good as endless
     u32 class_index = 15;          // of its class in WeaponRules::classes
     float armour_mm{}, engine_hp{}, gun_hp{};

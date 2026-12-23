@@ -1,0 +1,20 @@
+{
+  "title": "Venators against a Star Destroyer",
+  "note": "Two Venators that send out their fighters, and an Imperial squadron, 7 km apart. Everybody is hostile.",
+  "commands": [
+    {"cmd": "ship.spawn", "args": {"type": "venator", "id": "resolute", "side": "rebel", "stance": "hostile", "at": {"right_m": 0, "up_m": 0, "fwd_m": -3600}}},
+    {"cmd": "ship.spawn", "args": {"type": "venator", "id": "guardian", "side": "rebel", "stance": "hostile", "at": {"right_m": 1500, "up_m": -150, "fwd_m": -4300}}},
+    {"cmd": "ship.spawn", "args": {"type": "cr90_corvette", "id": "corvette_1", "side": "rebel", "stance": "hostile", "at": {"right_m": -900, "up_m": 150, "fwd_m": -2900}}},
+    {"cmd": "ship.spawn", "args": {"type": "isd_imperial_1", "id": "destroyer", "side": "empire", "stance": "hostile", "at": {"right_m": 200, "up_m": 100, "fwd_m": 3600}, "face": {"yaw_deg": 180}}},
+    {"cmd": "ship.spawn", "args": {"type": "sword_frigate", "id": "sword", "side": "empire", "stance": "hostile", "at": {"right_m": -1500, "up_m": -100, "fwd_m": 3000}, "face": {"yaw_deg": 180}}},
+    {"cmd": "ship.spawn", "args": {"type": "cr90_corvette", "id": "picket", "side": "empire", "stance": "hostile", "at": {"right_m": 1200, "up_m": 200, "fwd_m": 2800}, "face": {"yaw_deg": 180}}},
+    {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "tie_1", "side": "empire", "stance": "hostile", "at": {"right_m": -160, "up_m": 280, "fwd_m": 2100}, "face": {"yaw_deg": 180}}},
+    {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "tie_2", "side": "empire", "stance": "hostile", "at": {"right_m": -115, "up_m": 280, "fwd_m": 2120}, "face": {"yaw_deg": 180}}},
+    {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "tie_3", "side": "empire", "stance": "hostile", "at": {"right_m": -70, "up_m": 280, "fwd_m": 2100}, "face": {"yaw_deg": 180}}},
+    {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "tie_4", "side": "empire", "stance": "hostile", "at": {"right_m": -25, "up_m": 280, "fwd_m": 2120}, "face": {"yaw_deg": 180}}},
+    {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "tie_5", "side": "empire", "stance": "hostile", "at": {"right_m": 20, "up_m": 280, "fwd_m": 2100}, "face": {"yaw_deg": 180}}},
+    {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "tie_6", "side": "empire", "stance": "hostile", "at": {"right_m": 65, "up_m": 280, "fwd_m": 2120}, "face": {"yaw_deg": 180}}},
+    {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "tie_7", "side": "empire", "stance": "hostile", "at": {"right_m": 110, "up_m": 280, "fwd_m": 2100}, "face": {"yaw_deg": 180}}},
+    {"cmd": "ship.spawn", "args": {"type": "tie_ln", "id": "tie_8", "side": "empire", "stance": "hostile", "at": {"right_m": 155, "up_m": 280, "fwd_m": 2120}, "face": {"yaw_deg": 180}}}
+  ]
+}

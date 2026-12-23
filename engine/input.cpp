@@ -341,6 +341,7 @@ void Input::act(const std::string& name, const Json& a, double time_s) {
         const SceneShip* s = scene.find(ship);
         if (s && s->hangars) send_ship(s->recalled || std::ranges::none_of(scene.ships, [&](const SceneShip& o) { return o.home == s->id && !o.inside && !o.destroyed; }) ? cmd : "hangar.recall", Json::object(), time_s);
     }
+    else if (special == "doors") { if (const SceneShip* s = scene.find(ship); s && !s->type->doors.empty()) send_ship(cmd, {{"order", "toggle"}}, time_s); }
     else if (special == "next_camera") camera_.next_mode();
     else if (special == "decoupled") {
         decoupled_ = !decoupled_;

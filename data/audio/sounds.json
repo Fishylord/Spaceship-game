@@ -25,6 +25,9 @@
     "lance": {"sound": "lance"},
     "laser_battery": {"sound": "laser_battery"},
     "defence_gun": {"sound": "defence_gun"},
+    "dby_heavy": {"sound": "turbolaser_heavy", "pitch": 1.16},
+    "republic_medium": {"sound": "turbolaser", "pitch": 1.06},
+    "republic_defence": {"sound": "turbolaser_light", "pitch": 1.3, "gain": 0.8},
     "proton_torpedo": {"sound": "torpedo_launch"},
     "concussion_missile": {"sound": "missile_launch", "pitch": 1.1},
     "fury_missile": {"sound": "missile_launch", "pitch": 0.85},
@@ -45,12 +48,13 @@
     "fury_interceptor": [{"sound": "fury_roar", "gain": [0.3, 1], "pitch": [0.75, 1.2]}],
     "cr90_corvette": [{"sound": "corvette_roar", "gain": [0.35, 1], "pitch": [0.8, 1.15]}],
     "isd_imperial_1": [{"sound": "great_rumble", "gain": [0.45, 1], "pitch": [0.85, 1.1]}],
+    "venator": [{"sound": "great_rumble", "gain": [0.4, 1], "pitch": [0.95, 1.25]}, {"sound": "mc_hum", "gain": [0.1, 0.35], "pitch": [0.7, 0.95]}],
     "mc_cruiser": [{"sound": "mc_hum", "gain": [0.45, 0.9], "pitch": [0.85, 1.12]}, {"sound": "great_rumble", "gain": [0.1, 0.5], "pitch": [1, 1.25]}],
     "lunar_cruiser": [{"sound": "gothic_rumble", "gain": [0.45, 1], "pitch": [0.85, 1.08]}],
     "sword_frigate": [{"sound": "gothic_rumble", "gain": [0.4, 0.9], "pitch": [1.1, 1.4]}],
     "other": [{"sound": "corvette_roar", "gain": [0.3, 1], "pitch": [0.8, 1.2]}]
   },
-  "alerts": {"shield.down": "alert_shield_down", "shield.torn": "alert_shield_torn", "weapon.empty": "alert_empty", "target.lost": "alert_lock_lost", "missile.struck": "alert_struck", "engine.disabled": "alert_part_lost", "engine.fuel_empty": "alert_part_lost", "turret.destroyed": "alert_part_lost", "hangar.lost": "alert_part_lost", "hangar.caught": "alert_good", "hangar.landed": "alert_good", "hangar.launched": "alert_good", "locked": "alert_locked", "missile_coming": "alert_missile", "hull_low": "alert_hull"},
+  "alerts": {"shield.down": "alert_shield_down", "shield.torn": "alert_shield_torn", "weapon.empty": "alert_empty", "target.lost": "alert_lock_lost", "missile.struck": "alert_struck", "engine.disabled": "alert_part_lost", "engine.fuel_empty": "alert_part_lost", "turret.destroyed": "alert_part_lost", "hangar.lost": "alert_part_lost", "hangar.opening": "alert_doors", "hangar.closed": "alert_doors_shut", "hangar.caught": "alert_good", "hangar.landed": "alert_good", "hangar.launched": "alert_good", "locked": "alert_locked", "missile_coming": "alert_missile", "hull_low": "alert_hull"},
   "others": {"own_hull": "own_hull", "bolt_pass": "bolt_pass", "missile_motor": "missile_motor", "jets": "jets", "battle": "battle_far"},
   "sounds": {
     "laser_fighter": {"bus": "weapons", "reach_m": 150, "gain": 1, "most": 8, "variants": 4, "length_s": 0.55, "drive": 1.6, "echo": {"size": 0.18, "mix": 0.22}, "layers": [
@@ -265,6 +269,14 @@
     "alert_part_lost": {"bus": "alerts", "reach_m": 1, "gain": 0.4, "most": 2, "variants": 1, "length_s": 0.5, "layers": [
       {"src": "square", "freq_hz": 330, "env": {"a": 0.004, "h": 0.05, "d": 0.08}, "delay_s": 0, "vary": 0, "filter": {"type": "low", "freq_hz": 5000, "q": 0.8}, "gain": 1},
       {"src": "square", "freq_hz": 247, "env": {"a": 0.004, "h": 0.05, "d": 0.18}, "delay_s": 0.16, "vary": 0, "filter": {"type": "low", "freq_hz": 5000, "q": 0.8}, "gain": 1}]},
+    "alert_doors": {"bus": "alerts", "reach_m": 1, "gain": 0.6, "most": 2, "variants": 1, "length_s": 3.2, "layers": [
+      {"src": "metal", "freq_hz": 88, "env": {"a": 0.002, "d": 0.5}, "gain": 0.9},
+      {"src": "brown", "env": {"a": 0.25, "h": 1.7, "d": 0.9}, "filter": {"type": "low", "freq_hz": 260, "q": 0.9}, "gain": 0.8},
+      {"src": "saw", "freq_hz": [42, 58], "env": {"a": 0.3, "h": 1.6, "d": 0.8}, "sweep_s": 1.4, "voices": 3, "spread": 0.3, "filter": {"type": "low", "freq_hz": 420, "q": 0.9}, "am": {"hz": 9, "depth": 0.35}, "gain": 0.5}]},
+    "alert_doors_shut": {"bus": "alerts", "reach_m": 1, "gain": 0.7, "most": 2, "variants": 1, "length_s": 1.6, "layers": [
+      {"src": "sine", "freq_hz": [96, 34], "env": {"a": 0.001, "d": 0.5}, "sweep_s": 0.2, "gain": 1},
+      {"src": "metal", "freq_hz": 74, "env": {"a": 0.001, "d": 1.1}, "gain": 0.8},
+      {"src": "noise", "env": {"a": 0.001, "d": 0.12}, "filter": {"type": "low", "freq_hz": 900, "q": 0.8}, "gain": 0.5}]},
     "alert_empty": {"bus": "alerts", "reach_m": 1, "gain": 0.4, "most": 2, "variants": 1, "length_s": 0.22, "layers": [
       {"src": "noise", "env": {"a": 0.0005, "d": 0.02}, "filter": {"type": "band", "freq_hz": 2600, "q": 1.5}, "gain": 0.6},
       {"src": "metal", "freq_hz": 1500, "env": {"a": 0.0005, "d": 0.08}, "delay_s": 0.05, "gain": 0.4}]},
