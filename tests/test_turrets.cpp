@@ -1,5 +1,6 @@
 // Turrets that aim, a locked target, and shields that tear where they are hit.
 #include "access/loop.h"
+#include "sim/weapons.h"
 
 #include "tests/shared.h"
 
@@ -449,5 +450,42 @@ TEST_CASE("up close, turrets hit the spot under the reticle, whoever is locked a
         MESSAGE(std::string(type), " at ", speed, " m/s", std::string(other ? ", another ship locked" : ""), ": ", n, " turrets, the worst points ", worst, " m beside the spot");
         CHECK(n > 0);
         CHECK(worst < (speed > 0 ? 20 : 2));  // on the move they trail a little, less than the 0.6 degrees at which they fire
+    }
+}
+TEST_CASE("where a piece has broken off there is no hull left to hit, and no shield") {
+    for (const auto& [type, zone] : {std::pair{"isd_imperial_1", "terrace_aft"}, {"isd_imperial_1", "mid_core_upper"}, {"mc_cruiser", "belly_fore"}, {"mc_cruiser", "neck_upper_p"}}) {
+        CAPTURE(std::string(type)); CAPTURE(std::string(zone));
+        Deck d;
+        const u64 s = d.ship(type, "s", "a", {});
+        const ShipType& t = d.world.catalog->ships.at(type);
+        const ZoneBox& block = *std::ranges::find(t.zones, std::string(zone), &ZoneBox::id);
+        auto rain = [&] {  // from all round, on the block and what is next to it
+            for (int k = 0; k < 160; ++k) {
+                const double a = k * 2.399963, up = 1 - (k + 0.5) * 2 / 160, r = std::sqrt(1 - up * up);
+                const DVec3 way{r * std::cos(a), up, r * std::sin(a)}, to = to_double((block.low + block.high) * 0.5f) + DVec3{std::sin(k * 1.7) * t.width_m * 0.1, 0, std::sin(k * 0.77) * t.length_m * 0.1} + d.world.get<Transform>(s)->pos_m;
+                d.shot("laser_battery", to + way * (t.radius_m * 0.6), way * -3600.0);
+                if (k % 40 == 39) d.ticks(1);
+            }
+            d.ticks(16);
+        };
+        auto count = [&](bool astray) {
+            const u64 gone = d.world.get<Hull>(s)->gone;
+            int n = 0;
+            for (const NetCell& c : d.world.net) if (c.ship.id == s) {
+                double here = 1e30, there = 1e30;
+                for (size_t i = 0; i < t.zones.size(); ++i) { double& far = gone >> i & 1 ? there : here; far = std::min(far, distance_to_box(c.at, t.zones[i].low, t.zones[i].high)); }
+                n += !astray || there < here;
+            }
+            return n;
+        };
+        rain();
+        const int before = count(false);
+        d.run("damage.detach_zone", {{"ship", "/ships/s"}, {"zone", zone}});
+        d.ticks(3);
+        CHECK(count(false) < before);
+        CHECK(count(true) == 0);
+        rain();  // hits nothing where there is nothing, and so grows no new patches there
+        MESSAGE(std::string(type), " without ", std::string(zone), ": ", before, " worn patches before, ", count(false), " now, ", count(true), " of them where hull is gone");
+        CHECK(count(true) <= 2);
     }
 }

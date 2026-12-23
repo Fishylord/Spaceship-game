@@ -12,6 +12,14 @@ Bolts, beams, explosions, plumes and glowing damage are all real light sources. 
 
 ## Design
 
+### What is built now
+
+Whatever glows is also a light: round glows, fire and bolts, straight from the list that draws them. The renderer keeps the 48 that matter most from the camera and every hull pixel adds them all, matt and mirrored, without shadows.
+
+![fire and bolts light a deck](../../../images/many-lights/2026-12-23%20fire%20and%20bolts%20light%20a%20deck.png)
+
+*2026-12-23: a burning Star Destroyer, and turbolaser bolts that colour its deck.*
+
 ### Choice
 
 | Option | Cost as lights grow | Shadows | Verdict |
@@ -103,7 +111,7 @@ R4 goal: 1.2 ms for sampling at 1707 × 960, plus light upload inside the scene 
 
 ## Build steps
 
-1. M3: Light list with stable ids; clustered grid shading.
+1. [~] M3: Light list with stable ids; clustered grid shading. Built: a list of 48 without ids or grid.
 2. M5: RTXDI integration, DI only, guides into Ray Reconstruction.
 3. M5: Run the gate test and record the decision.
 4. M9: Beam and salvo lights for the second setting; retune.

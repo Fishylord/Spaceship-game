@@ -6,7 +6,23 @@ Vec3 least(Vec3 a, Vec3 b) { return {std::min(a.x, b.x), std::min(a.y, b.y), std
 Vec3 most(Vec3 a, Vec3 b) { return {std::max(a.x, b.x), std::max(a.y, b.y), std::max(a.z, b.z)}; }
 }  // namespace
 
-void HitShape::build() {
+// Twice as far from a box counts four times; 0 inside.
+static double far_from(const std::pair<Vec3, Vec3>& box, Vec3 p) {
+    const Vec3 d = most(most(box.first - p, p - box.second), {0, 0, 0});
+    return dot(to_double(d), to_double(d));
+}
+
+u32 HitShape::zone_at(const Triangle& t, Vec3 p) const {
+    if (!t.across) return t.zone;
+    u32 best = t.zone;
+    double least = far_from(zones_[t.zone], p);
+    for (u32 z = 0; z < zones_.size() && least > 0; ++z) if (const double d = far_from(zones_[z], p); d < least) { least = d; best = z; }
+    return best;
+}
+
+void HitShape::build(std::vector<std::pair<Vec3, Vec3>> zones) {
+    zones_ = std::move(zones);
+    for (Triangle& t : triangles_) t.across = t.zone < zones_.size() && (far_from(zones_[t.zone], t.a) > 0 || far_from(zones_[t.zone], t.b) > 0 || far_from(zones_[t.zone], t.c) > 0);
     nodes_.clear();
     if (triangles_.empty()) return;
     nodes_.reserve(triangles_.size());
@@ -66,7 +82,7 @@ std::optional<ShapeHit> HitShape::first(DVec3 from, DVec3 to, u64 gone) const {
         }
         for (u32 i = n.first; i < n.first + n.count; ++i) {
             const Triangle& t = triangles_[i];
-            if (gone >> t.zone & 1) continue;
+            if (!t.across && gone >> t.zone & 1) continue;
             const DVec3 a = to_double(t.a), e1 = to_double(t.b) - a, e2 = to_double(t.c) - a, p = cross(d, e2);
             const double det = dot(e1, p);
             if (std::abs(det) < 1e-12) continue;
@@ -77,9 +93,11 @@ std::optional<ShapeHit> HitShape::first(DVec3 from, DVec3 to, u64 gone) const {
             const double v = dot(d, q) / det, when = dot(e2, q) / det;
             if (v < -1e-9 || u + v > 1 + 1e-9 || when < 0 || when > 1) continue;
             if (best && (when > best->when || (when == best->when && t.zone >= best->zone))) continue;  // the order of the tree must not matter
+            const u32 zone = gone ? zone_at(t, to_float(from + d * when)) : t.zone;
+            if (gone >> zone & 1) continue;
             DVec3 normal = normalized(cross(e1, e2));
             if (dot(normal, d) > 0) normal = normal * -1.0;
-            best = ShapeHit{when, to_float(normal), t.zone};
+            best = ShapeHit{when, to_float(normal), zone};
         }
     }
     return best;

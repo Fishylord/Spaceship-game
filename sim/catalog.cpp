@@ -294,7 +294,9 @@ struct Build {
         }
     }
     void measure() {
-        t.shape.build();
+        std::vector<std::pair<Vec3, Vec3>> boxes;
+        for (const ZoneBox& b : t.zones) boxes.emplace_back(b.low, b.high);
+        t.shape.build(std::move(boxes));
         t.radius_m = 0;
         t.low = {1e30f, 1e30f, 1e30f};
         t.high = t.low * -1.f;

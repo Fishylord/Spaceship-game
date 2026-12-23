@@ -43,7 +43,7 @@ A grey, full-size Star Destroyer with 135 turrets, sunlight, ray-traced shadows 
 ## Tasks
 
 <!-- steps:start -->
-25 of 40 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+26 of 40 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
 
 ### Engine
 
@@ -67,7 +67,7 @@ A grey, full-size Star Destroyer with 135 turrets, sunlight, ray-traced shadows 
 - [Sun, shadows and ambient light](../01-engine/rendering/lighting/sun-and-shadows.md)
   - [ ] Sun ray with soft cone, Ray Reconstruction guides. Four sun rays and four short sky rays per pixel; no Ray Reconstruction yet. *(being built)*
 - [Materials](../01-engine/rendering/materials.md)
-  - [ ] Grey material with roughness and specular anti-aliasing. The anti-aliasing of highlights is missing. *(being built)*
+  - [x] Grey material with roughness and specular anti-aliasing.
 - [Rendering performance](../01-engine/rendering/performance.md)
   - [x] Benchmark runner, camera path, JSON report, M2 proof. `python tools/bench.py`, seven fixed views.
 - [Post and upscaling](../01-engine/rendering/post-and-upscaling.md)

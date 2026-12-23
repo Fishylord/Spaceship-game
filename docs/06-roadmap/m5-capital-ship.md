@@ -54,7 +54,7 @@ The full Imperial Star Destroyer: 135 guns, 7 engines, shield domes, hangars and
   - [ ] RTXDI integration, DI only, guides into Ray Reconstruction.
   - [ ] Run the gate test and record the decision.
 - [Sun, shadows and ambient light](../01-engine/rendering/lighting/sun-and-shadows.md)
-  - [ ] Bounce and reflection ray with hit shading; contact shadows.
+  - [ ] Bounce and reflection ray with hit shading; contact shadows. Built: the reflection ray. *(being built)*
 - [Materials](../01-engine/rendering/materials.md)
   - [ ] Windows with interior mapping; material tile dispatch.
 - [Rendering performance](../01-engine/rendering/performance.md)

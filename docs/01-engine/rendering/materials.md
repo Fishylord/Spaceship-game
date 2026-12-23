@@ -12,6 +12,28 @@ One metallic-roughness GGX material model, built for hulls that are far too larg
 
 ## Design
 
+### What is built now
+
+Everything a hull is made of is worked out per pixel in `shaders/ship.slang`, from the colour, roughness and metalness in the model and one texture.
+
+| Part | How |
+| --- | --- |
+| Metal | One texture of 1,024 x 1,024 with all smaller sizes, made from noise at the start (`engine/surfaces.cpp`): how the surface leans, scratches and chips, grime. Laid on from three sides in three sizes, so nothing repeats to the eye |
+| Plates | Rows of uneven plates in four sizes. Each has its own tone and polish and leans up to about 1 degree, so light runs over them unevenly. Edges are bevelled. A few are replaced or bare |
+| Wear | Paint goes first along plate edges, where chips and scratches meet. Under it is bright, smoother metal |
+| Paint | At least 55% metal on plated hulls, and white paint is light grey: only the sun makes it white |
+| Highlights | GGX. Where the surface bends within a pixel it is treated as rougher, so far hulls do not sparkle |
+
+![Star Destroyer deck](../../images/materials/2026-12-23%20star%20destroyer%20deck.png)
+
+*2026-12-23: plates, bevels, stains and chips on a Star Destroyer.*
+
+![X-wing](../../images/materials/2026-12-23%20x-wing%20up%20close.png)
+
+*2026-12-23: the closest view behind an X-wing.*
+
+The rest of this chapter is the plan for later.
+
 ### Why layers
 
 A 1,600 m warship has about 2.0 million m² of surface. At 1 cm per texel that is 2.0e10 texels, about 20 GB for a single BC7 channel set. So unique texels are spent only on what tiling cannot express.
@@ -125,8 +147,8 @@ Material resolve with decals: 0.8 ms goal in R4. Worst damage case: one 300 × 3
 
 ## Build steps
 
-1. [~] M2: Grey material with roughness and specular anti-aliasing. The anti-aliasing of highlights is missing.
-2. M4: Tiling, trim and section masks; decals.
+1. [x] M2: Grey material with roughness and specular anti-aliasing.
+2. [~] M4: Tiling, trim and section masks; decals. Built: the tiling metal, plates and wear.
 3. M4: Damage masks, scorch, melt, cooling glow.
 4. M5: Windows with interior mapping; material tile dispatch.
 5. M10: Texture streaming, detail layers, weathering.

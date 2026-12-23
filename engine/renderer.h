@@ -25,6 +25,7 @@ public:
 private:
     struct Flame { float place[4], along[4], colour[4]; };  // along[3]: which kind, see shaders/plume.slang
     struct Instance { float rows[3][4], look[4]; u32 state[4]; };          // must match shaders/ship.slang
+    struct Lamp { float at[4], colour[4]; };  // must match shaders/ship.slang. The first one holds only their number
     struct Draw { const Meshes::Mesh* mesh; u32 part, first, count, first_index, indices; bool cut; };
     struct Mark { float at[4], normal[4], along[4], look[4], bare[4]; };  // must match shaders/marks.slang
     void handle_input(double dt);
@@ -34,6 +35,7 @@ private:
     double missile_lag(const SceneMissile& m) const;
     void add_ships(const View& view, const SceneShip* shown, float height_px, float tan_x, float tan_y, std::vector<Draw>& draws);
     void add_marks(const View& view, float height_px, float tan_x, float tan_y);
+    void add_lamps(const std::vector<Flame>& flames);
     void add_effects(const View& view, std::vector<Flame>& flames);
     void draw_markers();
     void turret_markers(const SceneShip& own, const Pose& pose, const View& view, float s, const std::function<std::optional<std::pair<float, float>>(Vec3)>& on_screen);
@@ -62,7 +64,10 @@ private:
     std::vector<PartBox> zone_boxes_;
     std::vector<Mark> marks_;
     nvrhi::TextureHandle no_marks_;
-    nvrhi::SamplerHandle smooth_;
+    nvrhi::TextureHandle metal_;                             // what hulls are made of, see engine/surfaces.h
+    nvrhi::BufferHandle lamp_buffer_;                        // flames, bolts and blasts that light up what is near them
+    std::vector<Lamp> lamps_;
+    nvrhi::SamplerHandle smooth_, tiled_;
     nvrhi::rt::AccelStructHandle world_rays_;                // every ship and turret, for shadow rays
     std::vector<Instance> instances_;
     std::vector<nvrhi::rt::InstanceDesc> ray_instances_;

@@ -1,5 +1,6 @@
 #include "engine/renderer.h"
 #include "base/files.h"
+#include "engine/surfaces.h"
 
 #include <numbers>
 
@@ -13,7 +14,7 @@ struct GlowConstants { float pixel[2], a, b; };  // must match shaders/down.slan
 static_assert(sizeof(ViewConstants) <= 128);
 enum Kind : int { kFlame, kRound, kBolt, kDisc, kFire, kNet };  // must match shaders/plume.slang
 constexpr float kNear = 0.1f, kDustBox = 160;
-constexpr u32 kDustCount = 1400, kMaxFlames = 65536, kMaxInstances = 16384, kMaxParts = 2048, kSamples = 4, kGlowSteps = 5, kMaxMarks = 8192, kMaxZoneRows = 4096;
+constexpr u32 kDustCount = 1400, kMaxFlames = 65536, kMaxInstances = 16384, kMaxParts = 2048, kSamples = 4, kGlowSteps = 5, kMaxMarks = 8192, kMaxZoneRows = 4096, kMaxLamps = 48;
 
 ViewConstants constants_of(const View& v, float width, float height, Vec3 streak) {
     ViewConstants c{};
@@ -70,8 +71,13 @@ Renderer::Renderer(Gpu& gpu, Access& access, SceneFeed& feed, Window* window)
     boxes.byteSize = kMaxZoneRows * sizeof(PartBox);
     boxes.debugName = "broken_zones";
     zone_buffer_ = d->createBuffer(boxes);
+    boxes.byteSize = (kMaxLamps + 1) * sizeof(Lamp);
+    boxes.structStride = sizeof(Lamp);
+    boxes.debugName = "lamps";
+    lamp_buffer_ = d->createBuffer(boxes);
     l.bindings = {nvrhi::BindingLayoutItem::PushConstants(0, sizeof(ViewConstants)), nvrhi::BindingLayoutItem::RayTracingAccelStruct(0), nvrhi::BindingLayoutItem::StructuredBuffer_SRV(1),
-                  nvrhi::BindingLayoutItem::Texture_SRV(2), nvrhi::BindingLayoutItem::StructuredBuffer_SRV(3), nvrhi::BindingLayoutItem::Texture_SRV(4), nvrhi::BindingLayoutItem::Texture_SRV(5)};
+                  nvrhi::BindingLayoutItem::Texture_SRV(2), nvrhi::BindingLayoutItem::StructuredBuffer_SRV(3), nvrhi::BindingLayoutItem::Texture_SRV(4), nvrhi::BindingLayoutItem::Texture_SRV(5),
+                  nvrhi::BindingLayoutItem::Texture_SRV(6), nvrhi::BindingLayoutItem::StructuredBuffer_SRV(7), nvrhi::BindingLayoutItem::Sampler(0)};
     ship_layout_ = d->createBindingLayout(l);
     l.bindings = {nvrhi::BindingLayoutItem::PushConstants(0, sizeof(ViewConstants)), nvrhi::BindingLayoutItem::Texture_SRV(0)};
     mark_layout_ = d->createBindingLayout(l);
@@ -82,6 +88,7 @@ Renderer::Renderer(Gpu& gpu, Access& access, SceneFeed& feed, Window* window)
     for (u32 i = 0; i <= kGlowSteps; ++i) l.bindings.push_back(nvrhi::BindingLayoutItem::Texture_SRV(i));
     post_layout_ = d->createBindingLayout(l);
     smooth_ = d->createSampler(nvrhi::SamplerDesc().setAllFilters(true).setAllAddressModes(nvrhi::SamplerAddressMode::Clamp));
+    tiled_ = d->createSampler(nvrhi::SamplerDesc().setAllFilters(true).setMaxAnisotropy(8).setAllAddressModes(nvrhi::SamplerAddressMode::Wrap));
 
     const auto behind = [this](nvrhi::GraphicsPipelineDesc& p, bool write) {  // depth runs from 1 near to 0 far
         p.bindingLayouts = {view_layout_};
@@ -237,8 +244,10 @@ void Renderer::add_ships(const View& view, const SceneShip* shown, float height_
         if (const auto& rays = cut ? cut->rays : mesh.parts[part].rays; rays && ray_instances_.size() < kMaxInstances && !(shown && viewer_.apart() > 0)) {  // a ship pulled apart throws no shadows on itself
             static_assert(sizeof(nvrhi::rt::AffineTransform) == sizeof o.instance.rows);
             nvrhi::rt::InstanceDesc r;
+            u32 shade = 0;  // its paint, for reflections in others
+            for (int k = 0; k < 3; ++k) shade |= u32(std::min(255.f, float(mesh.mean_colour >> (8 * k) & 255) * std::sqrt(std::min(1.f, look[0])))) << (8 * k);
             std::memcpy(&r.transform, o.instance.rows, sizeof o.instance.rows);
-            r.setBLAS(rays).setInstanceMask(0xff).setFlags(nvrhi::rt::InstanceFlags::TriangleCullDisable);
+            r.setBLAS(rays).setInstanceMask(0xff).setInstanceID(shade).setFlags(nvrhi::rt::InstanceFlags::TriangleCullDisable);
             ray_instances_.push_back(r);
         }
         if (!visible) return;
@@ -505,6 +514,25 @@ void Renderer::add_effects(const View& view, std::vector<Flame>& flames) {
     }
 }
 
+// What glows lights up the hulls round it. Out of everything that does, the ones that matter most from here.
+void Renderer::add_lamps(const std::vector<Flame>& flames) {
+    std::vector<std::pair<float, Lamp>> all;
+    for (const Flame& f : flames) {
+        const int kind = int(f.along[3] + 0.5f);
+        if (kind != kRound && kind != kFire && kind != kBolt) continue;
+        const float r = f.place[3], bright = std::max({f.colour[0], f.colour[1], f.colour[2]}), far2 = f.place[0] * f.place[0] + f.place[1] * f.place[1] + f.place[2] * f.place[2];
+        const float size = kind == kBolt ? r * 2 + 0.25f * std::sqrt(f.along[0] * f.along[0] + f.along[1] * f.along[1] + f.along[2] * f.along[2]) : r;
+        const float power = bright * size * size * (kind == kBolt ? 0.6f : kind == kFire ? 2.5f : 1.8f), reach = std::sqrt(power / 0.01f);
+        if (reach * reach < far2 * 1e-4f) continue;  // lights up less than a few pixels
+        const float k = power / std::max(1e-6f, bright);
+        all.push_back({power / (far2 + reach * reach * 0.05f), {{f.place[0], f.place[1], f.place[2], reach}, {f.colour[0] * k, f.colour[1] * k, f.colour[2] * k, size}}});
+    }
+    const size_t n = std::min<size_t>(all.size(), kMaxLamps);
+    std::ranges::partial_sort(all, all.begin() + std::ptrdiff_t(n), std::greater{}, [](const auto& a) { return a.first; });
+    lamps_.assign(1, {{float(n), 0, 0, 0}, {}});
+    for (size_t i = 0; i < n; ++i) lamps_.push_back(all[i].second);
+}
+
 void Renderer::add_scene(Graph& graph, Tex target, const View& view, bool viewer, std::vector<Flame>& flames) {
     const nvrhi::TextureDesc desc = graph.texture(target) ? graph.texture(target)->getDesc() : graph.desc(target);  // a copy: the list grows below
     const float w = float(desc.width), h = float(desc.height);
@@ -537,6 +565,9 @@ void Renderer::add_scene(Graph& graph, Tex target, const View& view, bool viewer
     if (!viewer || shown) add_ships(view, shown, h, v.right[3], v.up[3], *draws);
     else { instances_.clear(); ray_instances_.clear(); }
     if (!viewer) add_effects(view, flames);
+    add_lamps(flames);
+    if (!metal_) metal_ = make_metal(gpu_.device(), cmd_);
+    cmd_->writeBuffer(lamp_buffer_, lamps_.data(), lamps_.size() * sizeof(Lamp));
     if (!instances_.empty()) cmd_->writeBuffer(instance_buffer_, instances_.data(), instances_.size() * sizeof(Instance));
     if (!zone_boxes_.empty()) cmd_->writeBuffer(zone_buffer_, zone_boxes_.data(), zone_boxes_.size() * sizeof(PartBox));
     if (!marks_.empty()) cmd_->writeBuffer(mark_buffer_, marks_.data(), marks_.size() * sizeof(Mark));
@@ -562,7 +593,8 @@ void Renderer::add_scene(Graph& graph, Tex target, const View& view, bool viewer
         nvrhi::BindingSetDesc b;
         auto picture = [&](u32 slot, u32 i) { return nvrhi::BindingSetItem::Texture_SRV(slot, light && marked ? graph.texture(hurt[i]) : no_marks_.Get()); };
         b.bindings = {nvrhi::BindingSetItem::PushConstants(0, sizeof(ViewConstants)), nvrhi::BindingSetItem::RayTracingAccelStruct(0, world_rays_), nvrhi::BindingSetItem::StructuredBuffer_SRV(1, part_buffer_),
-                      picture(2, 0), nvrhi::BindingSetItem::StructuredBuffer_SRV(3, zone_buffer_), picture(4, 1), picture(5, 2)};
+                      picture(2, 0), nvrhi::BindingSetItem::StructuredBuffer_SRV(3, zone_buffer_), picture(4, 1), picture(5, 2),
+                      nvrhi::BindingSetItem::Texture_SRV(6, metal_), nvrhi::BindingSetItem::StructuredBuffer_SRV(7, lamp_buffer_), nvrhi::BindingSetItem::Sampler(0, tiled_)};
         const nvrhi::BindingSetHandle set = gpu_.device()->createBindingSet(b, ship_layout_);
         for (const Draw& i : *draws) {
             nvrhi::GraphicsState state;

@@ -59,8 +59,9 @@ Smoothing uses a critically damped spring on real time, so it behaves the same w
 | Name | Starting value | Range | Source |
 | --- | --- | --- | --- |
 | Vertical field of view, flight | 70° | 60 to 100° | tuned |
-| Chase distance | 2.5 ship lengths | 1.5 to 8 | tuned |
-| Zoom factor per wheel notch | 1.25 | 1.1 to 1.6 | tuned |
+| Chase distance | 1.6 ship lengths for ships up to 100 m, 2.5 for great ones | 0.75 to 15, on great ships 0.3 to 15 | tuned; the wheel changes it, and each of the two sizes keeps its own |
+| Distance per wheel notch | × 0.85 | 0.6 to 0.9 | tuned |
+| Lift up close | Half the ship's height and 0.7 m, less 15% of the distance | — | tuned, so that the view passes over the ship |
 | Position spring time | 0.12 s | 0 to 0.5 s | estimate |
 | Transition time | 0.5 s | 0 to 0.8 s | tuned |
 | Minimum pick radius | 12 px | 8 to 24 px | estimate |

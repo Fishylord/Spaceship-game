@@ -1,4 +1,5 @@
-// Ships: one sun with ray-traced soft shadows, shaded corners, a pattern of fine plates that appears as you get closer, and what hits have done.
+// Ships: painted and bare metal plates under one sun with ray-traced soft shadows, lit by flames and blasts near them, mirroring space and
+// each other; and what hits have done. See docs/01-engine/rendering/materials.md.
 import common;
 import hull;
 
@@ -6,6 +7,10 @@ RaytracingAccelerationStructure world : register(t0);
 Texture2D<float4> marks : register(t2);    // burnt black, bare metal, hole, glow
 Texture2D<float4> dents : register(t4);    // which way the surface is bent; w: how large the mark is
 Texture2D<float4> metals : register(t5);   // colour of the bare metal, times how bare it is; w: soot from all hits together
+Texture2D<float4> metal_skin : register(t6);  // how the surface leans (xy), where paint is worn through (z), grime (w): see engine/surfaces.h
+struct Lamp { float4 at, colour; };        // at.w: how far it reaches; colour.w: its size. The first one holds their number
+StructuredBuffer<Lamp> lamps_near : register(t7);
+SamplerState tiled : register(s0);
 
 [shader("vertex")]
 Pixel vs_main(Vertex v) { return hull_vertex(v); }
@@ -23,11 +28,35 @@ bool blocked(float3 from, float3 way, float reach)
     return q.CommittedStatus() != COMMITTED_NOTHING;
 }
 
-// Rows of plates of uneven length in four sizes, each fading in once a plate covers a few pixels.
-void plates(float3 at, float3 n, float unit, float pixel, inout float tone, inout float rough)
+// What a look along a ray meets: how far, and roughly how bright it is. Its paint comes with the ray; which way it faces is not known.
+bool mirrored(float3 from, float3 way, float reach, out float far, out float3 light)
 {
-    float3 a = abs(n);
-    float2 uv = a.x > a.y && a.x > a.z ? at.zy : a.y > a.z ? at.xz : at.xy;
+    RayDesc r;
+    r.Origin = from;
+    r.Direction = way;
+    r.TMin = 0;
+    r.TMax = reach;
+    RayQuery<RAY_FLAG_FORCE_OPAQUE | RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES> q;
+    q.TraceRayInline(world, RAY_FLAG_NONE, 0xff, r);
+    q.Proceed();
+    far = reach;
+    light = 0;
+    if (q.CommittedStatus() == COMMITTED_NOTHING) return false;
+    far = q.CommittedRayT();
+    uint c = q.CommittedInstanceID();
+    float3 paint = pow(float3(c & 255, c >> 8 & 255, c >> 16 & 255) / 255, 2.2);
+    float3 place = from + way * far;
+    float lit = blocked(place - way * (far * 0.001 + 0.01) + sun_direction * (far * 0.001 + 0.01), sun_direction, 60000) ? 0 : 0.55;
+    light = paint * (lit * sun_colour * 1.75 + 0.05);
+    return true;
+}
+
+struct Skin { float tone, rough, worn, metal; float2 lean; };
+
+// Rows of plates of uneven length in four sizes, each fading in once a plate covers a few pixels. No two lie quite alike: each has its own
+// tone and polish and leans a little, so that light runs over them unevenly. Their edges are bevelled, and worn first.
+void plates(float2 uv, float unit, float pixel, inout Skin s)
+{
     float cell = unit;
     for (int i = 0; i < 4; ++i, cell *= 0.29)
     {
@@ -36,20 +65,57 @@ void plates(float3 at, float3 n, float unit, float pixel, inout float tone, inou
         float2 q = uv / cell + i * 7.31;
         float row = floor(q.y), wide = 0.45 + hash21(float2(row, i + 3.0)) * 0.9;
         q.x = q.x * wide + hash21(float2(row, i + 11.0)) * 5;
-        float2 id = floor(q), f = frac(q);
-        float edge = min(min(f.x, 1 - f.x) / wide, min(f.y, 1 - f.y)) * cell, gap = cell * 0.011, width = max(gap, pixel * 0.6);
+        float2 id = floor(q), f = frac(q), side = float2(min(f.x, 1 - f.x) / wide, min(f.y, 1 - f.y)) * cell;
+        float edge = min(side.x, side.y), gap = cell * 0.011, width = max(gap, pixel * 0.6);
         float seam = (1 - smoothstep(width * 0.5, width * 1.5, edge)) * (gap / width);
-        float r = hash21(id + i * 17.0);
-        tone *= 1 + ((r - 0.5) * 0.13 - seam * 0.55) * seen;
-        rough += (hash21(id + 5.0) - 0.5) * 0.12 * seen;
+        float r = hash21(id + i * 17.0), r2 = hash21(id + 5.0), r3 = hash21(id * 1.7 + 9.0);
+        s.tone *= 1 + ((r - 0.5) * 0.16 - seam * 0.6) * seen;
+        s.rough += (r2 - 0.5) * 0.28 * seen;
+        if (i == 1 || i == 2)  // here and there one that was replaced, or never painted
+        {
+            s.tone *= 1 - 0.15 * step(r3, 0.09) * seen;
+            float bare = step(0.965, r3) * seen * 0.65;
+            s.metal = max(s.metal, bare);
+            s.tone *= 1 - 0.22 * bare;
+            s.rough -= 0.12 * bare;
+        }
+        s.lean += (float2(r3, r2) - 0.5) * (i == 0 ? 0.030 : 0.022) * seen;
+        float bevel = max(gap * 2.2, pixel * 0.8);
+        float2 outward = side.x < side.y ? float2(f.x < 0.5 ? -1 : 1, 0) : float2(0, f.y < 0.5 ? -1 : 1);
+        s.lean += outward * saturate(1 - abs(edge - gap * 1.6) / bevel) * saturate(gap * 2.2 / bevel) * 0.45 * seen;
+        s.worn += (1 - smoothstep(gap, gap * 7, edge)) * 0.30 * seen * saturate(gap * 7 / pixel - 0.5);
         // Some plates carry a small vent or hatch.
         if (r > 0.9)
         {
             float2 c = abs(f - 0.5) * 2;
-            float hatch = step(max(c.x, c.y), 0.55) * step(0.42, max(c.x, c.y)) + step(max(c.x, c.y), 0.42) * step(0.5, frac(f.y * 9)) * 0.7;
-            tone *= 1 - hatch * 0.35 * saturate(seen * 2 - 1);
+            float near = max(c.x, c.y), rim = step(near, 0.55) * step(0.42, near), slats = step(near, 0.42);
+            float strong = saturate(seen * 2 - 1);
+            s.tone *= 1 - (rim * 0.3 + slats * step(0.5, frac(f.y * 9)) * 0.4) * 0.6 * strong;
+            s.lean += float2(0, (frac(f.y * 9) - 0.5) * 0.5) * slats * strong * saturate(cell / pixel / 60);
         }
     }
+}
+
+// The metal itself, laid on from three sides and blended, in two sizes so that it does not repeat to the eye.
+float4 skin_at(float3 at, float3 n, float size, out float3 lean)
+{
+    float3 w = pow(abs(n), 6);
+    w /= w.x + w.y + w.z;
+    float4 sum = 0;
+    lean = 0;
+    float2 u = at.zy / size, v = at.xz / size, t = at.xy / size;
+    float4 a = metal_skin.Sample(tiled, u), b = metal_skin.Sample(tiled, v), c = metal_skin.Sample(tiled, t);
+    lean = float3(0, a.y - 0.5, a.x - 0.5) * w.x + float3(b.x - 0.5, 0, b.y - 0.5) * w.y + float3(c.x - 0.5, c.y - 0.5, 0) * w.z;
+    return a * w.x + b * w.y + c * w.z;
+}
+
+// Light thrown back by a rough mirror (GGX), without the colour and strength of what shines on it.
+float3 glint(float3 n, float3 to_eye, float3 to_light, float rough, float3 dark)
+{
+    float3 h = normalize(to_eye + to_light);
+    float nh = saturate(dot(n, h)), nl = saturate(dot(n, to_light)), nv = clamp(dot(n, to_eye), 0.05, 1), a = rough * rough, a2 = a * a;
+    float d = a2 / (3.14159 * pow(nh * nh * (a2 - 1) + 1, 2)), see = 0.5 / max(lerp(2 * nl * nv, nl + nv, a), 1e-3);
+    return d * see * (dark + (1 - dark) * pow(1 - saturate(dot(h, to_eye)), 5)) * nl;
 }
 
 // The colour of the part a point belongs to: an engine or gun if it is inside its box, else the zone its triangle belongs to.
@@ -120,17 +186,42 @@ float4 ps_main(Pixel p) : SV_Target
     bool within = dot(n, to_eye) < 0;  // looking at the inside of the shell: only possible where the ship is torn open
     if (within) n = -n;
     float pixel = far * 2 * view.up.w / view.size_px.y / max(0.2, dot(n, to_eye));
-    float tone = 1, rough = p.surface.x, metal = p.surface.y;
-    if (p.surface.w > 0.01) plates(p.local, p.local_normal, p.surface.w * 8, pixel, tone, rough);
-    float unit = max(p.surface.w * 8, 0.4);
-    // Soot and wear: broad patches, streaks along the ship, and scuffs that show the metal under the paint.
-    float dirt = noise(p.local / unit * 0.35) * 0.6 + noise(p.local / unit * float3(1.3, 0.5, 0.4)) * 0.4;
-    float streaks = noise(p.local / unit * float3(5, 5, 0.6) + 40);
-    tone *= 0.62 + 0.42 * dirt + 0.14 * streaks;
-    float scuff = smoothstep(0.80, 0.90, noise(p.local / unit * 3.1 + 9) * 0.6 + noise(p.local / unit * 9 + 3) * 0.4) * saturate(unit / pixel / 30 - 0.3) * (p.surface.w > 0.01 ? 1 : 0);
-    tone *= 1 - 0.45 * scuff;
-    rough = clamp(rough + (dirt - 0.5) * 0.15, 0.05, 1);
-    float3 paint = p.colour.rgb * tone * p.look.x;
+    float rough = p.surface.x, metal = p.surface.y, unit = max(p.surface.w * 8, 0.4);
+    bool plated = p.surface.w > 0.01;
+    float3 ln = normalize(dot(p.local_normal, p.local_normal) > 1e-8 ? p.local_normal : float3(0, 1, 0)), a = abs(ln), lean = 0;
+    Skin skin = { 1, rough, 0, 0, float2(0, 0) };
+    if (plated)
+    {
+        float2 uv = a.x > a.y && a.x > a.z ? p.local.zy : a.y > a.z ? p.local.xz : p.local.xy;
+        plates(uv, unit, pixel, skin);
+        lean = a.x > a.y && a.x > a.z ? float3(0, skin.lean.y, skin.lean.x) : a.y > a.z ? float3(skin.lean.x, 0, skin.lean.y) : float3(skin.lean, 0);
+    }
+    // The metal under the paint: fine grain close by, dents and stains over whole plates.
+    float3 fine_lean, wide_lean;
+    float4 fine = skin_at(p.local, ln, unit * 0.45, fine_lean), broad = skin_at(p.local + 13.7, ln, unit * 5.3, wide_lean), far_off = skin_at(p.local + 71, ln, unit * 31, wide_lean);
+    wide_lean = 0;
+    lean += fine_lean * (plated ? 0.42 : 0.10);
+    float grime = broad.w * 0.55 + far_off.w * 0.45;
+    skin.tone *= lerp(1.08, 0.60, smoothstep(0.22, 0.80, grime)) * (0.93 + 0.14 * fine.w);
+    skin.rough += (grime - 0.45) * 0.30 + (fine.w - 0.5) * 0.12;
+    float worn = plated ? smoothstep(0.42, 0.75, skin.worn * (0.5 + 1.2 * broad.z + 0.5 * far_off.z) * (0.35 + 0.9 * fine.z) + fine.z * 0.40 * (0.55 + 0.45 * broad.z)) : 0;
+    rough = clamp(skin.rough, 0.12, 1);
+    float3 paint = p.colour.rgb * skin.tone * p.look.x;
+    if (plated)
+    {
+        metal = max(max(metal, 0.55), skin.metal * 0.92);  // paint on these hulls is thin, with metal in it
+        paint *= 0.88 - 0.20 * smoothstep(0.35, 0.8, dot(p.colour.rgb, 0.3333));  // white hulls are light grey: only the sun makes them white
+        paint = lerp(paint, lerp(float3(0.42, 0.42, 0.43), p.colour.rgb, 0.35) * (0.8 + 0.3 * fine.w) * p.look.x, worn);
+        metal = lerp(metal, 0.95, worn);
+        rough = lerp(rough, 0.30 + 0.15 * fine.w, worn);
+    }
+    {
+        float3 back = cross(p.right, p.up);
+        float size = max(length(p.right), 1e-6);
+        float3 turned = (p.right * lean.x + p.up * lean.y) / size + back * (lean.z / (size * size));
+        n = normalize(n + (within ? -turned : turned));
+        if (dot(n, to_eye) < 0.02) n = normalize(n + to_eye * (0.03 - dot(n, to_eye)));
+    }
     float plain = 0;
     if (p.look.w > 0)
     {
@@ -156,7 +247,7 @@ float4 ps_main(Pixel p) : SV_Target
             float3 metal_colour = pow(bare.rgb / max(mark.y, 0.01), 2.2);
             paint = lerp(paint, metal_colour * (0.75 + 0.5 * noise(p.local / unit * 7)), mark.y);
             metal = lerp(metal, 0.9, mark.y);
-            rough = lerp(rough, 0.38, mark.y);
+            rough = lerp(rough, 0.30, mark.y);
             paint *= lerp(1, 0.035, mark.x);
             metal *= 1 - 0.8 * mark.x;
             rough = lerp(rough, 0.95, mark.x);
@@ -201,17 +292,53 @@ float4 ps_main(Pixel p) : SV_Target
     }
     open *= p.colour.a;
 
+    // Where the surface bends within a pixel it cannot mirror sharply; without this, far hulls would sparkle.
+    float3 dx = ddx(n), dy = ddy(n);
+    float a2 = min(1, rough * rough + min(0.25, 0.6 * (dot(dx, dx) + dot(dy, dy))));
+    rough = sqrt(a2);
     float3 dark = lerp(0.04, paint, metal), matt = paint * (1 - metal);
-    float3 half_ = normalize(sun_direction + to_eye);
-    float nh = saturate(dot(n, half_)), nv = clamp(dot(n, to_eye), 0.05, 1), nl = saturate(facing), a2 = pow(max(0.08, rough), 4);
-    float spread = a2 / (3.14159 * pow(nh * nh * (a2 - 1) + 1, 2)), k = pow(rough + 1, 2) / 8;
-    float3 shine = spread * (dark + (1 - dark) * pow(1 - saturate(dot(half_, to_eye)), 5)) / (4 * (nl * (1 - k) + k) * (nv * (1 - k) + k));
-    float3 light = (matt + min(shine, 12)) * nl * sun * sun_colour * 1.75;
-    // What little light space gives: the sky, light thrown back by the hull itself, and a weak rim so that shapes stay readable.
-    float3 rest = float3(0.065, 0.078, 0.108) * (0.8 + 0.2 * n.y) + sun_colour * 0.08 * saturate(0.4 - 0.6 * facing);
-    light += (matt + dark * 0.6) * rest * open;
+    float nv = clamp(dot(n, to_eye), 0.05, 1);
+    float3 light = 0;
+    if (sun > 0) light = (matt * saturate(facing) + min(glint(n, to_eye, sun_direction, max(rough, 0.16), dark) * 3.14159, 14)) * sun * sun_colour * 1.9;
+
+    // Flames, bolts and blasts close by. They cast no shadows.
+    int count = int(lamps_near[0].at.x);
+    for (int k = 1; k <= count; ++k)
+    {
+        Lamp one = lamps_near[k];
+        float3 d = one.at.xyz - p.place;
+        float d2 = dot(d, d), edge = saturate(1 - d2 / (one.at.w * one.at.w));
+        if (edge <= 0) continue;
+        float3 way = d / sqrt(max(d2, 1e-6));
+        float amount = edge * edge / (d2 + one.colour.w * one.colour.w);
+        float nl = saturate(dot(n, way) * 0.85 + 0.15);
+        light += one.colour.rgb * amount * (matt * nl + min(glint(n, to_eye, way, max(rough, 0.3), dark) * 3.14159, 6));
+    }
+
+    // Space all round: matt light from everywhere, and what the metal mirrors: hulls close by, and beyond them the sky.
+    float3 round = space_light(n) * 3.5 + float3(0.020, 0.025, 0.036) + sun_colour * 0.045 * saturate(0.4 - 0.6 * facing);
+    light += matt * round * open;
+    {
+        float3 mirror = reflect(-to_eye, n), sky = lerp(space_light(mirror) * 5.5, round, rough * 0.8) + float3(0.012, 0.015, 0.022);
+        float3 tint = dark + (max(1 - rough, dark) - dark) * pow(1 - nv, 5);
+        float2 fit = float2(-1.04, 1.04) * (min(pow(1 - rough, 2), exp2(-9.28 * nv)) * (1 - rough) + rough * -0.0275 + 0.0425) + float2(rough * -0.572 + 1.04, rough * 0.022 - 0.04);
+        tint = max(tint * 0.5 + (dark * fit.x + fit.y) * 0.5, 0);
+        float far;
+        float3 other;
+        float sharp = 1 - smoothstep(0.35, 0.75, rough), seen = open;
+        if (sharp > 0.02 && dot(mirror, n) > 0)
+        {
+            float2 r = float2(frac(turn * 3.7), frac(turn * 9.1)) - 0.5;
+            float3 s = normalize(cross(mirror, abs(mirror.y) < 0.9 ? float3(0, 1, 0) : float3(1, 0, 0)));
+            float3 way = normalize(mirror + (s * r.x + cross(mirror, s) * r.y) * rough * rough * 0.7);
+            bool met = mirrored(from, way, p.look.z * 60, far, other);
+            float clear = met ? 1 / (1 + far * rough * rough / (p.look.z * 2)) : 1;  // the farther, the more it blurs into the sky
+            sky = lerp(sky * lerp(open, 1, sharp * 0.7), met ? lerp(sky * 0.35 + other * 0.5, other, clear) : sky, sharp);
+            seen = 1;
+        }
+        light += sky * tint * seen;
+    }
     light += paint * plain * 0.35 * (0.35 + 0.65 * open) * (0.75 + 0.25 * dot(n, to_eye));  // coloured parts stay readable in the shade
-    light += dark * pow(1 - nv, 4) * 0.05 * open;
     light += p.colour.rgb * p.surface.z * 9 * p.look.y * lamps * saturate(p.look.z * 0.035 / pixel);  // lamps far smaller than a pixel would only sparkle
     light += inner_glow;
     return float4(all(isfinite(light)) ? clamp(light, 0, 40) : 0, 1);

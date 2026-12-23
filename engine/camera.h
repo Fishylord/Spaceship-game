@@ -51,7 +51,9 @@ private:
     Quat chase_rot_;
     std::string chased_;
     CameraMode before_free_ = CameraMode::Chase;
-    float free_yaw_ = 0, free_pitch_ = 0, zoomed_ = 1, kept_[2]{}, distance_ = 1, distance_goal_ = 1;
+    float free_yaw_ = 0, free_pitch_ = 0, zoomed_ = 1, kept_[2]{}, distance_ = 1;
+    float distance_goal_[2]{0.65f, 1};  // of fighters and other small ships, and of great ones: each keeps its own
+    bool great_ = false;
     bool sighted_ = false;
     double spot_m_ = 8000;           // how far away what the reticle lies on is
     bool looking_ = false, orbit_ = false;

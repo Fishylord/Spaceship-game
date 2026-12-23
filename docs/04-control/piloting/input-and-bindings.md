@@ -53,7 +53,7 @@ Rules: no global binding uses a modifier. Fighter and Free camera use `LShift` a
 | `LMB` | Fire primary | `weapon` |
 | `RMB` | [Gunsight](../ui/hud.md) (hold), 5 times; the wheel magnifies 2 to 30 times | `camera` |
 | `MMB` | Target under reticle | `weapon` |
-| Wheel | Throttle, fine; on a ship with turrets, view closer or farther | `helm`, `camera` |
+| Wheel | View closer or farther. Fine throttle (`throttle_fine`) can be put on it instead | `camera` |
 | `LShift` | Faster | `helm` |
 | `LCtrl` | Slower, then backwards | `helm` |
 | `W` | Nose up | `helm` |

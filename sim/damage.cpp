@@ -280,7 +280,12 @@ void Battle::break_up() {
         const u64 off = hull.gone & ~before;
         silence(*o, [&](entt::entity e) { for (u32 i = 0; i < n; ++i) if (off >> i & 1 && zone[i] == e) return true; return false; });
         for (u32 i = 0; i < n; ++i) if (off >> i & 1) { Zone& z = w_.reg.get<Zone>(zone[i]); hull.structure = std::max(0.f, hull.structure - z.structure); z.structure = z.hold = 0; }
-        std::erase_if(w_.net, [&](const NetCell& c) { return c.ship.id == ship && [&] { const auto e = zone_at(*o, c.at); for (u32 i = 0; i < n; ++i) if (off >> i & 1 && zone[i] == e) return true; return false; }(); });
+        // The shield net ends where the hull does.
+        std::vector<u8> bare(w_.net.size());
+        jobs_.for_chunks(u32(bare.size()), 512, Priority::High, [&](u32, u32 begin, u32 end) {
+            for (u32 i = begin; i < end; ++i) if (const NetCell& c = w_.net[i]; c.ship.id == ship) bare[i] = !type.shape.first(to_double(c.at + c.normal * 0.2f), to_double(c.at - c.normal * 0.2f), hull.gone);
+        });
+        std::erase_if(w_.net, [&](const NetCell& c) { return bare[size_t(&c - w_.net.data())]; });
         w_.net_table_.rebuild(w_.net);
 
         // Every part goes on as it moved, plus a push apart that adds up to nothing.

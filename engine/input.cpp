@@ -260,7 +260,7 @@ void Input::feed(const InputEvent& e) {
         case InputEvent::Wheel: {
             const std::string name = action_of("mouse:wheel");
             if (camera_.sight) sight_zoom_ = std::clamp(sight_zoom_ * std::pow(1.25f, e.y), 2.f, 30.f);
-            else if ((gunner_ || watching) && camera_.mode == CameraMode::Chase) camera_.step_distance(e.y);
+            else if (name == "camera_distance") { if (camera_.mode == CameraMode::Chase) camera_.step_distance(e.y); }
             else if (name == "camera_speed") camera_speed_ = std::clamp(camera_speed_ * std::pow(1.25f, e.y), 1.f, 1e6f);
             else if (const Json a = actions_.value(name, Json::object()); a.contains("notch")) {
                 const float to = throttle_ + e.y * a["notch"].value("value", 0.f);

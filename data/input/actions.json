@@ -3,7 +3,8 @@
 
   "throttle_up": {"help": "Faster (hold for more)", "group": "Speed", "cmd": "helm.set_throttle", "rate": {"value": 1}},
   "throttle_down": {"help": "Slower, then backwards", "group": "Speed", "cmd": "helm.set_throttle", "rate": {"value": -1}},
-  "throttle_fine": {"help": "Speed in small steps; on great ships, view closer or farther; in the gunsight, magnify", "group": "Speed", "cmd": "helm.set_throttle", "notch": {"value": 0.05}},
+  "throttle_fine": {"help": "Speed in small steps. On no key; can be put on the mouse wheel", "group": "Speed", "cmd": "helm.set_throttle", "notch": {"value": 0.05}},
+  "camera_distance": {"help": "View closer or farther; in the gunsight, magnify", "group": "Ships and view", "special": "camera_distance"},
   "throttle_zero": {"help": "Stop", "group": "Speed", "cmd": "helm.set_throttle", "args": {"value": 0}},
   "throttle_full": {"help": "Full speed", "group": "Speed", "cmd": "helm.set_throttle", "args": {"value": 1}},
 

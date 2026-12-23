@@ -53,7 +53,7 @@ The first real game: X-wings against TIEs, with weapons, shields, damage and sou
 - [Weapon fire and particles](../01-engine/rendering/effects/weapon-fire.md)
   - [ ] Muzzle flash, impacts, particle system core with JSON emitters. Flashes, sparks, fire, shield ripples and flak cones were built in M2, without the JSON emitters. *(being built)*
 - [Many lights](../01-engine/rendering/lighting/many-lights.md)
-  - [ ] Light list with stable ids; clustered grid shading.
+  - [ ] Light list with stable ids; clustered grid shading. Built: a list of 48 without ids or grid. *(being built)*
 
 ### Simulation
 

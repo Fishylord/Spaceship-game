@@ -32,6 +32,8 @@ struct Pixel
     float zone_mix : TEXCOORD5;   // the same as zone if all three corners are in one zone
     centroid float3 from_eye : TEXCOORD6;  // in the ship's own frame
     nointerpolation uint4 state : STATE;
+    nointerpolation float3 right : TEXCOORD7;  // two axes of the ship, or of the turret
+    nointerpolation float3 up : TEXCOORD8;
 };
 
 Pixel hull_vertex(Vertex v)
@@ -58,6 +60,8 @@ Pixel hull_vertex(Vertex v)
     float3 t = float3(v.row0.w, v.row1.w, v.row2.w);
     o.from_eye = v.position + float3(dot(float3(v.row0.x, v.row1.x, v.row2.x), t), dot(float3(v.row0.y, v.row1.y, v.row2.y), t), dot(float3(v.row0.z, v.row1.z, v.row2.z), t));
     o.state = v.state;
+    o.right = float3(v.row0.x, v.row1.x, v.row2.x);
+    o.up = float3(v.row0.y, v.row1.y, v.row2.y);
     return o;
 }
 

@@ -32,6 +32,19 @@ float3 hash33(float3 p)
     return frac((p.xxy + p.yxx) * p.zyx);
 }
 
+// The faint light of space from each direction, in broad strokes: the glow round the sun, the galaxy, and two clouds of gas far away.
+// The sky draws it with its detail; hulls are lit by it and mirror it.
+static const float3 galaxy_pole = normalize(float3(0.35, 0.8, -0.45)), cloud_blue = normalize(float3(-0.75, 0.05, -0.65)), cloud_red = normalize(float3(0.55, -0.35, -0.75));
+float3 space_light(float3 d)
+{
+    float across = dot(d, galaxy_pole), s = saturate(dot(d, sun_direction));
+    return float3(0.0030, 0.0042, 0.0075)
+         + exp(-7 * across * across) * float3(0.016, 0.015, 0.020)
+         + pow(saturate(dot(d, cloud_blue)), 5) * float3(0.007, 0.019, 0.040)
+         + pow(saturate(dot(d, cloud_red)), 7) * float3(0.028, 0.013, 0.019)
+         + sun_colour * (pow(s, 5) * 0.018 + pow(s, 40) * 0.05);
+}
+
 // From a place relative to the camera to the screen. Depth is 1 at the near distance and 0 infinitely far away.
 float4 project(ViewConstants v, float3 p)
 {

@@ -36,6 +36,8 @@ Because zones are 3D blocks, a break can run in any direction. A wing, a flank, 
 
 ### Splitting
 
+A hull plate that lies across several zones is cut where the zones meet, the same for shots, shields, shadows and the picture: a spot outside the box of its own zone goes with the zone nearest to it. Shield patches end where the hull ends, so nothing is left hanging where a piece was.
+
 After damage in a tick, find groups of zones still connected by joints. If there is more than one:
 
 ```text

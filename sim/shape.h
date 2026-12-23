@@ -14,16 +14,20 @@ struct ShapeHit {
 class HitShape {
 public:
     void add(Vec3 a, Vec3 b, Vec3 c, u32 zone) { triangles_.push_back({a, b, c, zone}); }
-    void build();       // after the last add
+    // After the last add. With the boxes of the zones, a plate that lies across several is cut where the picture cuts it: a spot outside
+    // the box of its own zone goes with the zone it is nearest to.
+    void build(std::vector<std::pair<Vec3, Vec3>> zones = {});
     std::optional<ShapeHit> first(DVec3 from, DVec3 to, u64 gone = 0) const;  // the first surface a path crosses. gone: a bit for each zone to leave out
     bool empty() const { return triangles_.empty(); }
-    struct Triangle { Vec3 a, b, c; u32 zone; };
+    struct Triangle { Vec3 a, b, c; u32 zone; bool across = false; };  // across: it reaches out of the box of its zone
     const std::vector<Triangle>& triangles() const { return triangles_; }
 
 private:
     struct Node { Vec3 low, high; u32 first{}, count{}; };  // count 0: two nodes, at first and first + 1
     void split(u32 node, u32 begin, u32 end);
+    u32 zone_at(const Triangle& t, Vec3 p) const;
     std::vector<Triangle> triangles_;
+    std::vector<std::pair<Vec3, Vec3>> zones_;
     std::vector<Node> nodes_;
 };
 

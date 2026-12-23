@@ -48,6 +48,8 @@ One cosine-weighted ray per pixel (checkerboard at lower settings):
 
 Reflections use one GGX ray only where roughness is below 0.4, with the same cheap hit shading. In deep space the sky adds very little, so night sides are dark by design; exposure and a small `fill_frac` keep shapes readable without inventing light by default.
 
+**Built so far:** four short rays for how much sky a spot sees, and one reflection ray for surfaces smoother than about 0.75. A hull it meets is shaded with the average paint of that ship (carried in the instance id) and one shadow ray; which way the met surface faces is not known, so it counts as half lit. What it misses mirrors the sky. The faint light of space (`space_light` in `shaders/common.slang`: sun glow, galaxy, two gas clouds) is the same for the sky, the shade and the reflections, only stronger on hulls than it would really be, since metal under a black sky looks black.
+
 ### Noise and denoising
 
 All stochastic terms go unfiltered into DLSS Ray Reconstruction, which gets albedo, specular albedo, normal, roughness, depth, motion and reflection hit distance. There is one denoiser in the engine; NRD is not used. With Ray Reconstruction off (low settings), the sun ray goes to the sun centre (hard, noise-free) and ambient is the sky's spherical harmonics plus planetshine.
@@ -98,7 +100,7 @@ R4 goal: sun 0.6 ms, bounce and reflection 0.6 ms. R6 goal: 0.6 and 0.4 ms. At 1
 ## Build steps
 
 1. [~] M2: Sun ray with soft cone, Ray Reconstruction guides. Four sun rays and four short sky rays per pixel; no Ray Reconstruction yet.
-2. M5: Bounce and reflection ray with hit shading; contact shadows.
+2. [~] M5: Bounce and reflection ray with hit shading; contact shadows. Built: the reflection ray.
 3. M7: Asteroid TLAS selection; ring shadow.
 4. M8: Planet eclipse, atmosphere transmittance, planetshine, cloud shadow.
 

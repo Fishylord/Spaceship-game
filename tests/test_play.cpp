@@ -243,11 +243,20 @@ TEST_CASE("keys fly the ship") {
     key('W', false);
     frames(90);
 
-    // The wheel stops at zero on its way through.
-    input.feed({InputEvent::Wheel, seconds_since_start(), 0, 0, 19.5f, false});
-    CHECK(input.throttle() == doctest::Approx(-0.025f).epsilon(0.01));
-    input.feed({InputEvent::Wheel, seconds_since_start(), 0, 0, 1, false});
-    CHECK(input.throttle() == 0);
+    // The wheel moves the view closer and farther, between limits, and leaves the speed alone.
+    const float speed = input.throttle();
+    auto away = [&](float notches) {
+        input.feed({InputEvent::Wheel, seconds_since_start(), 0, 0, notches, false});
+        for (int i = 0; i < 120; ++i) camera.update(1 / 60.0, std::nullopt);
+        return length(camera.view().pos - world.get<Transform>(id)->pos_m);
+    };
+    const double usual = away(0), near = away(3), nearest = away(50), far = away(-60), ship = world.catalog->ships.at("x_wing_t65b").length_m;
+    MESSAGE("view from ", usual / ship, " ship lengths, after 3 notches ", near / ship, ", at the nearest ", nearest / ship, ", at the farthest ", far / ship);
+    CHECK(near < 0.75 * usual);
+    CHECK(nearest > 0.6 * ship);
+    CHECK(nearest < 1.2 * ship);
+    CHECK(far > 5 * usual);
+    CHECK(input.throttle() == speed);
 
     // Mistakes in the key files are named.
     const Json actions = Json::parse(*read_text(project_root() / "data/input/actions.json"));

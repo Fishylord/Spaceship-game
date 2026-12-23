@@ -50,7 +50,7 @@ The first ship with crewed turrets, a power network, heat, sensors and internal 
   - [ ] Joint data in ship files; yaw, pitch, recoil from snapshots and events.
   - [ ] Damage states, wreck swap, per-instance scorch and heat.
 - [Materials](../01-engine/rendering/materials.md)
-  - [ ] Tiling, trim and section masks; decals.
+  - [ ] Tiling, trim and section masks; decals. Built: the tiling metal, plates and wear. *(being built)*
   - [ ] Damage masks, scorch, melt, cooling glow.
 
 ### Simulation
