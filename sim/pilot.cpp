@@ -301,22 +301,51 @@ struct Cockpit {
         // First to a place in front of the opening, then slowly closer until the tractor beam has it.
         DVec3 stage = m.at + m.out * (reach * 0.7 + (out < reach * 0.3 ? home->carrier->type->radius_m * 0.25 : 0));
         if (home->kind->doors_s > 0) {  // doors take their time: everyone waits in a place of their own, in a spiral round the first
-            u32 before = 0;
-            for (const Seen& o : all) if (o.id < me.id && o.side == me.side) if (const Berth* other = w.reg.try_get<Berth>(o.e)) before += other->asked && other->phase == BerthPhase::Out && other->hangar.id == b->hangar.id;
+            const u32 before = b->place;
             const double ring = std::min(reach * 0.5, 2.6 * me.type->radius_m * std::sqrt(double(before))), turn = before * 2.399963;
             const DVec3 x = normalized(cross(std::abs(m.out.y) < 0.8 ? DVec3{0, 1, 0} : DVec3{1, 0, 0}, m.out)), y = cross(m.out, x);
-            stage = stage + x * (ring * std::cos(turn)) + y * (ring * std::sin(turn));
+            stage = stage + x * (ring * std::cos(turn)) + y * (ring * std::sin(turn)) + m.out * (reach * (0.045 * (before % 8) - 0.15));  // and at eight heights
         }
         if (out < reach * 0.25) {  // behind the opening: round the carrier, not through it
             const DVec3 off = d - m.out * out, way = aside > 1 ? off * (1 / aside) : rotate(home->carrier->rot, std::abs(m.out.y) < 0.8 ? DVec3{0, 1, 0} : DVec3{1, 0, 0}), local = rotate(conjugate(home->carrier->rot), way);
             const ShipType& c = *home->carrier->type;
             const double clear = std::abs(local.x) * c.width_m * 0.5 + std::abs(local.y) * c.height_m * 0.5 + std::abs(local.z) * c.length_m * 0.5 + me.type->radius_m + 40;
             stage = m.at + way * std::max(aside, clear * 1.2) + m.out * (aside < clear ? out : reach * 0.7);
+        } else if (home->kind->doors_s > 0) {  // a hangar may lie deep between other parts: if they are in the way, first out in front of it
+            const DVec3 in = m.out * (-me.type->radius_m - 20);
+            if (home->carrier->type->shape.first(local_of(*home->carrier, me.at + in), local_of(*home->carrier, stage + in))) stage = stage + m.out * std::max(200.0, home->carrier->type->radius_m * 0.6);
+        }
+        // Those who come home to the same place keep out of each other's way.
+        DVec3 give{};
+        double ease = 1;
+        for (const Seen& o : all) {
+            if (o.id == me.id || o.great || o.dead || o.side != me.side) continue;
+            const DVec3 r = o.at - me.at, v = o.v - m.velocity;
+            const double room = 1.5 * (me.type->radius_m + o.type->radius_m);
+            if (length(r) > room + 400) continue;
+            const double when = std::clamp(-dot(r, v) / std::max(1.0, dot(v, v)), 0.0, 8.0), miss = length(r + v * when);
+            if (miss >= room) continue;
+            const DVec3 side = miss > 0.5 ? (r + v * when) * (-1 / miss) : normalized(cross(r, DVec3{0.3, 1, 0.2})) * (me.id < o.id ? 1.0 : -1.0);
+            give = give + side * (3 * (room - miss) / std::max(0.5, when));  // m/s to one side
+            if (when > 0.2 && o.id < me.id) ease = std::min(ease, 0.25);  // the later one lets the other go first
+        }
+        if (home->kind->doors_s > 0) if (const DVec3 ahead = (me.v - home->carrier->v) * 2.5; length(ahead) > 10) {  // about to touch the carrier itself: away from it
+            const DVec3 from = local_of(*home->carrier, me.at), on = rotate(conjugate(home->carrier->rot), ahead + normalized(ahead) * me.type->radius_m);
+            if (const auto wall = home->carrier->type->shape.first(from, from + on)) { give = give + rotate(home->carrier->rot, normalized(to_double(wall->normal) * 2 + out_of(from, home->carrier->low, home->carrier->high))) * 60; ease = 0; }
         }
         const DVec3 to = stage - me.at;
         const double far = length(to), carried = dot(m.velocity, normalized(to));
-        if (far > 2500) { weave(0.2); steer(to, 1); return true; }
-        h.right = h.up = 0;
+        if (far > (home->kind->doors_s > 0 ? 6000 : 2500)) { weave(0.2); steer(to, 1); return true; }
+        const DVec3 aside_mps = rotate(conjugate(me.rot), give);  // turning takes too long for this: with the side thrusters
+        h.right = float(std::clamp(aside_mps.x / 8, -1.0, 1.0));
+        h.up = float(std::clamp(aside_mps.y / 8, -1.0, 1.0));
+        if (home->kind->doors_s > 0) {  // it may take a while: slow down in time, and stand still beside the opening
+            const DVec3 want = m.velocity + to * (std::min({double(feel.speed_limit_mps), far * 0.28 * ease, std::sqrt(1.1 * std::max(1.0, double(feel.rev_mps2)) * far)}) / std::max(1.0, far)) + give;
+            const double pace = length(want);
+            steer(pace > 6 ? want : forward(me), pace > 6 ? pace / feel.speed_limit_mps : 0.0);
+            if (far < 400) h.aim = to_float(pace > 6 ? want * (1 / pace) : forward(me));
+            return true;
+        }
         const double speed = std::clamp(carried + 30 + far * 0.22, 30.0, double(feel.speed_limit_mps));
         const bool near = out > 0 && aside < reach * 2;
         steer(to + m.velocity * std::min(3.0, far / 150), speed / feel.speed_limit_mps);

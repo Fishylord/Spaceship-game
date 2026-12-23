@@ -29,7 +29,7 @@ Every goal in the [quality bar](../00-foundation/vision.md#quality-bar) is met w
 ## Tasks
 
 <!-- steps:start -->
-0 of 21 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+0 of 22 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
 
 ### Engine
 
@@ -79,6 +79,8 @@ Every goal in the [quality bar](../00-foundation/vision.md#quality-bar) is met w
   - [ ] final materials, window lights, engine effects.
 - [TIE/ln starfighter](../05-content/ships/star-wars/tie-fighter.md)
   - [ ] materials and the engine sound and glow.
+- [Venator Star Destroyer](../05-content/ships/star-wars/venator.md)
+  - [ ] Final materials, crew-sized detail on the flight deck.
 - [T-65B X-wing](../05-content/ships/star-wars/x-wing.md)
   - [ ] final materials, decals, wear.
 - [Fury interceptor](../05-content/ships/warhammer-40k/fury-interceptor.md)

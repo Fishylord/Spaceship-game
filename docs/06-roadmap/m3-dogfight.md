@@ -32,7 +32,7 @@ The first real game: X-wings against TIEs, with weapons, shields, damage and sou
 ## Tasks
 
 <!-- steps:start -->
-8 of 48 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+10 of 50 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
 
 ### Engine
 
@@ -69,6 +69,7 @@ The first real game: X-wings against TIEs, with weapons, shields, damage and sou
   - [ ] TIE profile, tuning of the aircraft bank mode (built in M1), handling scenarios.
 - [Hangars](../02-simulation/ship-systems/hangars.md)
   - [x] Stock, launch, tractor beam, service, recall, loss.
+  - [x] Doors, hatch, order by key.
 - [Sensors](../02-simulation/ship-systems/sensors.md)
   - [ ] Perfect tracks behind the `Track` interface, so weapons never read true state.
 - [Fire adjustment](../02-simulation/weapons/fire-adjustment.md)
@@ -126,6 +127,8 @@ The first real game: X-wings against TIEs, with weapons, shields, damage and sou
 - [TIE/ln starfighter](../05-content/ships/star-wars/tie-fighter.md)
   - [ ] ship file and grey hull; pilot AI flies it against the X-wing.
   - [ ] wing and pylon damage with mass change.
+- [Venator Star Destroyer](../05-content/ships/star-wars/venator.md)
+  - [x] Four hangars with doors, hatch, lamps, torpedo tubes.
 - [T-65B X-wing](../05-content/ships/star-wars/x-wing.md)
   - [ ] cannons with convergence, gas for 4,000 shots and launchers (built), shield generator, cockpit camera, astromech repair hook. *(being built)*
   - [ ] S-foil animation and both weapon states.

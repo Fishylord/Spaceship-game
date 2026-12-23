@@ -75,7 +75,7 @@ docs/
   05-content/
     ship-file-format.md
     asset-pipeline/         blender-recipes  textures
-    ships/star-wars/        x-wing  tie-fighter  millennium-falcon  cr90-corvette  star-destroyer  mon-calamari-cruiser
+    ships/star-wars/        x-wing  tie-fighter  millennium-falcon  cr90-corvette  star-destroyer  mon-calamari-cruiser  venator
     ships/warhammer-40k/    fury-interceptor  sword-frigate  lunar-cruiser
 
   06-roadmap/               one document per milestone, m0 to m10

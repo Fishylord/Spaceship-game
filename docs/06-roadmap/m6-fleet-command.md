@@ -31,7 +31,7 @@ You command fleets: formations and facings, orders, a plan drawn before the figh
 ## Tasks
 
 <!-- steps:start -->
-0 of 52 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+0 of 53 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
 
 ### Engine
 
@@ -124,4 +124,6 @@ You command fleets: formations and facings, orders, a plan drawn before the figh
   - [ ] Craft that can be seen standing in the hangar.
 - [Imperial I-class Star Destroyer](../05-content/ships/star-wars/star-destroyer.md)
   - [ ] captain AI keeps the aft quarter covered. TIEs launch from the hangar since M3; orders to squadrons are missing.
+- [Venator Star Destroyer](../05-content/ships/star-wars/venator.md)
+  - [ ] Republic fighters of its own, and craft that can be seen standing on the flight deck.
 <!-- steps:end -->

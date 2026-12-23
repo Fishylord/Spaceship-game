@@ -82,6 +82,7 @@ Built on 2026-12-22 and now flyable; their ship files count, not the first desig
 | CR90 | 20, 8, 6, 7 | 230 | 11, 13, 24 | 2.5 |
 | Sword | 11, 4, 3, 3 | 160 | 3.2, 4.2, 5 | 8 |
 | Mon Calamari cruiser | 9.5, 2.5, 2.5, 2.5 | 130 | 2.6, 3.6, 3.4 | 11 |
+| Venator | 11, 3, 2.5, 2.5 | 150 | 2.8, 4, 3.6 | 10 |
 | Lunar | 5, 2, 1.2, 1.2 | 100 | 1.1, 1.6, 1.6 | 16 |
 
 ### Derived figures

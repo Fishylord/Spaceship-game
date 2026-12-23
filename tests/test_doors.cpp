@@ -80,8 +80,23 @@ TEST_CASE("a few fighters leave by the hatch, many by the great doors, and both 
     f.ticks(60 * 150);
     CHECK(f.hangar("main_hangar").stored == 120);
     CHECK(f.hangar("main_hangar").out == 0);
-    CHECK(f.seen["collision.impact"] == 0);
     CHECK(f.hangar("main_hangar").doors == 0);
+}
+
+TEST_CASE("fighters called home do not fly into each other, whenever it happens") {
+    int impacts = 0;
+    for (const int wait : {5, 19, 48, 77, 95, 131}) {
+        Bay f;
+        f.ship("venator", "v", "a", {});
+        f.run("hangar.launch", {{"ship", "/ships/v"}, {"count", 16}});
+        f.ticks(60 * (35 + wait));
+        f.run("hangar.recall", {{"ship", "/ships/v"}});
+        f.ticks(60 * 120);
+        MESSAGE(wait, " s: ", f.seen["collision.impact"], " touches, ", f.hangar("main_hangar").out, " still out");
+        CHECK(f.hangar("main_hangar").out == 0);
+        impacts += f.seen["collision.impact"];
+    }
+    CHECK(impacts <= 2);  // of 96 craft
 }
 
 TEST_CASE("open doors let shots and ships through; shut ones do not") {

@@ -2,7 +2,7 @@
 
 Runs without a window at 60 pictures a second and reads the card's own timers, so the numbers do not depend on the monitor.
 """
-import json, os, statistics, sys, time
+import json, math, os, statistics, sys, time
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 sys.path.insert(0, os.path.join(ROOT, "tools", "mcp"))
@@ -57,6 +57,14 @@ try:
         views[name] = measure(name)
     run("camera.set_view", anchor="/ships/cruiser", offset=at(900, 300, -900), look_at="/ships/cruiser")
     views["cruiser, broadside"] = measure("cruiser, broadside")
+    v = "/ships/venator_0"  # its 37 lamps, and the longest shadows inside the open flight deck
+    run("ship.spawn", type="venator", id="venator_0", side="none", at=at(-4000, 1500, 4000))
+    run("hangar.doors", ship=v, order="open")
+    time.sleep(18)
+    for name, offset, look in (("venator, whole", at(700, 450, 900), at(0, 0, 0)), ("venator, open flight deck", at(8, 70, 470), at(0, 5, 100)), ("venator, engines", at(300, 60, -800), at(0, 0, -400))):
+        run("camera.set_view", anchor=v, offset=offset, look={"yaw_deg": math.degrees(math.atan2(look["right_m"] - offset["right_m"], look["fwd_m"] - offset["fwd_m"])), "pitch_deg": math.degrees(math.atan2(look["up_m"] - offset["up_m"], math.hypot(look["right_m"] - offset["right_m"], look["fwd_m"] - offset["fwd_m"])))})
+        views[name] = measure(name)
+        if "--pictures" in sys.argv: run("render.screenshot", width=1280, height=720, path=f"runs/bench/{name}.png")
     ships = []
     for i in range(60):
         rebel = i % 2

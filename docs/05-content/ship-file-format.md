@@ -104,6 +104,9 @@ E104 data/ships/x_wing_t65b/ship.json guns.laser_s_d.at.right_m = 6.3
 | `gun_rounds` | Shots of the fixed guns together; left out: they never run dry |
 | `launchers` | `id`, `weapon`, `rounds`, `restock_s` (0: only a hangar loads new ones), `at`, `mirror`, `hp` |
 | `hangars` | See [hangars](../02-simulation/ship-systems/hangars.md) |
+| `lamps` | Lights that are part of the ship: `at`, `colour`, `reach_m`, `size_m`, `strength`, `mirror`; with `hangar` it shines as far as those doors are open, with `zone` it goes out with that part. See [lamps](../01-engine/rendering/lighting/many-lights.md#lamps-on-ships) |
+
+`doors` stand in `layout.json`, because they are zones: see [hangars](../02-simulation/ship-systems/hangars.md#doors).
 
 ## Parameters
 

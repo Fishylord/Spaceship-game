@@ -136,6 +136,7 @@ struct Berth {  // of a small ship: which hangar it belongs to, and whether it i
     float timer_s{};
     Vec3 from;                 // where the tractor beam took it, in the frame of its carrier
     bool asked{};              // wants to land: the next hangar in reach takes it in
+    u32 place{};               // its own waiting place in front of the opening
 };
 enum class TurretState : u8 { Rest, Turning, OnTarget, HullInTheWay, TooFar, NoTarget };
 struct Turret {  // a gun house that turns on the hull and can be shot off

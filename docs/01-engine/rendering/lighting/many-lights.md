@@ -20,6 +20,17 @@ Whatever glows is also a light: round glows, fire and bolts, straight from the l
 
 *2026-12-23: a burning Star Destroyer, and turbolaser bolts that colour its deck.*
 
+### Lamps on ships
+
+A ship can carry its own lights in `lamps` of its `ship.json`. They join the same list of 48.
+
+- A lamp with a `hangar` shines as strongly as its doors are open, and each hull pixel it reaches sends one ray to it, so its light stays behind walls and falls out through the opening.
+- A lamp with a `zone` goes out when that part is lost, and all go out with the ship.
+
+![flight deck](../../../images/venator/2026-12-23%20flight%20deck%20open.png)
+
+*2026-12-23: the flight deck of a Venator lights its own walls.*
+
 ### Choice
 
 | Option | Cost as lights grow | Shadows | Verdict |

@@ -45,8 +45,10 @@ Not this: slices                This: blocks in length, height and width
 
 A zone is a box in the ship's frame, with a range on each of the three axes. The build trims it to the hull shape, so a box at the edge of a wedge becomes a wedge. Rules:
 
-- Boxes never overlap. Every component sits in exactly one zone, found from its position, so ship files do not repeat it. A position exactly on a shared face belongs to the higher side.
+- Boxes should not overlap. Round slanted parts they may, by up to a third of the smaller one, since the recipe names the zone of each solid body; a door lies in the box of its opening. `check_docs.py` makes sure that no engine or tube lies in two. Every component sits in exactly one zone, found from its position, so ship files do not repeat it. A position exactly on a shared face belongs to the higher side.
 - Two zones that share a face are joined. **Joints are found, not written**, and each knows its contact area. This gives a 3D web: a Star Destroyer has 42 zones and 105 joints.
+- A ship has at most 120 zones; the Venator has 80, the most so far.
+- `doors` lists zones that move while a hangar opens ([hangars](../ship-systems/hangars.md#doors)).
 - `apart` lists zones that touch but are not joined. An X-wing's upper and lower wings are the main case.
 - Zones follow what people see: a wing, a tower, a dome, an engine quarter. They need not be equal, and they need not line up in a grid.
 - `strength` scales a zone's structure: 1.6 for a ramming prow, 0.5 for an antenna mast.

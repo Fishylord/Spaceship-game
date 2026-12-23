@@ -266,6 +266,7 @@ std::deque<ComponentDef> build() {
         t.field("timer_s", &Berth::timer_s);
         t.field("from", &Berth::from).is_derived();
         t.field("asked", &Berth::asked).doc("It wants to land: the next hangar of its side within reach takes it in");
+        t.field("place", &Berth::place).doc("Its own waiting place in front of the opening");
         t.check_complete<Berth>();
     }
     {

@@ -260,6 +260,7 @@ void run_hangars(World& w) {
         Berth& b = tx.edit<Berth>(id);
         b.home = {o.carrier};
         b.hangar = {o.id};
+        b.place = turn % std::max(1u, kind.most_out);
         tx.commit();
         let_go(w, id, *w.find_part<Berth>(id), *mouth, kind, rot, (float(turn % 3) - 1) * type->second.radius_m * 2.4f);
         w.emit("hangar.launched", o.carrier, {{"craft", "/ships/" + name}, {"again", false}});

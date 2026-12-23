@@ -48,6 +48,7 @@ The first two teams face each other, the next two come in from the sides. New sh
 | `first_flight` | Where the game starts |
 | `fleet_battle` | Mon Calamari cruiser, two corvettes, the Falcon and eight X-wings against a Star Destroyer and twelve TIEs |
 | `imperium_battle` | Lunar cruiser, two Sword frigates and three Furies against two Star Destroyers and twelve TIEs |
+| `venator_battle` | Two Venators and a corvette against a Star Destroyer, a Sword frigate, a corvette and eight TIEs |
 | `raid` | Raiders attack passive traders with an escort, while a neutral frigate looks on |
 
 ### Teams

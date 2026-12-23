@@ -43,7 +43,7 @@ A grey, full-size Star Destroyer with 135 turrets, sunlight, ray-traced shadows 
 ## Tasks
 
 <!-- steps:start -->
-26 of 40 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+27 of 41 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
 
 ### Engine
 
@@ -130,6 +130,8 @@ A grey, full-size Star Destroyer with 135 turrets, sunlight, ray-traced shadows 
   - [x] Hull, blisters, pods, turrets, engines, zones, flight and weapons.
 - [Imperial I-class Star Destroyer](../05-content/ships/star-wars/star-destroyer.md)
   - [x] grey hull at true size, 135 instanced turret placeholders from this table, sun and shadows.
+- [Venator Star Destroyer](../05-content/ships/star-wars/venator.md)
+  - [x] Hull, tower, engines, turrets, 80 zones, flight and weapons.
 - [T-65B X-wing](../05-content/ships/star-wars/x-wing.md)
   - [x] recipe for the hull, with paint.
 <!-- steps:end -->

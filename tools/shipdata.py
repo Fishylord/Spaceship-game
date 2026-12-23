@@ -4,12 +4,14 @@ Shared by check_docs.py and build_board.py. Standard library only.
 """
 
 import json
+import math
 import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 AXES = ("right_m", "up_m", "fwd_m")
 EPS = 1e-6
+MOST_SHARED = 0.35  # boxes round slanted parts may share this much; the recipe names the zone of each solid body
 LOST_SHARE = 0.6  # a ship is lost when this share of its zone structure is gone
 
 
@@ -77,6 +79,17 @@ def joint_strength(zones, a, b, area):
     return min(one["structure"], two["structure"]) * (area / largest) ** 0.5
 
 
+def places(folder):
+    """Engines and tubes of a ship, both sides: the parts whose zone the game finds by place alone. [(id, (right, up, fwd))]"""
+    file = json.loads((folder / "ship.json").read_text(encoding="utf-8")) if (folder / "ship.json").exists() else {}
+    out = []
+    for part in file.get("engines", []) + file.get("launchers", []):
+        if "at" not in part: continue
+        at, mirror = [part["at"][k] for k in ("right_m", "up_m", "fwd_m")], part.get("mirror", [])
+        out += [(part["id"], (x * at[0], y * at[1], at[2])) for x in ((1, -1) if "right" in mirror else (1,)) for y in ((1, -1) if "up" in mirror else (1,))]
+    return out
+
+
 def zone_at(zones, point):
     """A part on a shared face belongs to the zone on the higher side of that face."""
     for z in zones:
@@ -132,20 +145,26 @@ def load_all():
 def problems(ship):
     """Everything wrong with one ship's zones."""
     name, zones, layout = ship["layout"]["id"], ship["zones"], ship["layout"]
+    doors, placed = {d["zone"] for d in layout.get("doors", [])}, places(ship["path"].parent)
     found = []
     ids = [z["id"] for z in zones]
     found += [f"{name}: zone id {i} used twice" for i in sorted({i for i in ids if ids.count(i) > 1})]
     for i, a in enumerate(zones):
         for b in zones[i + 1:]:
-            if all(min(x[1], y[1]) - max(x[0], y[0]) > EPS for x, y in zip(a["box"], b["box"])):
-                found.append(f"{name}: zones {a['id']} and {b['id']} overlap")
+            shared = [min(x[1], y[1]) - max(x[0], y[0]) for x, y in zip(a["box"], b["box"])]
+            if min(shared) <= EPS or {a["id"], b["id"]} & doors: continue  # a door lies in the opening it shuts
+            both = [(max(x[0], y[0]), min(x[1], y[1])) for x, y in zip(a["box"], b["box"])]
+            if shared[0] * shared[1] * shared[2] > MOST_SHARED * min(volume(a), volume(b)):
+                found.append(f"{name}: zones {a['id']} and {b['id']} overlap by more than {MOST_SHARED:.0%} of the smaller")
+            found += [f"{name}: {part} lies in both {a['id']} and {b['id']}" for part, at in placed if all(low + EPS < p < high - EPS for p, (low, high) in zip(at, both))]
+    found += [f"{name}: {part} lies in no zone and not close to one" for part, at in placed if min(math.dist(at, [min(max(p, low), high) for p, (low, high) in zip(at, z["box"])]) for z in zones) > .01 * layout["dimensions"]["length_m"]]
     reached, links = {ids[0]}, ship["joints"]
     while True:
         more = {b for a, b, *_ in links if a in reached} | {a for a, b, *_ in links if b in reached}
         if more <= reached:
             break
         reached |= more
-    found += [f"{name}: zone {i} touches nothing" for i in ids if i not in reached]
+    found += [f"{name}: zone {i} touches nothing" for i in ids if i not in reached and i not in doors]  # the game ties a door to the nearest zone
     for axis, key in ((2, "length_m"), (0, "width_m"), (1, "height_m")):
         size = max(z["box"][axis][1] for z in zones) - min(z["box"][axis][0] for z in zones)
         want = layout["dimensions"][key]
