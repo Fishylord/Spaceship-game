@@ -56,6 +56,41 @@ const std::vector<std::string> kSources{"file", "sine", "saw", "square", "noise"
 constexpr float kMetal[] = {1, 1.47f, 2.09f, 2.56f, 3.39f, 4.08f, 5.18f, 6.71f};  // of a struck plate: not in tune with each other
 
 // Adds one layer. For a loop, everything that swings does so a whole number of times, and noise is blended into its own start.
+float loudest(std::span<const float> x) {  // the loudest 50 ms, with the deep bass counting less, as in the ear
+    const size_t window = size_t(0.05f * kRate);
+    float most = 0, sum = 0, low = 0;
+    size_t n = 0;
+    for (float v : x) {
+        low += (v - low) * 0.012f;  // about 90 Hz
+        const float y = v - low * 0.8f;
+        sum += y * y;
+        if (++n == window) { most = std::max(most, sum / float(window)); sum = 0; n = 0; }
+    }
+    if (n > 0) most = std::max(most, sum / float(window));
+    return std::sqrt(most);
+}
+
+// A knock sent along a steel cable. High notes run faster than low ones, so it arrives as a falling note: the blaster shot of
+// the films was made this way. Each stage is a short piece of cable; echoes run to the far end and back again.
+void along_cable(std::vector<float>& x, const Json& j) {
+    const int stages = std::clamp(j.value("stages", 600), 1, 3000), echoes = std::clamp(j.value("echoes", 0), 0, 3);
+    const float a = std::clamp(j.value("stiff", 0.9f), 0.f, 0.98f), kept = j.value("kept", 0.4f), mix = j.value("mix", 1.f);
+    std::vector<float> run = x;
+    for (float& v : x) v *= 1 - mix;
+    float level = mix;
+    for (int e = 0; e <= echoes; ++e, level *= kept) {
+        for (int s = 0; s < (e ? 2 * stages : stages); s += 8) {  // eight stages at a time: the processor overlaps them
+            std::array<float, 9> held{};                          // held[k]: what stage k let in last, and stage k - 1 let out
+            for (float& v : run) {
+                float x0 = v;
+                for (int k = 0; k < 8; ++k) { const float y = held[k] - a * (x0 - held[k + 1]); held[k] = x0; x0 = y; }
+                held[8] = v = x0;
+            }
+        }
+        for (size_t i = 0; i < x.size(); ++i) x[i] += run[i] * level;
+    }
+}
+
 void add_layer(std::vector<float>& out, const Json& j, Dice dice, float vary, bool loop, u32 variant) {
     const float length = float(out.size()) / kRate;
     const std::string src = j.value("src", "sine");
@@ -82,6 +117,24 @@ void add_layer(std::vector<float>& out, const Json& j, Dice dice, float vary, bo
         tape_at = take.size() > 1 ? take.at(1).get<double>() * kSoundRate : 0;
         for (float* v : {&speed.from, &speed.to}) *v *= std::pow(2.f, vary * j.value("vary", 0.6f) / 12);
         if (loop) speed.from = speed.to;
+    }
+    // An endless sound out of a short one: many short pieces from the same stretch, laid over each other.
+    std::vector<float> woven;
+    const Json grains = j.value("grains", Json());
+    if (tape && grains.is_object()) {
+        const double first = grains.value("from_s", 0.0) * kSoundRate, last = std::min(double(tape->size()) - 2, grains.value("to_s", 1.0) * kSoundRate);
+        const size_t size = size_t(std::clamp(grains.value("size_s", 0.3f), 0.02f, 4.f) * kRate), step = size / 4;
+        const double room = std::max(0.0, last - first - double(size) * speed.to);
+        woven.assign(out.size() + size_t(1.2f * kRate), 0.f);
+        for (size_t at = 0; at + size < woven.size() + size; at += step) {
+            const double from = first + room * dice.unit(), rate = speed.to * std::pow(2.0, dice.both() * grains.value("spread", 0.2f) / 12);
+            for (size_t i = 0; i < size && at + i < woven.size(); ++i) {
+                const double p = from + double(i) * rate;
+                const size_t n = size_t(p);
+                if (n + 1 >= tape->size()) break;
+                woven[at + i] += ((*tape)[n] + ((*tape)[n + 1] - (*tape)[n]) * float(p - double(n))) * (0.5f - 0.5f * float(std::cos(kTau * double(i) / double(size))));
+            }
+        }
     }
     const bool noise = src == "noise" || src == "brown" || src == "crackle" || src == "file", metal = src == "metal";
     const int voices = metal ? int(std::size(kMetal)) : noise ? 1 : std::clamp(j.value("voices", 1), 1, 8);
@@ -117,7 +170,8 @@ void add_layer(std::vector<float>& out, const Json& j, Dice dice, float vary, bo
             if (filtered) for (Filter& one : f) one.tune(colour.at(t), q);
         }
         float x = 0;
-        if (tape) {
+        if (!woven.empty()) x = woven[std::min(i, woven.size() - 1)];
+        else if (tape) {
             const double size = double(tape->size());
             if (tape_at >= size - 1) { if (!loop) { if (i >= lead) made[i - lead] = 0; continue; } tape_at = std::fmod(tape_at, size - 1); }
             const size_t n = size_t(tape_at);
@@ -150,6 +204,11 @@ void add_layer(std::vector<float>& out, const Json& j, Dice dice, float vary, bo
         if (!loop) x *= std::min(1.f, t / std::max(rise, 1e-4f)) * (metal ? 1 : std::exp(-4.6f * std::max(0.f, t - rise - hold) / std::max(fall, 0.005f)));
         if (i >= lead) made[i - lead] = x * gain;
     }
+    if (tape) {  // recordings differ in loudness: gain says how loud this layer is, whatever the file
+        if (const Json cable = j.value("cable", Json()); cable.is_object() && !loop) along_cable(made, cable);
+        const float now = loudest(made);
+        for (float& x : made) x *= now > 1e-6f ? 0.3f * gain / now : 0;
+    }
     for (size_t i = 0; i < out.size() - std::min(skip, out.size()); ++i) {
         float x = made[i];
         if (i < blend) { const float a = float(i) / float(blend) * float(kTau) * 0.25f; x = x * std::sin(a) + made[out.size() + i] * std::cos(a); }
@@ -181,19 +240,6 @@ void echo(std::vector<float>& x, float size, float mix) {  // a small hall
     for (size_t i = 0; i < x.size(); ++i) x[i] = x[i] * (1 - mix * 0.5f) + wet[i] * mix * 0.4f;
 }
 
-float loudest(std::span<const float> x) {  // the loudest 50 ms, with the deep bass counting less, as in the ear
-    const size_t window = size_t(0.05f * kRate);
-    float most = 0, sum = 0, low = 0;
-    size_t n = 0;
-    for (float v : x) {
-        low += (v - low) * 0.012f;  // about 90 Hz
-        const float y = v - low * 0.8f;
-        sum += y * y;
-        if (++n == window) { most = std::max(most, sum / float(window)); sum = 0; n = 0; }
-    }
-    if (n > 0) most = std::max(most, sum / float(window));
-    return std::sqrt(most);
-}
 
 }  // namespace
 
@@ -202,7 +248,7 @@ std::vector<std::string> recipe_problems(const Json& r) {
     if (!r.is_object() || !r.contains("layers") || !r["layers"].is_array() ) return {"needs a list of layers"};
     if (r["layers"].empty()) return out;  // silent for now
     if (const Json l = r.value("length_s", Json()); !l.is_number() || l.get<float>() < 0.02f || l.get<float>() > 20) out.push_back("length_s should be from 0.02 to 20");
-    static const std::set<std::string> known{"src", "freq_hz", "sweep_s", "env", "filter", "fm", "am", "wobble", "voices", "spread", "vary", "gain", "delay_s", "per_s", "takes", "speed"};
+    static const std::set<std::string> known{"src", "freq_hz", "sweep_s", "env", "filter", "fm", "am", "wobble", "voices", "spread", "vary", "gain", "delay_s", "per_s", "takes", "speed", "cable", "grains"};
     for (const Json& l : r["layers"]) {
         if (!l.is_object()) { out.push_back("a layer should be an object"); continue; }
         if (const std::string src = l.value("src", "sine"); std::ranges::find(kSources, src) == kSources.end()) out.push_back("there is no src called " + src);

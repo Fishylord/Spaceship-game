@@ -140,7 +140,21 @@ A recipe is a small synthesis patch.
 | `filter` | `low`, `band` or `high`, with its own sweep |
 | `voices`, `spread` | Several of the same, slightly out of tune |
 
-A `file` layer has `takes`, a list of files with a start in seconds, one for each variant, and `speed`: below 1 is deeper and longer.
+A `file` layer has `takes`, a list of files with a start in seconds, one for each variant, and `speed`: below 1 is deeper and longer. Each recording is first made equally loud, so `gain` says how strong the layer is. Two more settings:
+
+- `cable`: sends the recording along a steel cable, where high notes run faster than low ones. A knock arrives as a falling note, which is how the film blasters were made. `stages` is the length, `stiff` how deep the note falls, `echoes` and `kept` the way to the far end and back.
+- `grains`: weaves an endless loop from a short stretch, such as one elephant call: `from_s`, `to_s`, `size_s` of each piece, `spread` in semitones.
+
+| Sound | Made of |
+| --- | --- |
+| Turbolasers | A 175 mm gun slowed to about two thirds, a deeper copy below it, a tank gun's crack, a Bofors shot along a cable |
+| Ion cannons | The 175 mm gun without its crack, struck metal and a tank shot along long cables |
+| X-wing, TIE and quad cannons | Tank and Bofors shots, whole and along two uneven cables; the TIE's are higher and harder |
+| Star Destroyer, Mon Calamari cruiser | A submarine's air conditioning slowed to half or less, over a slowed rocket launch |
+| TIE | An elephant and cars on a wet road, as in the film |
+| X-wing, Falcon | A Vampire jet passing, over a rocket launch |
+
+Making all sounds takes about a second. The 40k guns and engines are still silent.
 
 **Guns and engines come from recordings only.** The first version made them from tones; the user found them artificial, one-dimensional and "techno", and the engines like drones, so all of those are gone (D-053). The film sounds began as recordings too: struck cables, an elephant and cars on a wet road, a slowed air conditioner. No film or game recording is downloaded or shipped; the player can add their own clips.
 

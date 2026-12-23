@@ -184,3 +184,27 @@ TEST_CASE("recordings are read, cut, slowed and looped, and the player's own cli
     CHECK(crossings(make_sound({{"length_s", 0.4}, {"layers", Json::array({layer})}}, 0)) == doctest::Approx(500).epsilon(0.05));  // half as fast is an octave lower
     CHECK(recipe_problems({{"length_s", 1}, {"layers", Json::array({Json{{"src", "file"}}})}}).size() == 1);
 }
+
+TEST_CASE("a knock along a cable arrives as a falling note, and a short call becomes a steady one") {
+    const fs::path folder = own_temp() / "cable";
+    std::vector<float> knock(kSoundRate / 2, 0.f), call(kSoundRate, 0.f);
+    knock[10] = 0.9f;
+    for (size_t i = 0; i < call.size(); ++i) call[i] = 0.6f * float(std::sin(6.283185307 * 600 * double(i) / kSoundRate) * std::sin(3.14159265 * double(i) / double(call.size())));
+    REQUIRE(save_wav(folder / "knock.wav", knock, 1));
+    REQUIRE(save_wav(folder / "call.wav", call, 1));
+    auto takes = [&](const char* name) { return Json::array({Json::array({(folder / name).string(), 0})}); };
+
+    const Json shot = {{"src", "file"}, {"takes", takes("knock.wav")}, {"env", {{"a", 0.0001}, {"d", 9}}}, {"cable", {{"stages", 600}, {"stiff", 0.9}}}};
+    const Sound s = make_sound({{"length_s", 0.5}, {"layers", Json::array({shot})}}, 0);
+    auto crossings = [&](float from, float to) { int n = 0; for (size_t i = size_t(from * kSoundRate) + 1; i < size_t(to * kSoundRate); ++i) n += s.samples[i - 1] < 0 && s.samples[i] >= 0; return float(n) / (to - from); };
+    const float early = crossings(0.02f, 0.05f), middle = crossings(0.08f, 0.12f), late = crossings(0.17f, 0.21f);
+    CHECK(early > middle * 1.4f);
+    CHECK(middle > late * 1.4f);
+
+    const Json howl = {{"src", "file"}, {"takes", takes("call.wav")}, {"grains", {{"from_s", 0.3}, {"to_s", 0.7}, {"size_s", 0.2}, {"spread", 0.0}}}};
+    const Sound loop = make_sound({{"length_s", 4}, {"loop", true}, {"layers", Json::array({howl})}}, 0);
+    REQUIRE(loop.seconds() == doctest::Approx(4));
+    int silent = 0;
+    for (size_t at = 0; at + 4800 <= loop.samples.size(); at += 4800) { float sum = 0; for (size_t i = at; i < at + 4800; ++i) sum += loop.samples[i] * loop.samples[i]; silent += std::sqrt(sum / 4800) < 0.02f; }
+    CHECK(silent <= 1);  // a one-second call fills four seconds
+}

@@ -83,10 +83,13 @@ std::shared_ptr<SoundBook> SoundBook::read(const Json& file, std::vector<std::st
 void SoundBook::make_all(const std::atomic<bool>& quit) {
     std::vector<std::pair<SoundType*, u32>> work;
     for (auto& [id, t] : types) if (t.made.empty()) { t.made.resize(t.variants); for (u32 v = 0; v < t.variants; ++v) work.emplace_back(&t, v); }
+    auto effort = [](const auto& w) { return w.first->recipe.value("length_s", 1.f) * float(w.first->recipe.value("layers", Json::array()).size()); };
+    std::ranges::stable_sort(work, std::greater{}, effort);  // the longest first, so that no thread is left with it at the end
+    const KeepRecordings keep;
     std::atomic<size_t> next{0};
     auto run = [&] { for (size_t i; !quit && (i = next++) < work.size();) work[i].first->made[work[i].second] = std::make_shared<const Sound>(make_sound(work[i].first->recipe, work[i].second)); };
     std::vector<std::jthread> helpers;
-    for (int i = 0; i < 3 && work.size() > 4; ++i) helpers.emplace_back(run);
+    for (u32 i = 1; i < std::clamp(std::thread::hardware_concurrency() / 2, 2u, 8u) && work.size() > 4; ++i) helpers.emplace_back(run);
     run();
 }
 
