@@ -45,7 +45,7 @@ void Meshes::upload(Mesh& mesh, const std::string& name, std::span<const std::by
     }
 }
 
-constexpr size_t kMixed = 64;  // triangles that lie in several zones come last
+constexpr size_t kMixed = ZoneSet::kMost;  // triangles that lie in several zones come last
 
 void Meshes::sort_by_zone(Mesh& mesh, const ShipType& type, std::span<const std::byte> vertices, std::vector<u32>& indices) {
     const Part& hull = mesh.parts[0];
@@ -69,7 +69,7 @@ void Meshes::sort_by_zone(Mesh& mesh, const ShipType& type, std::span<const std:
     std::vector<std::array<Vec3, 3>> mixed;
     for (u32 k = first; k < first + amount; k += 3) mixed.push_back({v[indices[k]].position, v[indices[k + 1]].position, v[indices[k + 2]].position});
     mesh.split = std::make_shared<Split>();
-    mesh.split->made = std::async(std::launch::async, [mixed = std::move(mixed), boxes = type.zones, fine = type.length_m * 0.012f] {
+    mesh.split->made = std::async(std::launch::async, [mixed = std::move(mixed), boxes = [&] { auto b = type.zones; for (const auto& d : type.doors) b[d.zone].low = b[d.zone].high = {1e9f, 1e9f, 1e9f}; return b; }(), fine = type.length_m * 0.012f] {
         std::vector<std::pair<u32, std::array<Vec3, 3>>> pieces;
         auto nearest = [&](Vec3 p) {
             u32 best = 0;
@@ -121,7 +121,7 @@ void Meshes::finish(Split& s, nvrhi::ICommandList* cmd) {
     cmd->writeBuffer(s.indices, order.data(), order.size() * 4);
 }
 
-const Meshes::Cut& Meshes::cut(const Mesh& mesh, u64 gone, nvrhi::ICommandList* cmd) {
+const Meshes::Cut& Meshes::cut(const Mesh& mesh, ZoneSet gone, nvrhi::ICommandList* cmd) {
     const double now = seconds_since_start();
     std::erase_if(cuts_, [&](const auto& c) { return now - c.second.used > 20; });
     Cut& c = cuts_[{mesh.vertices.Get(), gone}];
@@ -129,7 +129,7 @@ const Meshes::Cut& Meshes::cut(const Mesh& mesh, u64 gone, nvrhi::ICommandList* 
     if (!c.ranges.empty() || mesh.zones.empty()) return c;
     for (size_t z = 0; z <= kMixed; ++z) {
         const auto [first, count] = mesh.zones[z];
-        if (!count || (z < kMixed && gone >> z & 1)) continue;
+        if (!count || (z < kMixed && gone.has(u32(z)))) continue;
         if (!c.ranges.empty() && c.ranges.back().first + c.ranges.back().second == first) c.ranges.back().second += count; else c.ranges.emplace_back(first, count);
     }
     if (c.ranges.empty()) c.ranges.emplace_back(mesh.parts[0].first_index, 0);
@@ -137,7 +137,7 @@ const Meshes::Cut& Meshes::cut(const Mesh& mesh, u64 gone, nvrhi::ICommandList* 
     std::vector<nvrhi::rt::GeometryDesc> list;
     std::vector<std::pair<u32, u32>> small;
     if (mesh.split) finish(*mesh.split, cmd);
-    if (mesh.split) for (size_t z = 0; z < mesh.split->zones.size(); ++z) if (const auto [first, count] = mesh.split->zones[z]; count && !(gone >> z & 1)) { if (!small.empty() && small.back().first + small.back().second == first) small.back().second += count; else small.emplace_back(first, count); }
+    if (mesh.split) for (size_t z = 0; z < mesh.split->zones.size(); ++z) if (const auto [first, count] = mesh.split->zones[z]; count && !gone.has(u32(z))) { if (!small.empty() && small.back().first + small.back().second == first) small.back().second += count; else small.emplace_back(first, count); }
     for (const auto& [first, count] : small) {
         nvrhi::rt::GeometryTriangles t;
         t.setIndexBuffer(mesh.split->indices).setIndexFormat(nvrhi::Format::R32_UINT).setIndexOffset(u64(first) * 4).setIndexCount(count);
@@ -229,6 +229,12 @@ const Meshes::Ship& Meshes::of(const ShipType& type, nvrhi::ICommandList* cmd) {
             const auto g = std::ranges::find(close.parts, k.id + "_guns", &Part::name);
             close.guns_of_kind.push_back(g == close.parts.end() ? 0 : u32(g - close.parts.begin()));
         }
+        close.of_door.clear();
+        for (const auto& d : type.doors) {
+            const auto p = std::ranges::find(close.parts, "door_" + d.id, &Part::name);
+            if (p == close.parts.end()) { if (m.ship.detailed) log_warn("the model of {} has no door called {}: build it again with tools/models.ps1", type.id, d.id); m.ship.detailed = false; }
+            close.of_door.push_back(u32(p - close.parts.begin()));
+        }
         std::vector<MeshVertex> v;
         Mesh solid;
         auto part = [&](const std::string& name, const HitShape& shape) {
@@ -245,6 +251,7 @@ const Meshes::Ship& Meshes::of(const ShipType& type, nvrhi::ICommandList* cmd) {
         part("hull", type.shape);
         for (const auto& k : type.turret_kinds) if (!k.shape.empty()) { solid.of_kind.push_back(u32(solid.parts.size())); part(k.id, k.shape); } else solid.of_kind.push_back(0);
         for (const auto& k : type.turret_kinds) if (!k.guns.empty()) { solid.guns_of_kind.push_back(u32(solid.parts.size())); part(k.id + "_guns", k.guns); } else solid.guns_of_kind.push_back(0);
+        for (const auto& d : type.doors) { solid.of_door.push_back(u32(solid.parts.size())); part("door_" + d.id, d.shape); }
         std::vector<u32> order(v.size());
         for (const Part& p : solid.parts) for (u32 i = 0; i < p.indices; ++i) order[p.first_index + i] = i;
         sort_by_zone(solid, type, std::as_bytes(std::span(v)), order);
@@ -253,6 +260,7 @@ const Meshes::Ship& Meshes::of(const ShipType& type, nvrhi::ICommandList* cmd) {
         m.ship.triangles = 0;
         const Mesh& shown = m.ship.detailed ? close : m.ship.solid;
         for (const Part& p : shown.parts) if (&p == shown.parts.data()) m.ship.triangles += p.indices / 3;
+        for (const u32 d : shown.of_door) m.ship.triangles += shown.parts[d].indices / 3;
         for (const auto& u : type.turrets) m.ship.triangles += (shown.parts[shown.of_kind[u.kind]].indices + (shown.guns_of_kind[u.kind] ? shown.parts[shown.guns_of_kind[u.kind]].indices : 0)) / 3;
         m.turrets = u32(type.turrets.size());
     }

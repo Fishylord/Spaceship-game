@@ -37,7 +37,7 @@ void Battle::steer(Missile& m, const WeaponType& t) const {
     DVec3 to, los = nose, v;
     bool sees = false;
     if (goal) {
-        if (m.zone >= 0 && m.zone < 64 && goal->gone >> m.zone & 1) m.zone = -1;
+        if (m.zone >= 0 && goal->now.gone.has(u32(m.zone))) m.zone = -1;
         to = goal->at1 + (m.zone >= 0 ? rotate(goal->rot1, to_double(m.spot)) : goal->move->at1 - goal->at1) - m.pos_m;
         v = goal->move->velocity - m.velocity_mps;
         if (m.zone >= 0) v = v + cross(goal->move->spin, m.pos_m + to - goal->move->at1);
@@ -213,7 +213,7 @@ void Battle::launch(const Body& me, FireControl& fc, const Body* target) {
             else {
                 const DVec3 look = fc.looking && length(fc.look) > 1 ? looked_at(me, fc) : way * (length(target->move->at1 - me.move->at1) + target->type->radius_m);
                 if (const auto wall = touch(*target, eye, eye + rotate(to, look) * 1.05)) { m.zone = i32(wall->zone); m.spot = to_float(eye + rotate(to, look) * (1.05 * wall->when)); }
-                else if (const auto s = pick_section(w_, *target->rig, *target->type, target->gone, eye, me.rig->id, u32(w_.tick), 0.4f)) { m.zone = i32(s->zone); m.spot = s->spot; }
+                else if (const auto s = pick_section(w_, *target->rig, *target->type, target->now, eye, me.rig->id, u32(w_.tick), 0.4f)) { m.zone = i32(s->zone); m.spot = s->spot; }
             }
         }
     }

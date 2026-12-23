@@ -7,7 +7,7 @@ import base64, ctypes, glob, itertools, json, os, queue, re, subprocess, sys, th
 from ctypes import wintypes
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-BUILD = r"C:\b\ssg"
+BUILD = r"C:\b\ssg" + ("-" + os.path.basename(ROOT) if os.path.isfile(os.path.join(ROOT, ".git")) else "")  # as in dev.ps1
 RUNS = os.path.join(ROOT, "runs")
 MAX_CHARS = 28_000  # about 8,000 tokens
 VERSION = "0.1.0"

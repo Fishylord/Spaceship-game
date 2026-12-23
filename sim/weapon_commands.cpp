@@ -236,6 +236,27 @@ void register_weapon_commands(CommandRegistry& r) {
         });
     }
     {
+        struct Doors { EntityRef ship; std::string order = "open", hangar; };
+        auto c = r.add<Doors>("hangar.doors", K::Intent, "Opens or shuts the hangar doors of a ship, or leaves them to open by themselves when a craft wants through.");
+        c.arg("ship", &Doors::ship).need().has("Ship");
+        c.arg("order", &Doors::order).one_of({"auto", "open", "shut", "toggle"}).doc("toggle: open if it is not told to be open, else auto");
+        c.arg("hangar", &Doors::hangar).doc("Only this one, a name in /ships/<id>/hangars; empty: all");
+        c.example({{"ship", "/ships/red_1"}, {"order", "open"}}).raises({"hangar.opening", "hangar.closed"}).see({"/ships/<id>/hangars"});
+        c.apply([](Context& x, const Doors& a) {
+            const auto type = x.world.catalog->ships.find(x.world.get<Ship>(a.ship.id)->type);
+            u32 count = 0;
+            for (const u64 p : x.world.children(a.ship.id)) if (Hangar* h = x.world.find_part<Hangar>(p)) {
+                if (type == x.world.catalog->ships.end() || h->index >= type->second.hangars.size() || type->second.hangars[h->index].doors_s <= 0) continue;
+                if (!a.hangar.empty() && x.world.get<Name>(p)->id != a.hangar) continue;
+                ++count;
+                if (x.dry_run) continue;
+                h->order = a.order == "open" || (a.order == "toggle" && h->order != DoorOrder::Open) ? DoorOrder::Open : a.order == "shut" ? DoorOrder::Shut : DoorOrder::Auto;
+                h->idle_s = 1e3f;
+            }
+            return count || x.dry_run ? ok({{"hangars", count}}) : fail("precondition_failed", "This ship has no hangar with doors.", "ship");
+        });
+    }
+    {
         auto c = r.add<Fire>("hangar.land", K::Intent, "Asks to land. The next hangar of the ship's side that it comes close to takes it in, repairs, fuels and arms it, and sends it out again.");
         c.arg("ship", &Fire::ship).need().has("Berth");
         c.arg("on", &Fire::on).doc("false: never mind");

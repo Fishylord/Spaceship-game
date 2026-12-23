@@ -469,11 +469,11 @@ TEST_CASE("where a piece has broken off there is no hull left to hit, and no shi
             d.ticks(16);
         };
         auto count = [&](bool astray) {
-            const u64 gone = d.world.get<Hull>(s)->gone;
+            const ZoneSet gone = d.world.get<Hull>(s)->lost();
             int n = 0;
             for (const NetCell& c : d.world.net) if (c.ship.id == s) {
                 double here = 1e30, there = 1e30;
-                for (size_t i = 0; i < t.zones.size(); ++i) { double& far = gone >> i & 1 ? there : here; far = std::min(far, distance_to_box(c.at, t.zones[i].low, t.zones[i].high)); }
+                for (size_t i = 0; i < t.zones.size(); ++i) { double& far = gone.has(u32(i)) ? there : here; far = std::min(far, distance_to_box(c.at, t.zones[i].low, t.zones[i].high)); }
                 n += !astray || there < here;
             }
             return n;

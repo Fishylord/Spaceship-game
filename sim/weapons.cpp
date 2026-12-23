@@ -80,10 +80,9 @@ void Battle::run() {
         const Move& m = moves[i];
         const Transform& t = w_.reg.get<Transform>(m.e);
         const DQuat rot0 = normalized(m.rot0), rot1 = normalized(to_double(t.rot));
-        const Hull* hull = w_.reg.try_get<Hull>(m.e);
         if (w_.in_hangar(m.e)) continue;
         by_id_.emplace(m.id, u32(bodies_.size()));
-        bodies_.push_back({&rigs[i], &m, &type->second, m.at0 - rotate(rot0, m.com_m), t.pos_m, rot0, rot1, hull ? hull->gone : 0});
+        bodies_.push_back({&rigs[i], &m, &type->second, m.at0 - rotate(rot0, m.com_m), t.pos_m, rot0, rot1, w_.hull_state(m.e, type->second)});
     }
 
     if (!w_.shots.empty()) {
@@ -178,7 +177,7 @@ void Battle::run() {
 // The first thing the path meets: a turret that still stands, or the hull.
 std::optional<Battle::Touch> Battle::touch(const Body& body, DVec3 from, DVec3 to) const {
     std::optional<Touch> best;
-    if (const auto hull = body.type->shape.first(from, to, body.gone)) best = Touch{hull->when, hull->normal, hull->zone};
+    if (const auto hull = body.type->first(from, to, body.now)) best = Touch{hull->when, hull->normal, hull->zone};
     const DVec3 path = to - from;
     const double long2 = std::max(1e-12, dot(path, path));
     for (const auto e : body.rig->turrets) {
@@ -253,7 +252,7 @@ NetCell* Battle::patch_or_new(const Body& body, i32 side, i32 q, i32 r, i32 laye
     const NetFrame& f = net_frame(side);
     const float deep = std::max(cell_m * 3, body.type->radius_m * 0.035f);
     const Vec3 middle = net_middle(side, q, r, cell_m) + f.out * dot(near, f.out), reach = f.out * deep;
-    const auto hull = body.type->shape.first(to_double(middle + reach), to_double(middle - reach), body.gone);
+    const auto hull = body.type->first(to_double(middle + reach), to_double(middle - reach), body.now);
     if (!hull) return nullptr;
     w_.net.push_back({{body.rig->id}, side, q, r, layer, middle + reach * float(1 - 2 * hull->when), hull->normal, 1, true, 0});
     w_.net_table_.add(w_.net, u32(w_.net.size() - 1));
@@ -277,7 +276,7 @@ i32 Battle::net_side(const Body& body, i32 layers, DVec3 at, DVec3 along, Vec3 n
     Vec3 sum = normal;
     for (const auto& [x, y] : {std::pair{1.0, 0.0}, {-1.0, 0.0}, {0.0, 1.0}, {0.0, -1.0}}) {
         const DVec3 a = at + (across * x + up * y) * double(cell_m);
-        if (const auto hull = body.type->shape.first(a - along * (2.0 * cell_m), a + along * (2.0 * cell_m), body.gone)) sum = sum + hull->normal;
+        if (const auto hull = body.type->first(a - along * (2.0 * cell_m), a + along * (2.0 * cell_m), body.now)) sum = sum + hull->normal;
     }
     float most = -1e9f;
     for (i32 side = 0; side < 6; ++side) if (const float d = dot(sum, net_frame(side).out); d > most) { most = d; best = side; }
@@ -737,12 +736,12 @@ float shield_wear(const World& w, u64 ship, entt::entity e, const ShipType& type
     return 1 - (1 - most) * (0.4f + 0.6f * energy);
 }
 
-std::vector<Section> sections_seen(const World& w, const Rig& rig, const ShipType& type, u64 gone, DVec3 eye) {
+std::vector<Section> sections_seen(const World& w, const Rig& rig, const ShipType& type, const HullState& now, DVec3 eye) {
     const auto& rules = w.catalog->rules.turrets;
     std::vector<Section> out;
     for (const ZoneBox& z : type.zones) {
         const DVec3 middle = to_double((z.low + z.high) * 0.5f), way = normalized(middle - eye), end = middle + way * double(length(z.high - z.low) * 0.5f);
-        const auto hull = type.shape.first(eye, end, gone);
+        const auto hull = type.first(eye, end, now);
         if (!hull || hull->zone >= type.zones.size()) continue;
         const float open = -dot(hull->normal, to_float(way));
         if (open < 0.1f) continue;
@@ -758,9 +757,9 @@ std::vector<Section> sections_seen(const World& w, const Rig& rig, const ShipTyp
     return out;
 }
 
-std::optional<Section> pick_section(const World& w, const Rig& rig, const ShipType& type, u64 gone, DVec3 eye, u64 who, u32 run, float dice) {
+std::optional<Section> pick_section(const World& w, const Rig& rig, const ShipType& type, const HullState& now, DVec3 eye, u64 who, u32 run, float dice) {
     std::optional<Section> best;
-    for (Section s : sections_seen(w, rig, type, gone, eye)) {
+    for (Section s : sections_seen(w, rig, type, now, eye)) {
         s.worth *= 1 - dice * float(random_unit(w.seed, who, Stream::AiChoice, run, 100 + s.zone));
         if (!best || s.worth > best->worth) best = s;
     }
@@ -784,12 +783,12 @@ void Battle::aim_battery(const Body& me, const Body& at, std::vector<entt::entit
             return raise <= me.type->turret_kinds[type.kind].highest_deg && arc_at(type.shot_free, turn) <= raise;
         };
         // Who of the ship's other batteries is on which section already.
-        std::array<std::vector<u32>, 64> on;
+        std::array<std::vector<u32>, ZoneSet::kMost> on;
         std::vector<u32> firing;
-        std::array<u32, 64> mine{};
+        std::array<u32, ZoneSet::kMost> mine{};
         for (const auto e : me.rig->turrets) {
             const Turret& t = w_.reg.get<Turret>(e);
-            if (t.health_frac <= 0 || t.target.id != at.rig->id || t.section < 0 || t.section >= 64) continue;
+            if (t.health_frac <= 0 || t.target.id != at.rig->id || t.section < 0 || t.section >= i32(ZoneSet::kMost)) continue;
             const u32 b = me.type->turrets[t.index].battery;
             if (b == battery) { mine[size_t(t.section)] += std::ranges::find(guns, e) != guns.end(); continue; }
             if (std::ranges::find(on[size_t(t.section)], b) == on[size_t(t.section)].end()) on[size_t(t.section)].push_back(b);
@@ -799,11 +798,11 @@ void Battle::aim_battery(const Body& me, const Body& at, std::vector<entt::entit
 
         const DVec3 eye = rotate(to_target, from - at.at1);
         struct Choice { Vec3 spot; float worth = -1; };
-        std::array<Choice, 64> all;
+        std::array<Choice, ZoneSet::kMost> all;
         std::vector<const Body*> pieces;  // broken off and adrift: they stop shots meant for the ship behind them
         for (const Body& o : bodies_) if (w_.reg.get<Hull>(o.rig->e).from.id && dot(o.at1 - from, at.at1 - from) > 0 && length(o.at1 - from) < length(at.at1 - from) + at.type->radius_m) pieces.push_back(&o);
-        for (const Section& seen : sections_seen(w_, *at.rig, *at.type, at.gone, eye)) {  // what can be seen of the hull from here
-            if (seen.zone >= 64) continue;
+        for (const Section& seen : sections_seen(w_, *at.rig, *at.type, at.now, eye)) {  // what can be seen of the hull from here
+            if (seen.zone >= ZoneSet::kMost) continue;
             const Vec3 spot = seen.spot;
             float worth = seen.worth;
             const DVec3 place = at.at1 + rotate(at.rot1, to_double(spot));
@@ -827,7 +826,7 @@ void Battle::aim_battery(const Body& me, const Body& at, std::vector<entt::entit
         for (const auto e : guns)
             if (const Turret& t = w_.reg.get<Turret>(e); t.section == section) {
                 const DVec3 old = to_double(t.spot);
-                const auto wall = at.type->shape.first(eye, old + normalized(old - eye) * 5.0, at.gone);
+                const auto wall = at.type->first(eye, old + normalized(old - eye) * 5.0, at.now);
                 if (wall && wall->zone == u32(section) && length(eye + (old + normalized(old - eye) * 5.0 - eye) * wall->when - old) < 0.05 * at.type->radius_m) { spot = t.spot; break; }
             }
         std::vector<entt::entity> rest;
@@ -948,7 +947,7 @@ void Battle::run_turrets(const Body& me, FireControl& fc, const Body* target, co
             if (at && !w_.reg.get<Hull>(at->rig->e).destroyed) {
                 DVec3 spot;  // on a great ship the battery picks a section of the hull
                 if (at->type->radius_m > 60) {
-                    if (t.section >= 0 && at->gone >> t.section & 1) t.section = -1;
+                    if (t.section >= 0 && at->now.gone.has(u32(t.section))) t.section = -1;
                     if (now && (t.section < 0 || (w_.tick + type.battery) / every % often == 0)) agree[{type.battery, t.target.id}].push_back(e);
                     if (t.section >= 0) spot = at->at1 + rotate(at->rot1, to_double(t.spot)) - at->move->at1;
                 }

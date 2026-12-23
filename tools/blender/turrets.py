@@ -212,6 +212,45 @@ def ion_ball(seed=7):
     return g
 
 
+def venator(seed=11):
+    """The heavy turrets of the Venator: an armoured hump that hangs between two great round drums, and a pair of long guns low in front."""
+    g = Gun(seed); p, rng, skin = g.house, g.rng, g.house.skin
+    drum(g, [(0, 11.4), (.7, 11.4), (.9, 10.6), (1.5, 10.6), (1.7, 9.4), (2.4, 9.0)], [STEEL, PALE, HULL, DARK, STEEL], 48)
+    w = np.arange(24) * np.pi / 12
+    d, e = np.stack([np.cos(w), w * 0, np.sin(w)], 1), np.stack([-np.sin(w), w * 0, np.cos(w)], 1)
+    p.boxes(d * 10.1 + [0, 1.75, 0], [[.45, .3, .4]], e, (0, 1, 0), d, STEEL, .5, rough=.5, metal=.5, fine=.3)
+    g.pivot = np.array([0, 6.0, 1.0])
+    # The hump: a long sloping back, a high shoulder and a face that falls away over the guns.
+    top = block(p, rng, skin, [(-10.5, 2.6), (-12.2, 5.0), (-9.0, 9.6), (-2.0, 11.6), (3.4, 10.8), (6.0, 8.4), (6.4, 6.6)], -7.4, 7.4, PALE, 5.5, 1.7, lean=.05, scale=.6, bolts=.10)
+    gear(g, [f for f in top[2:] if f.n[1] > .6], 14, .42, STEEL)
+    p.box((0, 11.7, -3.2), (3.4, .9, 4.6), HULL, .25, rough=.5, metal=.3, fine=.5)
+    p.box((0, 11.9, -.8), (2.6, .4, .3), rgb("#1b2226"), 0, rough=.2, metal=.4)
+    for s in (-1, 1):
+        for q in (3.0, 5.2): p.rods([[s * q, 9.9, -8.4]], [[s * q, 11.9, -2.2]], .28, STEEL, 8, rough=.45, metal=.55, fine=.3)
+        block(p, rng, skin, [(-7.0, 2.6), (-8.0, 5.2), (-5.4, 8.4), (-4.4, 8.4), (-3.6, 2.6)], *sorted((s * 7.2, s * 10.2)), HULL, 4, 1.4, lean=.10, scale=.5)       # the rear foot of the drum
+        c = np.array([s * 6.6, g.pivot[1] + .3, g.pivot[2]])                      # the drum itself, with a wheel of bolts on its outer face
+        p.turned(c, (s, 0, 0), [(0, 5.0), (.4, 5.3), (2.6, 5.3), (2.9, 4.9), (3.6, 4.9), (3.8, 5.1), (4.6, 5.1), (4.8, 4.6), (4.8, 3.9), (4.3, 3.7), (4.3, 2.6), (4.9, 2.4), (4.9, 1.3), (4.5, 1.2), (4.5, 0)],
+                 [STEEL, HULL, STEEL, DARK, STEEL, PALE, PALE, STEEL, DARK, DARK * 1.3, STEEL, HULL, DARK, STEEL], 40, rough=.45, metal=.45, fine=.5)
+        w = np.arange(20) * np.pi / 10
+        at = c + np.stack([np.full(20, s * 4.35), 3.15 * np.cos(w), 3.15 * np.sin(w)], 1)
+        p.boxes(at, [[.34, .3, .5]], np.stack([w * 0, -np.sin(w), np.cos(w)], 1), (s, 0, 0), np.stack([w * 0, np.cos(w), np.sin(w)], 1), STEEL, .5, rough=.4, metal=.6, fine=.2)
+        ring = lambda x: [(c[0] + s * x, c[1] + 5.2 * np.cos(q), c[2] + 5.2 * np.sin(q)) for q in np.arange(10) * np.pi / 5]
+        skin.hull([ring(0), ring(4.8)])
+        p.box((s * 4.6, 2.8, 5.4), (4.4, .9, 7.0), STEEL * .8, .15, rough=.6, metal=.4, fine=.5)
+    b = g.guns
+    b.rods([g.pivot + [-6.4, 0, 0]], [g.pivot + [6.4, 0, 0]], 2.5, STEEL, 24, rough=.45, metal=.5, fine=.4)
+    for x in (-3.3, 3.3):
+        r, at = .92, g.pivot + [x, 0, 0]
+        block(b, rng, b.skin, [(-2.6, 3.6), (-2.6, 7.8), (3.0, 8.4), (8.6, 7.4), (8.6, 4.4), (4.0, 3.6)], x - 2.2, x + 2.2, HULL, 3.4, 1.2, scale=.4)                                    # the sleeve in which a gun recoils
+        barrel(g, x, 0, [(4.0, r * 1.75), (12.4, r * 1.75), (12.9, r * 1.3), (20.0, r * 1.2), (20.3, r * .92), (31.4, r * .78), (31.6, r * 1.2), (34.4, r * 1.2), (34.9, r), (34.9, r * .6), (30, r * .5), (29.5, 0)],
+               [HULL, STEEL, PALE, STEEL, STEEL, STEEL, HULL, STEEL, DARK, DARK * .6, DARK * .4], 24, ((0, .36), (.36, 1)))
+        hoops(b, at, r * 1.95, (6.2, 8.6, 11.0), .8, STEEL)
+        fins(b, at, r * 1.2, r * 1.5, 13.4, 19.4, 10, .14, PALE)
+        b.rods([at + [0, r * 1.9, 2.0]], [at + [0, r * 1.5, 19.6]], .26, STEEL, 8, rough=.4, metal=.6)
+    openness(g.house, 14, 10); openness(g.guns, 12, 8)
+    return g
+
+
 def corvette(size, barrels, seed, hull, steel, pale):
     """A corvette's laser turret: a ball in a round collar, with long barrels that stand out of a slit."""
     g = Gun(seed); p, rng, skin, k = g.house, g.rng, g.house.skin, size

@@ -34,7 +34,7 @@ struct SceneShip {
     Helm helm;
     Handling handling;
     bool has_guns{}, destroyed{};
-    u64 gone{};                     // zones that have broken off
+    HullState now;                  // zones that have broken off, and how far its hangar doors are open
     bool wreck{};                   // a piece of a ship
     bool inside{};                  // in a hangar, out of sight
     BerthPhase berth{};
@@ -42,6 +42,7 @@ struct SceneShip {
     u64 home{};                     // the ship that carries it
     u32 missiles{}, launchers{};    // loaded, and tubes that work
     u32 hangars{};                  // that still work
+    bool doors{};                   // of a hangar are open, or opening
     bool recalled{};                // its craft are on their way home, to stay
     FireControl fire;
     bool shielded{};

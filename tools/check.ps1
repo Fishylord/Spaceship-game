@@ -3,7 +3,8 @@
 param([ValidateSet('dev', 'debug', 'release')][string]$Preset = 'dev', [switch]$Window)
 Set-Location (Split-Path $PSScriptRoot)
 $began = Get-Date
-$out = "C:\b\ssg\check-$Preset"
+$root = if (Test-Path .git -PathType Leaf) { "C:\b\ssg-$(Split-Path -Leaf (Get-Location))" } else { "C:\b\ssg" }  # as in dev.ps1
+$out = "$root\check-$Preset"
 New-Item -ItemType Directory -Force $out | Out-Null
 $summary = [ordered]@{ ok = $true; preset = $Preset }
 
@@ -16,7 +17,7 @@ if ($LASTEXITCODE) {
 }
 
 # Everything here is independent, so it runs at the same time. The restart test comes after, since it builds.
-$bin = "C:\b\ssg\$Preset\bin"
+$bin = "$root\$Preset\bin"
 $parts = [ordered]@{
     scenarios = @("$bin\headless.exe", '--run all')
     workers_1 = @("$bin\headless.exe", '--run all --workers 1')

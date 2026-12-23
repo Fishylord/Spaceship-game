@@ -62,24 +62,34 @@ struct Contacts::Impl {
     JPH::ObjectLayerPairFilter pairs;
     JPH::TempAllocatorImpl memory{32 * 1024 * 1024};
     JPH::JobSystemSingleThreaded jobs{JPH::cMaxPhysicsJobs};
-    struct Made { u32 zone; Vec3 at; Quat turn; JPH::ShapeRefC shape; };
+    struct Made { u32 zone; i32 door; Vec3 at; Quat turn; JPH::ShapeRefC shape; };
     std::map<u64, std::vector<Made>> made;                       // the bodies of a ship, by the content of its file
-    std::map<std::pair<u64, u64>, JPH::ShapeRefC> shapes;        // put together, by that and the zones that are gone
+    std::map<std::tuple<u64, ZoneSet, u32>, JPH::ShapeRefC> shapes;  // put together, by that, the zones that are gone and the doors that are open
 
-    const JPH::Shape* shape(const ShipType& t, u64 gone) {
-        auto& s = shapes[{t.content_hash, gone}];
+    const JPH::Shape* shape(const ShipType& t, const HullState& now) {
+        u32 open = 0;
+        for (u32 i = 0; i < t.doors.size(); ++i) open |= u32(now.open[i] > 0.5f) << i;
+        auto& s = shapes[{t.content_hash, now.gone, open}];
         if (s) return s;
         auto& list = made[t.content_hash];
         if (list.empty()) make(t, list);
         JPH::StaticCompoundShapeSettings all;
-        for (const Made& m : list) if (!(gone >> m.zone & 1)) all.AddShape({m.at.x, m.at.y, m.at.z}, JPH::Quat(m.turn.x, m.turn.y, m.turn.z, m.turn.w), m.shape);
+        HullState parted;  // a door is bumped into where it is shut or where it is open, whichever is nearer
+        for (u32 i = 0; i < t.doors.size(); ++i) parted.open[i] = float(open >> i & 1);
+        for (const Made& m : list) {
+            if (now.gone.has(m.zone)) continue;
+            const Placed p = m.door < 0 ? Placed{} : t.door_place(u32(m.door), parted);
+            const Vec3 at = p(m.at);
+            const Quat turn = normalized(p.turn * m.turn);
+            all.AddShape({at.x, at.y, at.z}, JPH::Quat(turn.x, turn.y, turn.z, turn.w), m.shape);
+        }
         const auto whole = all.Create();
         if (whole.HasError()) { log_error("collision shape of {}: {}", t.id, whole.GetError().c_str()); return nullptr; }
         return s = whole.Get();
     }
 
     void make(const ShipType& t, std::vector<Made>& list) {
-        auto add = [&](const SolidBody& body, u32 zone, Vec3 at, Quat turn) {
+        auto add = [&](const SolidBody& body, u32 zone, Vec3 at, Quat turn, i32 door = -1) {
             JPH::Array<JPH::Vec3> points;
             Vec3 low{1e30f, 1e30f, 1e30f}, high = low * -1.f;
             for (const Vec3& p : body.points) {
@@ -90,10 +100,10 @@ struct Contacts::Impl {
             const Vec3 half = (high - low) * 0.5f, mid = (high + low) * 0.5f;
             const float round = std::min(0.05f, std::min({half.x, half.y, half.z}) * 0.2f);
             const auto one = JPH::ConvexHullShapeSettings(points, round).Create();
-            if (!one.HasError()) { list.push_back({zone, at, turn, one.Get()}); return; }
+            if (!one.HasError()) { list.push_back({zone, door, at, turn, one.Get()}); return; }
             // Too thin for a hull: a box round it.
             const Vec3 least{std::max(half.x, 0.01f), std::max(half.y, 0.01f), std::max(half.z, 0.01f)}, place = at + rotate(turn, mid);
-            list.push_back({zone, place, turn, new JPH::BoxShape({least.x, least.y, least.z}, std::min(0.05f, std::min({least.x, least.y, least.z}) * 0.5f))});
+            list.push_back({zone, door, place, turn, new JPH::BoxShape({least.x, least.y, least.z}, std::min(0.05f, std::min({least.x, least.y, least.z}) * 0.5f))});
         };
         // Small gear is bumped into in clusters: one body round the pieces of a zone that lie close together. Shots still tell them apart.
         const float small = std::max(2.5f, t.length_m * 0.045f), cell = small * 2;
@@ -108,6 +118,7 @@ struct Contacts::Impl {
             c.points.insert(c.points.end(), b.points.begin(), b.points.end());
         }
         for (const auto& [key, c] : clusters) add(c, c.zone, {}, {});
+        for (u32 i = 0; i < t.doors.size(); ++i) for (const auto& b : t.doors[i].bodies) add(b, b.zone, {}, {}, i32(i));
         for (const auto& u : t.turrets) for (const auto& b : t.turret_kinds[u.kind].house) add(b, u.zone, u.pos_m, turret_rotation(u.up, u.heading_deg));
     }
 
@@ -141,7 +152,7 @@ void Contacts::Impl::step(std::vector<Move*>& group, const World& world, std::ve
         const Move& m = *group[i];
         const ShipType& type = world.catalog->ships.at(world.reg.get<Ship>(m.e).type);
         const Hull* hull = world.reg.try_get<Hull>(m.e);
-        const JPH::Shape* s = shape(type, hull ? hull->gone : 0);
+        const JPH::Shape* s = shape(type, world.hull_state(m.e, type));
         listener.family.push_back(hull && hull->from.id ? hull->from.id : m.id);
         if (!s) return;
         const JPH::Vec3 com = to_jolt(m.com_m);

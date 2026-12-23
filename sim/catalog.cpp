@@ -219,7 +219,8 @@ struct Build {
                 t.zones.push_back(m);
             }
         }
-        if (t.zones.size() > 64) r.report("E002", "zones", "may be at most 64 with their mirror images");
+        if (t.zones.size() > ZoneSet::kMost) r.report("E002", "zones", std::format("may be at most {} with their mirror images", ZoneSet::kMost));
+        doors(r);
         if (const Json* list = r.get("modules")) for (size_t i = 0; list->is_array() && i < list->size(); ++i) {
             Reader m((*list)[i], file, std::format("modules[{}]", i), errors);
             ModuleType one;
@@ -256,6 +257,37 @@ struct Build {
         for (auto& b : t.zones) b.structure = float(t.hull_structure / 0.6 * (0.5 * volume(b) * b.strength / total + 0.5 * b.strength / weight));
         join();
         box_skin();
+    }
+
+    void doors(Reader& r) {
+        const Json* list = r.get("doors");
+        if (!list) return;
+        if (!list->is_array() || list->size() > kMostDoors) { r.report("E002", "doors", std::format("should be a list of at most {}", kMostDoors)); return; }
+        for (const auto& own : *list) {
+            Reader d(own, r.file, "doors", errors);
+            DoorType one;
+            one.id = d.text("id");
+            d.path = "doors." + one.id;
+            one.hangar_id = d.text("hangar");
+            const std::string zone = d.text("zone"), on = d.text("on", false);
+            const auto z = std::ranges::find(t.zones, zone, &ZoneBox::id);
+            if (z == t.zones.end()) d.report("E102", "zone", std::format("is {}, which is not one of the zones", zone)); else one.zone = u32(z - t.zones.begin());
+            if (std::ranges::any_of(t.doors, [&](const DoorType& o) { return o.zone == one.zone; })) d.report("E002", "zone", "belongs to another door already", zone);
+            if (!on.empty()) {
+                const auto o = std::ranges::find(t.doors, on, &DoorType::id);
+                if (o == t.doors.end()) d.report("E102", "on", std::format("is {}, which is not a door listed before it", on)); else one.on = i32(o - t.doors.begin());
+            }
+            if (const Json* h = d.get("hatch")) one.hatch = h->is_boolean() && h->get<bool>();
+            if (d.get("pivot")) one.pivot = d.point("pivot");
+            if (d.get("slide")) one.slide = d.point("slide");
+            one.swing_deg = float(d.number("swing_deg", 0, -180, 180));
+            if (d.get("axis")) {
+                const auto way = kDirections.find(d.text("axis"));
+                if (way == kDirections.end()) d.report("E002", "axis", "should be up, down, left, right, fwd or aft"); else one.axis = way->second;
+            }
+            d.finish();
+            t.doors.push_back(std::move(one));
+        }
     }
 
     // Zones hold on to the ones they touch. Any that would hang in the air is tied to the nearest.
@@ -296,12 +328,16 @@ struct Build {
     void measure() {
         std::vector<std::pair<Vec3, Vec3>> boxes;
         for (const ZoneBox& b : t.zones) boxes.emplace_back(b.low, b.high);
+        for (const DoorType& d : t.doors) boxes[d.zone] = {{1e9f, 1e9f, 1e9f}, {1e9f, 1e9f, 1e9f}};  // nothing of the hull itself belongs to a door
         t.shape.build(std::move(boxes));
         t.radius_m = 0;
         t.low = {1e30f, 1e30f, 1e30f};
         t.high = t.low * -1.f;
-        for (const auto& b : t.bodies)
-            for (const Vec3& p : b.points) {
+        std::vector<const SolidBody*> outside;
+        for (const auto& b : t.bodies) outside.push_back(&b);
+        for (const auto& d : t.doors) for (const auto& b : d.bodies) outside.push_back(&b);
+        for (const SolidBody* b : outside)
+            for (const Vec3& p : b->points) {
                 t.radius_m = std::max(t.radius_m, length(p));
                 t.low = {std::min(t.low.x, p.x), std::min(t.low.y, p.y), std::min(t.low.z, p.z)};
                 t.high = {std::max(t.high.x, p.x), std::max(t.high.y, p.y), std::max(t.high.z, p.z)};
@@ -314,7 +350,7 @@ struct Build {
             const Vec3 way{r * std::cos(a), y, r * std::sin(a)};
             Vec3 best;
             float far = -1e30f;
-            for (const auto& b : t.bodies) for (const Vec3& p : b.points) if (const float d = dot(p, way); d > far) { far = d; best = p; }
+            for (const SolidBody* b : outside) for (const Vec3& p : b->points) if (const float d = dot(p, way); d > far) { far = d; best = p; }
             if (std::ranges::none_of(t.outermost, [&](const Vec3& p) { return length(p - best) < 1e-4f * t.length_m; })) t.outermost.push_back(best);
         }
     }
@@ -324,7 +360,7 @@ struct Build {
         Reader r(j, file, "", errors);
         r.get("made_by");
         if (const Json* f = r.get("fit")) t.fit = *f;
-        const Json *pieces = r.get("pieces", true), *kinds = r.get("turret_shapes"), *barrels = r.get("turret_guns"), *turrets = r.get("turrets");
+        const Json *pieces = r.get("pieces", true), *kinds = r.get("turret_shapes"), *barrels = r.get("turret_guns"), *turrets = r.get("turrets"), *leaves = r.get("doors");
         r.finish();
         if (!pieces) return;
         auto body = [](const Json& b, u32 zone, HitShape& to) {
@@ -341,6 +377,11 @@ struct Build {
                 const auto z = std::ranges::find(t.zones, name, &ZoneBox::id);
                 if (z == t.zones.end()) { r.report("E102", "pieces", std::format("names the zone {}, which is not in layout.json. Build the model again with tools/models.ps1 {}", name, t.id)); return; }
                 t.bodies.push_back(body(p, u32(z - t.zones.begin()), t.shape));
+            }
+            for (auto& d : t.doors) {
+                if (!leaves || !leaves->contains(d.id)) { r.report("E102", "doors", std::format("has no {}, which layout.json names. Build the model again with tools/models.ps1 {}", d.id, t.id)); return; }
+                for (const auto& p : (*leaves)[d.id]) d.bodies.push_back(body(p, d.zone, d.shape));
+                d.shape.build();
             }
             if (!turrets) return;
             for (auto& k : t.turret_kinds) {
@@ -374,6 +415,7 @@ struct Build {
                 const Vec3 foot = one.pos_m - one.up * (t.length_m * 0.002f);
                 float nearest = 1e30f;
                 for (u32 i = 0; i < t.zones.size(); ++i) {
+                    if (t.door_in(i)) continue;
                     const Vec3 a = t.zones[i].low - foot, b = foot - t.zones[i].high;
                     const float d = length(Vec3{std::max({a.x, b.x, 0.f}), std::max({a.y, b.y, 0.f}), std::max({a.z, b.z, 0.f})});
                     if (d < nearest) { nearest = d; one.zone = i; }
@@ -570,6 +612,10 @@ struct Build {
                 one.service_s = float(g.number("service_s", {}, 1, 10000));
                 one.catch_m = float(g.number("catch_m", 200, 10, 10000));
                 one.most_m = float(g.number("most_m", 40, 1, 1000));
+                one.doors_s = float(g.number("doors_s", 0, 0, 1000));
+                one.hatch_s = float(g.number("hatch_s", 0, 0, 1000));
+                one.hatch_for = u32(g.number("hatch_for", one.hatch_s > 0 ? 4 : 0, 0, 1000));
+                for (auto& d : t.doors) if (d.hangar_id == one.id) { d.hangar = u32(t.hangars.size()); if ((d.hatch ? one.hatch_s : one.doors_s) <= 0) g.report("E002", d.hatch ? "hatch_s" : "doors_s", "is needed: the layout gives this hangar a door"); }
                 if (!ids.insert(one.id).second) g.report("E101", "id", std::format("gives the name {} twice", one.id));
                 t.hangars.push_back(std::move(one));
                 g.finish();
@@ -847,6 +893,39 @@ static void read_weapons(const Json& j, Catalog& to, std::vector<Error>& errors)
     r.finish();
 }
 
+Placed ShipType::door_place(u32 door, const HullState& now) const {
+    const DoorType& d = doors[door];
+    const float share = door < kMostDoors ? std::clamp(now.open[door], 0.f, 1.f) : 0.f;
+    Placed p;
+    p.turn = to_float(rotation(to_double(d.axis) * (double(d.swing_deg) * share * 3.14159265358979 / 180)));
+    p.at = d.pivot - rotate(p.turn, d.pivot) + d.slide * share;
+    if (d.on < 0) return p;
+    const Placed under = door_place(u32(d.on), now);
+    return {normalized(under.turn * p.turn), under(p.at)};
+}
+
+const DoorType* ShipType::door_in(u32 zone, u32* index) const {
+    for (u32 i = 0; i < doors.size(); ++i) if (doors[i].zone == zone) { if (index) *index = i; return &doors[i]; }
+    return nullptr;
+}
+
+Vec3 ShipType::when_shut(u32 zone, Vec3 at, const HullState& now) const {
+    u32 i = 0;
+    return !doors.empty() && door_in(zone, &i) ? door_place(i, now).back(at) : at;
+}
+
+std::optional<ShapeHit> ShipType::first(DVec3 from, DVec3 to, const HullState& now) const {
+    auto best = shape.first(from, to, now.gone);
+    for (u32 i = 0; i < doors.size(); ++i) {
+        if (now.gone.has(doors[i].zone)) continue;
+        const Placed p = door_place(i, now);
+        const DQuat turn = to_double(p.turn), back = conjugate(turn);
+        const DVec3 at = to_double(p.at);
+        if (auto hit = doors[i].shape.first(rotate(back, from - at), rotate(back, to - at)); hit && (!best || hit->when < best->when)) { hit->normal = rotate(p.turn, hit->normal); best = hit; }
+    }
+    return best;
+}
+
 float arc_at(const std::array<i8, kArcSteps>& arc, float turn_deg) {
     const float step = 360.f / kArcSteps, at = std::fmod(std::fmod(turn_deg + 180, 360.f) + 360, 360.f) / step;
     const int low = int(at) % kArcSteps;
@@ -855,7 +934,7 @@ float arc_at(const std::array<i8, kArcSteps>& arc, float turn_deg) {
 
 float turn_gain(const Handling& h) { return std::min(8.0f, 1 / h.spool_s); }  // 1/(4 x thruster time), which is a quarter of the main engines'
 
-Mass ShipType::mass_with(double fuel, u64 gone) const {
+Mass ShipType::mass_with(double fuel, ZoneSet gone) const {
     Mass m;
     m.mass_kg = mass_kg - fuel_kg + fuel;
     const DVec3 moment = dry_moment + to_double(fuel_at) * fuel, com = moment * (1 / m.mass_kg);
@@ -866,15 +945,15 @@ Mass ShipType::mass_with(double fuel, u64 gone) const {
 }
 
 // The boxes say which share of the weight and of the inertia is left, and how far its middle moves. Scaling keeps the result a possible body.
-Mass ShipType::without(Mass m, u64 gone) const {
+Mass ShipType::without(Mass m, ZoneSet gone) const {
     if (!gone) return m;
     struct Sum { double kg = 0; DVec3 com; SymMat3 inertia{0, 0, 0, 0, 0, 0}; };
-    auto sum = [&](u64 left_out) {
+    auto sum = [&](ZoneSet left_out) {
         Sum s;
         DVec3 moment;
         SymMat3 origin{0, 0, 0, 0, 0, 0};
         for (u32 i = 0; i < zones.size(); ++i) {
-            if (left_out >> i & 1) continue;
+            if (left_out.has(i)) continue;
             const ZoneBox& b = zones[i];
             const Vec3 size = b.high - b.low, mid = (b.high + b.low) * 0.5f;
             const double kg = b.mass_kg > 0 ? b.mass_kg : double(size.x) * size.y * size.z;
@@ -886,7 +965,7 @@ Mass ShipType::without(Mass m, u64 gone) const {
         s.inertia = origin - SymMat3::point(s.kg, s.com);
         return s;
     };
-    const Sum all = sum(0), left = sum(gone);
+    const Sum all = sum({}), left = sum(gone);
     if (left.kg <= 0 || all.kg <= 0) return m;
     const SymMat3 was = m.inertia();
     const double x = left.inertia.xx / all.inertia.xx, y = left.inertia.yy / all.inertia.yy, z = left.inertia.zz / all.inertia.zz;

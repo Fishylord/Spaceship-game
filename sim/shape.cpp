@@ -48,7 +48,7 @@ void HitShape::split(u32 at, u32 begin, u32 end) {
     split(children + 1, middle, end);
 }
 
-std::optional<ShapeHit> HitShape::first(DVec3 from, DVec3 to, u64 gone) const {
+std::optional<ShapeHit> HitShape::first(DVec3 from, DVec3 to, ZoneSet gone) const {
     std::optional<ShapeHit> best;
     if (nodes_.empty()) return best;
     const DVec3 d = to - from;
@@ -82,7 +82,7 @@ std::optional<ShapeHit> HitShape::first(DVec3 from, DVec3 to, u64 gone) const {
         }
         for (u32 i = n.first; i < n.first + n.count; ++i) {
             const Triangle& t = triangles_[i];
-            if (!t.across && gone >> t.zone & 1) continue;
+            if (!t.across && gone.has(t.zone)) continue;
             const DVec3 a = to_double(t.a), e1 = to_double(t.b) - a, e2 = to_double(t.c) - a, p = cross(d, e2);
             const double det = dot(e1, p);
             if (std::abs(det) < 1e-12) continue;
@@ -94,7 +94,7 @@ std::optional<ShapeHit> HitShape::first(DVec3 from, DVec3 to, u64 gone) const {
             if (v < -1e-9 || u + v > 1 + 1e-9 || when < 0 || when > 1) continue;
             if (best && (when > best->when || (when == best->when && t.zone >= best->zone))) continue;  // the order of the tree must not matter
             const u32 zone = gone ? zone_at(t, to_float(from + d * when)) : t.zone;
-            if (gone >> zone & 1) continue;
+            if (gone.has(zone)) continue;
             DVec3 normal = normalized(cross(e1, e2));
             if (dot(normal, d) > 0) normal = normal * -1.0;
             best = ShapeHit{when, to_float(normal), zone};

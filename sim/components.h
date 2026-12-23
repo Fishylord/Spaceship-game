@@ -1,6 +1,7 @@
 // What an object in the world can have. Every field here is described in components.cpp.
 #pragma once
 #include "base/reflect.h"
+#include "sim/shape.h"
 
 #include <entt/entt.hpp>
 
@@ -51,13 +52,16 @@ struct Helm {  // what whoever flies the ship wants. Nobody at the helm: engines
 struct Hull {
     float structure{}, structure_max{};
     bool destroyed{};
-    u64 gone{};            // a bit for every zone that is not part of this body any more, by its place in the ship's layout
+    u64 gone{}, gone_more{};  // a bit for every zone that is not part of this body any more, by its place in the ship's layout: the first 64, and those after them
+    ZoneSet lost() const { return {gone, gone_more}; }
+    void lose(ZoneSet z) { gone = z.low; gone_more = z.high; }
     EntityRef from;        // a wreck: the ship it broke off
     u32 pieces{};          // that have broken off so far
     float power = 1;       // what the reactors still give
     bool blind{};          // the bridge is lost: no fire adjustment
     bool loose{};          // something has come off: it is taken apart at the end of the tick
     bool mend{};           // takes away every mark at the next tick
+    float ajar{};          // a wreck: how far the hangar doors of the ship were open when it broke off
 };
 inline constexpr u32 kMostLayers = 8;
 struct Shield {  // energy per facing; ships with two facings use fore and aft, with one only fore
@@ -112,6 +116,7 @@ struct Launcher {  // a tube for missiles or torpedoes
     float restock_s{};         // how long one more takes to come up from the ship's magazine; 0: only a hangar brings new ones
     float restocked_s{};       // of that, done
 };
+enum class DoorOrder : u8 { Auto, Open, Shut };  // Auto: they open when a craft wants through
 struct Hangar {  // where small ships start and land. See docs/02-simulation/ship-systems/hangars.md
     u32 index{};               // in ShipType::hangars
     u32 stored{}, out{};       // craft that are ready inside, and those that belong here and fly
@@ -120,6 +125,9 @@ struct Hangar {  // where small ships start and land. See docs/02-simulation/shi
     bool lost{};               // shot to pieces, with everything in it
     float wait_s{};            // until the next can leave
     u32 made{};                // sent out so far, for their names
+    float doors{}, hatch{};    // how far they are open, 0 to 1. A hatch is the small way out, for a few craft
+    float idle_s{};            // since they were last needed
+    DoorOrder order{};
 };
 enum class BerthPhase : u8 { Out, Coming, Inside, Leaving };
 struct Berth {  // of a small ship: which hangar it belongs to, and whether it is in one

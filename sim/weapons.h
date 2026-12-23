@@ -38,9 +38,9 @@ float shield_wear(const World& world, u64 ship, entt::entity e, const ShipType& 
 // The blocks of a great ship that can be seen from somewhere, and how much each is worth shooting at: more where the shield is worn,
 // where the hull is hurt, where something important lies behind it, and where it is seen face on.
 struct Section { u32 zone{}; Vec3 spot, normal; float worth{}; };
-std::vector<Section> sections_seen(const World& world, const Rig& rig, const ShipType& type, u64 gone, DVec3 eye);
+std::vector<Section> sections_seen(const World& world, const Rig& rig, const ShipType& type, const HullState& now, DVec3 eye);
 // One of them for somebody who makes up its own mind. dice: 0 always the best, 1 almost any.
-std::optional<Section> pick_section(const World& world, const Rig& rig, const ShipType& type, u64 gone, DVec3 eye, u64 who, u32 run, float dice);
+std::optional<Section> pick_section(const World& world, const Rig& rig, const ShipType& type, const HullState& now, DVec3 eye, u64 who, u32 run, float dice);
 
 class Battle {
 public:
@@ -48,7 +48,7 @@ public:
     void run();
 
 private:
-    struct Body { const Rig* rig; const Move* move; const ShipType* type; DVec3 at0, at1; DQuat rot0, rot1; u64 gone{}; };
+    struct Body { const Rig* rig; const Move* move; const ShipType* type; DVec3 at0, at1; DQuat rot0, rot1; HullState now; };
     struct Touch { double when{}; Vec3 normal; u32 zone{}; entt::entity turret = entt::null; };
     struct Strike { u32 shot{}, body{}; Touch touch; DVec3 at, along; bool early{}; i32 missile = -1; };  // missile: it meets one of those, not a ship
     struct Blow { DamageType type; float pierce, blast, heat, penetration_mm, depth_m, radius_m, fuse_depth_m, shield, rip; u32 colour; float harm = 1, through = 0; u32 layers = 1; };  // harm, through: by the classes of the two ships

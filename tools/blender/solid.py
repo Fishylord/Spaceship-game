@@ -100,14 +100,15 @@ class Skin:
         for a, b in zip(rings, rings[1:]): self.add(np.concatenate([np.asarray(a, float), np.asarray(b, float)]), zones)
 
     def pieces(self, layout):
-        boxes = zones_of(layout)
+        doors = {d["zone"] for d in layout.get("doors", [])}  # their bodies are their own, see write()
+        boxes = [z for z in zones_of(layout) if z[0] not in doors]
         slack = layout["dimensions"]["length_m"] * .004
         out = []
         for b, only in self.bodies:
             some = [z for z in boxes if not only or z[1] in only]
             if not some: raise ValueError(f"no zone is called {only}")
             out += carve(b, some, slack)
-        order = {z[0]: i for i, z in enumerate(boxes)}
+        order = {z[0]: i for i, z in enumerate(zones_of(layout))}
         return sorted(out, key=lambda q: order[q[0]])
 
 
@@ -221,8 +222,10 @@ def zone_of(v, pieces, layout):
         best[near[closer]], zone[near[closer]] = far[closer], order[name]
     left = np.flatnonzero(np.isinf(best))
     if len(left):
-        a, b = (np.array([z[i] for z in zones_of(layout)]) for i in (2, 3))
-        zone[left] = np.argmin(np.linalg.norm(np.maximum(0, np.maximum(a - v[left, None], v[left, None] - b)), axis=2), 1)
+        doors = {d["zone"] for d in layout.get("doors", [])}
+        boxes = [z for z in zones_of(layout) if z[0] not in doors]
+        a, b = (np.array([z[i] for z in boxes]) for i in (2, 3))
+        zone[left] = np.array([order[z[0]] for z in boxes])[np.argmin(np.linalg.norm(np.maximum(0, np.maximum(a - v[left, None], v[left, None] - b)), axis=2), 1)]
     return zone
 
 
@@ -257,7 +260,7 @@ def numbers(a, digits=3):
     return json.dumps(np.round(np.asarray(a, float), digits).tolist(), separators=(",", ":"))
 
 
-def write(path, made_by, pieces, guns, turrets, free, fitted):
+def write(path, made_by, pieces, guns, turrets, free, fitted, doors={}):
     """All in the game's own axes: right, up, back. free: from arcs.py, one row per turret."""
     flip = np.array([1, 1, -1.0])
 
@@ -267,7 +270,7 @@ def write(path, made_by, pieces, guns, turrets, free, fitted):
     lines = ["{", f'  "made_by": "{made_by}",', f'  "fit": {json.dumps(fitted)},', '  "pieces": [',
              ",\n".join(f'    {{"zone":"{z}",{body(*b)}}}' for z, b in pieces), "  ],", '  "turret_shapes": {',
              ",\n".join(f'    "{k}": [{bodies(g.house.skin)}]' for k, g in guns.items()), "  },", '  "turret_guns": {',
-             ",\n".join(f'    "{k}": {{"pivot":{numbers(g.pivot * flip)},"muzzles":{numbers(np.array(g.muzzles) * flip)},"bodies":[{bodies(g.guns.skin)}]}}' for k, g in guns.items()), "  },", '  "turrets": [']
+             ",\n".join(f'    "{k}": {{"pivot":{numbers(g.pivot * flip)},"muzzles":{numbers(np.array(g.muzzles) * flip)},"bodies":[{bodies(g.guns.skin)}]}}' for k, g in guns.items()), "  },", *(['  "doors": {', ",\n".join(f'    "{k}": [{bodies(d.skin)}]' for k, d in doors.items()), "  },"] if doors else []), '  "turrets": [']
     count, rows = {}, []
     for (kind, at, up, heading), (shot, barrel) in zip(turrets, free):
         count[kind] = count.get(kind, 0) + 1

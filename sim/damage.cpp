@@ -199,13 +199,13 @@ void Battle::wound(const Body& body, entt::entity zone, float amount) {
                 const u32 k = (i * 11) % 26;  // evenly over a ball, far apart from one to the next
                 const double u = 1 - 2 * (k + 0.5) / 26, a = turn + k * 2.39996323, r = std::sqrt(1 - u * u);
                 const DVec3 out = DVec3{r * std::cos(a) * size.x, u * size.y, r * std::sin(a) * size.z} * 1.2;
-                const auto skin = body.type->shape.first(to_double(middle) + out, to_double(middle), body.gone);
+                const auto skin = body.type->first(to_double(middle) + out, to_double(middle), body.now);
                 if (!skin || (skin->zone != index && !any)) continue;
                 const Vec3 at = to_float(to_double(middle) + out * (1 - skin->when));
                 const float wide = mean * (0.5f - 0.05f * float(holes.size()));
                 if (std::ranges::any_of(holes, [&](Vec3 h) { return length(h - at) < wide * 0.9f; })) continue;
                 holes.push_back(at);
-                mark(body.rig->id, skin->zone, Scar::kBreach, at, skin->normal, wide, 1, 3);
+                mark(body.rig->id, skin->zone, Scar::kBreach, body.type->when_shut(skin->zone, at, body.now), skin->normal, wide, 1, 3);
                 w_.flashes.push_back({Flash::Burst, body.rig->id, to_double(at), skin->normal, {}, mean * 0.35f, 2, 0xffa050});
             }
         }
@@ -262,28 +262,31 @@ void Battle::break_up() {
         std::vector<entt::entity> zone(n);
         for (u32 i = 0; i < n; ++i) zone[i] = zone_of(*o, i);
         Hull hull = w_.reg.get<Hull>(o->rig->e);
+        const ZoneSet lost = hull.lost();
         hull.loose = false;
         std::vector<u32> group(n);
         for (u32 i = 0; i < n; ++i) group[i] = i;
         auto root = [&](u32 i) { while (group[i] != i) i = group[i]; return i; };
-        auto there = [&](u32 i) { return !(hull.gone >> i & 1) && zone[i] != entt::null; };
+        auto there = [&](u32 i) { return !lost.has(i) && zone[i] != entt::null; };
         auto firm = [&](u32 i) { return there(i) && w_.reg.get<Zone>(zone[i]).hold > 0; };
         for (const Joint& j : type.joints) if (firm(j.a) && firm(j.b)) { const u32 a = root(j.a), b = root(j.b); group[std::max(a, b)] = std::min(a, b); }
-        struct Piece { u64 zones{}; double weight{}; };
+        struct Piece { ZoneSet zones; double weight{}; };
         std::map<u32, Piece> pieces;
-        for (u32 i = 0; i < n; ++i) if (there(i)) { Piece& p = pieces[root(i)]; p.zones |= u64(1) << i; p.weight += type.zones[i].structure + (firm(i) ? 1e9 : 0); }
+        for (u32 i = 0; i < n; ++i) if (there(i)) { Piece& p = pieces[root(i)]; p.zones.add(i); p.weight += type.zones[i].structure + (firm(i) ? 1e9 : 0); }
         if (pieces.size() < 2) { w_.reg.get<Hull>(o->rig->e) = hull; continue; }
         const u32 main = std::ranges::max_element(pieces, [](const auto& a, const auto& b) { return a.second.weight < b.second.weight; })->first;  // the largest keeps the name and the crew
 
-        const u64 before = hull.gone;
-        for (const auto& [at, p] : pieces) if (at != main) hull.gone |= p.zones;
-        const u64 off = hull.gone & ~before;
-        silence(*o, [&](entt::entity e) { for (u32 i = 0; i < n; ++i) if (off >> i & 1 && zone[i] == e) return true; return false; });
-        for (u32 i = 0; i < n; ++i) if (off >> i & 1) { Zone& z = w_.reg.get<Zone>(zone[i]); hull.structure = std::max(0.f, hull.structure - z.structure); z.structure = z.hold = 0; }
+        ZoneSet off;
+        for (const auto& [at, p] : pieces) if (at != main) off = off | p.zones;
+        hull.lose(lost | off);
+        HullState now = o->now;
+        now.gone = hull.lost();
+        silence(*o, [&](entt::entity e) { for (u32 i = 0; i < n; ++i) if (off.has(i) && zone[i] == e) return true; return false; });
+        for (u32 i = 0; i < n; ++i) if (off.has(i)) { Zone& z = w_.reg.get<Zone>(zone[i]); hull.structure = std::max(0.f, hull.structure - z.structure); z.structure = z.hold = 0; }
         // The shield net ends where the hull does.
         std::vector<u8> bare(w_.net.size());
         jobs_.for_chunks(u32(bare.size()), 512, Priority::High, [&](u32, u32 begin, u32 end) {
-            for (u32 i = begin; i < end; ++i) if (const NetCell& c = w_.net[i]; c.ship.id == ship) bare[i] = !type.shape.first(to_double(c.at + c.normal * 0.2f), to_double(c.at - c.normal * 0.2f), hull.gone);
+            for (u32 i = begin; i < end; ++i) if (const NetCell& c = w_.net[i]; c.ship.id == ship) bare[i] = !type.first(to_double(c.at + c.normal * 0.2f), to_double(c.at - c.normal * 0.2f), now);
         });
         std::erase_if(w_.net, [&](const NetCell& c) { return bare[size_t(&c - w_.net.data())]; });
         w_.net_table_.rebuild(w_.net);
@@ -301,7 +304,7 @@ void Battle::break_up() {
         DVec3 sum;
         double kg = 0;
         for (const auto& [at, p] : pieces) {
-            Part one{at, type.mass_with(tank, ~p.zones & (n >= 64 ? ~u64(0) : (u64(1) << n) - 1)), {}};
+            Part one{at, type.mass_with(tank, ZoneSet::first(n).without(p.zones)), {}};
             const DVec3 away = to_double(one.mass.com_m) - com;
             if (at != main) one.push = rotate(o->rot1, length(away) > 1e-6 ? normalized(away) : DVec3{0, 1, 0}) * (speed * (0.6 + 0.8 * random_unit(w_.seed, ship, Stream::Spread, w_.tick, 100 + at)));
             sum = sum + one.push * one.mass.mass_kg;
@@ -316,10 +319,10 @@ void Battle::break_up() {
                 if (weighed) w_.reg.get<Mass>(o->rig->e) = p.mass;
                 continue;
             }
-            const u64 zones = pieces[p.at].zones;
+            const ZoneSet zones = pieces[p.at].zones;
             if (float(wrecks) >= rules.most_wrecks) {  // enough of them about: this one goes up in fire
                 w_.flashes.push_back({Flash::Burst, ship, to_double(p.mass.com_m), {0, 1, 0}, {}, std::cbrt(float(p.mass.mass_kg / std::max(1.0, kg))) * type.radius_m, 2, 0xffa050});
-                std::erase_if(w_.scars, [&](const Scar& s) { return s.ship.id == ship && zones >> s.zone & 1; });
+                std::erase_if(w_.scars, [&](const Scar& s) { return s.ship.id == ship && zones.has(s.zone); });
                 continue;
             }
             ++wrecks;
@@ -340,12 +343,13 @@ void Battle::break_up() {
             rest.destroyed = true;
             rest.structure_max = float(pieces[p.at].weight - std::floor(pieces[p.at].weight / 1e9) * 1e9);
             rest.structure = rest.structure_max;
-            rest.gone = ~zones & (n >= 64 ? ~u64(0) : (u64(1) << n) - 1);
+            rest.lose(ZoneSet::first(n).without(zones));
+            for (u32 i = 0; i < type.doors.size(); ++i) if (!type.doors[i].hatch) rest.ajar = std::max(rest.ajar, now.open[i]);
             rest.from = {hull.from.id ? hull.from.id : ship};
             w_.reg.emplace_or_replace<Hull>(e, rest);
-            for (Scar& s : w_.scars) if (s.ship.id == ship && zones >> s.zone & 1) s.ship.id = made;
+            for (Scar& s : w_.scars) if (s.ship.id == ship && zones.has(s.zone)) s.ship.id = made;
             Json list = Json::array();
-            for (u32 i = 0; i < n; ++i) if (zones >> i & 1) list.push_back(type.zones[i].id);
+            for (u32 i = 0; i < n; ++i) if (zones.has(i)) list.push_back(type.zones[i].id);
             w_.emit("ship.broke", ship, {{"wreck", "/ships/" + name}, {"zones", std::move(list)}, {"mass_kg", p.mass.mass_kg}});
         }
         std::ranges::stable_sort(w_.scars, {}, [](const Scar& s) { return s.ship.id; });
@@ -394,7 +398,7 @@ Battle::Outcome Battle::hurt(const Body& body, DVec3 at, DVec3 along, const Touc
     const entt::entity hit = zone_of(body, touch.zone);
     if (hit == entt::null) {  // a wreck
         flash(Flash::Hull, size, 1);
-        mark(body.rig->id, touch.zone, u32(b.type), to_float(at), normal, wide, 0.6f, glow);
+        mark(body.rig->id, touch.zone, u32(b.type), body.type->when_shut(touch.zone, to_float(at), body.now), normal, wide, 0.6f, glow);
         if (Hull& rest = w_.reg.get<Hull>(body.rig->e); rest.from.id && rest.structure > 0) {  // a piece can be shot to dust, so it is no shield for ever
             rest.structure = std::max(0.f, rest.structure - (b.pierce + b.blast + b.heat) * b.harm * harm);
             if (rest.structure <= 0) rest.loose = true;
@@ -428,11 +432,11 @@ Battle::Outcome Battle::hurt(const Body& body, DVec3 at, DVec3 along, const Touc
     const float f = plate <= 0 || b.penetration_mm >= 3 * plate ? 1.f : std::max(b.through, std::clamp((b.penetration_mm / (plate / slant) - 0.8f) / 0.4f, 0.f, 1.f));
     if (rules.types[size_t(b.type)].ricochets && slant < 0.342f && b.penetration_mm < 3 * plate) {  // more than 70 degrees off
         flash(Flash::Ricochet, size, 0);
-        mark(body.rig->id, touch.zone, u32(b.type), to_float(at), normal, wide * 0.6f, 0, 0.3f);
+        mark(body.rig->id, touch.zone, u32(b.type), body.type->when_shut(touch.zone, to_float(at), body.now), normal, wide * 0.6f, 0, 0.3f);
         return Outcome::Glanced;
     }
     flash(Flash::Hull, size, std::clamp((b.heat * 2 + whole * 0.3f) / 10, 0.2f, 3.f));
-    mark(body.rig->id, touch.zone, u32(b.type), to_float(at), normal, wide, f, glow);
+    mark(body.rig->id, touch.zone, u32(b.type), body.type->when_shut(touch.zone, to_float(at), body.now), normal, wide, f, glow);
     wound(body, hit, (b.pierce + b.blast) * (1 - f) * 0.1f);  // chips the outside
 
     const double depth = b.depth_m * f;

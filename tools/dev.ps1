@@ -16,7 +16,8 @@ $env:VCPKG_ROOT = 'C:\dev\vcpkg'
 $env:VCPKG_DEFAULT_BINARY_CACHE = 'C:\dev\vcpkg-cache'
 New-Item -ItemType Directory -Force $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
 
-$build = "C:\b\ssg\$Preset"
-if (-not (Test-Path "$build\build.ninja")) { cmake --preset $Preset; if ($LASTEXITCODE) { exit $LASTEXITCODE } }
-if ($Target) { cmake --build --preset $Preset --target $Target } else { cmake --build --preset $Preset }
+# A second working copy of the project (git worktree) builds in a folder of its own.
+$build = if (Test-Path .git -PathType Leaf) { "C:\b\ssg-$(Split-Path -Leaf (Get-Location))\$Preset" } else { "C:\b\ssg\$Preset" }
+if (-not (Test-Path "$build\build.ninja")) { cmake --preset $Preset -B $build; if ($LASTEXITCODE) { exit $LASTEXITCODE } }
+if ($Target) { cmake --build $build --target $Target } else { cmake --build $build }
 exit $LASTEXITCODE

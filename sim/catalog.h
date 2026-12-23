@@ -57,6 +57,25 @@ struct HangarType {
     u32 zone{}, count{}, most_out{};  // how many it carries, and lets out at a time
     Vec3 pos_m, out;               // the middle of its opening, and the way out
     float launch_s{}, launch_mps{}, service_s{}, catch_m{}, most_m{};  // most_m: the length of the largest ship that fits in
+    float doors_s{}, hatch_s{};    // how long its doors take to open; 0: it has none
+    u32 hatch_for{};               // this many craft at once leave by the hatch
+};
+struct DoorType {  // a piece of the hull that swings or slides aside to open a hangar
+    std::string id, hangar_id;
+    u32 hangar{}, zone{};          // no two doors share a zone
+    i32 on = -1;                   // the door it sits in and moves with
+    bool hatch{};                  // opens with the hatch of its hangar, not with its doors
+    Vec3 pivot, axis{0, 1, 0}, slide;
+    float swing_deg{};
+    HitShape shape;                // shut
+    std::vector<SolidBody> bodies;
+};
+constexpr u32 kMostDoors = 12;
+struct HullState { ZoneSet gone; std::array<float, kMostDoors> open{}; };  // what a hull looks like now: lost zones, and how far each door is open
+struct Placed {  // a turn about the origin, then a shift
+    Quat turn; Vec3 at;
+    Vec3 operator()(Vec3 p) const { return rotate(turn, p) + at; }
+    Vec3 back(Vec3 p) const { return rotate(conjugate(turn), p - at); }
 };
 struct TurretKind {
     std::string id, name;
@@ -182,6 +201,7 @@ struct ShipType {
     std::vector<GunType> guns;
     std::vector<LauncherType> launchers;
     std::vector<HangarType> hangars;
+    std::vector<DoorType> doors;
     u32 gun_rounds{};              // for all fixed guns together; 0: as good as endless
     u32 class_index = 15;          // of its class in WeaponRules::classes
     float armour_mm{}, engine_hp{}, gun_hp{};
@@ -200,12 +220,16 @@ struct ShipType {
     std::vector<TurretType> turrets;
     Json visual, cameras;          // for the renderer
     float radius_m{};              // of a ball around the origin that holds the whole hull
+    std::optional<ShapeHit> first(DVec3 from, DVec3 to, const HullState& now = {}) const;  // the first surface a path crosses: hull or doors, not turrets
+    Placed door_place(u32 door, const HullState& now) const;                              // from where a door is when shut to where it is now
+    const DoorType* door_in(u32 zone, u32* index = nullptr) const;
+    Vec3 when_shut(u32 zone, Vec3 at, const HullState& now) const;                         // marks on a door are kept where they are when it is shut
     bool armed() const { return std::ranges::any_of(turret_kinds, [](const TurretKind& k) { return !k.weapon.empty(); }); }  // with turrets that shoot
     u64 content_hash{};
     Json json() const;
 
-    Mass mass_with(double fuel_kg_now, u64 gone = 0) const;
-    Mass without(Mass whole, u64 gone) const;  // of the same ship with those zones missing
+    Mass mass_with(double fuel_kg_now, ZoneSet gone = {}) const;
+    Mass without(Mass whole, ZoneSet gone) const;  // of the same ship with those zones missing
 };
 
 struct Catalog {

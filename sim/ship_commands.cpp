@@ -131,7 +131,7 @@ void fit_out(Tx& tx, u64 id, const ShipType& type) {
     if (const Hull* h = w.get<Hull>(id); h && h->from.id) return;  // a wreck has nothing to fit
     fit_battle(tx, id, type);
     if (!w.get<Pilot>(id)) tx.edit<Pilot>(id) = {};
-    const u64 gone = w.get<Hull>(id)->gone;
+    const ZoneSet gone = w.get<Hull>(id)->lost();
     if (type.mass_kg > 0) {
         double fuel = type.fuel_kg;
         if (type.fuel_kg > 0) {
@@ -292,7 +292,7 @@ void register_ship_commands(CommandRegistry& r) {
             Mass& m = x.tx->edit<Mass>(a.ship.id);
             const double before = m.mass_kg;
             const auto& ships = x.world.catalog->ships;
-            if (const auto type = ships.find(x.world.get<Ship>(a.ship.id)->type); type != ships.end()) m = type->second.mass_with(f.mass_kg, x.world.get<Hull>(a.ship.id) ? x.world.get<Hull>(a.ship.id)->gone : 0);
+            if (const auto type = ships.find(x.world.get<Ship>(a.ship.id)->type); type != ships.end()) m = type->second.mass_with(f.mass_kg, x.world.get<Hull>(a.ship.id) ? x.world.get<Hull>(a.ship.id)->lost() : ZoneSet{});
             x.world.emit("ship.mass_changed", a.ship.id, {{"before_kg", before}, {"after_kg", m.mass_kg}, {"cause", "fuel"}});
             return ok({{"mass_kg", m.mass_kg}});
         });

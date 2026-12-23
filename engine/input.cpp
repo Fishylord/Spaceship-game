@@ -406,7 +406,7 @@ void Input::point_turrets(const SceneShip& s) {
         if (along > 0 && !o.destroyed) if (const double gap = std::atan2(std::max(0.0, off - radius), along) + 0.1 * std::atan2(off, along); gap < beside) { beside = gap; reach = along; }
         if (along < -radius || along - radius > nearest || off > radius) continue;
         const DQuat to = conjugate(normalized(to_double(at.rot)));
-        if (const auto hit = o.type->shape.first(rotate(to, d * -1.0), rotate(to, way * most - d), o.gone); hit && hit->when * most < nearest) { nearest = hit->when * most; on = &o; }  // not what has broken off
+        if (const auto hit = o.type->first(rotate(to, d * -1.0), rotate(to, way * most - d), o.now); hit && hit->when * most < nearest) { nearest = hit->when * most; on = &o; }  // not what has broken off
     }
     if (on) reach = nearest;
     camera_.reticle_on(reach);

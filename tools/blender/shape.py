@@ -286,9 +286,10 @@ def openness(part, rays=20, reach=None, rng=None, grain=.002):
 
 def finish(ship, parts, skin, turrets=(), made_by=None):
     """Writes both files of a ship: model.mesh to look at, and shape.json to hit. parts: {name: Part}; the first is the ship itself,
-    the others are turrets.Gun. turrets: (part, place, normal, heading_deg), where they stand."""
+    the others are turrets.Gun, or "door_" + id: a Part with a Skin as .skin, for a door of the layout when it is shut. turrets: (part, place, normal, heading_deg), where they stand."""
     guns = {k: g for k, g in parts.items() if hasattr(g, "muzzles")}
     parts = {n: q for k, g in parts.items() for n, q in (((k, g.house), (k + "_guns", g.guns)) if k in guns else ((k, g),))}
+    doors = {k[5:]: g for k, g in parts.items() if k.startswith("door_")}
     names, head, blobs, first_v, first_t = list(parts), [], [], 0, 0
     folder = os.path.join(SHIPS, ship)
     with open(os.path.join(folder, "layout.json"), encoding="utf-8") as f: layout = json.load(f)
@@ -307,6 +308,7 @@ def finish(ship, parts, skin, turrets=(), made_by=None):
         row["p"] = v * flip
         row["n"][:, :3] = np.round(np.clip(n * flip, -1, 1) * 127)
         if name == names[0]: row["n"][:, 3] = np.minimum(zone, 127)  # for the component view
+        elif name[5:] in doors: row["n"][:, 3] = {z[0]: i for i, z in enumerate(solid.zones_of(layout))}[next(d["zone"] for d in layout["doors"] if d["id"] == name[5:])]
         row["c"] = np.round(np.clip(c, 0, 1) * 255)
         row["m"] = np.round(np.clip(m, 0, 1) * 255)
         t = t[:, ::-1].astype("<u4")  # turning one axis round turns triangles inside out
@@ -319,8 +321,8 @@ def finish(ship, parts, skin, turrets=(), made_by=None):
     with open(path + ".new", "wb") as f:
         f.write(struct.pack("<4s4I", b"SSGM", 2, len(names), first_v, first_t * 3))
         f.write(b"".join(head) + b"".join(b[0] for b in blobs) + b"".join(b[1] for b in blobs))
-    free = arcs.free(pieces, guns, turrets, layout, long)
-    solid.write(os.path.join(folder, "shape.json"), made_by or f"data/ships/{ship}/model.py", pieces, guns, turrets, free, fitted)
+    free = arcs.free(pieces + [("", b) for d in doors.values() for b, _ in d.skin.bodies], guns, turrets, layout, long)
+    solid.write(os.path.join(folder, "shape.json"), made_by or f"data/ships/{ship}/model.py", pieces, guns, turrets, free, fitted, doors)
     os.replace(path + ".new", path)
     print(f"  {len(turrets)} turrets, {os.path.getsize(path) / 1e6:.1f} MB; solid shape: {len(pieces)} bodies ({added} added for small gear), {sum(len(b[1]) for _, b in pieces):,} triangles")
     print(f"  fit: model to shape {fitted['model']}, shape to model {fitted['shape']}")

@@ -68,6 +68,7 @@ public:
     void launch(Shot shot) { shot.id = next_shot_++; shots.push_back(shot); }
     void send_off(Missile m) { m.id = next_shot_++; missiles.push_back(std::move(m)); }
     const Missile* missile(u64 id) const { const auto it = std::ranges::lower_bound(missiles, id, {}, &Missile::id); return it != missiles.end() && it->id == id ? &*it : nullptr; }
+    HullState hull_state(entt::entity ship, const ShipType& type) const;  // which of its zones are gone, and how far its doors are open
     bool in_hangar(entt::entity ship) const { const Berth* b = reg.try_get<Berth>(ship); return b && (b->phase == BerthPhase::Coming || b->phase == BerthPhase::Inside); }  // nobody can see or hit it
     void step(Jobs& jobs);
     const std::vector<Move>& last_moves() const { return moves_; }  // of the tick that just ran

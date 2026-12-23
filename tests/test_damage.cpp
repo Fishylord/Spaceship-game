@@ -161,7 +161,7 @@ TEST_CASE("a wing that comes off drifts away as a body of its own, and nothing i
     // Where the wing was, shots fly through.
     const HitShape& shape = d.world.catalog->ships.at("x_wing_t65b").shape;
     int there = 0, still = 0;
-    for (double x = 2; x < 5; x += 0.25) for (double z = -2; z < 5; z += 0.25) { there += shape.first({x, 10, z}, {x, 0.2, z}).has_value(); still += shape.first({x, 10, z}, {x, 0.2, z}, d.world.get<Hull>(s)->gone).has_value(); }
+    for (double x = 2; x < 5; x += 0.25) for (double z = -2; z < 5; z += 0.25) { there += shape.first({x, 10, z}, {x, 0.2, z}).has_value(); still += shape.first({x, 10, z}, {x, 0.2, z}, d.world.get<Hull>(s)->lost()).has_value(); }
     CHECK(there > 50);
     CHECK(still == 0);
     // Saved and loaded, it goes on the same.
@@ -172,7 +172,7 @@ TEST_CASE("a wing that comes off drifts away as a body of its own, and nothing i
     // Repaired, it is whole again.
     d.run("damage.repair", {{"ship", "/ships/s"}});
     d.ticks(1);
-    CHECK(d.world.get<Hull>(s)->gone == 0);
+    CHECK(!d.world.get<Hull>(s)->lost());
     CHECK(d.world.get<Mass>(s)->com_m.x == doctest::Approx(com.x).epsilon(1e-3));
 }
 
@@ -184,7 +184,7 @@ TEST_CASE("cutting the neck of a CR90 breaks the ship in two") {
     CHECK(d.count("ship.broke") == 2);  // the neck itself, and the head it carried
     const Hull& h = *d.world.get<Hull>(s);
     const auto& zones = d.world.catalog->ships.at("cr90_corvette").zones;
-    for (u32 i = 0; i < zones.size(); ++i) { INFO(zones[i].id); CHECK(bool(h.gone >> i & 1) == (zones[i].id == "neck" || zones[i].id.starts_with("head") || zones[i].id == "mast")); }
+    for (u32 i = 0; i < zones.size(); ++i) { INFO(zones[i].id); CHECK(h.lost().has(i) == (zones[i].id == "neck" || zones[i].id.starts_with("head") || zones[i].id == "mast")); }
     CHECK(h.blind == false);
     d.ticks(2);
     CHECK(h.blind);  // the bridge went with the head

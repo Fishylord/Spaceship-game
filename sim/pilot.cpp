@@ -177,11 +177,10 @@ struct Cockpit {
     DVec3 spot_on(const Seen& o) {
         if (o.type->radius_m < 60) { p.spot_zone = -1; return o.at; }
         const Hull* hull = w.reg.try_get<Hull>(o.e);
-        const u64 gone = hull ? hull->gone : 0;
-        const bool lost = p.spot_zone >= 0 && gone >> p.spot_zone & 1;
+        const bool lost = p.spot_zone >= 0 && hull && hull->lost().has(u32(p.spot_zone));
         if (p.spot_run != p.run || ((lost || p.spot_zone < 0) && (w.tick + me.id) % 60 == 0)) {  // nothing to aim at: look again every second, it costs much
             p.spot_run = p.run;
-            const auto s = pick_section(w, *o.rig, *o.type, gone, local_of(o, me.at), me.id, p.run, rules.pilots.spot_dice);
+            const auto s = pick_section(w, *o.rig, *o.type, w.hull_state(o.e, *o.type), local_of(o, me.at), me.id, p.run, rules.pilots.spot_dice);
             p.spot_zone = s ? i32(s->zone) : -1;
             if (s) p.spot = s->spot;
         }
@@ -589,10 +588,10 @@ void run_pilots(World& w, Jobs& jobs) {
         one.reach = type->second.radius_m;
         one.great = type->second.radius_m > 60;
         if (w.in_hangar(r.e)) continue;
-        if (hull && hull->gone) {
+        if (hull && hull->lost()) {
             Vec3 low{1e9f, 1e9f, 1e9f}, high = low * -1.f;
             for (size_t i = 0; i < type->second.zones.size(); ++i) {
-                if (hull->gone >> i & 1) continue;
+                if (hull->lost().has(u32(i))) continue;
                 const ZoneBox& z = type->second.zones[i];
                 low = {std::min(low.x, z.low.x), std::min(low.y, z.low.y), std::min(low.z, z.low.z)};
                 high = {std::max(high.x, z.high.x), std::max(high.y, z.high.y), std::max(high.z, z.high.z)};

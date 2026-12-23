@@ -238,9 +238,9 @@ void Renderer::add_ships(const View& view, const SceneShip* shown, float height_
     instances_.clear();
     ray_instances_.clear();
     zone_boxes_.clear();
-    std::map<const ShipType*, u32> rows;  // where the zones of a type begin in that list
-    auto add = [&](const Meshes::Mesh& mesh, u32 part, Vec3 x, Vec3 y, Vec3 z, Vec3 at, const float (&look)[4], bool visible, const Meshes::Cut* cut = nullptr, u32 row = 0, u32 zones = 0, u64 gone = 0) {
-        One o{&mesh, part, {{{x.x, y.x, z.x, at.x}, {x.y, y.y, z.y, at.y}, {x.z, y.z, z.z, at.z}}, {look[0], look[1], look[2], look[3]}, {row, zones, u32(gone), u32(gone >> 32)}}, mesh.parts[part].first_index, mesh.parts[part].indices, cut != nullptr};
+    std::map<std::pair<const ShipType*, ZoneSet>, u32> rows;  // where the zones of a type begin in that list, with a mark on those that are gone
+    auto add = [&](const Meshes::Mesh& mesh, u32 part, Vec3 x, Vec3 y, Vec3 z, Vec3 at, const float (&look)[4], bool visible, const Meshes::Cut* cut = nullptr, u32 row = 0, u32 zones = 0) {
+        One o{&mesh, part, {{{x.x, y.x, z.x, at.x}, {x.y, y.y, z.y, at.y}, {x.z, y.z, z.z, at.z}}, {look[0], look[1], look[2], look[3]}, {row, zones, 0, 0}}, mesh.parts[part].first_index, mesh.parts[part].indices, cut != nullptr};
         if (const auto& rays = cut ? cut->rays : mesh.parts[part].rays; rays && ray_instances_.size() < kMaxInstances && !(shown && viewer_.apart() > 0)) {  // a ship pulled apart throws no shadows on itself
             static_assert(sizeof(nvrhi::rt::AffineTransform) == sizeof o.instance.rows);
             nvrhi::rt::InstanceDesc r;
@@ -268,14 +268,23 @@ void Renderer::add_ships(const View& view, const SceneShip* shown, float height_
         // The last number says how to colour it: 0 as painted, 1 by the boxes of its parts, 3 by the zone of each body, 10 and up one box's colour.
         const float reach_m = 0.25f * std::pow(radius, 0.75f);
         const float look[4] = {s.destroyed ? 0.55f : 1.f, s.destroyed ? 0.f : 1.f, reach_m, !shown ? 0.f : solid ? 3.f : 1.f};
-        if (s.gone && !shown && zone_boxes_.size() + s.type->zones.size() <= kMaxZoneRows) {
-            const auto [row, fresh] = rows.try_emplace(s.type, u32(zone_boxes_.size()) + 1);
-            if (fresh) for (const ZoneBox& b : s.type->zones) zone_boxes_.push_back({{b.low.x, b.low.y, b.low.z, 0}, {b.high.x, b.high.y, b.high.z, 0}, {}});
-            add(mesh, 0, x, y, z, at, look, visible, &meshes_.cut(mesh, s.gone, cmd_), row->second, u32(s.type->zones.size()), s.gone);
+        if (s.now.gone && !shown && zone_boxes_.size() + s.type->zones.size() <= kMaxZoneRows) {
+            const auto [row, fresh] = rows.try_emplace({s.type, s.now.gone}, u32(zone_boxes_.size()) + 1);
+            if (fresh) for (u32 i = 0; i < s.type->zones.size(); ++i) { ZoneBox b = s.type->zones[i]; if (s.type->door_in(i)) b.low = b.high = {1e9f, 1e9f, 1e9f}; zone_boxes_.push_back({{b.low.x, b.low.y, b.low.z, float(s.now.gone.has(i))}, {b.high.x, b.high.y, b.high.z, 0}, {}}); }
+            add(mesh, 0, x, y, z, at, look, visible, &meshes_.cut(mesh, s.now.gone, cmd_), row->second, u32(s.type->zones.size()));
         } else add(mesh, 0, x, y, z, at, look, visible);
+        for (u32 i = 0; i < s.type->doors.size(); ++i) {
+            const DoorType& d = s.type->doors[i];
+            if (s.now.gone.has(d.zone) || !mesh.parts[mesh.of_door[i]].indices) continue;
+            Placed moved = s.type->door_place(i, s.now);
+            if (shown) moved.at = moved.at + viewer_.pulled(d.zone);
+            const float own[4] = {look[0], look[1], look[2], shown ? 10.f + float(first_zone_ + d.zone) : 0.f};
+            auto turned = [&](Vec3 v) { return rotate(p.rot, rotate(moved.turn, v)); };
+            add(mesh, mesh.of_door[i], turned({1, 0, 0}), turned({0, 1, 0}), turned({0, 0, 1}), at + rotate(p.rot, moved.at), own, visible);
+        }
         for (const SceneTurret& t : s.turrets) {
             const TurretType& u = s.type->turrets[t.index];
-            if (s.gone >> u.zone & 1) continue;
+            if (s.now.gone.has(u.zone)) continue;
             const u32 part_index = mesh.of_kind[u.kind];
             const Meshes::Part& part = mesh.parts[part_index];
             const bool dead = t.health_frac <= 0;
@@ -333,7 +342,7 @@ void Renderer::add_marks(const View& view, float height_px, float tan_x, float t
             s = nullptr;
             for (const SceneShip& o : scene.ships) if (o.id == last) { s = &o; p = feed_.pose(o, o.path == input_.ship); break; }
         }
-        if (!s || s->path == view.hide || c.zone >= s->type->zones.size() || (s->gone >> c.zone & 1) || marks_.size() >= kMaxMarks) continue;
+        if (!s || s->path == view.hide || c.zone >= s->type->zones.size() || s->now.gone.has(c.zone) || marks_.size() >= kMaxMarks) continue;
         const Vec3 at = to_float(p.pos - view.pos) + rotate(p.rot, c.at);
         const float r = c.size_m, z = dot(at, forward), far = length(at);
         if (z < -r * 4.f || std::abs(dot(at, right)) > z * tan_x + r * 4.f * wide || std::abs(dot(at, up)) > z * tan_y + r * 4.f * tall || r / std::max(far, 0.1f) * height_px / tan_y < 1.2f) continue;
@@ -370,7 +379,7 @@ void Renderer::add_effects(const View& view, std::vector<Flame>& flames) {
         for (const SceneTurret& t : s.turrets) {  // wrecks go on burning
             if (t.health_frac > 0 || s.destroyed) continue;
             const TurretType& u = s.type->turrets[t.index];
-            if (s.gone >> u.zone & 1) continue;
+            if (s.now.gone.has(u.zone)) continue;
             const float size = s.type->turret_kinds[u.kind].reach_m * 0.35f, beat = float(std::fmod(feed_.now() * 0.55 + t.index * 0.37, 1.0));
             const Vec3 place = at + rotate(p.rot, u.pos_m + u.up * (size * (0.5f + beat)));
             if (size / std::max(1.f, length(place)) < 0.002f) continue;
@@ -426,7 +435,7 @@ void Renderer::add_effects(const View& view, std::vector<Flame>& flames) {
             under = nullptr;
             for (const SceneShip& o : scene.ships) if (o.id == c.ship) { under = &o; lies = feed_.pose(o, &o == own); break; }
         }
-        if (!under || (under->gone >> c.zone & 1)) continue;
+        if (!under || under->now.gone.has(c.zone)) continue;
         const Vec3 out = rotate(lies.rot, c.normal), at = to_float(lies.pos - view.pos) + rotate(lies.rot, c.at);
         if (c.size_m / std::max(1.f, length(at)) < 0.004f) continue;
         const float left = 1 - age / burns, seed = std::fmod(std::abs(c.at.x * 7 + c.at.z * 3), 60.f);

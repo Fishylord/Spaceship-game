@@ -5,7 +5,7 @@
 
 namespace ssg {
 namespace {
-constexpr float kDt = float(kTickSeconds), kPullS = 3, kClearS = 4;
+constexpr float kDt = float(kTickSeconds), kPullS = 3, kClearS = 4, kStayOpenS = 8, kWideOpen = 0.98f, kSeesComingM = 4000;
 }
 
 std::optional<Mouth> mouth_of(const World& w, u64 carrier, const Hangar& hangar) {
@@ -24,7 +24,7 @@ std::optional<Mouth> mouth_of(const World& w, u64 carrier, const Hangar& hangar)
 
 void make_whole(Tx& tx, u64 ship) {
     World& w = tx.world;
-    if (w.get<Hull>(ship)) { Hull& h = tx.edit<Hull>(ship); h.structure = h.structure_max; h.destroyed = h.blind = h.loose = false; h.gone = 0; h.power = 1; h.mend = true; }
+    if (w.get<Hull>(ship)) { Hull& h = tx.edit<Hull>(ship); h.structure = h.structure_max; h.destroyed = h.blind = h.loose = false; h.lose({}); h.power = 1; h.mend = true; }
     if (const auto type = w.catalog->ships.find(w.get<Ship>(ship)->type); type != w.catalog->ships.end() && w.get<Mass>(ship)) {
         const Fuel* fuel = w.get<Fuel>(ship);
         tx.edit<Mass>(ship) = type->second.mass_with(fuel ? fuel->mass_kg : type->second.fuel_kg);
@@ -76,8 +76,40 @@ static void let_go(World& w, u64 craft, Berth& berth, const Mouth& mouth, const 
     if (Helm* helm = w.find_part<Helm>(craft)) helm->aim = to_float(rotate(carrier_rot, DVec3{0, 0, -1}));
 }
 
+HullState World::hull_state(entt::entity ship, const ShipType& type) const {
+    HullState now;
+    if (const Hull* hull = reg.try_get<Hull>(ship)) now.gone = hull->lost();
+    if (type.doors.empty()) return now;
+    if (const Hull* hull = reg.try_get<Hull>(ship); hull && hull->from.id) for (u32 i = 0; i < type.doors.size(); ++i) now.open[i] = type.doors[i].hatch ? 0 : hull->ajar;
+    for (const auto& [e, h, parent] : reg.view<const Hangar, const Parent>().each()) {
+        if (find(parent.owner.id) != ship) continue;
+        auto eased = [](float x) { return x * x * (3 - 2 * x); };  // heavy doors start and stop slowly
+        for (u32 i = 0; i < type.doors.size(); ++i) if (type.doors[i].hangar == h.index) now.open[i] = eased(type.doors[i].hatch ? h.hatch : h.doors);
+    }
+    return now;
+}
+
+// Opens the doors of a hangar while a craft wants through, and shuts them when none has for a while. A wreck keeps them as they are.
+// Few craft use the hatch, if there is one. Returns whether the way is free.
+static bool run_doors(Hangar& h, const HangarType& kind, u32 leaving, bool landing, bool dead) {
+    if (kind.doors_s <= 0) { h.doors = h.hatch = 1; return true; }
+    if (dead) return h.doors >= kWideOpen;
+    const bool need = leaving || landing;
+    h.idle_s = need ? 0.f : std::min(1e3f, h.idle_s + kDt);
+    const bool few = kind.hatch_s > 0 && leaving <= kind.hatch_for && !landing;
+    bool doors = h.order == DoorOrder::Open, hatch = false;
+    if (h.order == DoorOrder::Auto) {
+        if (need) (few && h.doors <= 0 ? hatch : doors) = true;
+        else if (h.idle_s < kStayOpenS) { doors = h.doors > 0; hatch = h.hatch > 0; }
+    }
+    auto go = [](float& at, bool open, float seconds) { at = std::clamp(at + (open ? kDt : -kDt) / std::max(0.05f, seconds), 0.f, 1.f); };
+    go(h.doors, doors, kind.doors_s);
+    if (kind.hatch_s > 0) go(h.hatch, hatch, kind.hatch_s);
+    return h.doors >= kWideOpen || h.hatch >= kWideOpen;
+}
+
 void run_hangars(World& w) {
-    struct One { u64 carrier, id; std::string_view side; const ShipType* type; };
+    struct One { u64 carrier, id; std::string_view side; const ShipType* type; bool dead = false, free = false; };
     std::vector<One> hangars;
     std::vector<std::pair<u64, entt::entity>> craft;
     std::map<u64, u32> flying;  // by hangar
@@ -98,14 +130,33 @@ void run_hangars(World& w) {
             const HangarType& kind = type->second.hangars[h.index];
             const u64 id = w.id_of(w.path_of(r.id) + "/hangars/" + kind.id);
             if (!h.lost) {
-                bool stands = !hull->destroyed && !(hull->gone >> kind.zone & 1);
+                bool stands = !hull->destroyed && !hull->lost().has(kind.zone);
                 for (const auto z : r.zones) if (w.reg.get<Name>(z).id == type->second.zones[kind.zone].id) stands &= w.reg.get<Zone>(z).structure > 0;
                 if (!stands) { w.emit("hangar.lost", r.id, {{"hangar", kind.id}, {"craft_lost", h.stored}}); h.lost = true; h.stored = h.wanted = 0; }
             }
-            hangars.push_back({r.id, id, s->side, &type->second});
+            hangars.push_back({r.id, id, s->side, &type->second, h.lost || hull->destroyed});
         }
     }
     if (hangars.empty() && craft.empty()) return;
+
+    for (One& o : hangars) {
+        Hangar& h = *w.find_part<Hangar>(o.id);
+        const HangarType& kind = o.type->hangars[h.index];
+        bool landing = false;
+        if (kind.doors_s > 0 && !o.dead) for (const auto& [id, e] : craft) {
+            const Berth& b = w.reg.get<Berth>(e);
+            if (b.phase == BerthPhase::Out) {  // it wants to land and is on its way here
+                const Transform& at = *w.get<Transform>(o.carrier);
+                landing |= w.reg.get<Ship>(e).side == o.side && length(w.reg.get<Transform>(e).pos_m - at.pos_m) < o.type->radius_m + kSeesComingM;
+            } else if (b.hangar.id == o.id) landing |= b.phase == BerthPhase::Leaving || b.phase == BerthPhase::Coming || (b.phase == BerthPhase::Inside && !h.recall && b.timer_s < kind.doors_s + 1);
+        }
+        const u32 leaving = h.lost ? 0 : std::min({h.wanted, h.stored, kind.most_out - std::min(kind.most_out, h.out)});
+        const float doors = h.doors, hatch = h.hatch;
+        o.free = run_doors(h, kind, leaving, landing, o.dead);
+        if (kind.doors_s <= 0) continue;
+        if ((doors <= 0 && h.doors > 0) || (hatch <= 0 && h.hatch > 0)) w.emit("hangar.opening", o.carrier, {{"hangar", kind.id}, {"hatch", h.doors <= 0}});
+        if ((doors > 0 && h.doors <= 0) || (hatch > 0 && h.hatch <= 0 && h.doors <= 0)) w.emit("hangar.closed", o.carrier, {{"hangar", kind.id}});
+    }
 
     std::vector<std::pair<u64, u64>> into_store;  // craft, hangar
     for (const auto& [id, e] : craft) {
@@ -114,7 +165,8 @@ void run_hangars(World& w) {
         const u64 carrier = h ? w.get<Parent>(b.hangar.id)->owner.id : 0;
         const auto mouth = h ? mouth_of(w, carrier, *h) : std::nullopt;
         const HangarType* kind = nullptr;
-        for (const One& o : hangars) if (o.id == b.hangar.id) kind = &o.type->hangars[h->index];
+        bool free = false;
+        for (const One& o : hangars) if (o.id == b.hangar.id) { kind = &o.type->hangars[h->index]; free = o.free; }
         const ShipType* type = [&]() -> const ShipType* { const auto t = w.catalog->ships.find(w.reg.get<Ship>(e).type); return t == w.catalog->ships.end() ? nullptr : &t->second; }();
         const Pilot* pilot = w.reg.try_get<Pilot>(e);
         const bool manned = pilot && pilot->manned;
@@ -124,7 +176,7 @@ void run_hangars(World& w) {
             for (const One& o : hangars) {
                 Hangar& to = *w.find_part<Hangar>(o.id);
                 const HangarType& k = o.type->hangars[to.index];
-                const auto m = o.side == w.reg.get<Ship>(e).side && type->length_m <= k.most_m ? mouth_of(w, o.carrier, to) : std::nullopt;
+                const auto m = o.free && o.side == w.reg.get<Ship>(e).side && type->length_m <= k.most_m ? mouth_of(w, o.carrier, to) : std::nullopt;
                 if (!m) continue;
                 const Transform& t = w.reg.get<Transform>(e);
                 const DVec3 d = t.pos_m - m->at;
@@ -157,6 +209,7 @@ void run_hangars(World& w) {
             continue;
         }
         if (h->recall && !manned) { into_store.emplace_back(id, b.hangar.id); continue; }
+        if (!free) continue;  // the doors are not open yet
         Tx tx(w);
         make_whole(tx, id);
         rearm(tx, id);
@@ -182,7 +235,7 @@ void run_hangars(World& w) {
         const auto type = w.catalog->ships.find(kind.craft);
         const auto mouth = mouth_of(w, o.carrier, h);
         if (!h.stored || type == w.catalog->ships.end()) { h.wanted = 0; continue; }
-        if (h.out >= kind.most_out || !mouth) continue;
+        if (h.out >= kind.most_out || !mouth || !o.free) continue;
         --h.stored;
         --h.wanted;
         ++h.out;

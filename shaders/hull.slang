@@ -15,7 +15,7 @@ struct Vertex
     float4 row0 : TEXCOORD0;      // from here on per ship or turret: its axes and place, seen from the camera
     float4 row1 : TEXCOORD1;
     float4 row2 : TEXCOORD2;
-    uint4 state : STATE;          // of a ship that has lost zones: 1 + first row in `zones`, their number, and a bit for each one that is gone
+    uint4 state : STATE;          // of a ship that has lost zones: 1 + first row in `zones` (low.w is 1 for one that is gone), and their number
     float4 look : TEXCOORD3;      // brightness of the paint, brightness of its lamps, reach of corner shading in metres, how to colour it (see add_ships)
 };
 struct Pixel
@@ -98,5 +98,5 @@ bool broken_off(Pixel p)
             float far = to_box(zones[first + i], at);
             if (far < own - rough * 0.02) { own = far; mine = i; }
         }
-    return ((mine < 32 ? p.state.z >> mine : p.state.w >> (mine - 32)) & 1) != 0;
+    return zones[first + mine].low.w > 0.5;
 }

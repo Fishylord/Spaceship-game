@@ -157,12 +157,14 @@ std::deque<ComponentDef> build() {
         t.field("structure_max", &Hull::structure_max);
         t.field("destroyed", &Hull::destroyed);
         t.field("gone", &Hull::gone).doc("A bit for every zone that has broken off");
+        t.field("gone_more", &Hull::gone_more).doc("The same, for zones from the 65th on");
         t.field("from", &Hull::from).doc("A wreck: the ship it broke off");
         t.field("pieces", &Hull::pieces).is_derived();
         t.field("power", &Hull::power).range(0, 1).doc("What the reactors still give: reloading and shields go by it");
         t.field("blind", &Hull::blind).doc("The bridge is lost: no fire adjustment");
         t.field("loose", &Hull::loose).doc("A zone has come off; it is taken apart at the end of the tick");
         t.field("mend", &Hull::mend).doc("Takes away every mark at the next tick");
+        t.field("ajar", &Hull::ajar).range(0, 1).doc("A wreck: how far the hangar doors of the ship were open when it broke off");
         t.check_complete<Hull>();
     }
     {
@@ -250,6 +252,10 @@ std::deque<ComponentDef> build() {
         t.field("lost", &Hangar::lost).doc("Shot to pieces, with everything in it");
         t.field("wait_s", &Hangar::wait_s).doc("Until the next can leave");
         t.field("made", &Hangar::made).is_derived();
+        t.field("doors", &Hangar::doors).range(0, 1).doc("How far its doors are open. Without doors always 1");
+        t.field("hatch", &Hangar::hatch).range(0, 1).doc("How far the small hatch in its doors is open");
+        t.field("idle_s", &Hangar::idle_s).is_derived();
+        t.field("order", &Hangar::order).one_of({"auto", "open", "shut"}).doc("auto: the doors open when a craft wants through, and close again");
         t.check_complete<Hangar>();
     }
     {

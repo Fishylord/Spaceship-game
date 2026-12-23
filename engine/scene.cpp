@@ -73,13 +73,14 @@ void SceneFeed::write() {  // simulation thread
             const Hull* hull = w.reg.try_get<Hull>(e);
             o.hull_frac = hull && hull->structure_max > 0 ? hull->structure / hull->structure_max : 1;
             o.destroyed = hull && hull->destroyed;
-            o.gone = hull ? hull->gone : 0;
+            o.now = w.hull_state(e, *o.type);
+            o.doors = std::ranges::any_of(o.now.open, [](float x) { return x > 0; });
             o.wreck = hull && hull->from.id;
             o.asked = berth && berth->asked;
             o.home = berth ? berth->home.id : 0;
             o.missiles = o.launchers = o.hangars = 0;
             o.recalled = false;
-            if (o.wreck) for (u32 k = 0; k < o.type->turrets.size(); ++k) if (!(o.gone >> o.type->turrets[k].zone & 1)) {  // the turrets on a piece went with it
+            if (o.wreck) for (u32 k = 0; k < o.type->turrets.size(); ++k) if (!o.now.gone.has(o.type->turrets[k].zone)) {  // the turrets on a piece went with it
                 SceneTurret lost;
                 lost.index = k;
                 lost.health_frac = 0;
@@ -139,7 +140,13 @@ void SceneFeed::write() {  // simulation thread
     s.missiles.resize(flying);
     if (trails_.size() > w.missiles.size()) std::erase_if(trails_, [&](const auto& k) { return !w.missile(k.first); });
     s.scars.clear();
-    for (const Scar& c : w.scars) s.scars.push_back({c.ship.id, c.zone, c.kind, c.at, c.normal, c.size_m, c.depth, c.heat, double(c.tick) * kTickSeconds});
+    const SceneShip* under = nullptr;
+    for (const Scar& c : w.scars) {
+        if (!under || under->id != c.ship.id) { const auto o = std::ranges::find(s.ships, c.ship.id, &SceneShip::id); under = o == s.ships.end() ? nullptr : &*o; }
+        Vec3 at = c.at;  // a mark on a door moves with it
+        if (u32 door = 0; under && !under->type->doors.empty() && under->type->door_in(c.zone, &door)) at = under->type->door_place(door, under->now)(at);
+        s.scars.push_back({c.ship.id, c.zone, c.kind, at, c.normal, c.size_m, c.depth, c.heat, double(c.tick) * kTickSeconds});
+    }
     s.net.clear();
     const Shield* shield = nullptr;
     u64 whose = 0;

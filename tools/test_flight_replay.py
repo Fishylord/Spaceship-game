@@ -35,7 +35,7 @@ try:
     saved = run("sim.save_replay", name=name)
 finally: server.games.stop(game)
 
-headless = os.path.join(r"C:\b\ssg\dev\bin", "headless.exe")
+headless = os.path.join(server.BUILD, "dev", "bin", "headless.exe")
 runs = [subprocess.Popen([headless, "--replay", saved["file"], "--workers", str(n)], cwd=ROOT, stdout=subprocess.PIPE, text=True, encoding="utf-8") for n in (1, 12)]
 answers = [(r.communicate(timeout=100)[0], r.returncode) for r in runs]
 good = all(code == 0 for _, code in answers)
