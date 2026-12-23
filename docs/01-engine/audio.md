@@ -64,7 +64,7 @@ Density from the [atmosphere](../03-world/planets/atmosphere-rendering.md) model
 
 ### Alerts and radio
 
-Alerts are tones with fixed meaning and priority (missile lock, shield down, hull breach, collision). Radio chatter is built from events: `order.accepted`, `ship.destroyed`, `weapon.missile_launched`. Lines are text templates with a speaker, spoken through a band-pass and crackle chain; voices start as subtitles with coded beeps. Offline text-to-speech for original voices is a later option. No film or game audio and no imitation of actors.
+Alerts are tones with fixed meaning and priority (missile lock, shield down, hull breach, collision). Radio chatter is built from events: `order.accepted`, `ship.destroyed`, `missile.launched`. Lines are text templates with a speaker, spoken through a band-pass and crackle chain; voices start as subtitles with coded beeps. Offline text-to-speech for original voices is a later option. No film or game audio and no imitation of actors.
 
 ### Music
 

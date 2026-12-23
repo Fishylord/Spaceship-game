@@ -97,6 +97,14 @@ E104 data/ships/x_wing_t65b/ship.json guns.laser_s_d.at.right_m = 6.3
 | W201 | turret arc fully blocked by own hull (after occlusion bake) |
 | W202 | two parts overlap by more than half their size |
 
+### Ammunition, tubes and hangars as built
+
+| Field in `ship.json` | Holds |
+| --- | --- |
+| `gun_rounds` | Shots of the fixed guns together; left out: they never run dry |
+| `launchers` | `id`, `weapon`, `rounds`, `restock_s` (0: only a hangar loads new ones), `at`, `mirror`, `hp` |
+| `hangars` | See [hangars](../02-simulation/ship-systems/hangars.md) |
+
 ## Parameters
 
 | Name | Starting value | Range | Source |
@@ -528,7 +536,7 @@ Parsing and expanding a Star Destroyer file takes under 50 ms and under 2 MB (es
 2. M4: templates, `points`, `line`, turrets, power, heat, component classes with parts, armour, all validation codes.
 3. M4: provenance check and ship inspector display.
 4. M4: `extends` and `overrides`; load a second ship with no code change.
-5. M5: hangars, damage states, the full Star Destroyer.
+5. [~] M5: hangars and launchers (built in M3), damage states, the full Star Destroyer.
 
 ## Open questions
 

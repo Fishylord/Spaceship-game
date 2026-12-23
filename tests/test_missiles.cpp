@@ -1,0 +1,258 @@
+// Missiles and torpedoes, limited ammunition, hangars, and whom turrets go for first.
+#include "access/loop.h"
+
+#include "tests/shared.h"
+
+#include <doctest/doctest.h>
+
+using namespace ssg;
+
+namespace {
+
+struct Range {
+    static Jobs& pool() { static Jobs j(4); return j; }
+    World world{11};
+    Access access;
+    Loop loop{access};
+    std::map<std::string, int> seen;  // events so far
+    explicit Range(Jobs& jobs = pool()) : access(world, jobs) { world.catalog = ready_data(); for (const auto& e : access.reload_data().errors) FAIL_CHECK(e.message); }
+    Json run(std::string cmd, Json args) {
+        const Json r = access.run({{"cmd", cmd}, {"args", args}}, Caller::Test);
+        REQUIRE_MESSAGE(r["ok"] == true, r.dump());
+        return r["result"];
+    }
+    static Json place(DVec3 p, const char* unit = "_m") { return {{std::string("right") + unit, p.x}, {std::string("up") + unit, p.y}, {std::string("fwd") + unit, -p.z}}; }
+    u64 ship(const std::string& type, const std::string& id, const char* side, DVec3 at, const char* stance = "none", float yaw = 0, DVec3 velocity = {}) {
+        run("ship.spawn", {{"type", type}, {"id", id}, {"side", side}, {"stance", stance}, {"at", place(at)}, {"face", {{"yaw_deg", yaw}}}, {"velocity", place(velocity, "_mps")}});
+        return world.id_of("/ships/" + id);
+    }
+    void ticks(int n) { for (int i = 0; i < n; ++i) { u64 last = access.events().empty() ? 0 : access.events().back().id; loop.tick_once(); for (const Event& e : access.events()) if (e.id > last) ++seen[e.type]; } }
+    u64 missile(const char* weapon, DVec3 at, DVec3 velocity, u64 target, float yaw = 0) {
+        Json a = {{"weapon", weapon}, {"at", place(at)}, {"velocity", place(velocity, "_mps")}, {"face", {{"yaw_deg", yaw}}}, {"side", "tests"}};
+        if (target) a["target"] = world.path_of(target);
+        return run("weapon.spawn_missile", a)["missile"];
+    }
+    u32 loaded(u64 id) { u32 n = 0; for (const u64 p : world.children(id)) if (const Launcher* l = world.get<Launcher>(p)) n += l->loaded; return n; }
+    const Hangar* hangar(u64 id) { for (const u64 p : world.children(id)) if (const Hangar* h = world.get<Hangar>(p)) return h; return nullptr; }
+};
+
+}  // namespace
+
+TEST_CASE("a torpedo finds a ship that flies steadily across") {
+    for (const char* weapon : {"proton_torpedo", "concussion_missile", "fury_missile"}) {
+        CAPTURE(weapon);
+        Range f;
+        const u64 t = f.ship("yt1300_falcon", "t", "b", {-600, 0, -3500}, "none", 90, {200, 0, 0});
+        f.missile(weapon, {}, {0, 0, -200}, t);
+        f.ticks(60 * 9);
+        CHECK(f.seen["missile.hit"] == 1);
+        CHECK(f.world.missiles.empty());
+    }
+}
+
+TEST_CASE("a fast missile overshoots who turns away late, cannot come back, and gives up") {
+    Range f;
+    const u64 t = f.ship("x_wing_t65b", "t", "b", {0, 0, -2600}, "none", 90, {250, 0, 0});
+    f.run("helm.set_throttle", {{"ship", "/ships/t"}, {"value", 0.7}});
+    f.missile("proton_torpedo", {}, {0, 0, -200}, t);
+    double least = 1e9;
+    int past = 0;
+    for (int i = 0; i < 60 * 14 && !f.world.missiles.empty(); ++i) {
+        const DVec3 d = f.world.get<Transform>(t)->pos_m - f.world.missiles[0].pos_m;
+        const double far = length(d);
+        if (far < 1500) f.run("helm.set_turn", {{"ship", "/ships/t"}, {"pitch", 1}});  // pulls up hard
+        least = std::min(least, far);
+        past += dot(d, f.world.missiles[0].velocity_mps) < 0;
+        f.ticks(1);
+    }
+    MESSAGE("closest ", least, " m, flew on for ", past / 60.0, " s after passing");
+    CHECK(f.seen["missile.hit"] == 0);
+    CHECK(least > 3);
+    CHECK(past > 60);
+    CHECK(f.world.missiles.empty());
+}
+
+TEST_CASE("without fuel a missile goes straight on, and one without side jets needs its motor to turn") {
+    Range f;
+    f.missile("proton_torpedo", {}, {0, 0, -100}, 0);
+    f.ticks(60 * 6);
+    REQUIRE(f.world.missiles.size() == 1);
+    CHECK(length(f.world.missiles[0].velocity_mps) > 600);
+    // The tank is dry; a target off to the side no longer bends its path.
+    f.world.missiles[0].fuel_s = 0;
+    const u64 t = f.ship("yt1300_falcon", "t", "b", f.world.missiles[0].pos_m + DVec3{500, 0, -2000});
+    f.world.missiles[0].target = {t};
+    const DVec3 before = f.world.missiles[0].velocity_mps;
+    f.ticks(120);
+    REQUIRE(f.world.missiles.size() == 1);
+    CHECK(length(f.world.missiles[0].velocity_mps - before) < 1e-6);
+    // The great one turns far more slowly than the small one, and in a far wider bend.
+    double turned[2]{};
+    int i = 0;
+    for (const char* weapon : {"concussion_missile", "plasma_torpedo"}) {
+        Range g;
+        const u64 aim = g.ship("cr90_corvette", "t", "b", {2600, 0, -3900});
+        const WeaponType& w = *g.world.catalog->weapon(std::string(weapon));
+        g.missile(weapon, {}, {0, 0, -double(w.speed_mps)}, aim);
+        g.ticks(120);
+        REQUIRE(g.world.missiles.size() == 1);
+        const DVec3 v = g.world.missiles[0].velocity_mps;
+        turned[i++] = std::atan2(v.x, -v.z) * 57.3;
+    }
+    MESSAGE("after 2 s: concussion missile ", turned[0], " deg, plasma torpedo ", turned[1], " deg");
+    CHECK(turned[0] > 15);
+    CHECK(turned[1] < 5);
+}
+
+TEST_CASE("air slows a missile that has burnt out") {
+    double speed[2]{};
+    for (int i = 0; i < 2; ++i) {
+        Range f;
+        f.run("weapon.set_air", {{"density", i}});
+        f.missile("proton_torpedo", {}, {0, 0, -600}, 0);
+        f.world.missiles[0].fuel_s = 0;
+        f.ticks(240);
+        REQUIRE(f.world.missiles.size() == 1);
+        speed[i] = length(f.world.missiles[0].velocity_mps);
+    }
+    CHECK(speed[0] == doctest::Approx(600));
+    CHECK(speed[1] < 480);
+}
+
+TEST_CASE("a fighter launches at a locked target; its gas and torpedoes run out, a freighter's guns do not") {
+    Range f;
+    const u64 x = f.ship("x_wing_t65b", "x", "a", {}), t = f.ship("cr90_corvette", "t", "b", {0, 0, -3000});
+    CHECK(f.loaded(x) == 6);
+    f.run("weapon.set_target", {{"ship", "/ships/x"}, {"target", "/ships/t"}});
+    f.ticks(150);
+    f.run("weapon.launch", {{"ship", "/ships/x"}, {"count", 2}});
+    f.ticks(60);
+    CHECK(f.loaded(x) == 4);
+    REQUIRE(f.world.missiles.size() == 2);
+    CHECK(f.world.missiles[0].target.id == t);
+    f.ticks(60 * 9);
+    CHECK(f.seen["missile.hit"] + f.seen["missile.shot_down"] == 2);
+    CHECK(f.loaded(x) == 4);  // none grow back
+    f.run("weapon.launch", {{"ship", "/ships/x"}, {"count", 9}});
+    f.ticks(60 * 12);
+    CHECK(f.loaded(x) == 0);
+    CHECK(f.access.run({{"cmd", "weapon.launch"}, {"args", {{"ship", "/ships/x"}}}}, Caller::Test)["ok"] == false);
+
+    f.run("weapon.set_rounds", {{"ship", "/ships/x"}, {"share", 0.01}});
+    f.run("weapon.fire", {{"ship", "/ships/x"}});
+    f.ticks(60 * 8);
+    CHECK(f.world.get<FireControl>(x)->rounds == 0);
+    const u32 shots = f.world.get<FireControl>(x)->shots;
+    f.ticks(60);
+    CHECK(f.world.get<FireControl>(x)->shots == shots);
+    CHECK(f.seen["weapon.empty"] == 1);
+
+    const u64 falcon = f.ship("yt1300_falcon", "f", "a", {0, 500, 0}), fury = f.ship("fury_interceptor", "g", "a", {0, 900, 0});
+    CHECK(f.world.get<FireControl>(falcon)->rounds_max == 0);
+    CHECK(f.world.get<FireControl>(fury)->rounds_max == 0);
+    f.run("weapon.set_rounds", {{"ship", "/ships/f"}, {"share", 0}});
+    f.ticks(60 * 60);
+    CHECK(f.loaded(falcon) == 0);  // very slowly
+    f.ticks(60 * 20);
+    CHECK(f.loaded(falcon) == 2);
+}
+
+TEST_CASE("point defence stops a few torpedoes, a great salvo gets through") {
+    double through[2];
+    for (const int n : {3, 12}) {
+        Range f;
+        const u64 t = f.ship("mc_cruiser", "t", "b", {}, "none", 90);
+        f.run("weapon.set_self_choose", {{"ship", "/ships/t"}, {"mode", "all"}});
+        for (int i = 0; i < n; ++i) f.missile("heavy_torpedo", {(i - n / 2) * 120.0, 60.0 * (i % 3), 7000}, {0, 0, -300}, t);
+        f.ticks(60 * 40);
+        MESSAGE(n, " torpedoes: shot down ", f.seen["missile.shot_down"], ", hit ", f.seen["missile.hit"]);
+        CHECK(f.seen["missile.shot_down"] >= 1);
+        through[n > 3] = double(f.seen["missile.hit"]) / n;
+    }
+    CHECK(through[0] < 0.7);
+    CHECK(through[1] > through[0]);
+}
+
+TEST_CASE("light guns go for fighters while heavy ones stay on the great ship") {
+    Range f;
+    const u64 s = f.ship("mc_cruiser", "s", "a", {}, "none", 90), d = f.ship("isd_imperial_1", "d", "b", {0, 0, -4000}, "none", 90);
+    std::set<u64> ties;
+    for (int i = 0; i < 8; ++i) ties.insert(f.ship("tie_ln", "t" + std::to_string(i), "b", {(i - 4) * 150.0, 300, -2000}));
+    f.run("weapon.set_self_choose", {{"ship", "/ships/s"}, {"mode", "all"}});
+    f.ticks(90);
+    std::map<std::string, std::array<int, 2>> on;  // at the great ship, at fighters
+    std::map<u64, int> each;
+    for (const u64 p : f.world.children(s)) if (const Turret* t = f.world.get<Turret>(p); t && t->target.id) { ++on[t->kind][t->target.id != d]; if (t->target.id != d) ++each[t->target.id]; }
+    for (const auto& [kind, n] : on) MESSAGE(kind, ": ", n[0], " at the Star Destroyer, ", n[1], " at fighters");
+    CHECK(on["defence"][1] > 0);
+    CHECK(on["defence"][0] == 0);
+    CHECK(on["light"][1] > 0);
+    CHECK(on["heavy"][0] > 0);
+    CHECK(on["heavy"][1] * 3 < on["heavy"][0]);  // only those that cannot see it from where they stand
+    CHECK(on["medium"][1] * 3 < on["medium"][0]);
+    CHECK(each.size() >= 4);  // not all at the same one
+}
+
+TEST_CASE("a hangar sends out fighters, takes them back, and makes them ready again") {
+    Range f;
+    const u64 c = f.ship("mc_cruiser", "c", "a", {});
+    REQUIRE(f.hangar(c));
+    CHECK(f.hangar(c)->stored == 36);
+    f.run("hangar.launch", {{"ship", "/ships/c"}, {"count", 4}});
+    f.ticks(60 * 14);
+    CHECK(f.hangar(c)->stored == 32);
+    CHECK(f.hangar(c)->out == 4);
+    CHECK(f.seen["collision.impact"] == 0);
+    const u64 x = f.world.id_of("/ships/c_1");
+    REQUIRE(x);
+    CHECK(f.world.get<Ship>(x)->side == "a");
+    CHECK(f.world.get<Pilot>(x)->stance == Stance::Hostile);
+
+    // Out of gas and hurt: it goes home by itself and comes out whole.
+    f.run("weapon.set_rounds", {{"ship", "/ships/c_1"}, {"share", 0}});
+    f.world.find_part<Hull>(x)->structure *= 0.5f;
+    f.ticks(60 * 60);
+    CHECK(f.seen["hangar.landed"] == 1);
+    f.ticks(60 * 60);
+    REQUIRE(f.world.get<FireControl>(x));
+    CHECK(f.world.get<FireControl>(x)->rounds == f.world.get<FireControl>(x)->rounds_max);
+    CHECK(f.loaded(x) == 6);
+    CHECK(f.world.get<Hull>(x)->structure == f.world.get<Hull>(x)->structure_max);
+    CHECK(f.world.get<Berth>(x)->phase == BerthPhase::Out);
+
+    f.run("hangar.recall", {{"ship", "/ships/c"}});
+    f.ticks(60 * 120);
+    CHECK(f.hangar(c)->stored == 36);
+    CHECK(f.hangar(c)->out == 0);
+    CHECK(f.seen["collision.impact"] == 0);
+}
+
+TEST_CASE("a hangar that is shot to pieces is lost with what is in it") {
+    Range f;
+    const u64 c = f.ship("isd_imperial_1", "c", "a", {});
+    CHECK(f.hangar(c)->stored == 72);
+    f.world.find_part<Zone>(f.world.id_of("/ships/c/zones/fore_core_lower"))->structure = 0;
+    f.ticks(2);
+    CHECK(f.hangar(c)->lost);
+    CHECK(f.hangar(c)->stored == 0);
+    CHECK(f.seen["hangar.lost"] == 1);
+}
+
+TEST_CASE("a battle with missiles and hangars is the same after saving and with another number of workers") {
+    auto play = [](Jobs& jobs, bool save) {
+        Range f(jobs);
+        f.ship("mc_cruiser", "home", "a", {0, 0, 2500}, "hostile");
+        f.ship("isd_imperial_1", "foe", "b", {0, 100, -2500}, "hostile", 180);
+        f.ship("fury_interceptor", "fury", "b", {300, 100, -1500}, "hostile", 180);
+        f.ticks(60 * 14);
+        CHECK(f.world.reg.view<Berth>().size() > 8);
+        if (save) { World next(1); REQUIRE_FALSE(next.load_bytes(f.world.save_bytes())); CHECK(next.hash().total == f.world.hash().total); REQUIRE_FALSE(f.world.load(next.save())); }
+        f.ticks(60 * 6);
+        CHECK(f.seen["missile.launched"] > 0);
+        return f.world.hash().total;
+    };
+    Jobs one(1), many(8);
+    const u64 first = play(one, false);
+    CHECK(play(many, false) == first);
+    CHECK(play(many, true) == first);
+}

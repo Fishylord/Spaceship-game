@@ -60,7 +60,7 @@ On ships with turrets the same prediction leads every turret, each from its own 
 
 ### Fighters shoot tighter
 
-Guns fixed in a fighter use only `fixed_area` (0.4) of the area's width, because the pilot points the whole ship and sees the target move. Turrets use all of it. Against a TIE that flies straight, an X-wing now hits with about four of five shots; against one that turns hard, still far fewer.
+Guns fixed in a fighter use only `fixed_area` (0.4) of the area's width, because the pilot points the whole ship and sees the target move. Larger ships with fixed guns, such as the Fury, use `fixed_area_large` (0.75): they need no such help, because their guns never run dry. Turrets use all of it. Against a TIE that flies straight, an X-wing now hits with about four of five shots; against one that turns hard, still far fewer.
 
 ## Parameters
 

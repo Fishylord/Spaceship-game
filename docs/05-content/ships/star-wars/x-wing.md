@@ -88,7 +88,7 @@ Balanced and forgiving. Turns well but loses to the TIE at turning; wins by shie
 
 1. [x] M1: ship file with 4 engines and 8 RCS blocks; box hull with correct mass. Test: remove one engine and the ship yaws and pitches.
 2. [x] M2: recipe for the hull, with paint.
-3. [~] M3: cannons with convergence (built in M2), launchers, shield generator, cockpit camera, astromech repair hook.
+3. [~] M3: cannons with convergence, gas for 4,000 shots and launchers (built), shield generator, cockpit camera, astromech repair hook.
 4. M3: S-foil animation and both weapon states.
 5. M5: torn edges and inner structure where a wing or the nose breaks off.
 6. M10: final materials, decals, wear.

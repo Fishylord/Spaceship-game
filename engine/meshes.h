@@ -11,6 +11,8 @@ namespace ssg {
 
 struct MeshVertex { Vec3 position; u32 normal, colour, surface; };  // normal: its fourth byte is the zone, for the ship viewer. colour: red, green, blue, openness. surface: roughness, metal, glow, plates
 
+std::vector<MeshVertex> missile_shape(const std::string& weapon, Vec3 glow);  // three corners per triangle
+
 class Meshes {
 public:
     explicit Meshes(Gpu& gpu) : gpu_(gpu) {}
@@ -27,6 +29,7 @@ public:
     struct Cut { std::vector<std::pair<u32, u32>> ranges; nvrhi::rt::AccelStructHandle rays; double used = 0; };
     const Cut& cut(const Mesh& mesh, u64 gone, nvrhi::ICommandList* cmd);
     const Ship& of(const ShipType& type, nvrhi::ICommandList* cmd);  // builds it the first time, and again when its file changes
+    const Mesh& missile(const WeaponType& type, nvrhi::ICommandList* cmd);  // one long, nose forward; see missile_models.cpp
     Json list() const;
 
 private:
@@ -35,6 +38,7 @@ private:
     bool load(Mesh& mesh, const std::filesystem::path& file, const ShipType& type, nvrhi::ICommandList* cmd);
     Gpu& gpu_;
     std::map<std::string, Made> made_;
+    std::map<std::string, Mesh> missiles_;
     std::map<std::pair<nvrhi::IBuffer*, u64>, Cut> cuts_;
     void sort_by_zone(Mesh& mesh, const ShipType& type, std::span<const std::byte> vertices, std::vector<u32>& indices);
     void finish(Split& s, nvrhi::ICommandList* cmd);

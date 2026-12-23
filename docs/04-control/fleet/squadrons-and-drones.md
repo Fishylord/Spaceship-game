@@ -32,6 +32,8 @@ A wingman holds a loose slot (about 120 m, `loose` spacing) and watches the lead
 
 ### Carriers and the deck
 
+Launching, landing and service are built in a simpler form: see [hangars](../../02-simulation/ship-systems/hangars.md). The rest of this section is the plan for whole squadrons.
+
 A hangar has a capacity, a number of **launch bays** and **recovery bays**, and service spots. Each craft moves through states:
 
 ```text
@@ -131,7 +133,7 @@ The complement of 72 TIE fighters for a Star Destroyer is from memory; the ship 
 | `squadron.set_behaviour` | squadron, behaviour, subject, radius | Choose cap, strike and so on |
 | `squadron.set_spread` | squadron, tight or combat or loose | Wingman spacing |
 | `squadron.merge` | from, into | Combine weak squadrons |
-| `hangar.launch` | carrier, squadron, count, after_launch_order | Queue launches |
+| `hangar.launch_squadron` | carrier, squadron, count, after_launch_order | Queue launches |
 | `hangar.recover` | carrier, squadron | Call home |
 | `hangar.cancel` | carrier, queue item | Cancel a deck action |
 | `hangar.set_loadout` | carrier, squadron, stores | Choose torpedoes, missiles and so on |

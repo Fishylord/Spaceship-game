@@ -31,7 +31,7 @@ You command fleets: formations and facings, orders, a plan drawn before the figh
 ## Tasks
 
 <!-- steps:start -->
-0 of 49 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+0 of 52 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
 
 ### Engine
 
@@ -46,6 +46,9 @@ You command fleets: formations and facings, orders, a plan drawn before the figh
 
 - [Flight computer](../02-simulation/flight/flight-computer.md)
   - [ ] Timed arrival, orbit, slot following, avoidance.
+- [Hangars](../02-simulation/ship-systems/hangars.md)
+  - [ ] Several squadrons of different craft, wingmen, orders to squadrons.
+  - [ ] Craft that stand in the lit bay and can be seen inside.
 - [Sensors](../02-simulation/ship-systems/sensors.md)
   - [ ] Datalink, designation, jamming.
 - [Point defence](../02-simulation/weapons/point-defence.md)
@@ -115,8 +118,10 @@ You command fleets: formations and facings, orders, a plan drawn before the figh
 ### Content
 
 - [Millennium Falcon (YT-1300f)](../05-content/ships/star-wars/millennium-falcon.md)
-  - [ ] missiles, shield facing management, gunner AI.
+  - [ ] missiles (built in M3), shield facing management, gunner AI. *(being built)*
   - [ ] cockpit and turret cameras.
+- [Mon Calamari star cruiser](../05-content/ships/star-wars/mon-calamari-cruiser.md)
+  - [ ] Craft that can be seen standing in the hangar.
 - [Imperial I-class Star Destroyer](../05-content/ships/star-wars/star-destroyer.md)
-  - [ ] captain AI keeps the aft quarter covered; squadrons launch from the hangar.
+  - [ ] captain AI keeps the aft quarter covered. TIEs launch from the hangar since M3; orders to squadrons are missing.
 <!-- steps:end -->

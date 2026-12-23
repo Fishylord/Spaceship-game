@@ -71,7 +71,7 @@ Very quick to turn and accelerate, dies to a few hits, and relies on numbers.
 
 1. M3: ship file and grey hull; pilot AI flies it against the X-wing.
 2. M3: wing and pylon damage with mass change.
-3. M5: instanced squadrons and low-detail versions, spawned beside the Star Destroyer; launching from its hangar comes in M6.
+3. M5: instanced squadrons and low-detail versions, spawned beside the Star Destroyer; launching from its hangar was built in M3.
 4. M10: materials and the engine sound and glow.
 
 ## Open questions

@@ -6,12 +6,20 @@
 .fill.back { background-color: #ffb347; }
 #hint { position: absolute; right: 24dp; bottom: 16dp; color: #8ea3b5; }
 .bar { width: 100%; margin: 8dp 0dp; }
-#guns_box { left: 24dp; bottom: 40dp; width: 450dp; font-size: 20dp; }
+#left_side { position: absolute; left: 24dp; bottom: 40dp; width: 520dp; }
+#guns_box { position: relative; width: 480dp; font-size: 20dp; }
 #guns_box .row { padding: 2dp 0dp; }
-#guns_box .gun { width: 250dp; }
+#guns_box .gun { width: 210dp; }
+#guns_box .state { white-space: nowrap; }
 #guns_box .bar { width: 70dp; height: 8dp; margin: 0dp 10dp 0dp 0dp; }
 #guns_box .fill { height: 8dp; }
 .off { opacity: 0.45; }
+#arms_box { position: relative; width: 380dp; margin-bottom: 8dp; }
+.fill.low { background-color: #ff6a4a; }
+.fill.lock { background-color: #7ae05c; }
+.good { color: #7ae05c; }
+#incoming { position: absolute; left: 0dp; right: 0dp; top: 26%; text-align: center; color: #ff624a; font-size: 26dp; font-weight: bold; }
+#berth { position: absolute; left: 0dp; right: 0dp; top: 72%; text-align: center; color: #ffffff; }
 </style></head>
 <body data-model="hud" q-source="/ships/{ship}/panel" q-rate="30">
 <div class="panel" id="speed_box" data-if="d.mass_kg > 0">
@@ -31,11 +39,23 @@
   <div class="dim" data-if="!d.short">Engines {{d.alive}} of {{d.engine_count}}</div>
   <div class="warn" data-if="d.short">Engines {{d.alive}} of {{d.engine_count}}, at their limit</div>
 </div>
+<div id="left_side">
+<div class="panel" id="arms_box" data-if="d.mass_kg > 0 && (d.rounds != '' || d.tubes != '' || d.bay != '')">
+  <div data-if="d.rounds != ''" data-class-warn="d.rounds_low">{{d.rounds}}</div>
+  <div class="bar" data-if="d.rounds != ''"><div class="fill" data-class-low="d.rounds_low" data-style-width="d.rounds_pct + '%'"></div></div>
+  <div data-if="d.tubes != ''">{{d.tubes}}</div>
+  <div class="bar" data-if="d.tubes != '' && d.lock_pct > 0"><div class="fill lock" data-style-width="d.lock_pct + '%'"></div></div>
+  <div class="dim" data-if="d.tubes != ''" data-class-good="d.tubes_ready">{{d.tubes_state}}</div>
+  <div data-if="d.bay != ''">{{d.bay}}</div>
+</div>
 <div class="panel" id="guns_box" data-if="d.mass_kg > 0 && d.guns.size > 0">
   <div class="row" data-for="g : d.guns" data-class-off="!g.chosen">
-    <div class="gun">{{g.name}}</div><div class="bar"><div class="fill" data-style-width="g.load_pct + '%'"></div></div><div>{{g.on}} of {{g.all}} on, range {{g.range_found_pct | round}}%</div>
+    <div class="gun">{{g.name}}</div><div class="bar"><div class="fill" data-style-width="g.load_pct + '%'"></div></div><div class="state">{{g.on}} of {{g.all}} on, range {{g.range_found_pct | round}}%</div>
   </div>
   <div class="dim" id="self_choose">{{d.self_choose}} (Y)</div>
 </div>
+</div>
+<div id="incoming" data-if="d.mass_kg > 0 && d.incoming != ''">{{d.incoming}}</div>
+<div id="berth" data-if="d.mass_kg > 0 && d.berth != ''">{{d.berth}}</div>
 <div id="hint">F1 shows all keys</div>
 </body></rml>

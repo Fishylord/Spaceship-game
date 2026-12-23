@@ -36,11 +36,28 @@ struct SceneShip {
     bool has_guns{}, destroyed{};
     u64 gone{};                     // zones that have broken off
     bool wreck{};                   // a piece of a ship
+    bool inside{};                  // in a hangar, out of sight
+    BerthPhase berth{};
+    bool asked{};                   // wants to land
+    u64 home{};                     // the ship that carries it
+    u32 missiles{}, launchers{};    // loaded, and tubes that work
+    u32 hangars{};                  // that still work
+    bool recalled{};                // its craft are on their way home, to stay
     FireControl fire;
     bool shielded{};
     float hull_frac = 1, shield_frac = 0;  // shield: of the weakest facing, 0 without one
 };
 struct SceneShot { DVec3 pos, velocity; u32 colour{}; float length_m{}, width_m{}, age_s{}; };
+struct SceneMissile {
+    u64 id{}, target{}, owner{};
+    const WeaponType* type{};       // kept alive by the scene's catalogue
+    std::string side;
+    DVec3 pos, velocity;
+    Vec3 nose, turn_radps, jets;
+    float push{}, age_s{};
+    bool sees{};
+    std::vector<DVec3> trail;       // where its motor burnt, newest first
+};
 struct SceneFlash { Flash flash; double at_s{}; u32 seed{}; };  // at_s: simulated time
 struct SceneEvent { std::string type, subject, text; };  // short messages for the player; none is ever skipped
 
@@ -52,6 +69,7 @@ struct Scene {
     std::shared_ptr<const Catalog> catalog;
     std::vector<SceneShip> ships;
     std::vector<SceneShot> shots;
+    std::vector<SceneMissile> missiles;
     std::vector<SceneNet> net;
     std::vector<SceneScar> scars;   // grouped by ship
     const SceneShip* find(std::string_view path) const {
@@ -104,6 +122,8 @@ private:
     void write();
     Access& access_;
     TripleBuffer<Scene> buffer_;
+    struct Trail { DVec3 drift; std::vector<DVec3> at; };  // drift: how fast its ship flew when it left; the gas goes on like that
+    std::unordered_map<u64, Trail> trails_;  // of missiles, newest first
     std::unordered_map<u64, std::pair<DVec3, Quat>> before_, now_;  // simulation side: poses of the last two ticks
     u64 tick_ = ~u64(0), seen_event_ = 0;
     std::mutex mutex_;

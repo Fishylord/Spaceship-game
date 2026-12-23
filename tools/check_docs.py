@@ -51,7 +51,7 @@ OWNERS = {
     "order": ["04-control/fleet"],
     "plan": ["04-control/fleet"],
     "squadron": ["04-control/fleet"],
-    "hangar": ["04-control/fleet"],
+    "hangar": ["02-simulation/ship-systems", "04-control/fleet"],
     "ai": ["04-control/ai"],
     "camera": ["04-control"],
     "ui": ["04-control"],

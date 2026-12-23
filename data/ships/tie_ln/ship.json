@@ -11,6 +11,7 @@
   "templates": {"twin_ion": {"class": "fighter_engine", "max_thrust_kn": 315, "reverse_frac": 0.5, "gimbal_deg": 15, "gimbal_dps": 120, "nozzle_radius_m": 0.2}, "jet": {"class": "fighter_rcs", "max_thrust_kn": "auto", "nozzles": ["up", "down", "right", "left"]}},
   "engines": [{"id": "ion", "use": "twin_ion", "at": {"right_m": 0.4, "up_m": 0, "fwd_m": -1.55}, "mirror": ["right"]}],
   "thrusters": [{"id": "jet_front", "use": "jet", "at": {"right_m": 1.2, "up_m": 0, "fwd_m": 1.4}, "mirror": ["right"]}, {"id": "jet_rear", "use": "jet", "at": {"right_m": 1.2, "up_m": 0, "fwd_m": -1.4}, "mirror": ["right"]}],
+  "gun_rounds": 2600,
   "guns": [{"id": "laser", "weapon": "tie_laser", "at": {"right_m": 0.4, "up_m": -0.85, "fwd_m": 1.9}, "mirror": ["right"]}],
   "cameras": [{"id": "cockpit", "kind": "cockpit", "at": {"right_m": 0, "up_m": 0.1, "fwd_m": 0.6}, "az_deg": 0, "el_deg": 0, "fov_deg": 80}]
 }

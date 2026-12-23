@@ -62,6 +62,8 @@
     {"id": "rcs_tail", "use": "rcs_body", "at": {"right_m": 0.7, "up_m": 0, "fwd_m": -3.6}, "mirror": ["right"]},
     {"id": "rcs_wing", "use": "rcs_wing", "at": {"right_m": 4.9, "up_m": 1.75, "fwd_m": -3.0}, "mirror": ["right", "up"]}
   ],
+  "gun_rounds": 4000,
+  "launchers": [{"id": "torpedo", "weapon": "proton_torpedo", "rounds": 3, "at": {"right_m": 0.45, "up_m": -0.35, "fwd_m": 2.2}, "mirror": ["right"]}],
   "guns": [
     {
       "id": "cannon",

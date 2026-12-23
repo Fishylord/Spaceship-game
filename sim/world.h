@@ -33,6 +33,8 @@ public:
     std::shared_ptr<const Catalog> catalog = std::make_shared<Catalog>();
     std::vector<Event> events;  // since they were last collected
     std::vector<Shot> shots;    // in the order they were fired
+    std::vector<Missile> missiles;  // the same for guided ones
+    float air = 0;              // how thick the air is: 0 in space, 1 at sea level. So far only missiles feel it
     std::vector<NetCell> net;   // worn and broken patches of shields, in the order they were first worn
     std::vector<Scar> scars;    // what hits have left on hulls, grouped by ship
     std::vector<Flash> flashes; // what the last tick's hits and bursts look like; not part of the state
@@ -64,6 +66,9 @@ public:
     }
 
     void launch(Shot shot) { shot.id = next_shot_++; shots.push_back(shot); }
+    void send_off(Missile m) { m.id = next_shot_++; missiles.push_back(std::move(m)); }
+    const Missile* missile(u64 id) const { const auto it = std::ranges::lower_bound(missiles, id, {}, &Missile::id); return it != missiles.end() && it->id == id ? &*it : nullptr; }
+    bool in_hangar(entt::entity ship) const { const Berth* b = reg.try_get<Berth>(ship); return b && (b->phase == BerthPhase::Coming || b->phase == BerthPhase::Inside); }  // nobody can see or hit it
     void step(Jobs& jobs);
     const std::vector<Move>& last_moves() const { return moves_; }  // of the tick that just ran
     std::pair<u32, u32> near_groups() const { return contacts_ ? std::pair(contacts_->groups, contacts_->bodies) : std::pair(0u, 0u); }
@@ -78,6 +83,7 @@ private:
     friend class Tx;
     friend class Battle;
     friend void run_pilots(World& world, Jobs& jobs);
+    friend void run_hangars(World& world);
     void revive(u64 id);
     void erase(u64 id);
     void index(u64 id);
@@ -100,6 +106,10 @@ private:
 };
 
 void run_pilots(World& world, Jobs& jobs);  // ships that fly themselves; before movement, once a tick
+void run_hangars(World& world);             // starting, landing and making ready; at the end of the tick
+// The opening of a hangar and the way out of it, in system axes; nothing if it is lost.
+struct Mouth { DVec3 at, out, velocity; };
+std::optional<Mouth> mouth_of(const World& world, u64 carrier, const Hangar& hangar);
 
 // One undoable set of edits. Anything not committed is rolled back when it goes away.
 struct Change {

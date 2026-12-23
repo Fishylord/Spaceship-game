@@ -32,6 +32,17 @@ Access::Access(World& w, Jobs& j) : world(w), jobs(j) {
         for (size_t i = recent_.size() > 50 ? recent_.size() - 50 : 0; i < recent_.size(); ++i) last.push_back(recent_[i].json());
         return Json{{"last", last}, {"replay_log", replay_log_.size()}};
     });
+    provide("/missiles", [this](std::string_view) -> std::optional<Json> {
+        Json all = Json::array();
+        for (const Missile& m : world.missiles) {
+            const WeaponType* t = world.catalog->weapon(m.weapon);
+            const Transform* at = m.target.id ? world.get<Transform>(m.target.id) : nullptr;
+            all.push_back({{"id", m.id}, {"weapon", t ? t->id : ""}, {"by", world.path_of(m.owner.id)}, {"side", m.side}, {"target", m.target.id ? world.path_of(m.target.id) : ""}, {"sees", m.target.id && m.lost_s <= 0}, {"speed_mps", std::round(length(m.velocity_mps))},
+                           {"distance_m", at ? Json(std::round(length(at->pos_m - m.pos_m))) : Json(nullptr)}, {"fuel_s", std::round(m.fuel_s * 10) / 10}, {"age_s", std::round(m.age * kTickSeconds * 10) / 10}, {"hp", m.hp},
+                           {"at", {{"right_m", std::round(m.pos_m.x)}, {"up_m", std::round(m.pos_m.y)}, {"fwd_m", std::round(-m.pos_m.z)}}}});
+        }
+        return all;
+    });
     provide("/engine/log", [](std::string_view) -> std::optional<Json> { return Json(log_tail(50)); });
 }
 

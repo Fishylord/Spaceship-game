@@ -57,6 +57,14 @@ On a ship with turrets one ring round the reticle shows all of them. It has a pa
 
 With `G` only the chosen kind is shown. The box at the lower left lists every weapon with its reload and how many turrets are on target. Corners with "Locked" mark the locked ship, and the small ring beside it is where to aim.
 
+### Ammunition, missiles and hangar (built)
+
+The box at the lower left shows how many shots the gas gives, the torpedoes left with the state of their lock, and on a carrier the craft inside and out. A red line in the middle counts the seconds to the next missile that comes for you; a red arrow points to it when it is off the picture. When landing, a line says what the hangar is doing.
+
+![gas and torpedoes](../../images/hud/2026-12-23%20gas%20and%20torpedoes.png)
+
+*2026-12-23: an X-wing with a locked Star Destroyer and three torpedoes left.*
+
 ### Gunsight (built)
 
 Holding the right mouse button looks along the line of fire from just outside the hull, so the own ship is never in the way. The wheel then magnifies 2 to 30 times, and the mouse slows down to match. The reticle stays on the same spot when the sight goes up or down.

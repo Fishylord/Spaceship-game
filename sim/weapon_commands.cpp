@@ -6,6 +6,10 @@ struct Fire { EntityRef ship; bool on = true; };
 struct Select { EntityRef ship; std::string weapon; };
 struct Launch { std::string weapon; DVec3 at, velocity; EntityRef owner; };
 struct Whole { EntityRef ship; };
+struct Send { EntityRef ship; u32 count = 1; };
+struct Guided { std::string weapon; DVec3 at, velocity; Quat face; EntityRef owner, target; std::string side = "neutral"; };
+struct Air { float density = 0; };
+struct Rounds { EntityRef ship; float share = 1; };
 struct Choose { EntityRef ship; std::optional<SelfChoose> mode; };
 struct Aim { EntityRef ship; std::optional<DVec3> point; };
 struct Lock { EntityRef ship, target; };
@@ -140,6 +144,98 @@ void register_weapon_commands(CommandRegistry& r) {
         });
     }
     {
+        auto c = r.add<Send>("weapon.launch", K::Intent, "Sends off missiles or torpedoes. They follow the target if it has been in view of their seekers for lock_s of the weapon, and fly straight on otherwise.");
+        c.arg("ship", &Send::ship).need().has("FireControl");
+        c.arg("count", &Send::count).range(1, 100).doc("How many, one tube after the other");
+        c.example({{"ship", "/ships/red_1"}, {"count", 2}}).raises({"missile.launched", "missile.hit", "missile.shot_down", "missile.spent"}).see({"/ships/<id>/weapons", "/missiles"});
+        c.apply([](Context& x, const Send& a) {
+            u32 left = 0, tubes = 0;
+            for (const u64 p : x.world.children(a.ship.id)) if (const Launcher* l = x.world.get<Launcher>(p)) { ++tubes; if (l->health_frac > 0) left += l->loaded; }
+            if (!tubes) return fail("precondition_failed", "This ship has no missiles or torpedoes.", "ship");
+            if (!left) return fail("precondition_failed", "All its tubes are empty or destroyed.", "ship");
+            u32& waiting = x.world.find_part<FireControl>(a.ship.id)->launch;
+            waiting = std::min(waiting + a.count, left);  // on top of those still in line
+            return ok({{"sent", std::min(a.count, left)}, {"left", left - std::min(a.count, left)}});
+        });
+    }
+    {
+        auto c = r.add<Guided>("weapon.spawn_missile", K::Intent, "Puts one missile into space, as it leaves its tube. For tests and scenarios.");
+        c.arg("weapon", &Guided::weapon).need().doc("One with a flight in data/weapons.json, such as proton_torpedo");
+        c.arg("at", &Guided::at).need().in("m");
+        c.arg("face", &Guided::face);
+        c.arg("velocity", &Guided::velocity).in("mps");
+        c.arg("owner", &Guided::owner).doc("Who sent it off; it cannot hit that ship at first");
+        c.arg("target", &Guided::target).doc("Without one it flies straight on");
+        c.arg("side", &Guided::side).doc("If it has no owner");
+        c.example({{"weapon", "proton_torpedo"}, {"at", {{"fwd_m", 100}}}, {"velocity", {{"fwd_mps", 200}}}}).see({"/missiles"});
+        c.apply([](Context& x, const Guided& a) {
+            const WeaponType* t = x.world.catalog->weapon(a.weapon);
+            if (!t) return no_weapon(x.world, a.weapon);
+            if (!t->flight) return fail("bad_argument", "This weapon does not fly by itself.", "weapon");
+            Missile m;
+            m.owner = a.owner;
+            m.side = a.owner.id && x.world.get<Ship>(a.owner.id) ? x.world.get<Ship>(a.owner.id)->side : a.side;
+            m.weapon = t->code;
+            m.target = a.target;
+            m.pos_m = a.at;
+            m.velocity_mps = a.velocity;
+            m.nose = normalized(rotate(a.face, Vec3{0, 0, -1}));
+            m.fuel_s = t->flight->burn_s;
+            m.hp = t->flight->hp;
+            x.world.send_off(m);
+            return ok({{"missile", x.world.missiles.back().id}});
+        });
+    }
+    {
+        auto c = r.add<Air>("weapon.set_air", K::Intent, "Sets how thick the air is. So far only missiles feel it: they lose speed, and their fins bite. For tests and scenarios.");
+        c.arg("density", &Air::density).need().range(0, 5).doc("0: space. 1: at sea level");
+        c.example({{"density", 0.3}}).see({"/missiles"});
+        c.apply([](Context& x, const Air& a) { x.world.air = a.density; return ok(); });
+    }
+    {
+        auto c = r.add<Rounds>("weapon.set_rounds", K::Edit, "Sets how full the guns and tubes of a ship are. For tests and scenarios.");
+        c.arg("ship", &Rounds::ship).need().has("FireControl");
+        c.arg("share", &Rounds::share).need().range(0, 1).doc("1 is full");
+        c.example({{"ship", "/ships/red_1"}, {"share", 0.1}}).see({"/ships/<id>/weapons"});
+        c.apply([](Context& x, const Rounds& a) {
+            FireControl& f = x.tx->edit<FireControl>(a.ship.id);
+            f.rounds = u32(std::lround(double(a.share) * f.rounds_max));
+            for (const u64 p : x.world.children(a.ship.id)) if (x.world.get<Launcher>(p)) { Launcher& l = x.tx->edit<Launcher>(p); l.loaded = u32(std::lround(double(a.share) * l.most)); }
+            return ok();
+        });
+    }
+    {
+        struct Fly { EntityRef ship; u32 count = 12; };
+        auto c = r.add<Fly>("hangar.launch", K::Intent, "Sends small ships out of a hangar, one after the other. They fight for the side of their carrier.");
+        c.arg("ship", &Fly::ship).need().has("Ship");
+        c.arg("count", &Fly::count).range(1, 1000);
+        c.example({{"ship", "/ships/red_1"}, {"count", 12}}).raises({"hangar.launched", "hangar.lost"}).see({"/ships/<id>/hangars"});
+        c.apply([](Context& x, const Fly& a) {
+            u32 stored = 0;
+            bool any = false;
+            for (const u64 p : x.world.children(a.ship.id)) if (Hangar* h = x.world.find_part<Hangar>(p)) { any = true; h->recall = false; h->wanted = h->lost ? 0 : std::min(a.count, h->stored); stored += h->wanted; }
+            if (!any) return x.dry_run ? ok() : fail("precondition_failed", "This ship has no hangar.", "ship");
+            return ok({{"will_leave", stored}});
+        });
+    }
+    {
+        auto c = r.add<Whole>("hangar.recall", K::Intent, "Calls the small ships of a carrier home. They land and stay.");
+        c.arg("ship", &Whole::ship).need().has("Ship");
+        c.example({{"ship", "/ships/red_1"}}).raises({"hangar.caught", "hangar.landed"}).see({"/ships/<id>/hangars"});
+        c.apply([](Context& x, const Whole& a) {
+            bool any = false;
+            for (const u64 p : x.world.children(a.ship.id)) if (Hangar* h = x.world.find_part<Hangar>(p)) { any = true; h->recall = true; h->wanted = 0; }
+            return any || x.dry_run ? ok() : fail("precondition_failed", "This ship has no hangar.", "ship");
+        });
+    }
+    {
+        auto c = r.add<Fire>("hangar.land", K::Intent, "Asks to land. The next hangar of the ship's side that it comes close to takes it in, repairs, fuels and arms it, and sends it out again.");
+        c.arg("ship", &Fire::ship).need().has("Berth");
+        c.arg("on", &Fire::on).doc("false: never mind");
+        c.example({{"ship", "/ships/red_1"}}).raises({"hangar.caught", "hangar.landed", "hangar.launched"}).see({"/ships/<id>/Berth"});
+        c.apply([](Context& x, const Fire& a) { x.world.find_part<Berth>(a.ship.id)->asked = a.on; return ok({{"asked", a.on}}); });
+    }
+    {
         auto c = r.add<OnZone>("damage.detach_zone", K::Intent, "Breaks a zone off its ship, with everything in it. For tests and scenarios.");
         c.arg("ship", &OnZone::ship).need().has("Hull");
         c.arg("zone", &OnZone::part).need().doc("A name in /ships/<id>/zones");
@@ -171,42 +267,14 @@ void register_weapon_commands(CommandRegistry& r) {
         });
     }
     {
-        auto c = r.add<Whole>("damage.repair", K::Edit, "Makes a ship whole again: hull, armour, shields, engines, guns, turrets and machines, with nothing broken off and no marks.");
+        auto c = r.add<Whole>("damage.repair", K::Edit, "Makes a ship whole again: hull, armour, shields, engines, guns, turrets and machines, with nothing broken off and no marks, and every gun, tube and tank full.");
         c.arg("ship", &Whole::ship).need().has("Ship");
         c.example({{"ship", "/ships/red_1"}}).raises({"engine.restored", "turret.restored"});
         c.apply([](Context& x, const Whole& a) {
             World& w = x.world;
-            if (w.get<Hull>(a.ship.id)) { Hull& h = x.tx->edit<Hull>(a.ship.id); h.structure = h.structure_max; h.destroyed = h.blind = h.loose = false; h.gone = 0; h.power = 1; h.mend = true; }
             if (const Hull* h = w.get<Hull>(a.ship.id); h && h->from.id) return fail("precondition_failed", "This is a wreck. Repair the ship it broke off, or remove the wreck with ship.despawn.", "ship");
-            if (const auto type = w.catalog->ships.find(w.get<Ship>(a.ship.id)->type); type != w.catalog->ships.end() && w.get<Mass>(a.ship.id)) {
-                const Fuel* fuel = w.get<Fuel>(a.ship.id);
-                x.tx->edit<Mass>(a.ship.id) = type->second.mass_with(fuel ? fuel->mass_kg : type->second.fuel_kg);
-                if (w.get<Shield>(a.ship.id)) for (u32 k = 0; k < 6; ++k) {
-                    float whole = type->second.shield.*Shield::kPower[k];
-                    for (const auto& m : type->second.modules) if (m.kind == ModuleKind::ShieldProjector && m.covers >> k & 1) whole += m.boost;
-                    x.tx->edit<Shield>(a.ship.id).*Shield::kPower[k] = type->second.side_power[k] * whole;
-                }
-            }
-            if (w.get<Shield>(a.ship.id)) {
-                Shield& s = x.tx->edit<Shield>(a.ship.id);
-                const std::array<float*, 6> all{&s.fore, &s.aft, &s.port, &s.starboard, &s.dorsal, &s.ventral};
-                for (u32 i = 0; i < std::min(6u, s.facings); ++i) *all[i] = s.most(i);
-                s.heat = 0;
-                s.mend = true;
-            }
-            for (const u64 p : w.children(a.ship.id)) {
-                if (w.get<Zone>(p)) { Zone& z = x.tx->edit<Zone>(p); z.structure = z.structure_max; z.armour_mm = z.armour_max_mm; z.temperature_k = 300; z.hold = 1; }
-                else if (w.get<Module>(p)) { Module& m = x.tx->edit<Module>(p); m.health_frac = 1; m.fuse_s = -1; }
-                else if (w.get<Gun>(p)) x.tx->edit<Gun>(p).health_frac = 1;
-                else if (const Turret* t = w.get<Turret>(p); t && t->health_frac < 1) {
-                    if (t->health_frac <= 0) w.emit("turret.restored", a.ship.id, {{"turret", w.get<Name>(p)->id}, {"kind", t->kind}});
-                    x.tx->edit<Turret>(p).health_frac = 1;
-                }
-                else if (const Engine* e = w.get<Engine>(p); e && e->health_frac < 1) {
-                    if (e->health_frac <= 0) w.emit("engine.restored", p, {{"cause", "repaired"}});
-                    x.tx->edit<Engine>(p).health_frac = 1;
-                }
-            }
+            make_whole(*x.tx, a.ship.id);
+            rearm(*x.tx, a.ship.id);
             return ok();
         });
     }

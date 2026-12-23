@@ -227,6 +227,42 @@ std::deque<ComponentDef> build() {
         t.check_complete<Gun>();
     }
     {
+        auto& t = add<Launcher>(all, "Launcher", "A tube for missiles or torpedoes.");
+        t.field("pos_m", &Launcher::pos_m).in("m").doc("Its mouth, in the ship's frame");
+        t.field("axis", &Launcher::axis).doc("The way it points");
+        t.field("weapon", &Launcher::weapon).doc("A name in data/weapons.json");
+        t.field("hp_max", &Launcher::hp_max);
+        t.field("health_frac", &Launcher::health_frac).range(0, 1);
+        t.field("loaded", &Launcher::loaded).doc("How many it has");
+        t.field("most", &Launcher::most);
+        t.field("wait_s", &Launcher::wait_s).doc("Until it can send off the next");
+        t.field("restock_s", &Launcher::restock_s).doc("How long one more takes to come from the magazine; 0: only a hangar brings new ones");
+        t.field("restocked_s", &Launcher::restocked_s).doc("Of that, done");
+        t.check_complete<Launcher>();
+    }
+    {
+        auto& t = add<Hangar>(all, "Hangar", "Where small ships start, land and are made ready again.");
+        t.field("index", &Hangar::index).is_derived();
+        t.field("stored", &Hangar::stored).doc("Craft that are ready inside");
+        t.field("out", &Hangar::out).doc("Craft that belong here and fly");
+        t.field("wanted", &Hangar::wanted).doc("How many are still to be sent out");
+        t.field("recall", &Hangar::recall).doc("Its craft come home and stay");
+        t.field("lost", &Hangar::lost).doc("Shot to pieces, with everything in it");
+        t.field("wait_s", &Hangar::wait_s).doc("Until the next can leave");
+        t.field("made", &Hangar::made).is_derived();
+        t.check_complete<Hangar>();
+    }
+    {
+        auto& t = add<Berth>(all, "Berth", "Of a small ship: which hangar it uses, and whether it is in it.");
+        t.field("home", &Berth::home).doc("The ship that carries it");
+        t.field("hangar", &Berth::hangar);
+        t.field("phase", &Berth::phase).one_of({"out", "coming", "inside", "leaving"}).doc("coming: a tractor beam pulls it in. inside: it is repaired, fuelled and armed, and nobody can hit it");
+        t.field("timer_s", &Berth::timer_s);
+        t.field("from", &Berth::from).is_derived();
+        t.field("asked", &Berth::asked).doc("It wants to land: the next hangar of its side within reach takes it in");
+        t.check_complete<Berth>();
+    }
+    {
         auto& t = add<Turret>(all, "Turret", "A gun house on the hull. It has health of its own and can be destroyed.");
         t.field("kind", &Turret::kind).doc("A kind in the ship's layout.json");
         t.field("index", &Turret::index).is_derived();
@@ -242,6 +278,7 @@ std::deque<ComponentDef> build() {
         t.field("wait_s", &Turret::wait_s).doc("Until it is loaded");
         t.field("state", &Turret::state).one_of({"rest", "turning", "on_target", "hull_in_the_way", "too_far", "no_target"});
         t.field("target", &Turret::target).doc("Its own choice, when the ship lets turrets choose");
+        t.field("missile", &Turret::missile).doc("The number of the missile it tries to shoot down; 0: none");
         t.field("aim_m", &Turret::aim_m).doc("Distance to the spot it aims at; 0 at rest");
         t.field("section", &Turret::section).doc("The block of a great target that its battery fires at, by its place in that ship's layout; -1: none");
         t.field("spot", &Turret::spot).in("m").doc("Where on that block, in the target's frame");
@@ -276,13 +313,18 @@ std::deque<ComponentDef> build() {
         t.field("area_uu", &FireControl::area_uu).is_derived();
         t.field("shots", &FireControl::shots);
         t.field("hits", &FireControl::hits);
+        t.field("rounds", &FireControl::rounds).doc("Shots left in the fixed guns, all together");
+        t.field("rounds_max", &FireControl::rounds_max).doc("0: as good as endless");
+        t.field("launch", &FireControl::launch).doc("Missiles still to be sent off");
+        t.field("seeker_s", &FireControl::seeker_s).doc("How long the missiles have had the target in view. They follow it only after lock_s of their weapon");
+        t.field("salvo_s", &FireControl::salvo_s).is_derived();
         t.check_complete<FireControl>();
     }
     {
         auto& t = add<Pilot>(all, "Pilot", "Who flies the ship when the player does not.");
         t.field("stance", &Pilot::stance).one_of({"none", "neutral", "hostile", "passive"}).doc("neutral: fights only those who hit it. passive: runs away and shoots back");
         t.field("manned", &Pilot::manned).doc("The player has the controls");
-        t.field("doing", &Pilot::doing).one_of({"waiting", "closing", "attacking", "breaking_off", "fleeing", "looking_back"});
+        t.field("doing", &Pilot::doing).one_of({"waiting", "closing", "attacking", "breaking_off", "fleeing", "looking_back", "dodging", "landing"});
         t.field("foe", &Pilot::foe).doc("Whom it fights or runs from");
         t.field("hit_by", &Pilot::hit_by);
         t.field("angry_at", &Pilot::angry_at).doc("The side that hit it");
@@ -296,6 +338,11 @@ std::deque<ComponentDef> build() {
         t.field("lie_deg", &Pilot::lie_deg).doc("How the captain of a great ship lays it: turned to the right from the line to the foe");
         t.field("lie_up_deg", &Pilot::lie_up_deg).doc("And with the nose this far up");
         t.field("lie_roll_deg", &Pilot::lie_roll_deg).doc("And rolled over to the right");
+        t.field("seek", &Pilot::seek).doc("Where a captain would rather be to get at the worn side of its foe, from here, 0 to 1 long");
+        t.field("spot_zone", &Pilot::spot_zone).doc("The block of a great foe that this run goes for; -1: none yet");
+        t.field("spot", &Pilot::spot).in("m").doc("Where on it, in the foe's frame");
+        t.field("spot_run", &Pilot::spot_run).is_derived();
+        t.field("missile_wait_s", &Pilot::missile_wait_s).doc("Until it sends off more missiles");
         t.check_complete<Pilot>();
     }
     return all;
@@ -402,6 +449,31 @@ Vec3 net_middle(i32 side, i32 q, i32 r, float cell_m) {
     const NetFrame& f = net_frame(side);
     return f.u * (cell_m * (float(q) + float(r) * 0.5f)) + f.v * (cell_m * 0.8660254f * float(r));
 }
+const TypeDef& missile_type() {
+    static const TypeDef type = [] {
+        TypeDef t = describe<Missile>("Missile", "A guided missile or torpedo in flight.");
+        t.field("id", &Missile::id);
+        t.field("owner", &Missile::owner).doc("Who sent it off");
+        t.field("side", &Missile::side);
+        t.field("weapon", &Missile::weapon);
+        t.field("target", &Missile::target).doc("None: it flies straight on");
+        t.field("zone", &Missile::zone);
+        t.field("spot", &Missile::spot).in("m");
+        t.field("age", &Missile::age);
+        t.field("pos_m", &Missile::pos_m).in("m");
+        t.field("velocity_mps", &Missile::velocity_mps).in("mps");
+        t.field("nose", &Missile::nose).doc("Where it points");
+        t.field("turn_radps", &Missile::turn_radps);
+        t.field("fuel_s", &Missile::fuel_s).doc("Seconds of full thrust left");
+        t.field("hp", &Missile::hp);
+        t.field("lost_s", &Missile::lost_s).doc("Since it last saw its target");
+        t.field("push", &Missile::push).doc("Of its motor now");
+        t.field("jets", &Missile::jets).doc("Of its side jets now");
+        t.check_complete<Missile>();
+        return t;
+    }();
+    return type;
+}
 const TypeDef& shot_type() {
     static const TypeDef type = [] {
         TypeDef t = describe<Shot>("Shot", "A bolt or shell in flight.");
@@ -448,6 +520,9 @@ template const ComponentDef& component_of<Shield>();
 template const ComponentDef& component_of<Zone>();
 template const ComponentDef& component_of<Module>();
 template const ComponentDef& component_of<Gun>();
+template const ComponentDef& component_of<Launcher>();
+template const ComponentDef& component_of<Hangar>();
+template const ComponentDef& component_of<Berth>();
 template const ComponentDef& component_of<Turret>();
 template const ComponentDef& component_of<FireControl>();
 template const ComponentDef& component_of<Pilot>();

@@ -16,6 +16,7 @@ struct Seen {  // what everyone can see of a ship this tick
     DQuat rot;
     const ShipType* type{};
     std::string_view side;
+    bool great{};          // too large to dodge
     bool dead{}, hunts{};  // hunts: shoots at others without being asked
     u32 hunters{};         // pilots that are after it
     Vec3 low, high;        // the box round what is left of it
@@ -126,6 +127,9 @@ struct Cockpit {
     // ---- whom to fight
     const Seen* choose() {
         const Seen* best = nullptr;
+        // Two of three fighters that still carry something against great ships go for those; the third keeps other fighters off them.
+        const WeaponType* carried = nullptr;
+        if (!big && me.id % 3) for (const auto e : me.rig->launchers) if (const Launcher& l = w.reg.get<Launcher>(e); l.loaded && l.health_frac > 0) { carried = w.catalog->weapon(l.weapon); break; }
         double least = p.stance == Stance::Passive ? std::max<double>(rules.pilots.flee_m, 0) : rules.pilots.sight_m;
         for (const Seen& o : all) {
             if (o.id == me.id || o.dead || o.side == me.side) continue;
@@ -139,6 +143,7 @@ struct Cockpit {
                 score *= 1 + 0.35 * std::abs(std::log2(std::max(a, b) / std::min(a, b)));  // each prefers its own size
                 if (a > 60 && b < a / 8) score *= 6;                                       // a great ship leaves small ones to its turrets
                 score *= 1 + 0.4 * double(o.hunters - (o.id == p.foe.id && o.hunters ? 1 : 0)) / (o.type->radius_m > 60 ? 6 : 1);  // and one that is not taken
+                if (carried && b > 60) if (const double likes = rules.liking(carried->role, o.type->ship_class); likes > 1) score *= 0.3 / likes;
                 if (o.id == p.foe.id) score *= 0.7;
             }
             if (o.id == p.hit_by.id && p.hurt_s < 8) score *= 0.6;
@@ -167,16 +172,167 @@ struct Cockpit {
         steer(to_double(p.way), 0.25);
     }
 
-    // The spot to shoot at: the ship, or on a great one a block of its hull that is still there, another on every run.
-    DVec3 spot_on(const Seen& o) const {
-        if (o.type->radius_m < 60) return o.at;
+    // The spot to shoot at: the ship, or on a great one a block of its hull. Each run goes for another one, and rather for one whose shield
+    // is torn or whose hull is hurt; how much rather, spot_dice in data/weapons.json says.
+    DVec3 spot_on(const Seen& o) {
+        if (o.type->radius_m < 60) { p.spot_zone = -1; return o.at; }
         const Hull* hull = w.reg.try_get<Hull>(o.e);
-        const u32 n = u32(o.type->zones.size()), first = u32(random_unit(w.seed, me.id, Stream::AiChoice, p.run, 7) * n);
-        for (u32 i = 0; i < n; ++i) {
-            const u32 z = (first + i) % n;
-            if (!hull || !(hull->gone >> z & 1)) return o.at + rotate(o.rot, to_double((o.type->zones[z].low + o.type->zones[z].high) * 0.5f));
+        const u64 gone = hull ? hull->gone : 0;
+        const bool lost = p.spot_zone >= 0 && gone >> p.spot_zone & 1;
+        if (p.spot_run != p.run || ((lost || p.spot_zone < 0) && (w.tick + me.id) % 60 == 0)) {  // nothing to aim at: look again every second, it costs much
+            p.spot_run = p.run;
+            const auto s = pick_section(w, *o.rig, *o.type, gone, local_of(o, me.at), me.id, p.run, rules.pilots.spot_dice);
+            p.spot_zone = s ? i32(s->zone) : -1;
+            if (s) p.spot = s->spot;
         }
-        return o.at;
+        return p.spot_zone < 0 ? o.at : o.at + rotate(o.rot, to_double(p.spot));
+    }
+    // Which side of a great ship is worn, as a direction in system axes; its length says how much, 0 to 1.
+    DVec3 worn_side(const Seen& o) const {
+        const Wear wear = wear_of(o);
+        DVec3 sum;
+        double size = 0;
+        for (const Piece& z : wear.hull) { sum = sum + z.out * (z.size * z.hurt); size += z.size; }
+        sum = sum * (1.5 / std::max(1e-9, size));
+        for (i32 k = 0; k < 6; ++k) sum = sum + to_double(net_frame(k).out) * (0.6 * wear.bare[k]);
+        const double n = length(sum);
+        return rotate(o.rot, n > 1 ? sum * (1 / n) : sum);
+    }
+
+    // ---- missiles and torpedoes
+    // Sends some off when it pays: at whom they are made for, at a distance from which they can still turn, and at a great ship rather where
+    // its shield is torn, since there are few of them. See docs/04-control/ai/battle-pilots.md.
+    void use_missiles(const Seen& foe) {
+        if (!fc || me.rig->launchers.empty() || fc->launch || p.missile_wait_s > 0) return;
+        const WeaponType* t = nullptr;
+        u32 loaded = 0, tubes = 0;
+        for (const auto e : me.rig->launchers) if (const Launcher& l = w.reg.get<Launcher>(e); l.health_frac > 0) { ++tubes; loaded += l.loaded; if (l.loaded) t = w.catalog->weapon(l.weapon); }
+        if (!t || !t->flight || fc->target.id != foe.id || fc->seeker_s < t->flight->lock_s) return;
+        const double far = length(foe.at - me.at) - foe.reach, likes = rules.liking(t->role, foe.type->ship_class);
+        const bool great = foe.type->radius_m > 60;
+        if (likes < 1) {  // not made for this one: only if there is nothing better about, and from close by
+            if (std::ranges::any_of(all, [&](const Seen& o) { return !o.dead && o.side != me.side && o.hunts && rules.liking(t->role, o.type->ship_class) >= 1; })) return;
+        }
+        const double cruise = std::max(1.0f, t->speed_mps), run_up = cruise * cruise / (2 * std::max(0.1f, t->flight->thrust_mps2));
+        if (far > (great ? 0.85 : 0.6) * t->range_m * (likes < 1 ? 0.6 : 1) || far < (great ? 0.25 : 0.5) * run_up) return;
+        if (friend_ahead(normalized(foe.at - me.at), far)) return;
+        if (!great) {  // one at a time, and not at somebody who crosses fast
+            const DVec3 v = foe.v - me.v, way = normalized(foe.at - me.at);
+            if (length(v - way * dot(v, way)) > 0.4 * cruise) return;
+            fc->launch = 1;
+            p.missile_wait_s = float(4 + far / cruise);
+            return;
+        }
+        if (me.great) { if (loaded * 3 < tubes * 2) return; fc->launch = loaded; p.missile_wait_s = 20; return; }  // a great ship sends a whole salvo
+        const Vec3 spot = p.spot_zone >= 0 ? p.spot : Vec3{};
+        const float worn = p.spot_zone >= 0 ? shield_wear(w, foe.id, foe.e, *foe.type, spot, normalized(spot)) : 0;
+        const double chance = worn > rules.pilots.torpedo_worn || !w.reg.try_get<Shield>(foe.e) ? 1 : rules.pilots.torpedo_anyway;
+        if (random_unit(w.seed, me.id, Stream::AiChoice, p.run, 9) < chance) fc->launch = std::min(2u, loaded);
+        p.missile_wait_s = 6;
+    }
+    // Turns hard across the path of a missile that is about to hit: it is faster, so it turns wider, and flies past.
+    bool dodge() {
+        if (big || w.missiles.empty()) return false;
+        const Missile* worst = nullptr;
+        double soonest = rules.missiles.dodge_s;
+        for (const Missile& m : w.missiles) {
+            if (m.target.id != me.id || m.hp <= 0) continue;
+            const DVec3 d = me.at - m.pos_m;
+            const double closing = dot(m.velocity_mps - me.v, normalized(d)), time = length(d) / std::max(1.0, closing);
+            if (closing > 0 && time < soonest) { soonest = time; worst = &m; }
+        }
+        if (!worst) return false;
+        const DVec3 line = normalized(worst->velocity_mps - me.v), up = rotate(me.rot, DVec3{0, 1, 0});
+        DVec3 across = up - line * dot(up, line);
+        if (length(across) < 0.2) { const DVec3 side = rotate(me.rot, DVec3{1, 0, 0}); across = side - line * dot(side, line); }
+        p.doing = Doing::Dodging;
+        if (fc) fc->firing = false;
+        weave(1);
+        steer(normalized(across) + forward(me) * 0.25, 1);
+        return true;
+    }
+
+    // ---- going home: to be repaired, fuelled and armed
+    struct Home { const Seen* carrier; Mouth mouth; const HangarType* kind; };
+    std::optional<Home> nearest_home() const {
+        std::optional<Home> best;
+        double least = rules.pilots.home_m;
+        for (const Seen& o : all) {
+            if (o.dead || o.side != me.side || o.rig->hangars.empty()) continue;
+            for (const auto e : o.rig->hangars) {
+                const Hangar& bay = w.reg.get<Hangar>(e);
+                if (bay.index >= o.type->hangars.size() || me.type->length_m > o.type->hangars[bay.index].most_m) continue;
+                const Berth* b = w.reg.try_get<Berth>(me.e);
+                const double far = length(o.at - me.at) * (b && b->home.id == o.id ? 0.6 : 1);
+                if (far >= least) continue;
+                if (const auto m = mouth_of(w, o.id, bay)) { least = far; best = Home{&o, *m, &o.type->hangars[bay.index]}; }
+            }
+        }
+        return best;
+    }
+    bool wants_home() const {
+        const Berth* b = w.reg.try_get<Berth>(me.e);
+        if (!b || big || !fc) return false;
+        if (b->home.id) if (const Hangar* bay = w.get<Hangar>(b->hangar.id); bay && bay->recall) return true;
+        const Hull* hull = w.reg.try_get<Hull>(me.e);
+        if (hull && hull->structure < rules.pilots.home_hull * hull->structure_max) return true;
+        if (fc->rounds_max && fc->rounds * 50 < fc->rounds_max) return true;
+        if (!me.rig->launchers.empty() && b->home.id) {  // all torpedoes gone, and a great ship still there to use more on
+            for (const auto e : me.rig->launchers) if (const Launcher& l = w.reg.get<Launcher>(e); l.loaded || l.restock_s > 0) return false;
+            const Seen* foe = find(p.foe.id);
+            return foe && foe->type->radius_m > 60;
+        }
+        return false;
+    }
+    bool go_home() {
+        Berth* b = w.reg.try_get<Berth>(me.e);
+        if (!b) return false;
+        const bool wants = wants_home();
+        if (!wants) { if (p.doing == Doing::Landing) { b->asked = false; p.doing = Doing::Closing; } return false; }
+        const auto home = nearest_home();
+        if (!home) { b->asked = false; return false; }
+        p.doing = Doing::Landing;
+        b->asked = true;
+        fc->firing = false;
+        const Mouth& m = home->mouth;
+        const DVec3 d = me.at - m.at;
+        const double out = dot(d, m.out), aside = length(d - m.out * out), reach = home->kind->catch_m;
+        // First to a place in front of the opening, then slowly closer until the tractor beam has it.
+        const DVec3 stage = m.at + m.out * (reach * 0.7 + (out < reach * 0.3 ? home->carrier->type->radius_m * 0.25 : 0));
+        const DVec3 to = stage - me.at;
+        const double far = length(to), carried = dot(m.velocity, normalized(to));
+        if (far > 2500) { weave(0.2); steer(to, 1); return true; }
+        h.right = h.up = 0;
+        const double speed = std::clamp(carried + 30 + far * 0.22, 30.0, double(feel.speed_limit_mps));
+        const bool near = out > 0 && aside < reach * 2;
+        steer(to + m.velocity * std::min(3.0, far / 150), speed / feel.speed_limit_mps);
+        if (near) h.aim = to_float(normalized(to * (1 / std::max(1.0, far)) + m.velocity * (1 / 150.0)));
+        return true;
+    }
+    struct Piece { DVec3 out; double size, hurt; };  // of a hull: which way it faces, and how badly it is worn
+    struct Wear { std::vector<Piece> hull; double bare[6]{}; DVec3 half; };  // bare: how much of the shield is missing on each side: energy, and holes in the net
+    Wear wear_of(const Seen& o) const {
+        Wear out;
+        const DVec3 half = out.half = {o.type->width_m * 0.5, o.type->height_m * 0.5, o.type->length_m * 0.5};
+        for (const auto e : o.rig->zones) {
+            const Zone& z = w.reg.get<Zone>(e);
+            const DVec3 mid = to_double((z.low + z.high) * 0.5f), size = to_double(z.high - z.low), way{mid.x / half.x, mid.y / half.y, mid.z / half.z};
+            if (length(way) < 1e-3) continue;
+            const double hold = z.structure / std::max(1e-6f, z.structure_max), plate = z.armour_max_mm > 0 ? z.armour_mm / z.armour_max_mm : 1;
+            out.hull.push_back({normalized(way), std::cbrt(size.x * size.y * size.z) * std::cbrt(size.x * size.y * size.z), 1 - hold * (0.7 + 0.3 * plate)});
+        }
+        if (const Shield* s = w.reg.try_get<Shield>(o.e); s && s->strength > 0) {
+            const float cell = rules.net.cell_size(o.type->radius_m);
+            double holes[6]{};
+            for (const NetCell& c : w.net) if (c.ship.id == o.id) holes[c.side] += (1 - c.whole) * 0.866 * cell * cell;
+            const double area[6]{half.x * half.y * 4, half.x * half.y * 4, half.y * half.z * 4, half.y * half.z * 4, half.x * half.z * 4, half.x * half.z * 4};
+            for (u32 k = 0; k < 6; ++k) {
+                const u32 f = s->facings >= 6 ? k : s->facings == 2 ? (k == 1 ? 1 : 0) : 0;
+                const double left = s->*Shield::kEnergy[f] / std::max(1e-6f, s->most(f));
+                out.bare[k] = 1 - left * (1 - std::min(1.0, 3 * holes[k] / (area[k] * std::max(1u, s->layers))));
+            }
+        }
+        return out;
     }
     bool shoot(const Seen& foe, DVec3 want) {
         const DVec3 to = foe.at - me.at, nose = forward(me);
@@ -212,7 +368,7 @@ struct Cockpit {
         if (great && clear < rules.pilots.pass_m + speed * 0.9) {  // over the hull and out on the other side
             const DVec3 out = rotate(foe.rot, out_of(local_of(foe, me.at), foe.type->low, foe.type->high));
             const DVec3 along = nose - out * dot(nose, out), aside = cross(out, length(along) > 1e-3 ? normalized(along) : DVec3{1, 0, 0});
-            break_off(out * 1.1 + (length(along) > 1e-3 ? normalized(along) : DVec3{}) + aside * (dice(5) - 0.5), 14);
+            break_off(out * 1.1 + (length(along) > 1e-3 ? normalized(along) : DVec3{}) + aside * (dice(5) - 0.5) + worn_side(foe) * (2.0 * rules.pilots.seek_worn), 14);  // a little towards the side that is worn
             return;
         }
         const double closing = -dot(normalized(foe.at - me.at), foe.v - me.v);
@@ -261,28 +417,10 @@ struct Cockpit {
         for (Threat& t : threats) t.weight *= reach / std::max(1e-9, sum);
         const double care = rules_p.angle * me.type->caution, lies = bearing_to(normalized(foe.at - me.at));
 
-        struct Piece { DVec3 out; double size, hurt; };  // of the hull: which way it faces, and how badly it is worn
-        std::vector<Piece> hull;
-        const DVec3 half{me.type->width_m * 0.5, me.type->height_m * 0.5, me.type->length_m * 0.5};
-        for (const auto e : me.rig->zones) {
-            const Zone& z = w.reg.get<Zone>(e);
-            const DVec3 mid = to_double((z.low + z.high) * 0.5f), size = to_double(z.high - z.low), out{mid.x / half.x, mid.y / half.y, mid.z / half.z};
-            if (length(out) < 1e-3) continue;
-            const double hold = z.structure / std::max(1e-6f, z.structure_max), plate = z.armour_max_mm > 0 ? z.armour_mm / z.armour_max_mm : 1;
-            hull.push_back({normalized(out), std::cbrt(size.x * size.y * size.z) * std::cbrt(size.x * size.y * size.z), 1 - hold * (0.7 + 0.3 * plate)});
-        }
-        double bare[6]{};  // how much of the shield is missing on each side: energy, and holes in the net
-        if (const Shield* s = w.reg.try_get<Shield>(me.e); s && s->strength > 0) {
-            const float cell = rules.net.cell_size(me.type->radius_m);
-            double holes[6]{};
-            for (const NetCell& c : w.net) if (c.ship.id == me.id) holes[c.side] += (1 - c.whole) * 0.866 * cell * cell;
-            const double area[6]{half.x * half.y * 4, half.x * half.y * 4, half.y * half.z * 4, half.y * half.z * 4, half.x * half.z * 4, half.x * half.z * 4};
-            for (u32 k = 0; k < 6; ++k) {
-                const u32 f = s->facings >= 6 ? k : s->facings == 2 ? (k == 1 ? 1 : 0) : 0;
-                const double left = s->*Shield::kEnergy[f] / std::max(1e-6f, s->most(f));
-                bare[k] = 1 - left * (1 - std::min(1.0, 3 * holes[k] / (area[k] * std::max(1u, s->layers))));
-            }
-        }
+        const Wear wear = wear_of(me);
+        const auto& hull = wear.hull;
+        const auto& bare = wear.bare;
+        const DVec3 half = wear.half;
         struct Mount { TurretAxes axes; const TurretType* type; float highest; double strength; };
         std::vector<Mount> guns;
         double power = 0;
@@ -300,6 +438,12 @@ struct Cockpit {
             if (far < one->range_m) guns.push_back({turret_axes(t.up), &type, kind.highest_deg, strength});
         }
         const DVec3 way = normalized(foe.at - me.at);
+        bool tubes = false;  // loaded, and the foe within reach: the bow has to come round for a moment
+        if (fc && p.missile_wait_s <= 0) {
+            u32 loaded = 0;
+            for (const auto e : me.rig->launchers) if (const Launcher& l = w.reg.get<Launcher>(e); l.health_frac > 0 && l.loaded) if (const WeaponType* t = w.catalog->weapon(l.weapon); t && far < 0.85 * t->range_m) ++loaded;
+            tubes = loaded * 3 >= me.rig->launchers.size() * 2 && loaded > 0;
+        }
         const DVec3 most{half.y * half.z, half.x * half.z, half.x * half.y};
         const double widest = length(most);
         auto worth = [&](double turn, double up, double roll) {
@@ -322,6 +466,7 @@ struct Cockpit {
                 const double stern = std::clamp((d.z - 0.1) / 0.4, 0.0, 1.0);
                 score -= t.weight * (care * (0.6 * worn / std::max(1e-9, size) + 0.4 * open) + rules_p.angle_stern * stern + rules_p.angle_small * (std::abs(d.x) * most.x + std::abs(d.y) * most.y + std::abs(d.z) * most.z) / widest);
             }
+            if (tubes) score += rules_p.angle_tubes * std::clamp((dot(lie.nose, way) - 0.5) / 0.4, 0.0, 1.0);
             score += rules_p.angle_range * std::clamp(too_far, -1.0, 1.0) * dot(lie.nose, way);
             score -= rules_p.angle_turn * std::abs(turn - lies) / 180 + 0.05 * (std::abs(roll) / 40 + std::abs(up) / 20);
             return score;
@@ -342,17 +487,23 @@ struct Cockpit {
             // Where it would come to a stop if it began now: great ships take a kilometre or more.
             const double closing = dot(me.v - foe.v, way), stop = closing * std::abs(closing) / (2 * std::max(0.1, double(feel.rev_mps2)));
             const double too_far = (clear - stop - best) / best;
-            if ((w.tick + me.id * 7) % std::max<u64>(1, u64(rules.pilots.angle_every_s / kDt)) == 0) choose_lie(foe, too_far);
+            if ((w.tick + me.id * 7) % std::max<u64>(1, u64(rules.pilots.angle_every_s / kDt)) == 0) {
+                choose_lie(foe, too_far);
+                // Rather on the side where the foe is worn; a mild wish that changes slowly, or two captains would circle each other for ever.
+                const DVec3 worn = worn_side(foe), wish = worn - way * dot(worn, way);
+                p.seek = p.seek + (to_float(wish) - p.seek) * std::min(1.f, rules.pilots.angle_every_s / std::max(0.1f, rules.pilots.seek_s));
+            }
+            const DVec3 seek = length(p.seek) > 0.1f ? to_double(p.seek) * double(rules.pilots.seek_worn) : DVec3{};
             // From one side to the other it goes past the bow, never past the engines.
             const double now = bearing_to(way), want = now * p.lie_deg < 0 && std::abs(now - p.lie_deg) > 130 ? std::copysign(20.0, now) : p.lie_deg;
             const Lie lie = lie_to(way, want, p.lie_up_deg, p.lie_roll_deg);
             // Slides nearer or away as well, whichever way it lies.
-            const DVec3 drift = rotate(conjugate(me.rot), way) * std::clamp(too_far * 1.5, -0.6, 0.6);
+            const DVec3 drift = rotate(conjugate(me.rot), way * std::clamp(too_far * 1.5, -0.6, 0.6) + seek);
             h.right = float(drift.x);
             h.up = float(drift.y);
             p.doing = too_far > 0.25 ? Doing::Closing : Doing::Attacking;
             const double ahead = dot(lie.nose, way);
-            steer(lie.nose, too_far > 0 ? 0.4 + 0.6 * std::min(1.0, too_far * 2) * std::max(0.0, ahead) : ahead > 0.4 ? std::max(-0.6, too_far * 2) : 0.4, lie.up, true);
+            steer(lie.nose, (too_far > 0 ? 0.4 + 0.6 * std::min(1.0, too_far * 2) * std::max(0.0, ahead) : ahead > 0.4 ? std::max(-0.6, too_far * 2) : 0.4) + dot(lie.nose, seek), lie.up, true);
             return;
         }
         if (clear > best * 1.25) { p.doing = Doing::Closing; steer(way, 1); return; }
@@ -394,14 +545,20 @@ struct Cockpit {
     }
 
     void fly() {
+        p.missile_wait_s = std::max(0.f, p.missile_wait_s - float(kDt));
         if ((w.tick + me.id) % kThinkTicks == 0 || (p.foe.id && !find(p.foe.id))) {
             const Seen* foe = choose();
-            if ((foe ? foe->id : 0) != p.foe.id) { p.foe = {foe ? foe->id : 0}; p.timer_s = 0; p.doing = Doing::Closing; p.lie_deg = p.lie_up_deg = p.lie_roll_deg = 0; }
+            if ((foe ? foe->id : 0) != p.foe.id) { p.foe = {foe ? foe->id : 0}; p.timer_s = 0; p.doing = Doing::Closing; p.lie_deg = p.lie_up_deg = p.lie_roll_deg = 0; p.seek = {}; p.spot_zone = -1; p.spot_run = p.run - 1; }
         }
         const Seen* foe = find(p.foe.id);
         if (foe && foe->dead) foe = nullptr;
         if (fc) { fc->adjust = true; fc->looking = false; fc->firing = false; fc->self_choose = SelfChoose::All; }
         lock(foe);
+        if (foe && p.stance != Stance::Passive && !me.rig->hangars.empty())  // a carrier keeps its fighters out while there is somebody to fight
+            for (const auto e : me.rig->hangars) if (Hangar& bay = w.reg.get<Hangar>(e); !bay.recall && !bay.lost && bay.index < me.type->hangars.size()) bay.wanted = bay.out < me.type->hangars[bay.index].most_out ? me.type->hangars[bay.index].most_out - bay.out : 0;
+        if (foe && p.stance != Stance::Passive) use_missiles(*foe);
+        if (dodge()) return;
+        if (go_home()) return;
         if (!foe) wait();
         else if (p.stance == Stance::Passive || (!gun && !(fc && me.type->armed()))) flee(*foe);
         else if (gun) dogfight(*foe);
@@ -429,6 +586,8 @@ void run_pilots(World& w, Jobs& jobs) {
         one.low = type->second.low;
         one.high = type->second.high;
         one.reach = type->second.radius_m;
+        one.great = type->second.radius_m > 60;
+        if (w.in_hangar(r.e)) continue;
         if (hull && hull->gone) {
             Vec3 low{1e9f, 1e9f, 1e9f}, high = low * -1.f;
             for (size_t i = 0; i < type->second.zones.size(); ++i) {

@@ -20,6 +20,7 @@
   "next_weapon": {"help": "Next weapon, or which turrets follow you", "group": "Guns", "cmd": "weapon.select", "special": "next_weapon"},
   "lock_target": {"help": "Lock the target you point at, or let go", "group": "Guns", "cmd": "weapon.set_target", "special": "lock_target"},
   "self_choose": {"help": "Turrets pick targets themselves: none, idle ones, all", "group": "Guns", "cmd": "weapon.set_self_choose", "special": "self_choose"},
+  "launch": {"help": "Launch a torpedo or missile; it follows the target once locked", "group": "Guns", "cmd": "weapon.launch", "special": "launch"},
   "zoom": {"help": "Gunsight (hold); wheel magnifies", "group": "Guns", "special": "zoom"},
 
   "strafe_left": {"help": "Slide left", "group": "Sliding and drifting", "cmd": "helm.set_translation", "hold": {"right": -1}},
@@ -29,6 +30,8 @@
   "drift": {"help": "Drift (hold)", "group": "Sliding and drifting", "cmd": "helm.set_assist", "special": "drift"},
   "decoupled": {"help": "Coast: drift cancel off", "group": "Sliding and drifting", "cmd": "helm.set_assist", "special": "decoupled"},
 
+  "hangar": {"help": "On a carrier: send fighters out, or call them home", "group": "Ships and view", "cmd": "hangar.launch", "special": "hangar"},
+  "land": {"help": "In a fighter: ask to land, or never mind", "group": "Ships and view", "cmd": "hangar.land", "special": "land"},
   "next_ship": {"help": "Fly the next ship", "group": "Ships and view", "cmd": "control.take", "special": "next_ship"},
   "next_camera": {"help": "Cockpit or chase view", "group": "Ships and view", "cmd": "camera.set_mode", "special": "next_camera"},
   "look_around": {"help": "Look around (hold); turrets stay on their mark", "group": "Ships and view", "special": "look_around"},

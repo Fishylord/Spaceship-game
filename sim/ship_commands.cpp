@@ -95,14 +95,35 @@ static void fit_battle(Tx& tx, u64 id, const ShipType& type) {
         const bool fits = old.weapon == g.weapon || std::ranges::find(g.can_fit, old.weapon) != g.can_fit.end();
         tx.edit<Gun>(p) = {g.pos_m, fits ? old.weapon : g.weapon, type.gun_hp > 0 ? type.gun_hp : 1, old.health_frac, old.wait_s};
     }
+    for (const auto& g : type.launchers) {
+        const u64 p = part("launchers", g.id);
+        const Launcher old = w.get<Launcher>(p) ? *w.get<Launcher>(p) : Launcher{};
+        const u32 loaded = old.most ? u32(std::lround(double(g.rounds) * old.loaded / old.most)) : g.rounds;
+        tx.edit<Launcher>(p) = {g.pos_m, g.axis, g.weapon, g.hp, old.health_frac, loaded, g.rounds, old.wait_s, g.restock_s, old.restocked_s};
+    }
+    for (u32 i = 0; i < type.hangars.size(); ++i) {
+        const HangarType& g = type.hangars[i];
+        const u64 p = part("hangars", g.id);
+        const bool was = w.get<Hangar>(p) != nullptr;
+        Hangar& h = tx.edit<Hangar>(p);
+        h.index = i;
+        if (!was) h.stored = g.count;
+    }
     for (u32 i = 0; i < type.turrets.size(); ++i) {
         const TurretType& u = type.turrets[i];
         const u64 p = part("turrets", u.id);
         const Turret old = w.get<Turret>(p) ? *w.get<Turret>(p) : Turret{};
         tx.edit<Turret>(p) = {type.turret_kinds[u.kind].id, i, u.pos_m, u.up, u.heading_deg, type.turret_kinds[u.kind].hp, old.health_frac, old.hp_max > 0 ? old.turn_deg : u.heading_deg, old.hp_max > 0 ? old.raise_deg : std::clamp(arc_at(u.barrel_free, u.heading_deg), 0.f, type.turret_kinds[u.kind].highest_deg), 0, 0, old.wait_s, TurretState::Rest, {}, 0};
     }
-    if ((!type.guns.empty() || type.armed()) && !w.get<FireControl>(id)) tx.edit<FireControl>(id) = {};
-    for (const u64 p : w.children(id)) if ((w.get<Zone>(p) || w.get<Gun>(p) || w.get<Turret>(p) || w.get<Module>(p)) && !kept.contains(p)) tx.destroy(p);
+    if ((!type.guns.empty() || !type.launchers.empty() || type.armed()) && !w.get<FireControl>(id)) tx.edit<FireControl>(id) = {};
+    if (const FireControl* f = w.get<FireControl>(id); f && f->rounds_max != type.gun_rounds) {
+        const double left = f->rounds_max ? double(f->rounds) / f->rounds_max : 1;
+        FireControl& to = tx.edit<FireControl>(id);
+        to.rounds_max = type.gun_rounds;
+        to.rounds = u32(std::lround(left * type.gun_rounds));
+    }
+    if (type.radius_m < 60 && !w.get<Berth>(id)) tx.edit<Berth>(id) = {};
+    for (const u64 p : w.children(id)) if ((w.get<Zone>(p) || w.get<Gun>(p) || w.get<Turret>(p) || w.get<Module>(p) || w.get<Launcher>(p) || w.get<Hangar>(p)) && !kept.contains(p)) tx.destroy(p);
 }
 
 void fit_out(Tx& tx, u64 id, const ShipType& type) {
@@ -207,6 +228,10 @@ void register_ship_commands(CommandRegistry& r) {
             std::vector<u64> all;
             for (const auto& [id, e] : x.world.ordered()) if (x.world.reg.all_of<Ship>(e)) all.push_back(id);
             for (const u64 id : all) x.tx->destroy(id);
+            if (!x.world.missiles.empty()) {
+                x.tx->on_undo([old = x.world.missiles](World& w) { w.missiles = old; }, [](World& w) { w.missiles.clear(); });
+                x.world.missiles.clear();
+            }
             if (!x.world.shots.empty()) {
                 x.tx->on_undo([old = x.world.shots](World& w) { w.shots = old; }, [](World& w) { w.shots.clear(); });
                 x.world.shots.clear();

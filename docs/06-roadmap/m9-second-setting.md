@@ -62,7 +62,7 @@ Warhammer 40k ships join: the Lunar cruiser, Sword frigate and Fury interceptor,
 - [Beams and ion](../02-simulation/weapons/beams-and-ion.md)
   - [ ] Lance state machine, per-tick ray, sweep, ablation.
 - [Guided weapons](../02-simulation/weapons/guided-weapons.md)
-  - [ ] Capital torpedoes, hit points, salvo shaping.
+  - [ ] Capital torpedoes with hit points; salvos that arrive from several sides are missing. *(being built)*
 - [Point defence](../02-simulation/weapons/point-defence.md)
   - [ ] Capital torpedo saturation tuning.
 - [Projectiles](../02-simulation/weapons/projectiles.md)
@@ -82,10 +82,10 @@ Warhammer 40k ships join: the Lunar cruiser, Sword frigate and Fury interceptor,
 - [Blender recipes](../05-content/asset-pipeline/blender-recipes.md)
   - [ ] Gothic kit with hand-made ornament. A first scripted kit was built in M2. *(being built)*
 - [Fury interceptor](../05-content/ships/warhammer-40k/fury-interceptor.md)
-  - [ ] ship file and recipe; lascannon and missile rules.
+  - [ ] ship file and recipe; lascannon and missile rules. Two bays with two missiles each fire since M3.
   - [ ] squadron behaviour against TIE and X-wing to check cross-setting balance.
 - [Lunar-class cruiser](../05-content/ships/warhammer-40k/lunar-cruiser.md)
-  - [ ] hull bays, macrocannon salvos, lances, torpedoes, void layers. Hull and lances were built in M2. *(being built)*
+  - [ ] hull bays, macrocannon salvos, lances, torpedoes, void layers. Hull and lances were built in M2, the six torpedo tubes in M3. *(being built)*
   - [ ] broadside doctrine; fight the Star Destroyer and tune to the 8 to 15 minute target.
 - [Sword-class frigate](../05-content/ships/warhammer-40k/sword-frigate.md)
   - [ ] hull from the bay kit; battery turrets, point defence, void shield. Built in M2 except the void layers. *(being built)*

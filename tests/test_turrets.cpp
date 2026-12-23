@@ -381,17 +381,18 @@ TEST_CASE("steady fire finds the range: small guns in seconds, heavy ones slowly
     d.run("weapon.set_self_choose", {{"ship", "/ships/d"}, {"mode", "all"}});
     auto found = [&](const char* weapon) { float sum = 0; int n = 0; d.each(s, [&](const Turret& t, const auto&, const TurretKind& k, const auto&) { if (k.weapon == weapon && t.target.id == foe && t.state == TurretState::OnTarget) { sum += t.ranged; ++n; } }); return n ? sum / float(n) : 0.f; };
     std::string said;
-    float small = 0, heavy = 0;
+    float small = 0, heavy = 0, later = 0;
     for (int sec = 0; sec < 60; sec += 10) {
         d.ticks(600);
         said += std::format("{} s: battery {:.2f}, medium {:.2f}, heavy {:.2f}; ", sec + 10, found("turbolaser_battery"), found("turbolaser_medium"), found("turbolaser_heavy"));
         if (sec == 10) { small = found("turbolaser_battery"); heavy = found("turbolaser_heavy"); }
+        else if (sec > 10) later = std::max(later, found("turbolaser_heavy"));
     }
     MESSAGE(said);
     CHECK(small > 0.8f);
     CHECK(heavy > 0.05f);
     CHECK(heavy < 0.7f * small);
-    CHECK(found("turbolaser_heavy") > heavy);
+    CHECK(later > heavy);  // it falls again whenever they take another section
     d.run("weapon.set_self_choose", {{"ship", "/ships/d"}, {"mode", "off"}});
     const float before = d.world.get<Turret>(d.world.id_of("/ships/d/turrets/heavy_dual_01"))->ranged;
     d.ticks(60 * 20);  // and it is forgotten when the guns are silent

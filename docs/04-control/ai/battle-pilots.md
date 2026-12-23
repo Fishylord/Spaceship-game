@@ -47,6 +47,27 @@ Ships with fixed guns point the whole ship. The pilot flies to the point where a
 - **Against small ships** it follows the target's speed and stays about 260 m behind. After a head-on pass, or when it is about to fly into the target, it breaks off, runs a short way and turns round.
 - **Against great ships** it picks a spot on the hull, runs in at full speed, fires, and leaves along the surface at `pass_m`. At `turn_back_m` it turns round for the next run.
 
+### Weak places
+
+A fighter chooses the spot for each run on a great ship by the same worth that batteries use: near, hurt, or with a torn shield. `spot_dice` adds chance, so a wing does not fly in one line. When it breaks off it goes a little (`seek_worn`) towards the side that is worn. A captain slides a little towards the worn side of the foe too, and gives it up after `seek_s`. The pull is kept small on purpose: with a strong one, one ship circles and the other turns away for ever.
+
+### Missiles and torpedoes
+
+A pilot sends some off when the seeker has locked, the target is of a class they are made for, and the distance leaves room to turn.
+
+- **At a great ship** a fighter sends two on a run whose spot has a worn shield (`torpedo_worn`), and else only on some runs (`torpedo_anyway`). Two of three fighters with torpedoes go for great ships.
+- **At a fighter** one at a time, never at one that crosses fast.
+- **A great ship** waits until most tubes are loaded and sends all. Its captain brings the bow round for that (`angle_tubes`).
+- **Dodging.** A small ship turns hard across the path of a missile that is less than `dodge_s` away. The missile is faster, turns wider and flies past.
+
+![falcon and missile](../../images/battle-pilots/2026-12-23%20falcon%20sends%20a%20missile%20after%20a%20TIE.png)
+
+*2026-12-23: the Falcon sends a concussion missile after a TIE.*
+
+### Going home
+
+A fighter flies back to a [hangar](../../02-simulation/ship-systems/hangars.md) of its side when it is badly hurt, out of gas, called back, or out of torpedoes while a great ship still stands. Captains keep their fighters flying while they have a foe.
+
 ### Great ships
 
 Ships whose guns are turrets lay themselves. From the arcs of all guns the catalogue works out at which bearing most of them reach (`best_bearing_deg`: about ahead for a wedge, on the beam for a ship with broadsides) and how far they reach (`gun_range_m`). The pilot closes to `fight_share` of that range, braking in time, and then its captain decides how to lie. The turrets choose and fire for themselves.
@@ -91,11 +112,11 @@ A fighter's shot is tiny next to a Star Destroyer's hull points, but if its guns
 | Harm, times | Fighter | Gunship | Corvette | Frigate | Capital |
 | --- | --- | --- | --- | --- | --- |
 | Fighter | 1 | 1.5 | 4 | 7 | 8 |
-| Gunship | 1 | 1 | 3 | 5 | 6 |
+| Gunship | 1 | 1 | 2 | 3 | 3.5 |
 | Corvette | 1 | 1 | 1 | 2 | 2.5 |
 | Frigate | 1 | 1 | 1 | 1 | 1.3 |
 
-Rows shoot at columns. It applies to hull, turrets and machines, not to shields. `through` is the least share that gets past armour however thick it is, because small ships pick seams, vents and windows: 0.5 for a fighter against anything from a corvette up. Twenty X-wing bolts on a Star Destroyer's bare hull now do 475 damage instead of 11.
+Rows shoot at columns. Gunships (Falcon, Fury) get much less than fighters, because their guns never run dry and their missiles come back. It applies to hull, turrets and machines, not to shields. `through` is the least share that gets past armour however thick it is, because small ships pick seams, vents and windows: 0.5 for a fighter against anything from a corvette up. Twenty X-wing bolts on a Star Destroyer's bare hull now do 475 damage instead of 11.
 
 ## Parameters
 
@@ -113,7 +134,10 @@ In `pilots` of `data/weapons.json`; a change applies while the game runs.
 | `angle` | 1; 0 turns the captain off | 0 to 3 | tuned |
 | `angle_every_s`, `angle_keep` | 2, 0.08 | 0.5 to 20, 0 to 0.5 | tuned |
 | `angle_stern` | 3 | 0 to 10 | tuned |
-| `angle_small`, `angle_range`, `angle_turn` | 0.15, 0.6, 0.25 | 0 to 2 | tuned |
+| `angle_small`, `angle_range`, `angle_turn`, `angle_tubes` | 0.15, 0.6, 0.25, 0.3 | 0 to 2 | tuned |
+| `seek_worn`, `seek_s` | 0.35, 20 | 0 to 1, 5 to 120 | tuned |
+| `spot_dice` | 0.55 | 0 to 1 | tuned |
+| `torpedo_worn`, `torpedo_anyway` | 0.25, 0.35 | 0 to 1 | tuned |
 
 ## Data
 
@@ -121,7 +145,7 @@ In `pilots` of `data/weapons.json`; a change applies while the game runs.
 struct Pilot { Stance stance; bool manned; Doing doing; EntityRef foe, hit_by; std::string angry_at; float angry_s, hurt_s; /* where it waits, timers */ };
 ```
 
-`Doing` is `waiting`, `closing`, `attacking`, `breaking_off`, `fleeing` or `looking_back`. Everything is part of the saved state, so a replay gives the same battle.
+`Doing` is `waiting`, `closing`, `attacking`, `breaking_off`, `fleeing`, `looking_back`, `dodging` or `landing`. Everything is part of the saved state, so a replay gives the same battle.
 
 ## Commands
 
@@ -159,7 +183,7 @@ All pilots run in parallel over a picture of the world taken at the start of the
 
 ## Build steps
 
-1. [x] M2: Sides, stances, fighters, great ships, running away, avoidance, classes, captains that choose how to lie.
+1. [x] M2: Sides, stances, weak places, missiles, dodging, going home, fighters, great ships, running away, avoidance, classes, captains that choose how to lie.
 2. M3: Replaced for fighters by the manoeuvres of [pilot AI](pilot-ai.md).
 3. M4: Replaced for great ships by [captain AI](captain-ai.md).
 

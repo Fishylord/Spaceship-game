@@ -197,7 +197,7 @@ TEST_CASE("a battle between two fleets: ships of every size fight, nobody rams a
                 for (const char* great : {"/ships/isd", "/ships/lunar", "/ships/sword"}) if ((e.subject == great || other == great) && (!last.contains(e.subject + other) || e.tick > last[e.subject + other] + 60)) { ++rammed; who += std::format("\n{} {} with {}", e.tick, e.subject, other); }
                 last[e.subject + other] = e.tick;
             }
-            for (const auto& [path, id] : f.world.paths()) if (const FireControl* c = f.world.get<FireControl>(id)) { const Hull& h = f.hull(id); who += std::format("\n{} {} shots {} hits, hull {:.0f}%{}", path, c->shots, c->hits, 100 * h.structure / h.structure_max, h.destroyed ? " lost" : ""); CHECK_MESSAGE((c->shots > 0 || h.destroyed), path); }
+            for (const auto& [path, id] : f.world.paths()) if (const FireControl* c = f.world.get<FireControl>(id)) { const Hull& h = f.hull(id); who += std::format("\n{} {} shots {} hits, hull {:.0f}%{}", path, c->shots, c->hits, 100 * h.structure / h.structure_max, h.destroyed ? " lost" : ""); if (const Berth* b = f.world.get<Berth>(id); !b || !b->home.id) CHECK_MESSAGE((c->shots > 0 || h.destroyed), path); }  // some fighters have only just left their hangar
             MESSAGE(lost, " lost, ", rammed, " bumps of living ships into great ones", who);
             CHECK(lost > 2);
             CHECK(rammed <= 2);

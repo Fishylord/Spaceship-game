@@ -34,6 +34,7 @@
     {"id": "rcs_tail", "use": "rcs", "at": {"right_m": 9, "up_m": 0, "fwd_m": -17}, "mirror": ["right"]},
     {"id": "rcs_wing", "use": "rcs", "at": {"right_m": 18, "up_m": 0, "fwd_m": -8}, "mirror": ["right"]}
   ],
+  "launchers": [{"id": "missile_bay", "weapon": "fury_missile", "rounds": 2, "restock_s": 110, "at": {"right_m": 6, "up_m": -4.5, "fwd_m": 3}, "mirror": ["right"], "hp": 80}],
   "guns": [
     {"id": "prow_lascannon", "weapon": "lascannon", "can_fit": ["lascannon", "autocannon_aphe", "plasma_cannon"], "at": {"right_m": 4.6, "up_m": -2.2, "fwd_m": 32}, "mirror": ["right"]},
     {"id": "wing_lascannon", "weapon": "lascannon", "can_fit": ["lascannon", "autocannon_aphe", "plasma_cannon"], "at": {"right_m": 15, "up_m": -1.9, "fwd_m": 5}, "mirror": ["right"]}

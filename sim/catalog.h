@@ -45,6 +45,19 @@ struct GunType {
     Vec3 pos_m;
     std::vector<std::string> can_fit;  // what the pilot can switch to
 };
+struct LauncherType {
+    std::string id, weapon;
+    Vec3 pos_m, axis{0, 0, -1};
+    u32 rounds = 1;                // it holds when full
+    float restock_s{};             // see Launcher
+    float hp = 1;
+};
+struct HangarType {
+    std::string id, name, craft;   // craft: a ship type
+    u32 zone{}, count{}, most_out{};  // how many it carries, and lets out at a time
+    Vec3 pos_m, out;               // the middle of its opening, and the way out
+    float launch_s{}, launch_mps{}, service_s{}, catch_m{}, most_m{};  // most_m: the length of the largest ship that fits in
+};
 struct TurretKind {
     std::string id, name;
     float hp{}, reach_m{};         // reach_m: of a ball round its foot that holds it
@@ -53,8 +66,13 @@ struct TurretKind {
     std::vector<SolidBody> house;  // what ships bump into
     std::string weapon;            // in data/weapons.json; empty: it cannot shoot
     float turn_dps{}, turn_dps2{}, raise_dps{}, lowest_deg{}, highest_deg{};
-    float tighten_s = -1, tighten_to = -1;  // as in WeaponType; below 0 in the file: the weapon's own
+    float own_tighten_s = -1, own_tighten_to = -1;  // from its file; below 0: its weapon's
+    std::string own_role;
+    float tighten_s = 10, tighten_to = 0.3f;        // as in WeaponType
     float spread_at(float ranged) const { return 1 - (1 - tighten_to) * ranged; }
+    std::string role;              // whom it likes to shoot at: a name in "roles" of data/weapons.json
+    std::array<float, 16> likes{}; // by the target's class, and for missiles
+    float likes_missiles{};
     Vec3 pivot;                    // of the barrels, in the frame of the house
     std::vector<Vec3> muzzles;     // when level
 };
@@ -70,7 +88,24 @@ float arc_at(const std::array<i8, kArcSteps>& arc, float turn_deg);  // the stri
 
 // What a shot does when it arrives. A weapon may combine all of them; the type decides shields and ricochets.
 enum class DamageType : u8 { Plasma, Piercing, PiercingExplosive, Explosive, Flak };
+// How a missile flies. See docs/02-simulation/weapons/guided-weapons.md
+struct MissileFlight {
+    float hp = 10, size_m = 1;                // size_m: how far from its middle a shot still hits it
+    float eject_mps = 20, eject_s = 0.3f;     // pushed out of its tube, before the motor lights
+    float thrust_mps2{}, burn_s{}, life_s{};  // burn_s x thrust is all the change of speed it has in its tank
+    float vector_dps{};                       // how fast it swings round by turning its nozzle: only while the motor burns
+    float jet_dps{}, jet_mps2{};              // and by jets on its sides, which can also push it sideways; 0: it has none
+    float fin_dps{}, drag{};                  // fins bite and drag slows only in air. drag: 1/m at sea level
+    float turn_s = 0.3f;                      // to build up a turn
+    float see_deg = 50, see_m = 5000;         // half the cone its seeker sees, and how far
+    float lock_s = 1, lock_deg = 20;          // before it can be sent off: how long the target must be in view, and how far off its tube
+    float remember_s = 1;                     // it goes on like this after losing sight, then it gives up
+    float lead = 4;                           // how hard it chases the line of sight
+    float body_m = 2;                         // its length, for the picture
+};
 struct WeaponType {
+    std::string role;  // whom it is meant for: a name in "roles"
+    std::optional<MissileFlight> flight;
     std::string id, name;
     u32 code{};  // from the id, so that saved shots survive changes to the list
     DamageType type{};
@@ -94,12 +129,20 @@ struct ShipClass {  // how hard ships of this class hit others
 struct WeaponRules {
     std::vector<ShipClass> classes;
     const ShipClass* ship_class(std::string_view id) const { const auto it = std::ranges::find(classes, id, &ShipClass::id); return it == classes.end() ? nullptr : &*it; }
+    std::map<std::string, std::map<std::string, float>> roles;  // how much guns of a role like targets of a class, and "missile"
+    float liking(const std::string& role, const std::string& target_class) const {
+        const auto r = roles.find(role);
+        if (r == roles.end()) return 1;
+        const auto c = r->second.find(target_class);
+        return c == r->second.end() ? 1.f : c->second;
+    }
+    struct { float dodge_s = 3, crowd = 6, give_up_s = 3, closing_only = 1; } missiles;
     struct Type { float shield = 1; bool ricochets = false; float rip = 1, mark = 1; };
     std::array<Type, 5> types;
     struct { float kelvin_per_heat = 625, soften_k = 800, melt_k = 1800, melt_whole_plate_k = 1500, soft_share = 0.7f, patch_m = 20, cool_s = 4, shield_heat = 0.5f, shield_cool_s = 6; } heat;
     struct {
         float find_deg = 15, keep_deg = 22, range_factor = 1.2f, manoeuvre_memory_s = 1.2f, evasion_calm = 0.12f, evasion_jinking = 0.45f, track_error_mrad = 6, track_floor = 0.2f, track_settle_s = 1,
-              speed_error = 0.01f, own_turn_error = 0.02f, accel_smooth_s = 0.2f, silhouette_fill = 0.23f, fixed_area = 0.4f;
+              speed_error = 0.01f, own_turn_error = 0.02f, accel_smooth_s = 0.2f, silhouette_fill = 0.23f, fixed_area = 0.4f, fixed_area_large = 0.75f;
     } aim;
     struct {  // how a shield breaks where it is hit, and grows back. See docs/02-simulation/defence-damage/shields/shield-net.md
         float cell_m = 0.11f, cell_power = 0.5f, weak_hold = 0.35f, share = 0.4f, edge_rip = 0.35f, edge_reach = 0.35f, form_at = 0.2f, heal_per_s = 0.1f, heal_join = 1.5f, heal_cost = 0.3f;
@@ -116,7 +159,8 @@ struct WeaponRules {
     } turrets;
     struct {  // ships that fly themselves
         float sight_m = 60000, flee_m = 9000, calm_s = 30, fight_share = 0.4f, pass_m = 220, turn_back_m = 1700, look_back_s = 3, run_s = 6;
-        float angle = 1, angle_every_s = 2, angle_keep = 0.08f, angle_stern = 3, angle_small = 0.15f, angle_range = 0.6f, angle_turn = 0.25f;
+        float angle = 1, angle_every_s = 2, angle_keep = 0.08f, angle_stern = 3, angle_small = 0.15f, angle_range = 0.6f, angle_turn = 0.25f, angle_tubes = 0.25f;
+        float seek_worn = 0.35f, seek_s = 20, spot_dice = 0.5f, torpedo_worn = 0.25f, torpedo_anyway = 0.35f, home_hull = 0.4f, home_m = 15000;
     } pilots;
 };
 const std::array<const char*, 5>& damage_type_names();
@@ -136,6 +180,10 @@ struct ShipType {
     std::optional<Handling> handling;  // ships without one cannot be flown yet
     Torquers torquers;
     std::vector<GunType> guns;
+    std::vector<LauncherType> launchers;
+    std::vector<HangarType> hangars;
+    u32 gun_rounds{};              // for all fixed guns together; 0: as good as endless
+    u32 class_index = 15;          // of its class in WeaponRules::classes
     float armour_mm{}, engine_hp{}, gun_hp{};
     Shield shield;                 // strength 0: none. Its powers are those with every projector lost
     std::array<float, 6> side_power{1, 1, 1, 1, 1, 1};  // stronger and weaker sides

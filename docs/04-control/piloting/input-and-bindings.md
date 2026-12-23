@@ -69,7 +69,7 @@ Rules: no global binding uses a modifier. Fighter and Free camera use `LShift` a
 | `B` | Drift (hold) | `helm` |
 | `V` | Decoupled toggle | `helm` |
 | `N` | Level to horizon or surface | `helm` |
-| `F` | Match target speed | `helm` |
+| `F` | Launch a torpedo or missile | `weapon` |
 | `T` | Lock the ship nearest to the line of sight, again to let go | `weapon` |
 | `R` | Next hostile | `weapon` |
 | `Y` | Turrets that choose their own targets: none, those you are not using, all | `weapon` |
@@ -90,7 +90,8 @@ Rules: no global binding uses a modifier. Fighter and Free camera use `LShift` a
 | `8` | Wing: engage freely | `order` |
 | `9` | Wing: hold position | `order` |
 | `0` | Wing: return to carrier | `order` |
-| `L` | Landing guide, again for autodock | `ui`, `control.release` |
+| `L` | In a fighter: ask to land, again to take it back | `hangar` |
+| `H` | On a carrier: send fighters out, or call them home | `hangar` |
 | `C` | Cycle cockpit, chase | `camera` |
 | `LAlt` | Free look (hold) | `camera` |
 

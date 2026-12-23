@@ -18,7 +18,22 @@ Point defence mounts run a faster assignment against incoming weapons and close 
 
 Real shots let a fighter screen a torpedo, let friendly ships be hit, let damaged mounts leave a real gap, and look right with no extra code. The cost is bounded: 300 mounts at 10 shots a second living 2 s is about 6,000 live shots, inside the [projectile buffer](projectiles.md) and costing under 0.5 ms. A statistical model is therefore not used, at any distance from the camera. If profiling at M5 fails, the fallback is one heavier shot standing for a short burst, the same everywhere.
 
+### Built so far: roles
+
+Every weapon in `data/weapons.json` has a `role`, and a kind of turret can have another in its ship's `layout.json`. The table `roles` says how much a role likes each class. A target counts as if it were that many times nearer; 0 means never.
+
+| Role | Missiles | Fighter | Gunship | Corvette | Frigate | Capital |
+| --- | --- | --- | --- | --- | --- | --- |
+| `point_defence` | 12 | 8 | 5 | 1 | 0.4 | 0.2 |
+| `dual` (light turbolasers) | 1.5 | 4 | 4 | 1.5 | 1 | 0.6 |
+| `main` (heavy guns) | 0 | 0.05 | 0.2 | 1.2 | 2.5 | 3 |
+
+So the light guns leave the battery fire on a great ship as soon as fighters come near, and heavy guns stay on it unless it is out of their arc. Turrets spread: every `crowd` turrets on one fighter, or one per 60 hit points on a missile, make it look twice as far to the others.
+
 ### Who is point defence
+
+The planned rest: ranking by time to impact, and one list for the whole ship.
+
 
 A mount has a role: `main`, `pd` or `dual`. Dedicated guns are `pd`. Light turbolasers are `dual`: they take a torpedo when its gain beats their other targets. This matters for a Star Destroyer, whose listed armament has no dedicated point defence.
 
@@ -101,7 +116,7 @@ Scene R4: threat ranking and assignment under 0.1 ms per tick, spread by ship ov
 
 ## Build steps
 
-1. M4: Roles, threat list, assignment against proton torpedoes and fighters.
+1. [~] M4: Roles and turrets that shoot torpedoes and fighters first (built in M3); threat list by time to impact, assignment against proton torpedoes and fighters.
 2. M5: Profile 300 mounts; decide on burst shots only if over budget.
 3. M6: Fighter zones and escort screening.
 4. M9: Capital torpedo saturation tuning.

@@ -31,6 +31,7 @@ private:
     void draw_frame();
     std::optional<Image> draw_picture(u32 width, u32 height, bool ui, const View& view);
     void add_scene(Graph& graph, Tex target, const View& view, bool viewer, std::vector<Flame>& flames);
+    double missile_lag(const SceneMissile& m) const;
     void add_ships(const View& view, const SceneShip* shown, float height_px, float tan_x, float tan_y, std::vector<Draw>& draws);
     void add_marks(const View& view, float height_px, float tan_x, float tan_y);
     void add_effects(const View& view, std::vector<Flame>& flames);

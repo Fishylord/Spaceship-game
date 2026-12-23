@@ -1,7 +1,7 @@
 ---
 title: Mon Calamari star cruiser
 area: 05-content/ships
-milestones: [M2, M5, M10]
+milestones: [M2, M3, M6, M10]
 depends_on: [05-content/ship-file-format.md, 05-content/asset-pipeline/blender-recipes.md, 02-simulation/weapons/turrets/aiming-and-arcs.md]
 status: draft
 ---
@@ -133,12 +133,13 @@ The blocks follow the shape: bulges are zones of their own and can be shot off. 
 ## Build steps
 
 1. [x] M2: Hull, blisters, pods, turrets, engines, zones, flight and weapons.
-2. M5: Hangar one can fly into, tractor beams, torpedoes.
-3. M10: Final materials and window lights.
+2. [x] M3: Hangar with 36 X-wings and a tractor beam, four torpedo tubes in the bow.
+3. M6: Craft that can be seen standing in the hangar.
+4. M10: Final materials and window lights.
 
 ## Open questions
 
-- Fighters do not launch from it yet, as from no other ship.
+- How many torpedo tubes and which craft it carried is not known for this design; four tubes and three squadrons are estimates.
 
 ## Sources
 

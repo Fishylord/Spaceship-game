@@ -103,6 +103,32 @@ struct Gun {
     float hp_max{}, health_frac = 1;
     float wait_s{};
 };
+struct Launcher {  // a tube for missiles or torpedoes
+    Vec3 pos_m, axis{0, 0, -1};
+    std::string weapon;        // one with a "flight" in data/weapons.json
+    float hp_max{}, health_frac = 1;
+    u32 loaded{}, most{};      // how many it has and can hold
+    float wait_s{};            // until it can send off the next
+    float restock_s{};         // how long one more takes to come up from the ship's magazine; 0: only a hangar brings new ones
+    float restocked_s{};       // of that, done
+};
+struct Hangar {  // where small ships start and land. See docs/02-simulation/ship-systems/hangars.md
+    u32 index{};               // in ShipType::hangars
+    u32 stored{}, out{};       // craft that are ready inside, and those that belong here and fly
+    u32 wanted{};              // how many are still to be sent out
+    bool recall{};             // its craft come home and stay
+    bool lost{};               // shot to pieces, with everything in it
+    float wait_s{};            // until the next can leave
+    u32 made{};                // sent out so far, for their names
+};
+enum class BerthPhase : u8 { Out, Coming, Inside, Leaving };
+struct Berth {  // of a small ship: which hangar it belongs to, and whether it is in one
+    EntityRef home, hangar;    // the ship that carries it, and the hangar it uses now
+    BerthPhase phase{};
+    float timer_s{};
+    Vec3 from;                 // where the tractor beam took it, in the frame of its carrier
+    bool asked{};              // wants to land: the next hangar in reach takes it in
+};
 enum class TurretState : u8 { Rest, Turning, OnTarget, HullInTheWay, TooFar, NoTarget };
 struct Turret {  // a gun house that turns on the hull and can be shot off
     std::string kind;       // a kind in the ship's layout.json
@@ -115,6 +141,7 @@ struct Turret {  // a gun house that turns on the hull and can be shot off
     float wait_s{};         // until it is loaded
     TurretState state{};
     EntityRef target;       // its own choice, when the ship lets turrets choose
+    u64 missile{};          // or a missile in flight, by its number
     float aim_m{};          // how far away the spot is that it aims at; 0 at rest
     i32 section = -1;       // of a great target: the block its battery fires at, and the spot on it, in the target's frame
     Vec3 spot;
@@ -147,7 +174,31 @@ struct FireControl {
     float area_rr{}, area_ru{}, area_uu{};  // spread across the line of fire, m2, along the ship's right and up
     u32 shots{}, hits{};
     float ranged{};            // of the turrets that follow the pilot, on average
+    u32 rounds{}, rounds_max{};  // for the fixed guns: gas or shells left. rounds_max 0: as good as endless
+    u32 launch{};              // missiles still to be sent off
+    float seeker_s{};          // how long the missiles have had the target in view
+    float salvo_s{};           // until the next tube may follow
 };
+// A guided missile or torpedo in flight. In one flat list, in the order they were sent off. See docs/02-simulation/weapons/guided-weapons.md
+struct Missile {
+    u64 id{};
+    EntityRef owner;
+    std::string side;
+    u32 weapon{};              // WeaponType::code
+    EntityRef target;          // none: it flies straight on
+    i32 zone = -1;             // of a great target: the block of the hull it goes for, and where on it, in the target's frame
+    Vec3 spot;
+    u32 age{};
+    DVec3 pos_m, velocity_mps;
+    Vec3 nose{0, 0, -1};       // where it points, in system axes: not always where it flies
+    Vec3 turn_radps;
+    float fuel_s{};            // seconds of full thrust left. Side jets drink from the same tank
+    float hp{};
+    float lost_s{};            // since it last saw its target
+    float push{};              // of its motor now, 0 to 1
+    Vec3 jets;                 // of its side jets now, 0 to 1, in system axes
+};
+const TypeDef& missile_type();
 struct Shot {  // a bolt or shell in flight. Not an entity: thousands live in one flat list
     u64 id{};
     EntityRef owner;
@@ -186,7 +237,7 @@ Vec3 net_middle(i32 side, i32 q, i32 r, float cell_m);  // in the plane through 
 
 // Who sits in a ship that the player does not fly. See docs/04-control/ai/battle-pilots.md.
 enum class Stance : u8 { None, Neutral, Hostile, Passive };  // None: nobody. Neutral: fights only those who hit it. Passive: runs, and shoots back
-enum class Doing : u8 { Waiting, Closing, Attacking, BreakingOff, Fleeing, LookingBack };
+enum class Doing : u8 { Waiting, Closing, Attacking, BreakingOff, Fleeing, LookingBack, Dodging, Landing };
 struct Pilot {
     Stance stance{};
     bool manned{};             // the player has the controls
@@ -203,6 +254,12 @@ struct Pilot {
     u32 run{};                 // counts its attacks, so that each goes for another spot
     // How the captain of a great ship lays it: from the line to the foe, round to the right, up, and rolled over to the right.
     float lie_deg{}, lie_up_deg{}, lie_roll_deg{};
+    Vec3 seek;                 // where it would rather be, seen from here, to get at the worn side of its foe, in system axes; 0 to 1 long
+    // The part of a great foe that this run goes for: a block of its hull and the spot on it, in the foe's frame.
+    i32 spot_zone = -1;
+    Vec3 spot;
+    u32 spot_run{};
+    float missile_wait_s{};    // until it sends off more missiles
 };
 
 struct FlightComputer {

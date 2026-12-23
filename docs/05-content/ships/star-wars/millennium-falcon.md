@@ -83,7 +83,7 @@ Tough, fast and awkward. Turret gunners matter more than the pilot's aim.
 ## Build steps
 
 1. M5: hull recipe, two turrets with occlusion masks, station control of each.
-2. M6: missiles, shield facing management, gunner AI.
+2. [~] M6: missiles (built in M3), shield facing management, gunner AI.
 3. M6: cockpit and turret cameras.
 4. M8: ventral blaster and landing on terrain.
 

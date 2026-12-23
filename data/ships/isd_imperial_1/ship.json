@@ -37,5 +37,9 @@
   "thrusters": [
     {"id": "rcs_bow", "use": "rcs", "at": {"right_m": 40, "up_m": 0, "fwd_m": 840}, "mirror": ["right"]},
     {"id": "rcs_stern", "use": "rcs", "at": {"right_m": 440, "up_m": 0, "fwd_m": -400}, "mirror": ["right"]}
+  ],
+  "hangars": [
+    {"id": "tie_hangar", "name": "TIE hangar", "zone": "fore_core_lower", "craft": "tie_ln", "count": 72, "most_out": 24, "launch_s": 1.5, "launch_mps": 80, "service_s": 30, "catch_m": 260, "most_m": 40,
+     "at": {"right_m": 0, "up_m": -45, "fwd_m": 252}, "way": "down"}
   ]
 }

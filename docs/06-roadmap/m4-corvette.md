@@ -89,9 +89,9 @@ The first ship with crewed turrets, a power network, heat, sensors and internal 
 - [Fire adjustment](../02-simulation/weapons/fire-adjustment.md)
   - [ ] The same prediction for turrets, done in M2; crew skill is missing. *(being built)*
 - [Guided weapons](../02-simulation/weapons/guided-weapons.md)
-  - [ ] Seeker limits, decoys, augmented term, proximity fuse.
+  - [ ] Decoys, augmented term, jamming.
 - [Point defence](../02-simulation/weapons/point-defence.md)
-  - [ ] Roles, threat list, assignment against proton torpedoes and fighters.
+  - [ ] Roles and turrets that shoot torpedoes and fighters first (built in M3); threat list by time to impact, assignment against proton torpedoes and fighters. *(being built)*
 - [Turret aiming and arcs](../02-simulation/weapons/turrets/aiming-and-arcs.md)
   - [x] Tables of free directions and the look along the barrels. Built in M2.
   - [ ] Acceleration correction, recoil. [x] Aim error that shrinks with steady fire, and batteries that share a section: built in M2.

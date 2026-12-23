@@ -39,8 +39,20 @@ Report fight(Jobs& jobs, const Duel& d, u64 seed, int seconds) {
     Report out;
     double stern[2]{}, seen[2]{}, ready[2]{}, found[2]{}, gap = 0;
     std::string curve;
+    std::map<std::string, int> count[2];  // events that concern each side's ships
+    double torn[2]{};
+    u64 last = 0;
     for (int t = 0; t < seconds * 60 && out.end_s < 0; ++t) {
         loop.tick_once();
+        for (auto e = access.events().rbegin(); e != access.events().rend() && e->id > last; ++e) {
+            const int i = e->subject.starts_with("/ships/b");
+            const std::string by = e->data.is_object() ? e->data.value("by", "") : "", what = e->data.is_object() ? e->data.value("weapon", "") : "";
+            if (e->type == "missile.hit") { ++count[by.starts_with("/ships/b")][what + " hit"]; torn[by.starts_with("/ships/b")] += e->data.value("hull_lost", 0.0); }
+            else if (e->type == "missile.launched" || e->type == "missile.shot_down" || e->type == "missile.spent") ++count[i][what + e->type.substr(7)];
+            else if (e->type == "hangar.launched" || e->type == "weapon.empty" || e->type == "hangar.lost" || (e->type == "ship.destroyed" && e->subject.size() > 8)) ++count[i][e->type];
+            else if (e->type == "hangar.landed") ++count[i][e->type];
+        }
+        if (!access.events().empty()) last = access.events().back().id;
         for (int i = 0; i < 2; ++i) {
             const Transform& me = *world.get<Transform>(id[i]), &foe = *world.get<Transform>(id[1 - i]);
             const DVec3 way = rotate(conjugate(normalized(to_double(me.rot))), normalized(foe.pos_m - me.pos_m));
@@ -96,6 +108,14 @@ Report fight(Jobs& jobs, const Duel& d, u64 seed, int seconds) {
         for (const auto& [s, n] : on) most = std::max(most, n);
         out.line += std::format(" | {} hull {:.0f}% shield {:.0f}% pieces {} shots {} hits {:.0f}% guns {} bearing {:.0f}% ranged {:.2f} sections {} most {} stern {:.0f}%", i ? d.b : d.a, 100 * h.structure / h.structure_max, 100 * shield / std::max(1.f, full), h.pieces, f.shots, 100.0 * f.hits / std::max(1u, f.shots), guns, 100 * ready[i] / std::max(1.0, seen[i]), found[i] / std::max(1.0, seen[i]), on.size(), most, 100 * stern[i] / std::max(1.0, seen[i]));
     }
+    for (int i = 0; i < 2; ++i) {
+        out.line += std::format(" | {}:", i ? d.b : d.a);
+        for (const auto& [what, n] : count[i]) out.line += std::format(" {} {},", what, n);
+        if (torn[i] > 0) out.line += std::format(" hull by missiles {:.0f},", torn[i]);
+        u32 most = 0, n = 0; double sum = 0;
+        for (const auto& [path, craft] : world.paths()) if (const Berth* b = world.get<Berth>(craft); b && b->home.id == id[i]) if (const FireControl* f = world.get<FireControl>(craft)) { most = std::max(most, f->shots); sum += f->shots; ++n; }
+        if (n) out.line += std::format(" shots of its fighters {:.0f}, at most {}", sum / n, most);
+    }
     out.line += std::format(" | apart {:.0f} m, every 30 s:", gap) + curve;
     return out;
 }
@@ -109,16 +129,23 @@ TEST_CASE("duels between great ships" * doctest::skip()) {
     auto stiff = [](Catalog& c) { c.rules.pilots.angle = 0; };
     auto thin = [](Catalog& c) { for (auto& [id, s] : c.ships) s.shield.layers = 1; };
     struct Way { const char* name; std::function<void(Catalog&)> change; };
-    const Way ways[]{{"before", [&](Catalog& c) { scattered(c); loose(c); stiff(c); thin(c); }}, {"no finding range", loose}, {"no batteries", scattered}, {"no angling", stiff}, {"bold isd", bold}, {"all", {}}};
+    const Way ways[]{{"before", [&](Catalog& c) { scattered(c); loose(c); stiff(c); thin(c); }}, {"no finding range", loose}, {"no batteries", scattered}, {"no angling", stiff}, {"bold isd", bold}, {"all", {}},
+                     {"no missiles", [](Catalog& c) { for (auto& [id, s] : c.ships) s.launchers.clear(); }}, {"no hangars", [](Catalog& c) { for (auto& [id, s] : c.ships) s.hangars.clear(); }},
+                     {"guns only", [](Catalog& c) { for (auto& [id, s] : c.ships) { s.launchers.clear(); s.hangars.clear(); } }}, {"no seeking", [](Catalog& c) { c.rules.pilots.seek_worn = 0; }}};
     const char* pick = std::getenv("DUEL");
     const std::pair<const char*, const char*> pairs[]{{"isd_imperial_1", "mc_cruiser"}, {"isd_imperial_1", "isd_imperial_1"}, {"isd_imperial_1", "lunar_cruiser"}, {"mc_cruiser", "lunar_cruiser"}};
     const int seconds = std::getenv("DUEL_S") ? std::atoi(std::getenv("DUEL_S")) : 300;
-    struct Job { Duel duel; std::string name; Report got; };
+    const int seeds = std::getenv("DUEL_SEEDS") ? std::atoi(std::getenv("DUEL_SEEDS")) : 1;
+    struct Job { Duel duel; std::string name; Report got; u64 seed{}; };
     std::vector<Job> all;
-    for (const Way& w : ways) if (!pick || std::string_view(w.name) == pick) for (const auto& [a, b] : pairs) if (!std::getenv("DUEL_PAIR") || std::string(a) + " " + b == std::getenv("DUEL_PAIR")) all.push_back({{a, b, 9000, w.change}, std::format("{}: {} against {}", w.name, a, b), {}});
+    for (const Way& w : ways) if (!pick || std::string_view(w.name) == pick) for (const auto& [a, b] : pairs) if (!std::getenv("DUEL_PAIR") || std::string(a) + " " + b == std::getenv("DUEL_PAIR")) for (int i = 0; i < seeds; ++i) all.push_back({{a, b, 9000, w.change}, std::format("{}: {} against {}", w.name, a, b), {}, (std::getenv("DUEL_SEED") ? u64(std::atoi(std::getenv("DUEL_SEED"))) : 11) + u64(i)});
     std::vector<std::jthread> crew;
     std::atomic<size_t> next{};
-    for (int i = 0; i < 6; ++i) crew.emplace_back([&] { Jobs one(1); for (size_t n; (n = next++) < all.size();) all[n].got = fight(one, all[n].duel, std::getenv("DUEL_SEED") ? u64(std::atoi(std::getenv("DUEL_SEED"))) : 11, seconds); });
+    for (int i = 0; i < 10; ++i) crew.emplace_back([&] { Jobs one(1); for (size_t n; (n = next++) < all.size();) {
+        Job& j = all[n];
+        j.got = fight(one, j.duel, j.seed, seconds);
+        std::fputs((j.name + (j.got.end_s < 0 ? ": nobody lost" : std::format(": {} won after {:.0f} s", j.got.winner, j.got.end_s)) + j.got.line + "\n").c_str(), stdout);  // at once: a long run may be stopped
+        std::fflush(stdout);
+    } });
     crew.clear();
-    for (const Job& j : all) MESSAGE(j.name, j.got.end_s < 0 ? ": nobody lost" : std::format(": {} won after {:.0f} s", j.got.winner, j.got.end_s), j.got.line);
 }

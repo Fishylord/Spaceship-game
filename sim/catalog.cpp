@@ -163,8 +163,9 @@ struct Build {
                 one.turn_dps = float(k.number("turn_dps", 20, 0.1, 720));
                 one.turn_dps2 = float(k.number("turn_dps2", 30, 0.1, 5000));
                 one.raise_dps = float(k.number("raise_dps", 15, 0.1, 720));
-                if (k.get("tighten_s")) one.tighten_s = float(k.number("tighten_s", {}, 0.1, 1000));
-                if (k.get("tighten_to")) one.tighten_to = float(k.number("tighten_to", {}, 0, 1));
+                if (k.get("tighten_s")) one.own_tighten_s = float(k.number("tighten_s", {}, 0.1, 1000));
+                if (k.get("role")) one.own_role = k.text("role");
+                if (k.get("tighten_to")) one.own_tighten_to = float(k.number("tighten_to", {}, 0, 1));
                 one.lowest_deg = float(k.number("lowest_deg", -5, -30, 30));
                 one.highest_deg = float(k.number("highest_deg", 80, 10, 89));
                 k.finish();
@@ -514,6 +515,64 @@ struct Build {
                 g.finish();
             }
         }
+        t.gun_rounds = u32(r.number("gun_rounds", 0, 0, 1e6));
+        if (const Json* list = r.get("launchers")) {
+            if (!list->is_array()) r.report("E002", "launchers", "should be a list");
+            else for (const auto& own : *list) {
+                Reader g(own, file, "launchers", errors);
+                LauncherType one;
+                const std::string id = g.text("id");
+                g.path = "launchers." + id;
+                one.weapon = g.text("weapon");
+                const auto w = weapons->find(one.weapon);
+                if (w == weapons->end() || !w->second.flight) g.report("E102", "weapon", std::format("names {}, which is not a weapon with a \"flight\" in data/weapons.json", one.weapon));
+                const Vec3 at = g.point("at");
+                check_place(g, at);
+                if (g.get("way")) {
+                    const auto way = kDirections.find(g.text("way"));
+                    if (way == kDirections.end()) g.report("E002", "way", "should be up, down, left, right, fwd or aft"); else one.axis = way->second;
+                }
+                one.rounds = u32(g.number("rounds", {}, 1, 1000));
+                one.restock_s = float(g.number("restock_s", 0, 0, 1e5));
+                one.hp = float(g.number("hp", t.gun_hp > 0 ? t.gun_hp : 1, 0.1, 1e6));
+                for (const auto& c : copies(g, at)) {
+                    LauncherType made = one;
+                    made.id = id + c.suffix;
+                    made.pos_m = flipped(at, c.flip);
+                    if (!ids.insert(made.id).second) g.report("E101", "id", std::format("gives the name {} twice", made.id));
+                    t.launchers.push_back(std::move(made));
+                }
+                g.finish();
+            }
+        }
+        if (const Json* list = r.get("hangars")) {
+            if (!list->is_array()) r.report("E002", "hangars", "should be a list");
+            else for (const auto& own : *list) {
+                Reader g(own, file, "hangars", errors);
+                HangarType one;
+                one.id = g.text("id");
+                g.path = "hangars." + one.id;
+                one.name = g.text("name");
+                one.craft = g.text("craft");
+                const std::string zone = g.text("zone");
+                const auto z = std::ranges::find(t.zones, zone, &ZoneBox::id);
+                if (z == t.zones.end()) g.report("E102", "zone", std::format("is {}, which is not one of the zones", zone)); else one.zone = u32(z - t.zones.begin());
+                one.pos_m = g.point("at");
+                check_place(g, one.pos_m);
+                const auto way = kDirections.find(g.text("way"));
+                if (way == kDirections.end()) g.report("E002", "way", "should be up, down, left, right, fwd or aft"); else one.out = way->second;
+                one.count = u32(g.number("count", {}, 0, 10000));
+                one.most_out = u32(g.number("most_out", one.count, 1, 10000));
+                one.launch_s = float(g.number("launch_s", {}, 0.1, 1000));
+                one.launch_mps = float(g.number("launch_mps", 60, 5, 500));
+                one.service_s = float(g.number("service_s", {}, 1, 10000));
+                one.catch_m = float(g.number("catch_m", 200, 10, 10000));
+                one.most_m = float(g.number("most_m", 40, 1, 1000));
+                if (!ids.insert(one.id).second) g.report("E101", "id", std::format("gives the name {} twice", one.id));
+                t.hangars.push_back(std::move(one));
+                g.finish();
+            }
+        }
         if (r.get("fuel")) {
             Reader f = r.inside("fuel");
             t.fuel_kg = f.number("capacity_kg", {}, 0);
@@ -681,7 +740,7 @@ static void read_weapons(const Json& j, Catalog& to, std::vector<Error>& errors)
     auto& a = to.rules.aim;
     numbers("fire_control", {{"find_deg", &a.find_deg}, {"keep_deg", &a.keep_deg}, {"range_factor", &a.range_factor}, {"manoeuvre_memory_s", &a.manoeuvre_memory_s}, {"evasion_calm", &a.evasion_calm}, {"evasion_jinking", &a.evasion_jinking},
                              {"track_error_mrad", &a.track_error_mrad}, {"track_floor", &a.track_floor}, {"track_settle_s", &a.track_settle_s}, {"speed_error", &a.speed_error}, {"own_turn_error", &a.own_turn_error},
-                             {"accel_smooth_s", &a.accel_smooth_s}, {"silhouette_fill", &a.silhouette_fill}, {"fixed_area", &a.fixed_area}});
+                             {"accel_smooth_s", &a.accel_smooth_s}, {"silhouette_fill", &a.silhouette_fill}, {"fixed_area", &a.fixed_area}, {"fixed_area_large", &a.fixed_area_large}});
     auto& n = to.rules.net;
     numbers("shield_net", {{"cell_m", &n.cell_m}, {"cell_power", &n.cell_power}, {"weak_hold", &n.weak_hold}, {"share", &n.share}, {"edge_rip", &n.edge_rip}, {"edge_reach", &n.edge_reach},
                            {"form_at", &n.form_at}, {"heal_per_s", &n.heal_per_s}, {"heal_join", &n.heal_join}, {"heal_cost", &n.heal_cost}});
@@ -698,7 +757,9 @@ static void read_weapons(const Json& j, Catalog& to, std::vector<Error>& errors)
     if (to.rules.turrets.range_shift_keep > 1) r.report("E002", "turrets.range_shift_keep", "should be from 0 to 1");
     auto& p = to.rules.pilots;
     numbers("pilots", {{"sight_m", &p.sight_m}, {"flee_m", &p.flee_m}, {"calm_s", &p.calm_s}, {"fight_share", &p.fight_share}, {"pass_m", &p.pass_m}, {"turn_back_m", &p.turn_back_m}, {"look_back_s", &p.look_back_s}, {"run_s", &p.run_s},
-                       {"angle", &p.angle}, {"angle_every_s", &p.angle_every_s}, {"angle_keep", &p.angle_keep}, {"angle_stern", &p.angle_stern}, {"angle_small", &p.angle_small}, {"angle_range", &p.angle_range}, {"angle_turn", &p.angle_turn}});
+                       {"angle", &p.angle}, {"angle_every_s", &p.angle_every_s}, {"angle_keep", &p.angle_keep}, {"angle_stern", &p.angle_stern}, {"angle_small", &p.angle_small}, {"angle_range", &p.angle_range}, {"angle_turn", &p.angle_turn}, {"angle_tubes", &p.angle_tubes},
+                       {"seek_worn", &p.seek_worn}, {"seek_s", &p.seek_s}, {"spot_dice", &p.spot_dice}, {"torpedo_worn", &p.torpedo_worn}, {"torpedo_anyway", &p.torpedo_anyway}, {"home_hull", &p.home_hull}, {"home_m", &p.home_m}});
+    numbers("missiles", {{"dodge_s", &to.rules.missiles.dodge_s}, {"crowd", &to.rules.missiles.crowd}, {"give_up_s", &to.rules.missiles.give_up_s}});
     {
         Reader c = r.inside("classes");
         for (const auto& [id, v] : c.j->items()) {
@@ -719,6 +780,19 @@ static void read_weapons(const Json& j, Catalog& to, std::vector<Error>& errors)
         }
         c.finish();
     }
+    {
+        Reader c = r.inside("roles");
+        for (const auto& [id, v] : c.j->items()) {
+            if (id == "note") continue;
+            Reader one = c.inside(id);
+            for (const auto& [other, x] : one.j->items()) {
+                if (other != "missile" && !to.rules.ship_class(other)) one.report("E102", other, "is neither one of the classes nor missile");
+                to.rules.roles[id][other] = float(one.number(other, {}, 0, 1000));
+            }
+            one.finish();
+        }
+        c.finish();
+    }
     Reader list = r.inside("weapons");
     for (const auto& [id, v] : list.j->items()) {
         if (id == "note") continue;
@@ -731,6 +805,20 @@ static void read_weapons(const Json& j, Catalog& to, std::vector<Error>& errors)
         const auto at = std::ranges::find_if(damage_type_names(), [&](const char* n) { return type == n; });
         if (at == damage_type_names().end()) w.report("E002", "type", "should be plasma, piercing, piercing_explosive, explosive or flak", type);
         else t.type = DamageType(at - damage_type_names().begin());
+        t.role = w.text("role");
+        if (!to.rules.roles.contains(t.role)) w.report("E102", "role", std::format("is {}, which is not one of the roles", t.role));
+        if (w.get("flight")) {
+            Reader f = w.inside("flight");
+            MissileFlight one;
+            for (const auto& [name, v2, need] : std::initializer_list<std::tuple<const char*, float*, bool>>{{"hp", &one.hp, true}, {"size_m", &one.size_m, true}, {"eject_mps", &one.eject_mps, false}, {"eject_s", &one.eject_s, false},
+                     {"thrust_mps2", &one.thrust_mps2, true}, {"burn_s", &one.burn_s, true}, {"life_s", &one.life_s, true}, {"vector_dps", &one.vector_dps, false}, {"jet_dps", &one.jet_dps, false}, {"jet_mps2", &one.jet_mps2, false},
+                     {"fin_dps", &one.fin_dps, false}, {"drag", &one.drag, false}, {"turn_s", &one.turn_s, true}, {"see_deg", &one.see_deg, true}, {"see_m", &one.see_m, true}, {"lock_s", &one.lock_s, true}, {"lock_deg", &one.lock_deg, true},
+                     {"remember_s", &one.remember_s, true}, {"lead", &one.lead, false}, {"body_m", &one.body_m, true}})
+                *v2 = float(f.number(name, need ? std::optional<double>{} : std::optional<double>(*v2), 0, 1e7));
+            if (one.thrust_mps2 <= 0 || one.life_s <= 0) f.report("E002", "thrust_mps2", "should be above 0, as should life_s");
+            f.finish();
+            t.flight = one;
+        }
         t.speed_mps = float(w.number("speed_mps", {}, 1, 1e6));
         t.range_m = float(w.number("range_m", {}, 1, 1e7));
         t.interval_s = float(w.number("interval_s", {}, 0.01, 1000));
@@ -949,9 +1037,15 @@ CatalogLoad build_catalog(std::map<std::string, std::string> texts, const Catalo
         plan_fight(t, next->weapons);
         for (TurretKind& k : t.turret_kinds)
             if (const auto w = next->weapons.find(k.weapon); w != next->weapons.end()) {
-                if (k.tighten_s < 0) k.tighten_s = w->second.tighten_s;
-                if (k.tighten_to < 0) k.tighten_to = w->second.tighten_to;
+                k.tighten_s = k.own_tighten_s < 0 ? w->second.tighten_s : k.own_tighten_s;
+                k.tighten_to = k.own_tighten_to < 0 ? w->second.tighten_to : k.own_tighten_to;
+                k.role = k.own_role.empty() ? w->second.role : k.own_role;
+                if (!next->rules.roles.contains(k.role)) out.errors.push_back({"E102", std::format("{}: turrets.{}.role: {} is not one of the roles in data/weapons.json", t.file, k.id, k.role)});
+                for (size_t c = 0; c < std::min(next->rules.classes.size(), k.likes.size()); ++c) k.likes[c] = next->rules.liking(k.role, next->rules.classes[c].id);
+                k.likes_missiles = next->rules.liking(k.role, "missile");
             }
+        for (size_t c = 0; c < next->rules.classes.size(); ++c) if (next->rules.classes[c].id == t.ship_class) t.class_index = u32(c);
+        for (const HangarType& h : t.hangars) if (!next->ships.contains(h.craft) && !texts.contains("ships/" + h.craft + "/layout.json")) out.errors.push_back({"E102", std::format("{}: hangars.{}.craft: there is no ship called {}", t.file, h.id, h.craft)});
         form_batteries(t, next->rules.turrets.battery_size);
         if (!t.ship_class.empty() && !next->rules.classes.empty() && !next->rules.ship_class(t.ship_class)) out.errors.push_back({"E102", std::format("{}: class: {} is not one of the classes in data/weapons.json", t.file, t.ship_class)});
     }

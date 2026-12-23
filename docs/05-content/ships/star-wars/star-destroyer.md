@@ -155,7 +155,7 @@ A fortress that wins face to face and dies to what gets behind it.
 1. [x] M2: grey hull at true size, 135 instanced turret placeholders from this table, sun and shadows.
 2. [~] M4: ship file, arcs, fire control groups on a cut-down test version. The guns aim, fire and stay clear of the hull since M2; groups are missing.
 3. M5: full recipe, greebles, hangar openings, reactor, domes, section break-up.
-4. M6: captain AI keeps the aft quarter covered; squadrons launch from the hangar.
+4. M6: captain AI keeps the aft quarter covered. TIEs launch from the hangar since M3; orders to squadrons are missing.
 5. M10: final materials, window lights, engine effects.
 
 ## Open questions

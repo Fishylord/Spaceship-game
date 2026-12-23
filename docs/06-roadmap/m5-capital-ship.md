@@ -31,7 +31,7 @@ The full Imperial Star Destroyer: 135 guns, 7 engines, shield domes, hangars and
 ## Tasks
 
 <!-- steps:start -->
-0 of 50 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+0 of 49 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
 
 ### Engine
 
@@ -130,15 +130,13 @@ The full Imperial Star Destroyer: 135 guns, 7 engines, shield domes, hangars and
 - [Textures](../05-content/asset-pipeline/textures.md)
   - [ ] wear channels, window emissive, streaming.
 - [Ship file format](../05-content/ship-file-format.md)
-  - [ ] hangars, damage states, the full Star Destroyer.
+  - [ ] hangars and launchers (built in M3), damage states, the full Star Destroyer. *(being built)*
 - [Millennium Falcon (YT-1300f)](../05-content/ships/star-wars/millennium-falcon.md)
   - [ ] hull recipe, two turrets with occlusion masks, station control of each.
-- [Mon Calamari star cruiser](../05-content/ships/star-wars/mon-calamari-cruiser.md)
-  - [ ] Hangar one can fly into, tractor beams, torpedoes.
 - [Imperial I-class Star Destroyer](../05-content/ships/star-wars/star-destroyer.md)
   - [ ] full recipe, greebles, hangar openings, reactor, domes, section break-up.
 - [TIE/ln starfighter](../05-content/ships/star-wars/tie-fighter.md)
-  - [ ] instanced squadrons and low-detail versions, spawned beside the Star Destroyer; launching from its hangar comes in M6.
+  - [ ] instanced squadrons and low-detail versions, spawned beside the Star Destroyer; launching from its hangar was built in M3.
 - [T-65B X-wing](../05-content/ships/star-wars/x-wing.md)
   - [ ] torn edges and inner structure where a wing or the nose breaks off.
 <!-- steps:end -->

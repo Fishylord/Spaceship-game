@@ -8,6 +8,8 @@ SceneFeed::SceneFeed(Access& access) : access_(access) {
 }
 SceneFeed::~SceneFeed() { access_.on_state = [] {}; }
 
+constexpr u64 kTrailTicks = 6;  // a point of a missile's trail every tenth of a second
+
 void SceneFeed::write() {  // simulation thread
     const World& w = access_.world;
     const bool ticked = w.tick != tick_;
@@ -47,6 +49,9 @@ void SceneFeed::write() {  // simulation thread
             o.stance = pilot ? pilot->stance : Stance::None;
             o.doing = pilot ? pilot->doing : Doing::Waiting;
             o.manned = pilot && pilot->manned;
+            const Berth* berth = w.reg.try_get<Berth>(e);
+            o.berth = berth ? berth->phase : BerthPhase::Out;
+            o.inside = o.berth == BerthPhase::Inside && !o.manned;  // the player's ship waits in the opening
             o.foe = pilot && pilot->foe.id ? w.path_of(pilot->foe.id) : "";
             o.pos1 = t.pos_m;
             o.rot1 = t.rot;
@@ -70,6 +75,10 @@ void SceneFeed::write() {  // simulation thread
             o.destroyed = hull && hull->destroyed;
             o.gone = hull ? hull->gone : 0;
             o.wreck = hull && hull->from.id;
+            o.asked = berth && berth->asked;
+            o.home = berth ? berth->home.id : 0;
+            o.missiles = o.launchers = o.hangars = 0;
+            o.recalled = false;
             if (o.wreck) for (u32 k = 0; k < o.type->turrets.size(); ++k) if (!(o.gone >> o.type->turrets[k].zone & 1)) {  // the turrets on a piece went with it
                 SceneTurret lost;
                 lost.index = k;
@@ -93,6 +102,10 @@ void SceneFeed::write() {  // simulation thread
                 const WeaponType* weapon = w.catalog->weapon(o.type->turret_kinds[o.type->turrets[turret->index].kind].weapon);
                 o.turrets.push_back({turret->index, turret->health_frac, turret->turn_deg, turret->raise_deg, turret->turn_dps, turret->raise_dps, weapon ? 1 - std::clamp(turret->wait_s / weapon->interval_s, 0.f, 1.f) : 1, turret->aim_m, turret->state});
             }
+        } else if (const Launcher* tube = w.reg.try_get<Launcher>(e)) {
+            if (const auto owner = where.find(w.reg.get<Parent>(e).owner.id); owner != where.end() && tube->health_frac > 0) { s.ships[owner->second].missiles += tube->loaded; ++s.ships[owner->second].launchers; }
+        } else if (const Hangar* bay = w.reg.try_get<Hangar>(e)) {
+            if (const auto owner = where.find(w.reg.get<Parent>(e).owner.id); owner != where.end() && !bay->lost) { ++s.ships[owner->second].hangars; s.ships[owner->second].recalled |= bay->recall; }
         } else if (const Engine* engine = w.reg.try_get<Engine>(e)) {
             const auto owner = where.find(w.reg.get<Parent>(e).owner.id);
             const Gimbal* gimbal = w.reg.try_get<Gimbal>(e);
@@ -106,6 +119,25 @@ void SceneFeed::write() {  // simulation thread
     s.ships.resize(n);
     s.shots.clear();
     for (const Shot& one : w.shots) if (const WeaponType* t = w.catalog->weapon(one.weapon)) s.shots.push_back({one.pos_m, one.velocity_mps, t->colour, t->length_m, t->width_m, float(one.age * kTickSeconds)});
+    size_t flying = 0;
+    s.missiles.resize(w.missiles.size());
+    for (const Missile& m : w.missiles) {
+        const WeaponType* t = w.catalog->weapon(m.weapon);
+        if (!t || !t->flight) continue;
+        SceneMissile& o = s.missiles[flying++];
+        const auto [mine, fresh] = trails_.try_emplace(m.id);
+        if (fresh) mine->second.drift = m.velocity_mps - to_double(m.nose) * double(t->flight->eject_mps);
+        auto& past = mine->second.at;
+        if (ticked) for (DVec3& p : past) p = p + mine->second.drift * kTickSeconds;
+        if (ticked && w.tick % kTrailTicks == 0) {
+            if (m.push > 0.05f) past.insert(past.begin(), m.pos_m - to_double(m.nose) * double(t->flight->body_m * 0.5f));
+            else if (!past.empty()) past.pop_back();
+            if (past.size() > 20) past.resize(20);
+        }
+        o = {m.id, m.target.id, m.owner.id, t, m.side, m.pos_m, m.velocity_mps, m.nose, m.turn_radps, m.jets, m.push, float(m.age * kTickSeconds), m.target.id && m.lost_s <= 0, past};
+    }
+    s.missiles.resize(flying);
+    if (trails_.size() > w.missiles.size()) std::erase_if(trails_, [&](const auto& k) { return !w.missile(k.first); });
     s.scars.clear();
     for (const Scar& c : w.scars) s.scars.push_back({c.ship.id, c.zone, c.kind, c.at, c.normal, c.size_m, c.depth, c.heat, double(c.tick) * kTickSeconds});
     s.net.clear();
@@ -132,6 +164,15 @@ void SceneFeed::write() {  // simulation thread
         else if (e->type == "shield.down") text = "Shield down: " + e->data.value("facing", "");
         else if (e->type == "shield.torn") { text = "Shield torn: " + e->data.value("facing", ""); if (const int n = e->data.value("layers", 1); n > 1) text += std::format(", layer {} of {}", e->data.value("layer", 1), n); }
         else if (e->type == "target.lost") text = "Target lost";
+        else if (e->type == "missile.launched") { const WeaponType* t = w.catalog->weapon(e->data.value("weapon", "")); text = (t ? t->name : "Missile") + (e->data.value("target", "").empty() ? " away, not locked" : " away"); }
+        else if (e->type == "missile.shot_down") text = "Your missile was shot down";
+        else if (e->type == "missile.spent") text = "Your missile missed";
+        else if (e->type == "missile.hit" && e->data.is_object()) { text = "Hit by a missile"; const std::string by = e->data.value("by", ""); fresh.push_back({e->type, by, std::string("Your missile hit ") + e->subject.substr(e->subject.rfind('/') + 1)}); }
+        else if (e->type == "weapon.empty") text = "Guns are empty";
+        else if (e->type == "hangar.caught") { fresh.push_back({e->type, e->data.value("craft", ""), "Tractor beam has you"}); }
+        else if (e->type == "hangar.landed") { fresh.push_back({e->type, e->data.value("craft", ""), "Landed: repairs, fuel and weapons"}); }
+        else if (e->type == "hangar.launched") { fresh.push_back({e->type, e->data.value("craft", ""), "Ready and launched"}); }
+        else if (e->type == "hangar.lost") text = "Hangar lost";
         else if (e->type == "turret.destroyed") {
             text = "Turret destroyed: " + e->data.value("turret", "");
             const u64 id = w.id_of(e->subject);

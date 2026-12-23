@@ -107,7 +107,7 @@ A broadside fighter: launch torpedoes while closing, then turn and circle. Its t
 
 ## Build steps
 
-1. [~] M9: hull bays, macrocannon salvos, lances, torpedoes, void layers. Hull and lances were built in M2.
+1. [~] M9: hull bays, macrocannon salvos, lances, torpedoes, void layers. Hull and lances were built in M2, the six torpedo tubes in M3.
 2. M9: broadside doctrine; fight the Star Destroyer and tune to the 8 to 15 minute target.
 3. M10: ornament, interior-lit ports, muzzle and drive effects.
 

@@ -35,14 +35,16 @@ The id is the name used in ship files and rules. No other spelling is allowed.
 | XX-9 battery (Star Destroyer, 60 mounts) | `turbolaser_battery` | 2,500 m/s | 8 km | 150 | 3 s per barrel, 2 barrels in turn |
 | Heavy turbolaser turret | `turbolaser_heavy` | 3,000 m/s | 15 km | 1,500 | 4 s per barrel |
 | Ion cannon | `ion_cannon` | 2,500 m/s | 10 km | 1,000 ion | 5 s per barrel |
-| Proton torpedo | `proton_torpedo` | 600 m/s, guided | 6 km | 800 | 3 s |
-| Concussion missile | `concussion_missile` | 900 m/s, guided | 5 km | 400 | 2 s |
+| Proton torpedo | `proton_torpedo` | 650 m/s, guided | 5 km | 700 | 1.5 s |
+| Concussion missile | `concussion_missile` | 900 m/s, guided | 4.5 km | 320 | 1 s |
 | Point defence gun | `pd_gun` | 1,800 m/s | 3 km | 8 | 0.1 s |
 | Lascannon (Fury) | `lascannon` | 2,500 m/s | 4 km | 60 | 1 s per barrel |
 | Laser battery (Sword) | `laser_battery` | 3,000 m/s | 12 km | 1,000 | 4 s per barrel |
 | Macrocannon shell | `macrocannon` | 2,000 m/s | 20 km | 4,000 | salvo every 12 s |
 | Lance | `lance` | instant beam | 18 km | 6,000 per second for 2 s | 25 s |
-| Capital torpedo | `capital_torpedo` | 300 m/s, guided | 40 km | 40,000 | 90 s |
+| Fury missile | `fury_missile` | 750 m/s, guided | 5 km | 680 | 1.2 s |
+| Heavy proton torpedo (Mon Calamari) | `heavy_torpedo` | 380 m/s, guided | 14 km | 9,000 | 130 s per tube |
+| Plasma torpedo (Lunar) | `plasma_torpedo` | 300 m/s, guided | 16 km | 20,000 | 150 s per tube |
 
 The source calls the XX-9 a "heavy" battery. It gets its own row because 60 of them at full heavy-turret strength would multiply the ship's firepower about seven times and break the fight lengths below. The Falcon, Fury and Sword weapon rows are estimates that no balance model has tested.
 

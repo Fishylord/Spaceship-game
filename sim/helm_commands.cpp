@@ -294,6 +294,11 @@ std::optional<Json> ship_view(const World& w, u64 id, std::string_view name) {
             const WeaponType* t = w.catalog->weapon(g->weapon);
             j["guns"].push_back({{"id", w.get<Name>(p)->id}, {"weapon", g->weapon}, {"name", t ? t->name : ""}, {"health_pct", tidy(100 * g->health_frac)}});
         }
+        if (f->rounds_max) { j["rounds"] = f->rounds; j["rounds_max"] = f->rounds_max; }
+        j["seeker_s"] = tidy(f->seeker_s);
+        j["launchers"] = Json::array();
+        for (const u64 p : w.children(id)) if (const Launcher* l = w.get<Launcher>(p))
+            j["launchers"].push_back({{"id", w.get<Name>(p)->id}, {"weapon", l->weapon}, {"loaded", l->loaded}, {"most", l->most}, {"wait_s", tidy(l->wait_s)}, {"next_in_s", l->loaded < l->most && l->restock_s > 0 ? Json(tidy(l->restock_s - l->restocked_s)) : Json()}, {"health_pct", tidy(100 * l->health_frac)}});
         return j;
     }
     auto turret_groups = [&] {  // per kind: how many still stand
@@ -351,6 +356,9 @@ std::optional<Json> ship_view(const World& w, u64 id, std::string_view name) {
         j["target"] = "";
         j["locked"] = false;
         j["self_choose"] = "";
+        j["rounds"] = ""; j["rounds_pct"] = 0; j["rounds_low"] = false;
+        j["tubes"] = ""; j["tubes_state"] = ""; j["tubes_ready"] = false; j["lock_pct"] = 0;
+        j["bay"] = ""; j["berth"] = ""; j["incoming"] = "";
         j["side"] = w.get<Ship>(id)->side;
         if (const FireControl* f = w.get<FireControl>(id)) {
             j["adjust"] = f->adjust;
@@ -374,6 +382,43 @@ std::optional<Json> ship_view(const World& w, u64 id, std::string_view name) {
             }
             j["target"] = f->target.id ? w.path_of(f->target.id).substr(w.path_of(f->target.id).rfind('/') + 1) : "";
             j["locked"] = f->locked;
+            if (f->rounds_max) {
+                j["rounds"] = f->rounds ? std::format("Gas for {} shots", f->rounds) : std::string("Guns are empty");
+                j["rounds_pct"] = tidy(100.0 * f->rounds / f->rounds_max);
+                j["rounds_low"] = f->rounds * 5 < f->rounds_max;
+            }
+            u32 loaded = 0, most = 0;
+            float next = 1e9f, wait = 1e9f;
+            const WeaponType* kind = nullptr;
+            for (const u64 p : w.children(id)) if (const Launcher* l = w.get<Launcher>(p); l && l->health_frac > 0) {
+                loaded += l->loaded; most += l->most;
+                if (const WeaponType* t = w.catalog->weapon(l->weapon)) kind = t;
+                if (l->loaded) wait = std::min(wait, l->wait_s);
+                if (l->loaded < l->most && l->restock_s > 0) next = std::min(next, l->restock_s - l->restocked_s);
+            }
+            if (most && kind && kind->flight) {
+                const float need = kind->flight->lock_s, have = std::min(1.f, f->seeker_s / std::max(0.01f, need));
+                const std::string more = next < 1e8f ? std::format("next in {:.0f} s", next) : "";
+                j["tubes"] = std::format("{}: {} of {}", kind->name, loaded, most);
+                j["lock_pct"] = loaded ? tidy(100 * have) : 0;
+                j["tubes_ready"] = loaded && have >= 1 && wait <= 0;
+                j["tubes_state"] = !loaded ? (more.empty() ? "Empty: land to load new ones (L)" : "Empty, " + more) : !f->target.id ? "No target" + (more.empty() ? "" : ", " + more) : have >= 1 ? "Locked: launch (F)" : have > 0 ? "Locking" : "Keep the target in front";
+            }
+        }
+        for (const u64 p : w.children(id)) if (const Hangar* h = w.get<Hangar>(p)) {
+            const auto craft = type != w.catalog->ships.end() && h->index < type->second.hangars.size() ? w.catalog->ships.find(type->second.hangars[h->index].craft) : w.catalog->ships.end();
+            j["bay"] = h->lost ? std::string("Hangar lost") : std::format("{}: {} inside, {} out{} (H)", craft == w.catalog->ships.end() ? "Hangar" : craft->second.name, h->stored, h->out, h->recall ? ", coming home" : "");
+        }
+        if (const Berth* b = w.get<Berth>(id)) j["berth"] = b->phase == BerthPhase::Coming ? "Tractor beam has you" : b->phase == BerthPhase::Inside ? std::format("In the hangar: ready in {:.0f} s", std::max(0.f, b->timer_s)) : b->phase == BerthPhase::Leaving ? "Leaving the hangar" : b->asked ? "Landing: fly to the hangar of a carrier" : "";
+        {
+            int coming = 0;
+            double soon = 1e9;
+            for (const Missile& m : w.missiles) if (m.target.id == id) {
+                ++coming;
+                const DVec3 d = w.get<Transform>(id)->pos_m - m.pos_m;
+                if (const double close = dot(m.velocity_mps - b->velocity_mps, normalized(d)); close > 1) soon = std::min(soon, length(d) / close);
+            }
+            if (coming) j["incoming"] = coming == 1 ? (soon < 1e8 ? std::format("Missile, {:.0f} s", soon) : "Missile behind you") : soon < 1e8 ? std::format("{} missiles, first in {:.0f} s", coming, soon) : std::format("{} missiles", coming);
         }
         if (const Hull* h = w.get<Hull>(id)) j["hull_pct"] = tidy(100 * h->structure / std::max(1.f, h->structure_max));
         if (const Shield* shield = w.get<Shield>(id); shield && shield->strength > 0) {

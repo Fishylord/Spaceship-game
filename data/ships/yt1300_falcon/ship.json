@@ -32,5 +32,6 @@
   "thrusters": [
     {"id": "rcs_bow", "use": "rcs", "at": {"right_m": 4, "up_m": 0, "fwd_m": 15}, "mirror": ["right"]},
     {"id": "rcs_side", "use": "rcs", "at": {"right_m": 11.5, "up_m": 0, "fwd_m": -5}, "mirror": ["right"]}
-  ]
+  ],
+  "launchers": [{"id": "missile", "weapon": "concussion_missile", "rounds": 4, "restock_s": 75, "at": {"right_m": 0.75, "up_m": 0, "fwd_m": 12}, "mirror": ["right"], "hp": 60}]
 }

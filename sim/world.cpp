@@ -117,7 +117,7 @@ const std::vector<Rig>& World::rigs() {
     rigs_.clear();
     std::unordered_map<u64, size_t> where;
     for (const auto& [id, e] : ordered()) {  // an owner always has a lower id than what belongs to it
-        if (reg.all_of<Transform, RigidBody>(e)) { where[id] = rigs_.size(); rigs_.push_back({id, e, {}, {}, {}, {}, {}}); }
+        if (reg.all_of<Transform, RigidBody>(e)) { where[id] = rigs_.size(); rigs_.push_back({id, e, {}, {}, {}, {}, {}, {}, {}}); }
         else if (const Parent* p = reg.try_get<Parent>(e))
             if (const auto it = where.find(p->owner.id); it != where.end()) {
                 Rig& r = rigs_[it->second];
@@ -126,6 +126,8 @@ const std::vector<Rig>& World::rigs() {
                 else if (reg.all_of<Gun>(e)) r.guns.push_back(e);
                 else if (reg.all_of<Turret>(e)) r.turrets.push_back(e);
                 else if (reg.all_of<Module>(e)) r.modules.push_back(e);
+                else if (reg.all_of<Launcher>(e)) r.launchers.push_back(e);
+                else if (reg.all_of<Hangar>(e)) r.hangars.push_back(e);
             }
     }
     return rigs_;
@@ -138,7 +140,8 @@ void World::step(Jobs& jobs) {
     auto news = jobs.collect<Event>(u32(all.size()), 16, Priority::High, [&](u32 begin, u32 end, std::vector<Event>& out) {
         for (u32 i = begin; i < end; ++i) {
             move_alone(*this, all[i], moves_[i], out);
-            if (const Ship* ship = reg.try_get<Ship>(all[i].e))
+            const Berth* berth = reg.try_get<Berth>(all[i].e);
+            if (const Ship* ship = reg.try_get<Ship>(all[i].e); ship && (!berth || berth->phase == BerthPhase::Out))  // in and close to a hangar nothing bumps into anything
                 if (const auto type = catalog->ships.find(ship->type); type != catalog->ships.end()) moves_[i].radius_m = type->second.radius_m;
         }
     });
@@ -163,6 +166,7 @@ void World::step(Jobs& jobs) {
         }
     });
     Battle(*this, jobs).run();
+    run_hangars(*this);
     ++tick;
 }
 
@@ -186,6 +190,13 @@ StateHash World::hash() const {
         Hasher section;
         for (const Shot& s : shots) hash_fields(shot_type(), &s, section);
         h.sections.emplace_back("shots", section.digest());
+        total.value(h.sections.back().second);
+    }
+    if (!missiles.empty() || air > 0) {
+        Hasher section;
+        section.value(air);
+        for (const Missile& m : missiles) hash_fields(missile_type(), &m, section);
+        h.sections.emplace_back("missiles", section.digest());
         total.value(h.sections.back().second);
     }
     if (!net.empty()) {
@@ -216,10 +227,12 @@ Json World::save() const {
     }
     Json flying = Json::array();
     for (const Shot& s : shots) flying.push_back(to_json(shot_type(), &s, this, JsonMode::Exact));
+    Json guided = Json::array();
+    for (const Missile& m : missiles) guided.push_back(to_json(missile_type(), &m, this, JsonMode::Exact));
     Json torn = Json::array(), marks = Json::array();
     for (const Scar& c : scars) marks.push_back(to_json(scar_type(), &c, this, JsonMode::Exact));
     for (const NetCell& t : net) torn.push_back(to_json(net_cell_type(), &t, this, JsonMode::Exact));
-    return {{"format", kSnapshotFormat}, {"tick", tick}, {"seed", seed}, {"next_id", next_id_}, {"entities", std::move(list)}, {"next_shot", next_shot_}, {"shots", std::move(flying)}, {"net", std::move(torn)}, {"scars", std::move(marks)}};
+    return {{"format", kSnapshotFormat}, {"tick", tick}, {"seed", seed}, {"next_id", next_id_}, {"entities", std::move(list)}, {"next_shot", next_shot_}, {"shots", std::move(flying)}, {"net", std::move(torn)}, {"scars", std::move(marks)}, {"missiles", std::move(guided)}, {"air", air}};
 }
 
 std::optional<Error> World::load(const Json& s) {
@@ -247,6 +260,8 @@ std::optional<Error> World::load(const Json& s) {
         next.next_id_ = s.at("next_id");
         next.next_shot_ = s.value("next_shot", u64(1));
         for (const auto& v : s.value("shots", Json::array())) if (auto e = from_json(shot_type(), v, &next.shots.emplace_back(), nullptr, JsonMode::Exact)) return e;
+        for (const auto& v : s.value("missiles", Json::array())) if (auto e = from_json(missile_type(), v, &next.missiles.emplace_back(), nullptr, JsonMode::Exact)) return e;
+        next.air = s.value("air", 0.f);
         for (const auto& v : s.value("net", Json::array())) if (auto e = from_json(net_cell_type(), v, &next.net.emplace_back(), nullptr, JsonMode::Exact)) return e;
         for (const auto& v : s.value("scars", Json::array())) if (auto e = from_json(scar_type(), v, &next.scars.emplace_back(), nullptr, JsonMode::Exact)) return e;
     } catch (const nlohmann::json::exception& e) {
@@ -264,6 +279,8 @@ void World::become(World& next) {
     next_id_ = next.next_id_;
     next_shot_ = next.next_shot_;
     shots = std::move(next.shots);
+    missiles = std::move(next.missiles);
+    air = next.air;
     net = std::move(next.net);
     net_table_.rebuild(net);
     scars = std::move(next.scars);
@@ -311,6 +328,10 @@ std::string World::save_bytes() const {
     w.value(u32(scar_type().fields.size()));
     w.value(u32(scars.size()));
     for (const auto& f : scar_type().fields) for (const Scar& c : scars) write_field(f, &c, w);
+    w.value(air);
+    w.value(u32(missile_type().fields.size()));
+    w.value(u32(missiles.size()));
+    for (const auto& f : missile_type().fields) for (const Missile& m : missiles) write_field(f, &m, w);
     return std::move(w.data);
 }
 
@@ -363,6 +384,13 @@ std::optional<Error> World::load_bytes(std::string_view bytes) {
             if (r.at < r.data.size() && r.value<u32>() == scar_type().fields.size()) {
                 next.scars.resize(r.value<u32>());
                 for (const auto& f : scar_type().fields) for (Scar& c : next.scars) read_field_bytes(f, &c, r);
+                if (r.at < r.data.size()) {
+                    next.air = r.value<float>();
+                    if (r.value<u32>() == missile_type().fields.size()) {
+                        next.missiles.resize(r.value<u32>());
+                        for (const auto& f : missile_type().fields) for (Missile& m : next.missiles) read_field_bytes(f, &m, r);
+                    }
+                }
             }
         }
     } catch (const std::exception& e) {

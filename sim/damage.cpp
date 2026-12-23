@@ -63,15 +63,20 @@ void Battle::hurt_part(const Body& body, entt::entity part, float amount) {
         e->health_frac = std::max(0.f, e->health_frac - amount / (e->thruster ? hp * 0.5f : hp));
         if (e->health_frac <= 0 && !e->thruster) w_.emit("engine.disabled", w_.reg.get<Parent>(part).owner.id ? w_.id_of(w_.path_of(body.rig->id) + "/engines/" + w_.reg.get<Name>(part).id) : 0, {{"cause", "destroyed"}});
     } else if (Gun* g = w_.reg.try_get<Gun>(part)) g->health_frac = std::max(0.f, g->health_frac - amount / std::max(0.1f, g->hp_max));
+    else if (Launcher* tube = w_.reg.try_get<Launcher>(part)) tube->health_frac = std::max(0.f, tube->health_frac - amount / std::max(0.1f, tube->hp_max));
+}
+
+// Where an engine, a gun or a launch tube sits.
+Vec3 Battle::place_of(entt::entity part) const {
+    if (const Engine* e = w_.reg.try_get<Engine>(part)) return e->pos_m;
+    if (const Gun* g = w_.reg.try_get<Gun>(part)) return g->pos_m;
+    return w_.reg.get<Launcher>(part).pos_m;
 }
 
 // Whatever still works inside a zone, or in the whole ship, stops working.
 void Battle::silence(const Body& body, const std::function<bool(entt::entity)>& in) {
-    for (const auto* list : {&body.rig->engines, &body.rig->guns})
-        for (const auto p : *list) {
-            const Engine* e = w_.reg.try_get<Engine>(p);
-            if (in(zone_at(body, e ? e->pos_m : w_.reg.get<Gun>(p).pos_m))) hurt_part(body, p, 1e9f);
-        }
+    for (const auto* list : {&body.rig->engines, &body.rig->guns, &body.rig->launchers})
+        for (const auto p : *list) if (in(zone_at(body, place_of(p)))) hurt_part(body, p, 1e9f);
     for (const auto p : body.rig->turrets) {
         const Turret& t = w_.reg.get<Turret>(p);
         if (t.index < body.type->turrets.size() && in(zone_of(body, body.type->turrets[t.index].zone))) hurt_turret(body, p, 1e9f);
@@ -133,7 +138,7 @@ void Battle::blast_inside(const Body& body, DVec3 centre, float power, float rad
     }
     for (const auto& [e, close] : near) wound(body, e, power * close / sum);
     auto reach = [&](Vec3 at) { return power * 0.5f * (1 - float(length(to_double(at) - centre)) / radius); };
-    for (const auto* list : {&body.rig->engines, &body.rig->guns}) for (const auto p : *list) { const Engine* e = w_.reg.try_get<Engine>(p); hurt_part(body, p, reach(e ? e->pos_m : w_.reg.get<Gun>(p).pos_m)); }
+    for (const auto* list : {&body.rig->engines, &body.rig->guns, &body.rig->launchers}) for (const auto p : *list) hurt_part(body, p, reach(place_of(p)));
     for (const auto p : body.rig->turrets) hurt_turret(body, p, reach(w_.reg.get<Turret>(p).pos_m));
     for (const auto p : body.rig->modules) hurt_module(body, p, reach(w_.reg.get<Module>(p).pos_m));
 }
@@ -218,10 +223,9 @@ void Battle::lose(const Body& body) {
     hull.destroyed = hull.loose = true;
     hull.structure = 0;
     for (const auto e : body.rig->modules) { Module& m = w_.reg.get<Module>(e); m.health_frac = 0; m.fuse_s = -1; }
-    for (const auto* list : {&body.rig->engines, &body.rig->guns}) for (const auto p : *list) {
-        if (Engine* e = w_.reg.try_get<Engine>(p)) e->health_frac = 0;
-        else w_.reg.get<Gun>(p).health_frac = 0;
-    }
+    for (const auto p : body.rig->engines) w_.reg.get<Engine>(p).health_frac = 0;
+    for (const auto p : body.rig->guns) w_.reg.get<Gun>(p).health_frac = 0;
+    for (const auto p : body.rig->launchers) w_.reg.get<Launcher>(p).health_frac = 0;
     for (const auto p : body.rig->turrets) { Turret& t = w_.reg.get<Turret>(p); t.health_frac = t.turn_dps = t.raise_dps = 0; }
     Zone* weakest = nullptr;
     for (const auto e : body.rig->zones) {
@@ -433,10 +437,9 @@ Battle::Outcome Battle::hurt(const Body& body, DVec3 at, DVec3 along, const Touc
             if (const double in = inside_box(at, along, depth, one.low, one.high); in > 0) wound(body, e, float(b.pierce * f * in / b.depth_m / f));  // what leaves the far side is wasted
         }
         const double reach = std::clamp(body.type->length_m * 0.04, 0.4, 40.0);
-        for (const auto* list : {&body.rig->engines, &body.rig->guns})
+        for (const auto* list : {&body.rig->engines, &body.rig->guns, &body.rig->launchers})
             for (const auto p : *list) {
-                const Engine* e = w_.reg.try_get<Engine>(p);
-                const DVec3 to = to_double(e ? e->pos_m : w_.reg.get<Gun>(p).pos_m) - at;
+                const DVec3 to = to_double(place_of(p)) - at;
                 if (length(to - along * std::clamp(dot(to, along), 0.0, depth)) < reach) hurt_part(body, p, b.pierce * f);
             }
         for (const auto p : body.rig->modules) {

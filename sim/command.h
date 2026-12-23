@@ -83,6 +83,8 @@ void register_weapon_commands(CommandRegistry& r);
 
 // Gives a ship the parts, mass and handling of its type. Used on spawning, and again when the ship file changes.
 void fit_out(Tx& tx, u64 ship, const ShipType& type);
+void make_whole(Tx& tx, u64 ship);  // everything repaired, nothing broken off
+void rearm(Tx& tx, u64 ship);       // guns, tubes and tanks full
 
 // Values worked out from several parts, such as /ships/red_1/motion. Null if this object has no such view.
 std::optional<Json> ship_view(const World& world, u64 id, std::string_view name);

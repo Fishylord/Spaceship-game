@@ -23,7 +23,7 @@ A 65 m heavy interceptor with a crew of three, four lascannons and two missile b
 
 ## Layout
 
-Origin is the centre of mass, 30 m ahead of the stern. All positions are estimates. The guns use weapon id `lascannon` and the bays `concussion_missile` ([baselines](../../../00-foundation/baselines.md#weapons)). Shield, armour and damage values: [defence and damage](../../../02-simulation/defence-damage/README.md). Flight numbers: [handling profiles](../../../02-simulation/flight/handling-profiles.md).
+Origin is the centre of mass, 30 m ahead of the stern. All positions are estimates. The guns use weapon id `lascannon` and the bays `fury_missile` ([baselines](../../../00-foundation/baselines.md#weapons)). Shield, armour and damage values: [defence and damage](../../../02-simulation/defence-damage/README.md). Flight numbers: [handling profiles](../../../02-simulation/flight/handling-profiles.md).
 
 | Part | Count | right_m | up_m | fwd_m | Note |
 | --- | --- | --- | --- | --- | --- |
@@ -80,7 +80,7 @@ Fast for its bulk and hard to kill by fighter standards; turns worse than any St
 
 ## Build steps
 
-1. M9: ship file and recipe; lascannon and missile rules.
+1. M9: ship file and recipe; lascannon and missile rules. Two bays with two missiles each fire since M3.
 2. M9: squadron behaviour against TIE and X-wing to check cross-setting balance.
 3. M10: materials and ornament.
 

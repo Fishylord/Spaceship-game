@@ -10,121 +10,165 @@ status: draft
 
 ## Summary
 
-Missiles and torpedoes are entities that fly with limited thrust and fuel, steer by augmented proportional navigation, see through a seeker that can lose or be fooled, and can be shot down. Capital torpedoes are large objects with their own hit points.
+Missiles and torpedoes fly with a motor, a tank that empties and a seeker with a limited view. They turn only by what they really have: a nozzle that swings while the motor burns, jets on the sides, or fins in air. A fast one that misses cannot come back, because its turn is kilometres wide. All of them can be shot down.
 
 ## Design
 
 ### Flight
 
-A guided weapon has position, velocity, a facing, and a `Guided` component. It is moved by the weapons system, not Jolt, and is inserted into the [target grid](projectiles.md) so guns can hit it. It inherits the launcher's velocity.
+Each missile has a place, a speed, a nose direction and a turn rate. It inherits the speed of its launcher, is pushed out of the tube for `eject_s`, and then its motor lights.
 
-Phases: `eject` (0.3 s, no steering) → `boost` → `homing` → `coast` (fuel out).
+| What turns it | Works when | Who has it |
+| --- | --- | --- |
+| Swinging nozzle (`vector_dps`) | The motor burns | All |
+| Side jets (`jet_dps`, `jet_mps2`), which also push it sideways | There is fuel | Concussion missile, heavy torpedo |
+| Fins (`fin_dps`) | In air, better when fast | Proton torpedo, concussion missile, Fury missile |
+
+The motor pushes along the nose. To bend its path a missile has to point its motor sideways, which costs forward push and takes time (`turn_s`). A missile without side jets must keep its motor burning just to turn. Without fuel in space it goes straight on, whatever its seeker sees.
+
+```text
+turn radius = speed^2 / thrust
+proton torpedo   650 m/s, 150 m/s2 : 2.8 km
+heavy torpedo    380 m/s,  25 m/s2 : 5.8 km
+plasma torpedo   300 m/s,  12 m/s2 : 7.5 km
+X-wing           400 m/s           : about 0.3 km
+```
+
+So a fighter that turns hard in the last seconds is overshot. Fuel (`burn_s`), life (`life_s`) and the seeker's reach set the range: nothing flies for ever.
+
+**In air** drag slows it by `drag * density * speed^2` along its path and 14 times that when it flies sideways, and fins turn it and lift it. A missile that has burnt out loses speed, and with it its turning. No planets exist yet, so air is a setting of the world (`weapon.set_air`) for tests.
 
 ### Guidance
 
-```text
-r = p_target - p_missile          v = v_target - v_missile
-omega = (r x v) / (r . r)                     line-of-sight rotation
-Vc    = -(r . v) / |r|                        closing speed
-a_cmd = N * Vc * (omega x r_hat)              proportional navigation
-      + (N/2) * a_target_normal_to_line_of_sight       augmented term
-a_cmd is clamped to a_lateral_max
-```
-
-`N` is 4. Proportional navigation with N = 3 is optimal for a target that does not manoeuvre; the augmented term covers one that does, and is only used when the sensor track gives a usable acceleration. If `Vc <= 0` the weapon points its thrust along `r_hat` instead. Before homing range, long-range torpedoes steer to the computed intercept point.
-
-Fuel is a Δv budget. Both forward thrust and lateral steering spend it. With none left the weapon coasts in a straight line and can still hit.
-
-### Seeker
-
-| Type | Sees | Weakness |
-| --- | --- | --- |
-| Heat | Engine heat | Flares; poor head-on against cold targets |
-| Auspex or radar | Returns from the hull | Chaff, jamming |
-| Command | The launcher's track | Lost if the launcher loses its track |
-
-The seeker has a cone (half-angle 45°), a range and a maximum tracking rate. Outside any of these it loses lock, holds its last solution for 2 s, then searches its cone and takes the strongest signal of the right side. It updates at 30 Hz.
-
-### Countermeasures
-
-A decoy is a short-lived point with a signature, ejected backwards at 30 m/s, burning 3 s. Every 0.2 s a seeker that sees a decoy rolls, on the weapon's own random stream:
+Proportional navigation: it accelerates across the line of sight in proportion to how fast that line turns.
 
 ```text
-P(switch) = S_decoy / (S_decoy + S_target * resist)
+omega = (r x v) / (r . r)        v: speed of the target seen from the missile
+across = lead * closing speed * (omega x r_hat)          lead = 4
+along  = what is missing to its best speed
 ```
 
-`resist` is 1 for basic seekers, 4 for capital torpedoes. A jammer component reduces seeker range by its strength factor.
+What it wants is then cut down to what motor and jets can give, and the nose never turns so far that the seeker loses the target.
 
-### Fusing and damage
+### Seeker and lock
 
-Contact fuses use the swept test. Proximity fuses trigger at closest approach inside the radius, computed from the segment, not from tick samples. The warhead then enters the [armour](../defence-damage/armour-and-penetration.md) path, or damages by sphere for fragmentation.
+A ship can send a missile off at any time, but it only follows a target that was in front of the tubes (`lock_deg`) and in range for `lock_s`. In flight the target must stay inside the cone (`see_deg` to each side) and reach (`see_m`). If it leaves, the missile steers on for `remember_s`, then gives up, flies straight and destroys itself after `give_up_s`.
 
-### Salvos
+On a great ship it goes for one spot: the section the pilot is attacking, the hull under the player's reticle, or else a section whose shield is worn ([batteries](turrets/fire-control.md) choose in the same way).
 
-A salvo order launches several weapons with a spread of approach points: each gets an offset angle around the line of sight, removed at 2 km from impact, so point defence faces several directions. Launch ticks can be set so different launchers arrive together.
+### Hits
 
-### Capital torpedoes
+Contact and near bursts use the path flown in the tick, not its end point. A direct hit goes through [shield layers](../defence-damage/shields/shield-net.md), as many as `layers` says, and then [armour](../defence-damage/armour-and-penetration.md). `proximity_m` bursts missiles made against fighters beside their target.
 
-A Warhammer ship torpedo is about 60 m long (estimate), with 600 hit points, a hull shape, an engine that can be shot out (then it coasts), and a warhead with a 30% chance to detonate when destroyed. It flies at 300 m/s to 40 km, 133 s, so there is real time to dodge, intercept or screen. Lunar prow tubes: 6 (estimate, count not found). Each does 40,000 every 90 s: 6 tubes = 2,670 per second if all hit.
+### Being shot down
 
-Killing one takes 75 point defence hits or 4 light turbolaser hits. Point defence hit chance on it at 2 km with 4 mrad error: σ = 8 m, area 78 m², p = 1 − exp(−78 / (2π × 64)) = 0.18. One gun then does 0.18 × 10 × 8 = 14 per second, and the torpedo is inside 3 km for 10 s. About 5 guns are needed per torpedo, 30 for a salvo. See [point defence](point-defence.md).
+A missile has `hp` and `size_m`. Enemy bolts, shells and flak bursts can hit it. The [point defence](point-defence.md) goes for it first. A few heavy torpedoes mostly die on the way, a dozen at once mostly arrive.
+
+### Ammunition
+
+| Ship | Gas or shells | Tubes | New ones |
+| --- | --- | --- | --- |
+| X-wing | 4,000 shots, about 17 minutes of holding the trigger with one gun after the other | 2 × 3 proton torpedoes | Only in a [hangar](../ship-systems/hangars.md) |
+| TIE/ln | 2,600 shots | None | Only in a hangar |
+| Falcon | Does not run dry | 2 × 4 concussion missiles | 75 s each per tube |
+| Fury | Does not run dry | 2 × 2 missiles | 110 s each per tube |
+| Mon Calamari cruiser | Does not run dry | 4 × 1 heavy proton torpedo | 130 s |
+| Lunar cruiser | Does not run dry | 6 × 1 plasma torpedo | 150 s |
+
+The six torpedoes of the X-wing and the eight missiles of the Falcon are the published numbers. How many shots the gas of a blaster gives is stated nowhere we found; it is set so that most fights end first. New missiles come up from a magazine only while the ship's magazine and power last. Falcon and Fury pay for guns that never run dry with weaker hits on great ships ([classes](../../04-control/ai/battle-pilots.md)), and the fixed guns of the Fury with less help in aiming ([fire adjustment](fire-adjustment.md)).
+
+### Looks
+
+Each kind has its own body, turned and dressed by `engine/missile_models.cpp`. The flame follows the motor, side jets fire where it pushes, and the trail stays where the motor burnt, so a hard turn draws its curve. Missiles that come for the player get a red mark with their distance, an arrow when they are off the picture, and a line on the [HUD](../../04-control/ui/hud.md).
+
+![torpedo and missiles](../../images/guided-weapons/2026-12-23%20torpedo%20and%20missiles.png)
+
+*2026-12-23: proton torpedo, concussion missile and Fury missile.*
+
+![plasma torpedoes](../../images/guided-weapons/2026-12-23%20plasma%20torpedoes%20leave%20the%20prow.png)
+
+*2026-12-23: six plasma torpedoes, 60 m long, leave the Lunar cruiser.*
+
+### Later
+
+- **Decoys and jamming.** A seeker that sees a decoy switches with `S_decoy / (S_decoy + S_target * resist)`.
+- **Salvos that spread** and arrive together from several sides.
 
 ## Parameters
 
-| Weapon | Speed | Lateral accel | Burn | Hit points | Source |
-| --- | --- | --- | --- | --- | --- |
-| Proton torpedo | 600 m/s | 200 m/s² | 10 s | 30 | speed [baselines](../../00-foundation/baselines.md#weapons), rest tuned |
-| Concussion missile (Falcon, Fury) | 900 m/s | 300 m/s² | 8 s | 15 | estimate |
-| Capital torpedo | 300 m/s | 15 m/s² | 150 s | 600 | speed baselines, rest estimate |
+In `weapons` of `data/weapons.json`, under `flight`; a change applies while the game runs.
 
-A warhead can break several [layers of a shield](../defence-damage/shields/shield-net.md) with one hit (`layers` in `data/weapons.json`). That is what makes up for few shots and slow or no reloading; the numbers are set when they fly.
+| Weapon | Best speed | Thrust | Burn | Life | Turning | Hit points | Source |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Proton torpedo | 650 m/s | 150 m/s² | 7 s | 14 s | 55°/s | 14 | tuned |
+| Concussion missile | 900 m/s | 320 m/s² | 4.5 s | 9 s | 110°/s and 60 from jets | 9 | tuned |
+| Fury missile | 750 m/s | 210 m/s² | 6 s | 12 s | 70°/s | 20 | tuned |
+| Heavy proton torpedo | 380 m/s | 22 m/s² | 38 s | 60 s | 9°/s and 3 from jets | 700 | tuned |
+| Plasma torpedo | 300 m/s | 12 m/s² | 55 s | 90 s | 3.5°/s | 1,800 | tuned |
 
-`N` = 4 (range 3 to 5, [JHU/APL](https://www.jhuapl.edu/sites/default/files/2024-09/29-01-Palumbo_Homing.pdf), [Wikipedia](https://en.wikipedia.org/wiki/Proportional_navigation)). Turn radius at full speed is v²/a: 1.8 km for the proton torpedo, 6 km for the capital torpedo, so agile targets can out-turn both.
+`lead` is 4 (3 to 5, [JHU/APL](https://www.jhuapl.edu/sites/default/files/2024-09/29-01-Palumbo_Homing.pdf), [Wikipedia](https://en.wikipedia.org/wiki/Proportional_navigation)).
 
 ## Data
 
 ```cpp
-struct Guided { u32 target, launcher; u8 phase, seeker; float dv_left_mps, a_lat_max,
-                lost_s, hp; DVec3 last_solution; RandomStream rng; };
+struct Launcher { Vec3 pos_m, axis; std::string weapon; float hp_max, health_frac; u32 loaded, most; float wait_s, restock_s, restocked_s; };
+struct Missile  { u64 id; EntityRef owner; u32 weapon; EntityRef target; i32 zone; Vec3 spot; DVec3 pos_m, velocity_mps; Vec3 nose, turn_radps; float fuel_s, hp, lost_s; };
+```
+
+In a ship file:
+
+```json
+{ "gun_rounds": 4000,
+  "launchers": [ {"id": "torpedo", "weapon": "proton_torpedo", "rounds": 3, "restock_s": 0, "at": {"right_m": 0.45, "up_m": -0.35, "fwd_m": 2.2}, "mirror": ["right"]} ] }
 ```
 
 ## Commands
 
 | Command | Arguments | Effect |
 | --- | --- | --- |
-| `weapon.launch_salvo` | `group`, `target`, `count`, `spread_deg`, `arrive_tick` | Launches a shaped salvo |
-| `weapon.deploy_countermeasure` | `ship`, `kind`, `count` | Ejects decoys |
-| `weapon.set_jammer` | `ship`, `on` | Switches jamming |
+| `weapon.launch` | `ship`, `count` | Sends missiles off, one tube after the other |
+| `weapon.spawn_missile` | `weapon`, `at`, `face`, `velocity`, `owner`, `target`, `side` | One missile in space, for tests |
+| `weapon.set_rounds` | `ship`, `share` | How full guns and tubes are, for tests |
+| `weapon.set_air` | `density` | Air everywhere, for tests |
 
 ## Queries and events
 
 | Path or event | Returns or carries |
 | --- | --- |
-| `/guided?target=<id>` | Incoming weapons with time to impact |
-| `weapon.missile_launched`, `weapon.lock_lost`, `weapon.decoyed` | Weapon, launcher, target |
-| `weapon.intercepted` | Weapon, interceptor |
+| `/missiles` | Every missile: target, what it sees, speed, fuel |
+| `/ships/<id>/weapons` | Rounds, lock time and every tube |
+| `missile.launched`, `missile.hit`, `missile.shot_down`, `missile.spent` | Weapon, who, target or damage |
+| `weapon.empty` | The guns have run dry |
 
 ## Performance
 
-Scene R4: up to 300 guided weapons, under 0.1 ms. Guidance at 60 Hz is a few vector operations; seeker searches are spread over ticks.
+Scene R4: up to 300 guided weapons, under 0.1 ms.
 
 ## Tests
 
+`tests/test_missiles.cpp`.
+
 | Test | Setup | Passes when |
 | --- | --- | --- |
-| Crossing target | 200 m/s crossing, 4 km | Miss under 3 m |
-| Manoeuvring target | 30 m/s² turn | Augmented version misses by less than plain |
-| Fuel | Launch with no target | Coasts after 10 s ± 1 tick |
-| Decoys | 1,000 seeded launches, equal signatures | Switch share matches formula ± 3% |
-| Salvo timing | Two launchers, one arrival tick | Impacts within 0.5 s |
+| Crossing target | A ship flies steadily across | The torpedo hits |
+| Overshoot | The target turns away late | It passes, cannot come back, and gives up |
+| Turning | Without fuel; with and without side jets | Straight on without fuel, slow turns without jets |
+| Air | Burnt out at full speed | It slows down in air and not in space |
+| Ammunition | X-wing and Falcon fire everything | The X-wing is empty, the Falcon gets two new missiles after 80 s |
+| Salvo | 3 and 12 heavy torpedoes at a Mon Calamari cruiser | At most two thirds of 3 arrive, and a larger share of 12 |
+| Repeatable | Saved and loaded in flight, 1 and 12 workers | Same result |
 
 ## Build steps
 
-1. M3: Proton torpedo with proportional navigation, lock and fuel.
-2. M4: Seeker limits, decoys, augmented term, proximity fuse.
-3. M9: Capital torpedoes, hit points, salvo shaping.
+1. [x] M3: Proton torpedo and missiles with proportional navigation, lock, fuel, side jets, air, ammunition and point defence.
+2. M4: Decoys, augmented term, jamming.
+3. [~] M9: Capital torpedoes with hit points; salvos that arrive from several sides are missing.
 
 ## Sources
 
 - [Palumbo and others, Modern homing missile guidance theory, JHU/APL](https://www.jhuapl.edu/sites/default/files/2024-09/29-01-Palumbo_Homing.pdf)
 - [Proportional navigation, Wikipedia](https://en.wikipedia.org/wiki/Proportional_navigation)
+- [War Thunder forum: missiles and overload](https://forum.warthunder.com/t/manpads-missiles-and-overload-the-technical-details/61158/1): turning falls as speed is lost after burnout
+- [Aerospaceweb: missile control systems](https://aerospaceweb.org/question/weapons/q0158.shtml): thrust vectoring needs a burning motor, fins need air
+- [FreeSpace wiki: GTM-13](https://wiki.hard-light.net/index.php/GTM-13): heavy torpedoes that are slow and slow to reload
+- [X-wing torpedoes, D6 stat block](https://rpggamer.org/printpage.php?page=7750), [Falcon missile tubes](https://starwars.archivum.wiki/article/ST2_concussion_missile_tube), [Tibanna gas](https://starwars.fandom.com/wiki/Tibanna)

@@ -32,7 +32,7 @@ The first real game: X-wings against TIEs, with weapons, shields, damage and sou
 ## Tasks
 
 <!-- steps:start -->
-3 of 46 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+6 of 48 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
 
 ### Engine
 
@@ -67,13 +67,15 @@ The first real game: X-wings against TIEs, with weapons, shields, damage and sou
   - [ ] Match, hold, go to; envelope probing. Face and stop were built in M1, since mouse aiming uses them.
 - [Handling profiles](../02-simulation/flight/handling-profiles.md)
   - [ ] TIE profile, tuning of the aircraft bank mode (built in M1), handling scenarios.
+- [Hangars](../02-simulation/ship-systems/hangars.md)
+  - [x] Stock, launch, tractor beam, service, recall, loss.
 - [Sensors](../02-simulation/ship-systems/sensors.md)
   - [ ] Perfect tracks behind the `Track` interface, so weapons never read true state.
 - [Fire adjustment](../02-simulation/weapons/fire-adjustment.md)
   - [x] Choosing targets by key. Built in M2.
   - [ ] Power and sensor damage make the area larger.
 - [Guided weapons](../02-simulation/weapons/guided-weapons.md)
-  - [ ] Proton torpedo with proportional navigation, lock and fuel.
+  - [x] Proton torpedo and missiles with proportional navigation, lock, fuel, side jets, air, ammunition and point defence.
 - [Projectiles](../02-simulation/weapons/projectiles.md)
   - [ ] Swept relative tests, falloff, inherited velocity, damage hand-off. Built in M2 except falloff. *(being built)*
 - [Turret aiming and arcs](../02-simulation/weapons/turrets/aiming-and-arcs.md)
@@ -119,10 +121,12 @@ The first real game: X-wings against TIEs, with weapons, shields, damage and sou
 
 ### Content
 
+- [Mon Calamari star cruiser](../05-content/ships/star-wars/mon-calamari-cruiser.md)
+  - [x] Hangar with 36 X-wings and a tractor beam, four torpedo tubes in the bow.
 - [TIE/ln starfighter](../05-content/ships/star-wars/tie-fighter.md)
   - [ ] ship file and grey hull; pilot AI flies it against the X-wing.
   - [ ] wing and pylon damage with mass change.
 - [T-65B X-wing](../05-content/ships/star-wars/x-wing.md)
-  - [ ] cannons with convergence (built in M2), launchers, shield generator, cockpit camera, astromech repair hook. *(being built)*
+  - [ ] cannons with convergence, gas for 4,000 shots and launchers (built), shield generator, cockpit camera, astromech repair hook. *(being built)*
   - [ ] S-foil animation and both weapon states.
 <!-- steps:end -->

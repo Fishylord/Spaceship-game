@@ -5,7 +5,7 @@ namespace {
 
 constexpr double kDt = kTickSeconds, kPi = 3.14159265358979323846, kRad = kPi / 180;
 constexpr u32 kMostShots = 32768, kOwnerSafeTicks = 6, kLookTicks = 12, kMostPatches = 60000, kHealTicks = 6;
-constexpr i32 kMostRings = 40;
+constexpr i32 kMostRings = 24;
 
 DVec3 flat(DVec3 v, DVec3 along) { return v - along * dot(v, along); }
 }  // namespace
@@ -81,10 +81,23 @@ void Battle::run() {
         const Transform& t = w_.reg.get<Transform>(m.e);
         const DQuat rot0 = normalized(m.rot0), rot1 = normalized(to_double(t.rot));
         const Hull* hull = w_.reg.try_get<Hull>(m.e);
+        if (w_.in_hangar(m.e)) continue;
+        by_id_.emplace(m.id, u32(bodies_.size()));
         bodies_.push_back({&rigs[i], &m, &type->second, m.at0 - rotate(rot0, m.com_m), t.pos_m, rot0, rot1, hull ? hull->gone : 0});
     }
 
     if (!w_.shots.empty()) {
+        // Missiles in flight can be hit too, by anyone but their own side. Sorted from left to right, so that a shot looks only at those near it.
+        struct Mark { DVec3 at, v; double size; u32 index, side; };
+        std::vector<Mark> marks;
+        std::vector<std::string_view> sides;
+        auto side_index = [&](std::string_view s) { const auto it = std::ranges::find(sides, s); if (it != sides.end()) return u32(it - sides.begin()); sides.push_back(s); return u32(sides.size() - 1); };
+        std::vector<u32> side_of;
+        if (!w_.missiles.empty()) {
+            for (const Body& b : bodies_) side_of.push_back(side_index(w_.reg.get<Ship>(b.rig->e).side));
+            for (u32 i = 0; i < w_.missiles.size(); ++i) if (const WeaponType* t = w_.catalog->weapon(w_.missiles[i].weapon); t && t->flight) marks.push_back({w_.missiles[i].pos_m, w_.missiles[i].velocity_mps, t->flight->size_m, i, side_index(w_.missiles[i].side)});
+            std::ranges::sort(marks, [](const Mark& a, const Mark& b) { return std::pair(a.at.x, a.index) < std::pair(b.at.x, b.index); });
+        }
         const auto strikes = jobs_.collect<Strike>(u32(w_.shots.size()), 256, Priority::High, [&](u32 begin, u32 end, std::vector<Strike>& out) {
             for (u32 i = begin; i < end; ++i) {
                 const Shot& s = w_.shots[i];
@@ -108,13 +121,40 @@ void Battle::run() {
                         if (when >= 0 && when <= 1 && when < best.touch.when && half <= 0) best = {i, b, {when, {}, 0}, from + path * when, normalized(path), true};
                     }
                 }
+                if (!marks.empty()) {
+                    const auto from_ship = by_id_.find(s.owner.id);
+                    const u32 mine = from_ship == by_id_.end() ? ~0u : side_of[from_ship->second];
+                    const double near = length(s.velocity_mps) * kDt + weapon->proximity_m + 60;
+                    for (auto m = std::ranges::lower_bound(marks, s.pos_m.x - near, {}, [](const Mark& k) { return k.at.x; }); m != marks.end() && m->at.x <= s.pos_m.x + near; ++m) {
+                        if (m->side == mine) continue;
+                        const DVec3 from = s.pos_m - m->at, path = (s.velocity_mps - m->v) * kDt;
+                        const double r = m->size + weapon->proximity_m, long2 = std::max(1e-12, dot(path, path)), half = dot(from, path), c = dot(from, from) - r * r, inner = half * half - long2 * c;
+                        const double when = c <= 0 ? 0 : inner > 0 ? (-half - std::sqrt(inner)) / long2 : 2;
+                        if (when >= 0 && when <= 1 && when < best.touch.when) { best = {i, 0, {when, {}, 0}, m->at + (m->v * kDt) * when + from + path * when, normalized(path), weapon->proximity_m > 0}; best.missile = i32(m->index); }
+                    }
+                }
                 if (best.touch.when <= 1) out.push_back(best);
             }
         });
         std::vector<u8> gone(w_.shots.size());
         std::vector<Strike> in_time = strikes;
         std::ranges::stable_sort(in_time, [](const Strike& a, const Strike& b) { return a.touch.when < b.touch.when; });
-        for (const Strike& s : in_time) { gone[s.shot] = 1; strike(s, gone); }
+        for (const Strike& s : in_time) {
+            if (s.missile >= 0) {
+                Missile& m = w_.missiles[size_t(s.missile)];
+                if (m.hp <= 0) continue;  // another shot was quicker
+                Shot& shot = w_.shots[s.shot];
+                const WeaponType& t = *w_.catalog->weapon(shot.weapon);
+                gone[s.shot] = 1;
+                if (FireControl* f = w_.find_part<FireControl>(shot.owner.id)) ++f->hits;
+                if (s.early || t.fragments) burst(nullptr, s.at, shot.velocity_mps, t, shot, 1);
+                else m.hp -= t.pierce + t.blast + t.heat;
+                if (m.hp <= 0) w_.emit("missile.shot_down", m.owner.id, {{"weapon", w_.catalog->weapon(m.weapon)->id}, {"by", w_.path_of(shot.owner.id)}});
+                continue;
+            }
+            gone[s.shot] = 1;
+            strike(s, gone);
+        }
         size_t kept = 0;
         for (size_t i = 0; i < w_.shots.size(); ++i) {
             Shot& s = w_.shots[i];
@@ -129,6 +169,7 @@ void Battle::run() {
         }
         w_.shots.resize(kept);
     }
+    run_missiles();
     recover();
     shoot();
     break_up();
@@ -193,13 +234,8 @@ void Battle::strike(const Strike& hit, std::vector<u8>& gone) {
 }
 
 // Which side of the shield covers a place: an index into Shield::kEnergy.
-u32 Battle::facing_of(const Body& body, const Shield& s, DVec3 at) const {
-    const double x = at.x / body.type->width_m, y = at.y / body.type->height_m, z = at.z / body.type->length_m;
-    if (s.facings == 2) return z >= 0;
-    if (s.facings < 6) return 0;
-    if (std::abs(z) >= std::max(std::abs(x), std::abs(y))) return z >= 0;
-    return std::abs(x) >= std::abs(y) ? (x > 0 ? 3 : 2) : y > 0 ? 4 : 5;
-}
+static u32 facing_at(const Shield& s, const ShipType& type, DVec3 at);
+u32 Battle::facing_of(const Body& body, const Shield& s, DVec3 at) const { return facing_at(s, *body.type, at); }
 
 // ---- the net: a honeycomb of patches over the hull. Only worn and broken ones are kept.
 
@@ -308,7 +344,7 @@ float Battle::through_shield(const Body& body, DVec3 at, DVec3 along, Vec3 norma
             const float share = live.empty() ? 0.f : net.share;
             float rest = pull(q0, r0, load * (1 - share));
             if (held < 0) rest = 0;  // a speck of hull with nothing round it
-            for (i32 ring = 1; ring <= kMostRings && (rest > 0 || ring == 1); ++ring) {
+            for (i32 ring = 1; ring <= kMostRings && (rest > 0.004f * load || ring == 1); ++ring) {  // crumbs are not worth following
                 if (ring > 1) held = look(ring);
                 if (held < 0) break;  // the net ends here
                 through += rest * (1 - held);
@@ -414,6 +450,19 @@ void Battle::burst(const Body* by, DVec3 at, DVec3 velocity, const WeaponType& t
                 hurt(o, local + way * (wall->when * reach), way, *wall, {DamageType::Flak, t.fragment_damage * scale, 0, 0, t.fragment_mm, 1, 0, 0, shield, rip, t.colour, harm, through}, shot.owner.id);
         }
     }
+    // Missiles are too small to follow every fragment to: they take as many as pass through their size on average.
+    const Ship* from = shot.owner.id ? w_.get<Ship>(shot.owner.id) : nullptr;
+    for (Missile& m : w_.missiles) {
+        const DVec3 to = m.pos_m - at;
+        const double d = length(to);
+        if (m.hp <= 0 || (from && m.side == from->side) || d > std::max(double(t.blast_radius_m), t.proximity_m * 3.0)) continue;
+        const WeaponType* kind = w_.catalog->weapon(m.weapon);
+        if (!kind || !kind->flight) continue;
+        float harm = t.blast * float(std::max(0.0, 1 - d / std::max(0.01f, t.blast_radius_m)));
+        if (t.fragments && (d < 1 || dot(to, ahead) > d * std::cos(t.cone_deg * kRad))) { const double wide = std::max(1.0, d * std::tan(t.cone_deg * kRad)); harm += t.fragment_damage * float(t.fragments * std::min(1.0, kind->flight->size_m * kind->flight->size_m / (wide * wide))); }
+        m.hp -= harm * scale;
+        if (m.hp <= 0) w_.emit("missile.shot_down", m.owner.id, {{"weapon", kind->id}, {"by", w_.path_of(shot.owner.id)}});
+    }
 }
 
 void Battle::recover() {
@@ -466,7 +515,7 @@ void Battle::shoot() {
         FireControl* fc = w_.reg.try_get<FireControl>(me.rig->e);
         if (!fc) continue;
         const bool armed = me.rig->guns.empty() && !me.rig->turrets.empty() && me.type->armed();
-        if (me.rig->guns.empty() && !armed) continue;
+        if (me.rig->guns.empty() && !armed && me.rig->launchers.empty()) continue;
         const Hull& whole = w_.reg.get<Hull>(me.rig->e);
         const WeaponType* weapon = nullptr;
         size_t alive = 0;
@@ -484,6 +533,7 @@ void Battle::shoot() {
             }
             fc->ranged /= float(std::max<size_t>(1, alive));
         }
+        if (!weapon) for (const auto e : me.rig->launchers) if (const Launcher& tube = w_.reg.get<Launcher>(e); tube.health_frac > 0) { weapon = w_.catalog->weapon(tube.weapon); ++alive; break; }  // nothing but torpedoes
         if (!weapon || !alive) { fc->solved = false; fc->target = {}; fc->locked = false; if (armed) run_turrets(me, *fc, nullptr, nullptr); continue; }
 
         const DVec3 nose = armed && fc->looking && length(fc->look) > 1 ? normalized(to_double(fc->look)) : rotate(me.rot1, DVec3{0, 0, -1}), own_v = me.move->velocity;
@@ -534,7 +584,7 @@ void Battle::shoot() {
                 const DVec3 from = rotate(conjugate(target->rot1), me.move->at1 - target->at1), ray = rotate(conjugate(target->rot1), nose * far - (v - own_v) * time);
                 if (const auto hull = touch(*target, from, from + ray)) spot = target->at1 + rotate(target->rot1, from + ray * hull->when) - target->move->at1;
             }
-            guess = predict({target->move->at1 + spot - me.move->at1, v - own_v, to_double(fc->seen_accel), reach, target->rot1, {t.width_m, t.height_m, t.length_m}, length(me.move->spin), fc->track_s, armed ? 1 - (1 - weapon->tighten_to) * fc->ranged : a.fixed_area, armed ? rules.turrets.aim_error_mrad : 0.0, armed ? 1 - (1 - weapon->tighten_to) * fc->ranged : 1.0}, *weapon, rules);
+            guess = predict({target->move->at1 + spot - me.move->at1, v - own_v, to_double(fc->seen_accel), reach, target->rot1, {t.width_m, t.height_m, t.length_m}, length(me.move->spin), fc->track_s, armed ? 1 - (1 - weapon->tighten_to) * fc->ranged : me.type->ship_class == "starfighter" ? a.fixed_area : a.fixed_area_large, armed ? rules.turrets.aim_error_mrad : 0.0, armed ? 1 - (1 - weapon->tighten_to) * fc->ranged : 1.0}, *weapon, rules);
             fc->solved = guess->flight_s * weapon->speed_mps <= 1.5 * weapon->range_m;
             fc->lead = to_float(guess->at);
             fc->flight_s = float(guess->flight_s);
@@ -555,6 +605,7 @@ void Battle::shoot() {
             if (whole.blind) { fc->solved = false; fc->chance = 0; guess.reset(); }  // nobody left to reckon
         }
 
+        if (!me.rig->launchers.empty()) launch(me, *fc, target);
         if (armed) { run_turrets(me, *fc, target, guess ? &*guess : nullptr); continue; }
         fc->gap_s = std::max(float(-kDt), fc->gap_s - float(kDt) * whole.power);
         if (!fc->firing) continue;
@@ -563,6 +614,10 @@ void Battle::shoot() {
             Gun& gun = w_.reg.get<Gun>(e);
             const WeaponType* t = w_.catalog->weapon(gun.weapon);
             if (!t || gun.health_frac <= 0 || gun.wait_s > 0 || w_.shots.size() >= kMostShots) continue;
+            if (fc->rounds_max) {
+                if (!fc->rounds) break;  // no gas or shells left
+                if (--fc->rounds == 0) w_.emit("weapon.empty", me.rig->id, {{"weapon", t->id}});
+            }
             const u64 id = w_.next_shot_++;
             auto bell = [&](u32 n) {  // two independent draws from a bell curve
                 const double r = std::sqrt(-2 * std::log(1 - random_unit(w_.seed, id, Stream::Spread, w_.tick, n))), turn = 2 * kPi * random_unit(w_.seed, id, Stream::Spread, w_.tick, n + 1);
@@ -649,24 +704,62 @@ static std::pair<float, float> bearing_of(const TurretAxes& axes, DQuat to_ship,
     return {float(std::atan2(dot(u, to_double(axes.side)), dot(u, to_double(axes.ahead))) / kRad), float(std::asin(std::clamp(dot(normalized(u), to_double(axes.up)), -1.0, 1.0)) / kRad)};
 }
 
-// How worn a shield is round a spot: 0 whole, 1 all gone, over all its layers.
-float Battle::shield_wear(const Body& body, Vec3 at, Vec3 normal) const {
-    const Shield* s = w_.reg.try_get<Shield>(body.rig->e);
+static u32 facing_at(const Shield& s, const ShipType& type, DVec3 at) {  // which side of the shield covers a place: an index into Shield::kEnergy
+    const double x = at.x / type.width_m, y = at.y / type.height_m, z = at.z / type.length_m;
+    if (s.facings == 2) return z >= 0;
+    if (s.facings < 6) return 0;
+    if (std::abs(z) >= std::max(std::abs(x), std::abs(y))) return z >= 0;
+    return std::abs(x) >= std::abs(y) ? (x > 0 ? 3 : 2) : y > 0 ? 4 : 5;
+}
+
+float shield_wear(const World& w, u64 ship, entt::entity e, const ShipType& type, Vec3 at, Vec3 normal) {
+    const Shield* s = w.reg.try_get<Shield>(e);
     if (!s || s->strength <= 0) return 0;
-    const float energy = std::clamp(s->*Shield::kEnergy[facing_of(body, *s, to_double(at))] / std::max(1e-6f, s->most(facing_of(body, *s, to_double(at)))), 0.f, 1.f), cell = w_.catalog->rules.net.cell_size(body.type->radius_m);
+    const u32 facing = facing_at(*s, type, to_double(at));
+    const float energy = std::clamp(s->*Shield::kEnergy[facing] / std::max(1e-6f, s->most(facing)), 0.f, 1.f), cell = w.catalog->rules.net.cell_size(type.radius_m);
     if (energy <= 0) return 1;
     const i32 layers = i32(std::max(1u, s->layers));
     float most = 0;
-    for (i32 side = 0; side < 6; ++side) {
+    if (!w.net.empty()) for (i32 side = 0; side < 6; ++side) {
         if (dot(normal, net_frame(side).out) < 0.5f) continue;
         const auto [q0, r0] = net_index(side, at, cell);
         float worn = 0;
         for (i32 layer = 0; layer < layers; ++layer)
             for (i32 q = -3; q <= 3; ++q) for (i32 r = std::max(-3, -q - 3); r <= std::min(3, -q + 3); ++r)
-                if (const NetCell* c = w_.patch(body.rig->id, side, q0 + q, r0 + r, layer)) worn += c->solid ? 1 - c->whole : 1;
+                if (const NetCell* c = w.patch(ship, side, q0 + q, r0 + r, layer)) worn += c->solid ? 1 - c->whole : 1;
         most = std::max(most, worn / float(37 * layers));
     }
     return 1 - (1 - most) * (0.4f + 0.6f * energy);
+}
+
+std::vector<Section> sections_seen(const World& w, const Rig& rig, const ShipType& type, u64 gone, DVec3 eye) {
+    const auto& rules = w.catalog->rules.turrets;
+    std::vector<Section> out;
+    for (const ZoneBox& z : type.zones) {
+        const DVec3 middle = to_double((z.low + z.high) * 0.5f), way = normalized(middle - eye), end = middle + way * double(length(z.high - z.low) * 0.5f);
+        const auto hull = type.shape.first(eye, end, gone);
+        if (!hull || hull->zone >= type.zones.size()) continue;
+        const float open = -dot(hull->normal, to_float(way));
+        if (open < 0.1f) continue;
+        const Zone* zone = nullptr;
+        for (const auto e : rig.zones) if (w.reg.get<Name>(e).id == type.zones[hull->zone].id) { zone = &w.reg.get<Zone>(e); break; }
+        if (!zone) continue;
+        const Vec3 spot = to_float(eye + (end - eye) * hull->when);
+        const float left = zone->structure / std::max(1e-6f, zone->structure_max);
+        float worth = (0.5f + 0.5f * open) * (left > 0 ? 1 + rules.section_hurt * (1 - left) : rules.section_gutted) * (1 + rules.section_worn * shield_wear(w, rig.id, rig.e, type, spot, hull->normal));
+        for (const ModuleType& m : type.modules) if (m.zone == hull->zone) { worth *= 1.2f; break; }  // something worth hitting behind it
+        out.push_back({hull->zone, spot, hull->normal, worth});
+    }
+    return out;
+}
+
+std::optional<Section> pick_section(const World& w, const Rig& rig, const ShipType& type, u64 gone, DVec3 eye, u64 who, u32 run, float dice) {
+    std::optional<Section> best;
+    for (Section s : sections_seen(w, rig, type, gone, eye)) {
+        s.worth *= 1 - dice * float(random_unit(w.seed, who, Stream::AiChoice, run, 100 + s.zone));
+        if (!best || s.worth > best->worth) best = s;
+    }
+    return best;
 }
 
 // Turrets of one battery agree on one section of a great ship. They like one whose shield is worn or whose hull is hurt, join other
@@ -704,31 +797,22 @@ void Battle::aim_battery(const Body& me, const Body& at, std::vector<entt::entit
         std::array<Choice, 64> all;
         std::vector<const Body*> pieces;  // broken off and adrift: they stop shots meant for the ship behind them
         for (const Body& o : bodies_) if (w_.reg.get<Hull>(o.rig->e).from.id && dot(o.at1 - from, at.at1 - from) > 0 && length(o.at1 - from) < length(at.at1 - from) + at.type->radius_m) pieces.push_back(&o);
-        for (const ZoneBox& z : at.type->zones) {  // what can be seen of the hull from here
-            const DVec3 middle = to_double((z.low + z.high) * 0.5f), way = normalized(middle - eye), end = middle + way * double(length(z.high - z.low) * 0.5f);
-            const auto hull = at.type->shape.first(eye, end, at.gone);
-            if (!hull || hull->zone >= 64) continue;
-            const Vec3 spot = to_float(eye + (end - eye) * hull->when);
-            const float open = -dot(hull->normal, to_float(way));
-            if (open < 0.1f) continue;
-            const Zone* zone = nullptr;
-            if (const auto e = zone_of(at, hull->zone); e != entt::null) zone = &w_.reg.get<Zone>(e);
-            if (!zone) continue;
-            const float left = zone->structure / std::max(1e-6f, zone->structure_max);
-            float worth = (0.5f + 0.5f * open) * (left > 0 ? 1 + rules.section_hurt * (1 - left) : rules.section_gutted) * (1 + rules.section_worn * shield_wear(at, spot, hull->normal));
-            for (const ModuleType& m : at.type->modules) if (m.zone == hull->zone) { worth *= 1.2f; break; }  // something worth hitting behind it
+        for (const Section& seen : sections_seen(w_, *at.rig, *at.type, at.gone, eye)) {  // what can be seen of the hull from here
+            if (seen.zone >= 64) continue;
+            const Vec3 spot = seen.spot;
+            float worth = seen.worth;
             const DVec3 place = at.at1 + rotate(at.rot1, to_double(spot));
             if (std::ranges::any_of(pieces, [&](const Body* o) { return touch(*o, rotate(conjugate(o->rot1), from - o->at1), rotate(conjugate(o->rot1), place - o->at1)).has_value(); })) worth *= 0.15f;
-            const size_t others = on[hull->zone].size();
-            const bool there = mine[hull->zone] * 2 >= guns.size();  // who is there already does not leave because others came
+            const size_t others = on[seen.zone].size();
+            const bool there = mine[seen.zone] * 2 >= guns.size();  // who is there already does not leave because others came
             worth *= others < enough || there ? 1 + rules.section_join * float(std::min<size_t>(others, 3)) : 0.3f;
-            worth *= 0.8f + 0.4f * float(random_unit(w_.seed, me.rig->id * 1000 + battery, Stream::AiChoice, at.rig->id, hull->zone));
+            worth *= 0.8f + 0.4f * float(random_unit(w_.seed, me.rig->id * 1000 + battery, Stream::AiChoice, at.rig->id, seen.zone));
             if (there) worth *= rules.section_keep;
-            if (worth <= all[hull->zone].worth) continue;
+            if (worth <= all[seen.zone].worth) continue;
             size_t reach = 0;
             for (const auto e : guns) reach += can_reach(e, spot);
             worth *= float(reach) / float(guns.size());
-            if (worth > all[hull->zone].worth) all[hull->zone] = {spot, worth};
+            if (worth > all[seen.zone].worth) all[seen.zone] = {spot, worth};
         }
         const auto best = std::ranges::max_element(all, {}, &Choice::worth);
         if (best->worth <= 0) return;
@@ -764,6 +848,9 @@ void Battle::run_turrets(const Body& me, FireControl& fc, const Body* target, co
     const Pilot* pilot = w_.reg.try_get<Pilot>(me.rig->e);
     const bool only_answers = pilot && !pilot->manned && (pilot->stance == Stance::Neutral || pilot->stance == Stance::Passive);  // shoots only at those who shot first
     const u64 every = std::max<u64>(1, u64(rules.turrets.choose_s / kDt)), often = std::max<u64>(1, u64(rules.turrets.section_s / std::max(0.01f, rules.turrets.choose_s)));
+    const float crowd = std::max(0.1f, rules.missiles.crowd);
+    std::map<u64, u32> on_ship, on_missile;  // how many turrets are at each small target already, so that not all go for one
+    if (fc.self_choose != SelfChoose::Off) for (const auto e : me.rig->turrets) { const Turret& t = w_.reg.get<Turret>(e); if (t.health_frac <= 0) continue; if (t.missile) ++on_missile[t.missile]; else if (t.target.id) ++on_ship[t.target.id]; }
     std::map<std::pair<u32, u64>, std::vector<entt::entity>> agree;  // by battery and target: who has to agree on a section now
     for (const auto e : me.rig->turrets) {
         Turret& t = w_.reg.get<Turret>(e);
@@ -774,7 +861,7 @@ void Battle::run_turrets(const Body& me, FireControl& fc, const Body* target, co
         t.wait_s = std::max(float(-kDt), t.wait_s - float(kDt) * (hull ? hull->power : 1.f));
         bool led = fc.looking && weapon && (fc.chosen.empty() || fc.chosen == weapon->id) && fc.self_choose != SelfChoose::All;
         const auto axes = turret_axes(t.up);
-        const float spread_now = kind.spread_at(t.ranged);  // of gun and mount: it narrows as the range is found
+        const float spread_now = kind.spread_at(t.missile ? std::max(t.ranged, 0.7f) : t.ranged);  // of gun and mount: it narrows as the range is found. A missile comes straight at us, which makes it easy
         const double tilt_error = rules.turrets.aim_error_mrad * 1e-3 * spread_now;
         const DVec3 foot = to_double(t.pos_m), high = to_double(axes.up);
         const DVec3 pivot = rotate(me.rot1, foot + high * kind.pivot.y - me.move->com_m), carried = me.move->velocity + cross(me.move->spin, pivot);
@@ -784,6 +871,7 @@ void Battle::run_turrets(const Body& me, FireControl& fc, const Body* target, co
         double flight = 0;
         bool have = false, spread = false;
         const Body* at = nullptr;
+        const Missile* shot_at = nullptr;
         auto bearing = [&](DVec3 d) { return bearing_of(axes, to_ship, d); };
         if (led) {
             const DVec3 look = to_double(fc.look) - pivot;
@@ -804,7 +892,9 @@ void Battle::run_turrets(const Body& me, FireControl& fc, const Body* target, co
             if (now) {
                 double best = 1e300;
                 const u64 before = t.target.id;
+                if (t.missile) --on_missile[t.missile]; else if (before) --on_ship[before];
                 t.target = {};
+                t.missile = 0;
                 for (const Body& o : bodies_) {
                     if (o.rig == me.rig || w_.reg.get<Hull>(o.rig->e).destroyed) continue;
                     if (const std::string& other = w_.reg.get<Ship>(o.rig->e).side; other == side || (only_answers && (pilot->angry_s <= 0 || other != pilot->angry_at))) continue;
@@ -813,15 +903,38 @@ void Battle::run_turrets(const Body& me, FireControl& fc, const Body* target, co
                     if (gap > weapon->range_m) continue;
                     // The nearest one, but a gun does not waste itself on something it will hardly ever hit. The pilot's locked target comes first.
                     const double wide = std::max(1.0, gap) * (weapon->spread_deg * kRad + tilt_error), chance = std::min(1.0, o.type->radius_m * o.type->radius_m * 0.25 / (wide * wide));
-                    const double far = std::max(1.0, gap) / (0.12 + chance) * (fc.locked && fc.target.id == o.rig->id ? 0.1 : 1);
+                    // Light guns look for fighters and missiles first, heavy ones for great ships: see "roles" in data/weapons.json.
+                    const double likes = kind.likes[std::min<size_t>(o.type->class_index, kind.likes.size() - 1)];
+                    if (likes <= 0) continue;
+                    double far = std::max(1.0, gap) / ((0.12 + chance) * likes) * (fc.locked && fc.target.id == o.rig->id ? 0.1 : 1);
+                    if (o.type->radius_m < 60) if (const auto n = on_ship.find(o.rig->id); n != on_ship.end()) far *= 1 + n->second / crowd;
                     if (far >= best) continue;
                     const auto [turn, raise] = bearing(d);
                     if (raise > kind.highest_deg || arc_at(type.shot_free, turn) > raise) continue;
                     best = far;
                     t.target = {o.rig->id};
                 }
+                if (kind.likes_missiles > 0) for (const Missile& m : w_.missiles) {
+                    if (m.side == side || m.hp <= 0 || (only_answers && m.target.id != me.rig->id)) continue;
+                    const WeaponType* what = w_.catalog->weapon(m.weapon);
+                    const DVec3 d = m.pos_m - me.move->at1 - pivot;
+                    const double gap = length(d);
+                    if (!what || !what->flight || gap > weapon->range_m || dot(m.velocity_mps - me.move->velocity, d) > 0) continue;  // past us already
+                    const double wide = std::max(1.0, gap) * (weapon->spread_deg * kRad + tilt_error), size = what->flight->size_m + 0.5 * weapon->proximity_m, chance = std::min(1.0, size * size / (wide * wide));
+                    const auto n = on_missile.find(m.id);
+                    const double far = std::max(1.0, gap) / ((0.12 + chance) * kind.likes_missiles) * (m.target.id == me.rig->id ? 1 : 2.5) * (n == on_missile.end() ? 1.0 : 1 + n->second / std::max(2.0, what->flight->hp / 60.0));
+                    if (far >= best) continue;
+                    const auto [turn, raise] = bearing(d);
+                    if (raise > kind.highest_deg || arc_at(type.shot_free, turn) > raise) continue;
+                    best = far;
+                    t.target = {};
+                    t.missile = m.id;
+                }
+                if (t.missile) ++on_missile[t.missile]; else if (t.target.id) ++on_ship[t.target.id];
                 if (t.target.id != before) t.section = -1;
             }
+            shot_at = t.missile ? w_.missile(t.missile) : nullptr;
+            if (!shot_at || shot_at->hp <= 0) { t.missile = 0; shot_at = nullptr; }
             if (t.target.id) at = body_of(t.target.id);
             if (at && !w_.reg.get<Hull>(at->rig->e).destroyed) {
                 DVec3 spot;  // on a great ship the battery picks a section of the hull
@@ -833,16 +946,17 @@ void Battle::run_turrets(const Body& me, FireControl& fc, const Body* target, co
                 std::tie(aim, flight) = meet(at->move->at1 + spot - me.move->at1 - pivot, at->move->velocity + cross(at->move->spin, spot) - carried, {}, weapon->speed_mps, tau);
                 have = true;
             } else t.target = {};
+            if (shot_at) { std::tie(aim, flight) = meet(shot_at->pos_m - me.move->at1 - pivot, shot_at->velocity_mps - carried, {}, weapon->speed_mps, tau); have = true; }
         }
-        if (!alone) { t.target = {}; t.section = -1; }
+        if (!alone) { t.target = {}; t.missile = 0; t.section = -1; }
 
         // Finding the range: every salvo at the same target puts the next one closer. A target that weaves, or a turn of the own ship, spoils it.
         const Body* fired_on = led ? target : at;
-        if ((fired_on ? fired_on->rig->id : 0) != t.ranged_on.id) {
+        if (!shot_at && (fired_on ? fired_on->rig->id : 0) != t.ranged_on.id) {
             if (fired_on) t.ranged = 0;
             if (fired_on || t.ranged <= 0) t.ranged_on = {fired_on ? fired_on->rig->id : 0};
         }
-        if (t.ranged > 0) {
+        if (t.ranged > 0 && !shot_at) {
             double loss = length(me.move->spin) * rules.turrets.range_turn;
             if (!fired_on || t.state != TurretState::OnTarget) loss += 1 / std::max(0.1, double(rules.turrets.range_forget_s));
             if (fired_on) loss += rules.turrets.range_dodge * std::min(1.0, length(cross(fired_on->move->spin, fired_on->move->velocity)) * flight * flight / std::max(1.0, double(fired_on->type->radius_m)));
@@ -862,7 +976,7 @@ void Battle::run_turrets(const Body& me, FireControl& fc, const Body* target, co
             const float left = std::remainder(want_turn - t.turn_deg, 360.f) * std::cos(want_raise * float(kRad));
             off = std::hypot(left, want_raise - t.raise_deg);
             // On a small target it is enough to point somewhere at it; on a great one it is the section that counts.
-            const float wide = at && t.section < 0 ? float(std::atan2(double(at->type->radius_m) * 0.3, double(t.aim_m)) / kRad) : 0;
+            const float wide = shot_at ? 0.5f : at && t.section < 0 ? float(std::atan2(double(at->type->radius_m) * 0.3, double(t.aim_m)) / kRad) : 0;
             if (blocked) t.state = TurretState::HullInTheWay;
             else if (t.aim_m > 1.5f * weapon->range_m) t.state = TurretState::TooFar;
             else if (off <= std::max(rules.turrets.on_target_deg * spread_now, wide) && arc_at(type.shot_free, t.turn_deg) <= t.raise_deg + 0.3f) t.state = TurretState::OnTarget;

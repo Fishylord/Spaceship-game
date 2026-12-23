@@ -210,6 +210,14 @@ Renderer::Renderer(Gpu& gpu, Access& access, SceneFeed& feed, Window* window)
 }
 
 // Lists what to draw, one entry per part of a model with all its copies, and what shadow rays can hit.
+// Seconds between the newest state of a missile and where it is drawn: it leaves our ship where that is drawn and arrives where others are, a tick behind.
+double Renderer::missile_lag(const SceneMissile& m) const {
+    const Scene& scene = feed_.scene();
+    if (scene.paused) return 0;
+    const SceneShip* own = scene.find(input_.ship);
+    return feed_.now() - double(scene.tick) * kTickSeconds - (own && own->id == m.owner ? std::min(1.f, m.age_s / 0.3f) : 1.f) * kTickSeconds;
+}
+
 void Renderer::add_ships(const View& view, const SceneShip* shown, float height_px, float tan_x, float tan_y, std::vector<Draw>& draws) {
     const Vec3 right = rotate(view.rot, {1, 0, 0}), up = rotate(view.rot, {0, 1, 0}), forward = forward_of(view.rot);
     const float wide = std::sqrt(1 + tan_x * tan_x), tall = std::sqrt(1 + tan_y * tan_y);
@@ -282,7 +290,15 @@ void Renderer::add_ships(const View& view, const SceneShip* shown, float height_
         }
     };
     if (shown) draw(*shown, {});
-    else for (const SceneShip& s : feed_.scene().ships) draw(s, feed_.pose(s, s.path == input_.ship));
+    else for (const SceneShip& s : feed_.scene().ships) if (!s.inside) draw(s, feed_.pose(s, s.path == input_.ship));
+    if (!shown) for (const SceneMissile& m : feed_.scene().missiles) {
+        const Vec3 at = to_float(m.pos + m.velocity * missile_lag(m) - view.pos);
+        const float size = m.type->flight->body_m;
+        if (pixels(at, size) < 3) continue;
+        const Vec3 z = m.nose * -1.f, x = normalized(cross(std::abs(z.y) < 0.95f ? Vec3{0, 1, 0} : Vec3{1, 0, 0}, z)), y = cross(z, x);
+        const float look[4] = {1, 1, size * 0.25f, 0};
+        add(meshes_.missile(*m.type, cmd_), 0, x * size, y * size, z * size, at, look, seen(at, size));
+    }
     std::ranges::stable_sort(all, [](const One& a, const One& b) { return std::tuple{a.mesh, a.part, a.cut, a.first_index, a.indices} < std::tuple{b.mesh, b.part, b.cut, b.first_index, b.indices}; });
     for (const One& o : all) {
         if (draws.empty() || draws.back().mesh != o.mesh || draws.back().part != o.part || draws.back().cut != o.cut || draws.back().first_index != o.first_index || draws.back().indices != o.indices) draws.push_back({o.mesh, o.part, u32(instances_.size()), 0, o.first_index, o.indices, o.cut});
@@ -366,6 +382,30 @@ void Renderer::add_effects(const View& view, std::vector<Flame>& flames) {
         const Vec3 ahead = to_float(way * (1 / speed));
         const float half = std::min(s.length_m * 0.5f, speed * (s.age_s + 0.01f) * 0.5f);
         put(kBolt, to_float(s.pos + s.velocity * (past - lag) - view.pos) - ahead * half, s.width_m * 1.8f, ahead * half, colour_of(s.colour) * 14.f);
+    }
+
+    for (const SceneMissile& m : scene.missiles) {  // the motor, the jets on its sides, and the trail its motor left
+        const MissileFlight& f = *m.type->flight;
+        const DVec3 place = m.pos + m.velocity * missile_lag(m);
+        const Vec3 at = to_float(place - view.pos), tint = colour_of(m.type->colour);
+        const float body = f.body_m, wide = m.type->width_m;
+        const float flicker = 0.88f + 0.12f * std::sin(float(std::fmod(now, 100.0)) * 47 + float(m.id % 97));
+        if (m.push > 0.05f) {
+            const Vec3 end = at - m.nose * (body * 0.49f);
+            put(kFlame, end, wide * 1.1f, m.nose * (-m.type->length_m * (0.7f + 0.8f * m.push) * flicker), (tint * 0.6f + Vec3{0.5f, 0.5f, 0.5f}) * (5 * std::sqrt(m.push)));
+            put(kRound, end, wide * 3.2f, {}, tint * (2.6f * std::sqrt(m.push) * flicker));
+        }
+        if (m.type->role == "anti_ship") put(kRound, at + m.nose * (body * 0.33f), body * 0.16f, {}, tint * 0.5f);  // the charge shines
+        if (const float jet = length(m.jets); jet > 0.08f) for (const float s : {-0.28f, 0.28f}) put(kFlame, at + m.nose * (body * s), body * 0.05f, m.jets * (-body * 0.9f), Vec3{0.7f, 0.85f, 1.f} * (2.5f * std::min(1.f, jet)));
+        // From piece to piece, so a missile that turned hard has drawn its curve.
+        DVec3 from = m.push > 0.05f ? place - to_double(m.nose) * double(body * 0.5f) : m.trail.empty() ? place : m.trail.front();
+        for (size_t i = 0; i < m.trail.size(); ++i) {
+            const Vec3 a = to_float(from - view.pos), b = to_float(m.trail[i] - view.pos), half = (b - a) * 0.5f;
+            from = m.trail[i];
+            if (length(half) < 0.01f) continue;
+            const float old = float(i) / float(std::max<size_t>(1, m.trail.size()));
+            put(kBolt, a + half, wide * (0.4f + 0.9f * old), half * 1.15f, (tint * 0.8f + Vec3{0.12f, 0.12f, 0.12f}) * (0.32f * (1 - old) * (1 - old)));
+        }
     }
 
     const SceneShip* under = nullptr;
@@ -744,9 +784,28 @@ void Renderer::draw_markers() {
             }
         }
     }
+    for (const SceneMissile& m : scene.missiles) {  // ours, and those that come for us: how far and how soon
+        const bool ours = own && m.owner == own->id, coming = own && m.target == own->id;
+        if (!ours && !coming) continue;
+        const Vec3 d = to_float(m.pos + m.velocity * missile_lag(m) - view.pos);
+        const auto at = on_screen(d);
+        const float far = length(d);
+        const u32 tone = coming ? (std::fmod(seconds_since_start() * 3, 1.0) < 0.6 ? 0xff4a62ffu : 0x804a62ffu) : m.sees ? 0xd0ffb758u : 0x90a0a0a0u;
+        if (at) {
+            const float r = (coming ? 9.f : 6.f) * s;
+            panels_.path({{at->first, at->second - r}, {at->first + r, at->second + r * 0.8f}, {at->first - r, at->second + r * 0.8f}}, tone, (coming ? 2.2f : 1.4f) * s, true);
+            if (coming) panels_.label(at->first, at->second + 12 * s, far < 1000 ? std::format("{:.0f} m", far) : std::format("{:.1f} km", far / 1000), tone);
+        } else if (coming) {  // behind us or off the picture: an arrow at the edge of a ring
+            const Vec3 p = rotate(conjugate(view.rot), d);
+            const float n = std::max(1e-3f, std::hypot(p.x, p.y)), x = p.x / n, y = -p.y / n, r = 0.30f * h, big = 11 * s;
+            const float cx = w * 0.5f + x * r, cy = h * 0.5f + y * r;
+            panels_.path({{cx + x * big, cy + y * big}, {cx - y * big * 0.7f, cy + x * big * 0.7f}, {cx + y * big * 0.7f, cy - x * big * 0.7f}}, tone, 2.4f * s, true);
+            panels_.label(cx - x * 26 * s, cy - y * 26 * s - 8 * s, std::format("{:.1f} km", far / 1000), tone);
+        }
+    }
     std::vector<std::pair<float, float>> taken;  // so that labels never lie on top of each other
     for (const SceneShip& o : scene.ships) {
-        if (o.path == input_.ship || o.wreck) continue;
+        if (o.path == input_.ship || o.wreck || o.inside) continue;
         const Vec3 d = to_float(feed_.pose(o, false).pos - view.pos);
         const u32 team = battles_.colour_of(o.side);
         const bool enemy = own && own->side != o.side;
@@ -778,7 +837,9 @@ void Renderer::draw_markers() {
         } else if (size < 10 * s && !o.destroyed) { if (enemy) panels_.diamond(at->first, at->second, 10 * s, (team & 0xffffff) | 0xc0000000u); else panels_.ring(at->first, at->second, 9 * s, (team & 0xffffff) | 0xb0000000u, 1.2f * s); }
         const float y = low + 6 * s;
         if (std::ranges::any_of(taken, [&](const auto& t) { return std::abs(t.first - middle) < 110 * s && std::abs(t.second - y) < 20 * s; })) continue;
+        if (!target && o.type->radius_m < 60 && far > 2500) continue;  // the mark is enough
         taken.emplace_back(middle, y);
+        if (target) taken.emplace_back(middle, y + 18 * s);
         panels_.label(middle, y, std::format("{}  {}{}", o.path.substr(o.path.rfind('/') + 1), distance, o.destroyed ? "  lost" : ""), o.destroyed ? 0x70dbe6f0u : (team & 0xffffff) | (target ? 0xff000000u : 0xd0000000u));
         if (target) {
             std::string state = o.destroyed ? "destroyed" : std::format("shield {:.0f}%  hull {:.0f}%", 100 * o.shield_frac, 100 * o.hull_frac);
@@ -795,7 +856,7 @@ void Renderer::draw_markers() {
     else if (input_.drifting()) panels_.label(w * 0.5f, 42 * s, "Drift", 0xff47b3ff);
 
     const double now = seconds_since_start();
-    for (auto& e : feed_.take_events()) if (e.subject.empty() || (!input_.ship.empty() && e.subject.starts_with(input_.ship)) || e.type == "ship.destroyed") messages_.emplace_back(now + 5, std::move(e.text));
+    for (auto& e : feed_.take_events()) if (e.subject.empty() || (!input_.ship.empty() && e.subject.starts_with(input_.ship) && (e.subject.size() == input_.ship.size() || e.subject[input_.ship.size()] == '/')) || e.type == "ship.destroyed") messages_.emplace_back(now + 5, std::move(e.text));
     while (!messages_.empty() && (messages_.front().first < now || messages_.size() > 6)) messages_.pop_front();
     float y = h * 0.14f;
     for (const auto& [until, text] : messages_) { panels_.label(w * 0.5f, y, text, 0xff47b3ff); y += 22 * s; }
