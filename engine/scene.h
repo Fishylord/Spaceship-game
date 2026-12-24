@@ -65,7 +65,15 @@ struct SceneMissile {
     Vec3 nose, turn_radps, jets;
     float push{}, age_s{};
     bool sees{};
-    std::vector<DVec3> trail;       // where its motor burnt, newest first
+};
+// What a missile leaves behind. It outlives the missile: bright smoke while and where the motor burnt, then a faint line.
+struct TrailPoint { DVec3 at; double born_s{}; bool burnt{}, settled{}; };  // at: from the trail's origin
+struct SceneTrail {
+    u64 missile{}, owner{};         // missile 0: it is gone
+    u32 weapon{};
+    const WeaponType* type{};
+    DVec3 origin, drift;            // drift: the smoke goes on with the ship that fired for a moment, then it stays where it is
+    std::vector<TrailPoint> points; // newest first
 };
 struct SceneFlash { Flash flash; double at_s{}; u32 seed{}; };  // at_s: simulated time
 struct SceneEvent { std::string type, subject, text; };  // short messages for the player; none is ever skipped. missile.struck: the subject's own missile hit someone
@@ -79,6 +87,7 @@ struct Scene {
     std::vector<SceneShip> ships;
     std::vector<SceneShot> shots;
     std::vector<SceneMissile> missiles;
+    std::vector<SceneTrail> trails;
     std::vector<SceneNet> net;
     std::vector<SceneScar> scars;   // grouped by ship
     std::string eyes;               // the side whose eyes these are: other ships are only here if it sees them. Empty: everything is
@@ -135,8 +144,10 @@ private:
     void write();
     Access& access_;
     TripleBuffer<Scene> buffer_;
-    struct Trail { DVec3 drift; std::vector<DVec3> at; };  // drift: how fast its ship flew when it left; the gas goes on like that
-    std::unordered_map<u64, Trail> trails_;  // of missiles, newest first
+    void leave_trails(Scene& s, u64 before);
+    u32 swept_ = 0;
+    struct Trail { SceneTrail shown; TrailPoint tail; };  // tail: where the missile was last
+    std::unordered_map<u64, Trail> trails_;  // by missile
     std::unordered_map<u64, std::pair<DVec3, Quat>> before_, now_;  // simulation side: poses of the last two ticks
     u64 tick_ = ~u64(0), seen_event_ = 0;
     std::mutex mutex_;

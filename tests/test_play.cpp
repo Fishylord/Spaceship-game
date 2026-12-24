@@ -267,3 +267,52 @@ TEST_CASE("keys fly the ship") {
     CHECK(has("no input called key:hyper"));
     CHECK(has("\"throtle\", which is not in actions.json"));
 }
+
+TEST_CASE("every missile leaves a line behind its smoke that outlasts the motor and the missile") {
+    static Jobs jobs(4);
+    const auto data = ready_data();
+    int kinds = 0;
+    for (const auto& [id, w] : data->weapons) {
+        if (!w.flight) continue;
+        ++kinds;
+        CAPTURE(w.id);
+        World world{1};
+        Access access(world, jobs);
+        world.catalog = data;
+        access.reload_data();
+        Loop loop(access);
+        SceneFeed feed(access);
+        double now = seconds_since_start();
+        auto after = [&](int ticks) -> const std::vector<SceneTrail>& { for (int i = 0; i < ticks; ++i) loop.tick_once(); feed.begin_frame(now += 1.0 / 60); return feed.scene().trails; };
+        REQUIRE(access.run({{"cmd", "weapon.spawn_missile"}, {"args", {{"weapon", w.id}, {"side", "a"}, {"at", {{"fwd_m", 0}}}}}}, Caller::Test)["ok"] == true);
+        after(60 * 3);
+        REQUIRE(world.missiles.size() == 1);
+        world.missiles[0].fuel_s = 0;  // burnt out
+        {
+            const auto& t = after(60 * 3);
+            REQUIRE(t.size() == 1);
+            CHECK(t[0].missile == world.missiles[0].id);
+            CHECK(!t[0].points.front().burnt);  // the line goes on while it coasts
+            CHECK(std::ranges::any_of(t[0].points, &TrailPoint::burnt));
+            CHECK(length(t[0].origin + t[0].points.back().at) < w.flight->body_m + w.flight->eject_mps + 10);  // from where it left
+            CHECK(length(t[0].origin + t[0].points.front().at - world.missiles[0].pos_m) < 0.15 * w.speed_mps + 60);  // to where it is
+            CHECK(t[0].points.size() < 60);  // a straight line needs few points
+        }
+        world.missiles[0].hp = 0;  // shot down
+        {
+            const auto& t = after(60);
+            CHECK(world.missiles.empty());
+            REQUIRE(t.size() == 1);
+            CHECK(t[0].missile == 0);
+        }
+        CHECK(!after(int(60 * (data->rules.missiles.trail_s - 5))).empty());
+        CHECK(after(60 * 6).empty());  // and then it has faded
+        REQUIRE(access.run({{"cmd", "weapon.spawn_missile"}, {"args", {{"weapon", w.id}, {"side", "a"}, {"at", {{"fwd_m", 0}}}}}}, Caller::Test)["ok"] == true);
+        after(60 * 2);
+        world.missiles[0].hp = 0;
+        CHECK(after(60).size() == 1);
+        REQUIRE(access.run({{"cmd", "ship.despawn_all"}, {"args", Json::object()}}, Caller::Test)["ok"] == true);
+        CHECK(after(1).empty());  // a new battle begins with a clean sky
+    }
+    CHECK(kinds == 6);
+}

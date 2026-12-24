@@ -3,7 +3,7 @@ import common;
 
 [[vk::push_constant]] ConstantBuffer<ViewConstants> view : register(b0);
 
-static const int kFlame = 0, kRound = 1, kBolt = 2, kDisc = 3, kFire = 4, kNet = 5;
+static const int kFlame = 0, kRound = 1, kBolt = 2, kDisc = 3, kFire = 4, kNet = 5, kTrail = 6;
 
 struct Pixel
 {
@@ -11,6 +11,7 @@ struct Pixel
     float2 uv : TEXCOORD0;
     nointerpolation float4 colour : COLOR0;
     nointerpolation int kind : TEXCOORD1;
+    float4 trail : TEXCOORD2;  // only for trails: where this is, seen from the eye, and half the width there
 };
 
 [shader("vertex")]
@@ -20,7 +21,7 @@ Pixel vs_main(uint i : SV_VertexID, float4 place : POSITION, float4 along : TEXC
     int kind = int(along.w + 0.5);
     float far = max(length(place.xyz), 0.01), thin = far * 2 * view.up.w / view.size_px.y;  // one pixel, in metres there
     float3 to_eye = -place.xyz / far, p;
-    float light = 1;
+    float light = 1, half_width = 0;
     if (kind == kRound || kind == kFire) p = place.xyz + (view.right.xyz * c.x + view.up.xyz * c.y) * place.w + to_eye * place.w * 0.4;
     else if (kind == kDisc)
     {
@@ -38,13 +39,16 @@ Pixel vs_main(uint i : SV_VertexID, float4 place : POSITION, float4 along : TEXC
         side = length(side) > 1e-4 ? normalize(side) : view.right.xyz;
         float w = place.w;
         if (kind == kBolt) { w = max(w, thin * 1.6); light = max(0.25, place.w / w); }  // never thinner than a pixel, only fainter
-        p = place.xyz + along.xyz * (kind == kBolt ? c.x : uv.x) + side * c.y * w;
+        if (kind == kTrail) { w = max(w, thin * 1.4); light = max(0.55, place.w / w); }  // a line one can still follow from far away
+        half_width = w;
+        p = place.xyz + along.xyz * (kind == kFlame ? uv.x : c.x) + side * c.y * w;
     }
     Pixel o;
     o.position = project(view, p);
     o.uv = uv;
     o.colour = float4(colour.rgb * light, colour.w);
     o.kind = kind;
+    o.trail = float4(p, half_width);
     return o;
 }
 
@@ -79,6 +83,12 @@ float4 ps_main(Pixel p) : SV_Target
         float a = abs(c.y), e = abs(c.x), core = smoothstep(0.55, 0.15, a) * smoothstep(1, 0.75, e);
         light = pow(saturate(1 - a), 2) * smoothstep(1, 0.5, e) + core;
         colour = lerp(colour, max(colour.r, max(colour.g, colour.b)) * float3(1, 0.96, 0.9), core * 0.75);
+    }
+    else if (p.kind == kTrail)
+    {
+        light = smoothstep(1, 0, abs(c.y)) * lerp(1, p.colour.w, p.uv.x);  // colour.w: how bright the far end is against this one
+        float wide = p.trail.w / max(1e-4, length(p.trail.xyz) * 2 * view.up.w / view.size_px.y);  // in pixels
+        light *= pow(min(1, 3 / wide), 1.6);  // close by it thins out, or whoever flies along his own trail sees a beam
     }
     else if (p.kind == kDisc)
     {

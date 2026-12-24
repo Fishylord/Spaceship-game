@@ -32,7 +32,7 @@ The first real game: X-wings against TIEs, with weapons, shields, damage and sou
 ## Tasks
 
 <!-- steps:start -->
-19 of 56 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+20 of 57 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
 
 ### Engine
 
@@ -52,6 +52,7 @@ The first real game: X-wings against TIEs, with weapons, shields, damage and sou
   - [ ] Sprite and particle explosions with lights.
 - [Weapon fire and particles](../01-engine/rendering/effects/weapon-fire.md)
   - [ ] Muzzle flash, impacts, particle system core with JSON emitters. Flashes, sparks, fire, shield ripples and flak cones were built in M2, without the JSON emitters. *(being built)*
+  - [x] Trails that outlast the motor and the missile, for every missile.
 - [Many lights](../01-engine/rendering/lighting/many-lights.md)
   - [ ] Light list with stable ids; clustered grid shading. Built: a list of 48 without ids or grid. *(being built)*
 
@@ -76,7 +77,7 @@ The first real game: X-wings against TIEs, with weapons, shields, damage and sou
   - [x] Choosing targets by key. Built in M2.
   - [ ] Power and sensor damage make the area larger.
 - [Guided weapons](../02-simulation/weapons/guided-weapons.md)
-  - [x] Tubes behind hatches; proton torpedo and missiles with proportional navigation, lock, fuel, side jets, air, ammunition and point defence.
+  - [x] Tubes behind hatches with wide arcs, both sides at a target ahead; a lasting line behind every missile; proton torpedo and missiles with proportional navigation, lock, fuel, side jets, air, ammunition and point defence.
 - [Projectiles](../02-simulation/weapons/projectiles.md)
   - [ ] Swept relative tests, falloff, inherited velocity, damage hand-off. Built in M2 except falloff. *(being built)*
 - [Turret aiming and arcs](../02-simulation/weapons/turrets/aiming-and-arcs.md)

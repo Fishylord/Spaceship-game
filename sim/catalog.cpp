@@ -867,7 +867,7 @@ static void read_weapons(const Json& j, Catalog& to, std::vector<Error>& errors)
     numbers("pilots", {{"guard_m", &p.guard_m}, {"arrive_share", &p.arrive_share}, {"sight_m", &p.sight_m}, {"flee_m", &p.flee_m}, {"calm_s", &p.calm_s}, {"fight_share", &p.fight_share}, {"pass_m", &p.pass_m}, {"turn_back_m", &p.turn_back_m}, {"look_back_s", &p.look_back_s}, {"run_s", &p.run_s},
                        {"angle", &p.angle}, {"angle_every_s", &p.angle_every_s}, {"angle_keep", &p.angle_keep}, {"angle_stern", &p.angle_stern}, {"angle_small", &p.angle_small}, {"angle_range", &p.angle_range}, {"angle_turn", &p.angle_turn}, {"angle_tubes", &p.angle_tubes},
                        {"seek_worn", &p.seek_worn}, {"seek_s", &p.seek_s}, {"spot_dice", &p.spot_dice}, {"torpedo_worn", &p.torpedo_worn}, {"torpedo_anyway", &p.torpedo_anyway}, {"home_hull", &p.home_hull}, {"home_m", &p.home_m}});
-    numbers("missiles", {{"dodge_s", &to.rules.missiles.dodge_s}, {"crowd", &to.rules.missiles.crowd}, {"give_up_s", &to.rules.missiles.give_up_s}});
+    numbers("missiles", {{"dodge_s", &to.rules.missiles.dodge_s}, {"crowd", &to.rules.missiles.crowd}, {"give_up_s", &to.rules.missiles.give_up_s}, {"trail_s", &to.rules.missiles.trail_s}, {"trail_light", &to.rules.missiles.trail_light}});
     {
         Reader c = r.inside("classes");
         for (const auto& [id, v] : c.j->items()) {

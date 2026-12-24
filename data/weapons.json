@@ -61,8 +61,8 @@
     "anti_fighter": {"missile": 0, "starfighter": 2, "gunship": 2, "corvette": 1, "frigate": 0.8, "capital": 0.7}
   },
   "missiles": {
-    "note": "dodge_s: a small ship breaks away when a missile is this many seconds off. crowd: so many turrets on one fighter make it look twice as far to the others. For a missile it is one turret per 60 of its hp, and at least two. give_up_s: how long a missile that has lost its target flies on before it blows itself up.",
-    "dodge_s": 2.6, "crowd": 6, "give_up_s": 3
+    "note": "dodge_s: a small ship breaks away when a missile is this many seconds off. crowd: so many turrets on one fighter make it look twice as far to the others. For a missile it is one turret per 60 of its hp, and at least two. give_up_s: how long a missile that has lost its target flies on before it blows itself up. trail_s: how long the faint line stays that every missile and torpedo leaves behind its bright smoke, also after it has burnt out or hit; trail_light: how bright that line is for one missile alone; the lines of a salvo are dimmer.",
+    "dodge_s": 2.6, "crowd": 6, "give_up_s": 3, "trail_s": 20, "trail_light": 0.3
   },
   "sight": {
     "note": "Who sees whom. A ship is seen from base_m x (radius of the observer / 10 m) ^ own_power x (its own radius / 10 m) ^ their_power, a little less if its engines rest (quiet: the share that is left). That is 50 km between fighters and 100 km between great ships, on purpose: it keeps fleets from shooting at each other's starting places, and hides nothing in a battle that begins 6 to 20 km apart. Within know_share of that its type and name are known. Up to signal_factor times as far there is only a signal: something is about there, off by signal_error of the distance, measured anew every signal_s. remember_s: how long a lost contact stays on the map. See docs/02-simulation/ship-systems/sensors.md.",

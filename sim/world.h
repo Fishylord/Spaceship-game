@@ -40,6 +40,7 @@ public:
     std::vector<Order> orders;  // what commanders told ships to do, in the order given
     std::vector<Contact> contacts;  // what each side knows of the others, by side and ship
     std::vector<Flash> flashes; // what the last tick's hits and bursts look like; not part of the state
+    u32 swept = 0;  // how often everything was removed at once. Not saved: it tells the picture to forget what it remembers
 
     // Entities are known outside by a stable id that is never reused.
     u64 create(std::string group, std::string id, u64 parent = 0);

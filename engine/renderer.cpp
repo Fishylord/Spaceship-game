@@ -12,7 +12,7 @@ struct ViewConstants {  // must match shaders/common.slang
 };
 struct GlowConstants { float pixel[2], a, b; };  // must match shaders/down.slang and post.slang
 static_assert(sizeof(ViewConstants) <= 128);
-enum Kind : int { kFlame, kRound, kBolt, kDisc, kFire, kNet };  // must match shaders/plume.slang
+enum Kind : int { kFlame, kRound, kBolt, kDisc, kFire, kNet, kTrail };  // must match shaders/plume.slang
 constexpr float kNear = 0.1f, kDustBox = 160;
 constexpr u32 kDustCount = 1400, kMaxFlames = 65536, kMaxInstances = 16384, kMaxParts = 2048, kSamples = 4, kGlowSteps = 5, kMaxMarks = 8192, kMaxZoneRows = 4096, kMaxLamps = 48;
 
@@ -428,7 +428,7 @@ void Renderer::add_effects(const View& view, std::vector<Flame>& flames) {
         put(kBolt, to_float(s.pos + s.velocity * (past - lag) - view.pos) - ahead * half, s.width_m * 1.8f, ahead * half, colour_of(s.colour) * 14.f);
     }
 
-    for (const SceneMissile& m : scene.missiles) {  // the motor, the jets on its sides, and the trail its motor left
+    for (const SceneMissile& m : scene.missiles) {  // the motor and the jets on its sides
         const MissileFlight& f = *m.type->flight;
         const DVec3 place = m.pos + m.velocity * missile_lag(m);
         const Vec3 at = to_float(place - view.pos), tint = colour_of(m.type->colour);
@@ -441,14 +441,36 @@ void Renderer::add_effects(const View& view, std::vector<Flame>& flames) {
         }
         if (m.type->role == "anti_ship") put(kRound, at + m.nose * (body * 0.33f), body * 0.16f, {}, tint * 0.5f);  // the charge shines
         if (const float jet = length(m.jets); jet > 0.08f) for (const float s : {-0.28f, 0.28f}) put(kFlame, at + m.nose * (body * s), body * 0.05f, m.jets * (-body * 0.9f), Vec3{0.7f, 0.85f, 1.f} * (2.5f * std::min(1.f, jet)));
-        // From piece to piece, so a missile that turned hard has drawn its curve.
-        DVec3 from = m.push > 0.05f ? place - to_double(m.nose) * double(body * 0.5f) : m.trail.empty() ? place : m.trail.front();
-        for (size_t i = 0; i < m.trail.size(); ++i) {
-            const Vec3 a = to_float(from - view.pos), b = to_float(m.trail[i] - view.pos), half = (b - a) * 0.5f;
-            from = m.trail[i];
+    }
+
+    // Trails, from piece to piece, so a missile that turned hard has drawn its curve. Bright for two seconds where the motor burnt, then a faint line.
+    const auto& rule = scene.catalog->rules.missiles;
+    std::unordered_map<u64, u32> beside;  // lines from one ship lie side by side and add up: each of a great salvo is dimmer than one alone
+    for (const SceneTrail& t : scene.trails) ++beside[t.owner];
+    for (const SceneTrail& t : scene.trails) {
+        const Vec3 tint = colour_of(t.type->colour), smoke = (tint * 0.35f + Vec3{0.52f, 0.58f, 0.66f}) * (rule.trail_light * std::max(0.28f, 1 / std::sqrt(float(t.owner ? beside[t.owner] : 1))));
+        const float wide = t.type->width_m;
+        const DVec3 origin = t.origin + t.drift * past;
+        DVec3 from = t.points.empty() ? DVec3{} : origin + t.points[0].at;
+        bool burnt = !t.points.empty() && t.points[0].burnt;
+        double born = now;
+        if (t.missile) if (const auto m = std::ranges::lower_bound(scene.missiles, t.missile, {}, &SceneMissile::id); m != scene.missiles.end() && m->id == t.missile) {
+            from = m->pos + m->velocity * missile_lag(*m) - to_double(m->nose) * double(m->type->flight->body_m * 0.5f);
+            burnt = m->push > 0.05f;
+        }
+        auto faint = [&](double born_s, bool hot) {  // it comes out from under the bright smoke, stays, and fades
+            const float age = float(std::max(0.0, now - born_s)), left = std::min(1.f, age / std::max(0.1f, rule.trail_s));
+            return (hot ? std::min(1.f, age / 1.5f) : 0.7f) * (1 - left * left);
+        };
+        for (const TrailPoint& p : t.points) {
+            const DVec3 to = origin + p.at;
+            const Vec3 a = to_float(from - view.pos), b = to_float(to - view.pos), half = (b - a) * 0.5f;
+            const bool hot = burnt && p.burnt;
+            const float old = float(now - p.born_s) / 2, near = faint(born, burnt), far = faint(p.born_s, p.burnt), most = std::max(near, far);
+            from = to; burnt = p.burnt; born = p.born_s;
             if (length(half) < 0.01f) continue;
-            const float old = float(i) / float(std::max<size_t>(1, m.trail.size()));
-            put(kBolt, a + half, wide * (0.4f + 0.9f * old), half * 1.15f, (tint * 0.8f + Vec3{0.12f, 0.12f, 0.12f}) * (0.32f * (1 - old) * (1 - old)));
+            if (hot && old < 1) put(kBolt, a + half, wide * (0.4f + 0.9f * old), half * 1.15f, (tint * 0.8f + Vec3{0.12f, 0.12f, 0.12f}) * (0.32f * (1 - old) * (1 - old)));
+            if (most > 0.01f) put(kTrail, a + half, wide * (0.6f + 0.08f * float(now - p.born_s)), near >= far ? half : half * -1.f, smoke * most, std::min(near, far) / most);
         }
     }
 
