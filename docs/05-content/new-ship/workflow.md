@@ -36,18 +36,52 @@ Work without asking for decisions you can take yourself, but tell the user in a 
 
 Each step ends with something you can check. Do not start the next while the last still looks wrong; faults in the shape cost most when turrets and zones already stand on them.
 
-1. **Set up.** Work in a git worktree on a branch of its own, never in the main folder ([branches](checking-and-merging.md#branches)). Run `tools/ship/pictures.py venator` once to see that build, game and tools work.
+1. **Set up.** Work in a git worktree on a branch of its own, never in the main folder ([branches](checking-and-merging.md#branches)). Build the game and look at a ship that is done ([commands](#first-commands)).
 2. **Look.** Read the page the user named, its text and comments. View every picture. Write down facts with their source ([references](references-and-shape.md#looking)).
 3. **Measure.** Straight views first: above, below, side, front, stern. Turn points in the picture into metres with one scale. Settle length, width, height and the main planes.
-4. **Shape.** Write `model.py` from large to small: hull planes, terraces, tower, stern, belly, then fittings. Build, take pictures, compare, correct. Expect five to ten rounds.
+4. **Shape.** Let `start.py` make a plain ship of the right size that already flies. Then rewrite its `model.py` from large to small: hull planes, terraces, tower, stern, belly, then fittings. Build, take pictures, compare, correct. Expect five to ten rounds.
 5. **Turrets.** Count them by kind and place. Give each kind its own model ([turrets](turrets-and-weapons.md#turret-models)).
-6. **Zones.** Copy the Victory's `zones.py`, divide the ship along lines one can see, and give the core its strength ([components](components-and-strength.md#dividing-the-ship)).
+6. **Zones.** Divide the ship along lines one can see, after the Victory's `zones.py`, and give the core its strength ([components](components-and-strength.md#dividing-the-ship)).
 7. **Weapons, engines, handling.** Figures in `data/weapons.json`, engines and mass in `zones.py` ([figures](turrets-and-weapons.md#gun-figures)).
 8. **Moving parts, light, sound.** Doors, hatches, lamps, a sound for every weapon and the engines.
 9. **Duels.** Eight fights against each great ship. See what falls off at half hull, not only who wins.
 10. **Finish.** Page, pictures, tests, frame times, the final checks, then ask to merge ([merging](checking-and-merging.md#merging)).
 
-A layout and a ship file are needed before the first build, because the build cuts the solid shape along the zones. So write a rough `zones.py` with ten to twenty boxes in step 4 and refine it in step 6.
+The build cuts the solid shape along the zones, and the game wants zones, turrets and engines that fit together. That is why step 4 starts from a ship that works, and keeps it working after every change.
+
+### First commands
+
+In the new worktree, once. Copy the `model.mesh` files from the main folder too, or build them with `tools/models.ps1`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/dev.ps1 -Preset dev
+```
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/dev.ps1 -Preset release
+```
+
+```powershell
+python -X utf8 tools/ship/pictures.py venator
+```
+
+At step 4, with id, name, length, width and height in metres:
+
+```powershell
+python -X utf8 tools/ship/start.py dreadnought_heavy "Dreadnought heavy cruiser" 600 190 170
+```
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/models.ps1 dreadnought_heavy
+```
+
+```powershell
+python -X utf8 tools/ship/pictures.py dreadnought_heavy
+```
+
+![what start.py makes](../../images/workflow/2026-12-24%20what%20start%20makes.png)
+
+*2026-12-24: the plain ship that these three commands make. It flies, fights and breaks apart; everything one can see is yours to replace.*
 
 ### The files of a ship
 
@@ -121,6 +155,7 @@ A great ship may have about 1.5 to 3.5 million triangles. The hardest view of an
 | Test | Setup | Passes when |
 | --- | --- | --- |
 | Example still true | `python -X utf8 data/ships/vsd_victory_1/zones.py` | Exit 0 and no change in git |
+| A new ship from nothing | The three commands of step 4 | The ship is built, shown, and `--salvo`, `--parts` and `duels.py` accept it |
 | Tools run on any ship | `python -X utf8 tools/ship/pictures.py venator` | 12 pictures and 3 sheets |
 
 ## Build steps

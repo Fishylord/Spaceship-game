@@ -14,7 +14,7 @@ A great ship is divided into about 100 zones along lines one can see, each a com
 
 ### Dividing the ship
 
-Start with a copy of [the Victory's zones.py](../../../data/ships/vsd_victory_1/zones.py). A zone is a box along the ship's axes with an id, a wanted structure in thousands and a line on what it holds.
+`start.py` writes a first `zones.py` with 16 zones; [the Victory's](../../../data/ships/vsd_victory_1/zones.py) shows a finished one. A zone is a box along the ship's axes with an id, a wanted structure in thousands and a line on what it holds.
 
 - Cut where the eye sees an edge: each terrace, tower, neck, bridge, each half of the head, each dome, every engine, stretches of the trench, wings above and below.
 - Cut long parts into lengths. The bow of the Mon Calamari cruiser was one zone at first, and the user rejected it because it broke off whole.

@@ -91,6 +91,7 @@ Only after the user says yes, for this branch:
 | Strength was moved from outer parts to the core | Add to the core and raise the total |
 | More structure in the bridge did not save it | Half of all guns aimed at it. Look at why a part falls before raising numbers |
 | Hatches opened at the start, or swung into the hull | Take pictures right after the ship appears, shut, and open |
+| Dark patches where plates should be | The four corners of the face do not lie in one plane. Let width and height shrink together, or split the face |
 | Curved leaves lost their corners in the solid shape | Keep each body convex |
 | Hull showed through engine bells | Leave holes for the bells, and look in from behind |
 | Lamps shone through the hull | Shorter reach, further from walls |
