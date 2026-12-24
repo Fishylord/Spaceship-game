@@ -189,7 +189,7 @@ struct WeaponRules {
         float seek_worn = 0.35f, seek_s = 20, spot_dice = 0.5f, torpedo_worn = 0.25f, torpedo_anyway = 0.35f, home_hull = 0.4f, home_m = 15000;
     } pilots;
     struct {  // who sees whom. See docs/02-simulation/ship-systems/sensors.md
-        float base_m = 7000, own_power = 0.18f, their_power = 0.22f, know_share = 0.6f, signal_factor = 3.5f, quiet = 0.7f, remember_s = 45, signal_error = 0.2f, signal_s = 6;
+        float base_m = 53000, own_power = 0.08f, their_power = 0.08f, know_share = 0.7f, signal_factor = 1.5f, quiet = 0.9f, remember_s = 45, signal_error = 0.2f, signal_s = 6;
         float reach(float own_radius_m, float their_radius_m, float glow) const { return base_m * std::pow(own_radius_m * 0.1f, own_power) * std::pow(their_radius_m * 0.1f, their_power) * (quiet + (1 - quiet) * glow); }  // glow: how hard its engines run, 0 to 1
     } sight;
 };

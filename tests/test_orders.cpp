@@ -140,29 +140,29 @@ TEST_CASE("ships that guard fight near their post only, ships that hold stay in 
     CHECK((!h || h->destroyed || h->structure < h->structure_max || f.world.get<Shield>(near)->*Shield::kEnergy[0] < f.world.get<Shield>(near)->most(0)));
 }
 
-TEST_CASE("a side sees only what is near enough and not behind a great hull, and remembers what it lost") {
+TEST_CASE("sight hides nothing in a battle that begins 20 km apart, and everything at 100 km") {
+    const auto& data = *ready_data();
+    const auto& s = data.rules.sight;
+    for (const auto& [a, me] : data.ships) for (const auto& [b, them] : data.ships) { CAPTURE(a); CAPTURE(b); CHECK(s.reach(me.radius_m, them.radius_m, 0) * s.know_share > 25000); }
+    const float fighter = data.ships.at("x_wing_t65b").radius_m, great = data.ships.at("isd_imperial_1").radius_m;
+    MESSAGE("full thrust: fighters see each other from ", s.reach(fighter, fighter, 1), " m, a fighter sees a Star Destroyer from ", s.reach(fighter, great, 1), " m, two of those each other from ", s.reach(great, great, 1), " m");
     Fleet f;
-    const u64 me = f.ship("x_wing_t65b", "me", "a", {}, "none"), near = f.ship("tie_ln", "near", "b", {0, 0, -2000}, "none"), mid = f.ship("tie_ln", "mid", "b", {4200, 0, 0}, "none"), far = f.ship("tie_ln", "far", "b", {-40000, 0, 0}, "none");
+    const u64 me = f.ship("x_wing_t65b", "me", "a", {}, "none"), near = f.ship("tie_ln", "near", "b", {0, 0, -20000}, "none"), mid = f.ship("tie_ln", "mid", "b", {60000, 0, 0}, "none"), far = f.ship("tie_ln", "far", "b", {-100000, 0, 0}, "none");
     f.ticks(20);
     CHECK(f.world.sees("a", near) == Sight::Known);
+    CHECK(f.world.sees("a", mid) == Sight::Signal);
     CHECK(f.world.sees("a", far) == Sight::None);
     CHECK(f.world.contact("a", me) == nullptr);
-    const auto& s = ready_data()->rules.sight;
-    MESSAGE("a TIE at rest is seen from ", s.reach(ready_data()->ships.at("x_wing_t65b").radius_m, ready_data()->ships.at("tie_ln").radius_m, 0), " m, at full thrust from ", s.reach(ready_data()->ships.at("x_wing_t65b").radius_m, ready_data()->ships.at("tie_ln").radius_m, 1),
-            " m, a Star Destroyer from ", s.reach(ready_data()->ships.at("x_wing_t65b").radius_m, ready_data()->ships.at("isd_imperial_1").radius_m, 1), " m, two of those each other from ", s.reach(ready_data()->ships.at("isd_imperial_1").radius_m, ready_data()->ships.at("isd_imperial_1").radius_m, 1), " m");
-    CHECK(f.world.sees("a", mid) < Sight::Known);
-    CHECK(f.world.sees("a", mid) > Sight::None);
-    // A Star Destroyer of a third side comes between.
-    f.ship("isd_imperial_1", "wall", "c", {0, -40, -1100}, "none", 90);
+    // What gets away stays on the map for a while, where it was last seen.
+    f.run("ship.set_kinematics", {{"ship", "/ships/near"}, {"at", Fleet::place({0, 0, -200000})}});
     f.ticks(20);
-    CHECK(f.world.sees("a", near) < Sight::Track);
     const Contact* c = f.world.contact("a", near);
     REQUIRE(c);
+    CHECK(c->now == Sight::None);
     CHECK(c->best == Sight::Known);
-    CHECK(length(c->at - DVec3{0, 0, -2000}) < 50);
-    f.run("ship.despawn", {{"ship", "/ships/wall"}});
-    f.ticks(20);
-    CHECK(f.world.sees("a", near) == Sight::Known);
+    CHECK(length(c->at - DVec3{0, 0, -20000}) < 50);
+    f.ticks(60 * int(s.remember_s + 2));
+    CHECK(f.world.contact("a", near) == nullptr);
 }
 
 TEST_CASE("orders and contacts are saved, and go on the same way") {
