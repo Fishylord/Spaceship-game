@@ -103,7 +103,7 @@
   <div class="pad">
     <div class="figures" style="margin-top: 0dp;">
       <div class="figure"><div class="big" id="one_speed">{{d.one.speed}}</div><div class="k">m/s <span data-if="d.one.limit != ''">of {{d.one.limit}}</span></div></div>
-      <div class="figure"><div class="big" id="one_heading">{{d.one.heading}}°</div><div class="k">heading, bow {{d.one.climb}}°</div></div>
+      <div class="figure"><div class="big" id="one_heading">{{d.one.heading}}°</div><div class="k">bow {{d.one.climb}}°</div></div>
       <div class="figure"><div class="big">{{d.one.height}}</div><div class="k">height, m</div></div>
     </div>
     <div class="state">{{d.one.doing}}</div>

@@ -24,12 +24,15 @@ public:
     static std::string nice_name(std::string_view path);    // /ships/tie_3: TIE 3
     // Where the pointer lies on a level plane, and how a drag turns into a direction. On their own so that they can be tested.
     static DVec3 on_plane(DVec3 eye, DVec3 way, double height, double farthest);
+    // Which way a ship at `middle` points when the pointer takes its bow: the bow rides on a ball round the ship, right under the pointer.
+    // Of the near and the far side of the ball it takes the one closer to level, or the other if asked. Far outside the ball it is level.
+    static DVec3 on_ball(DVec3 eye, DVec3 way, DVec3 middle, double radius, bool other);
     static float yaw_to(DVec3 from, DVec3 to) { return float(std::atan2(to.x - from.x, -(to.z - from.z))) / kRadPerDeg; }
 
 private:
     enum class Tool : u8 { None, Move, Zone, Attack, Protect };
     struct Placing {
-        bool on = false, pressed = false, turned = false, faces = false;
+        bool on = false, pressed = false, turned = false, faces = false, quick = false, locked = false;  // locked: its place is set, now its direction
         DVec3 spot;
         double base = 0, radius = 3000;  // base: height of the ships that are to go
         float yaw = 0, pitch = 0, roll = 0, press_x = 0, press_y = 0;
@@ -40,6 +43,8 @@ private:
     void take_tool(Tool t);
     void press(bool right);
     void release(bool right);
+    void point();                                          // turns what is being placed towards the pointer
+    double ball_m() const;                                 // the size of the ball on which its bow rides
     void place();                                          // sends the order
     void send(const std::string& cmd, Json args);
     void order(const std::string& cmd, Json args);         // for the chosen ships

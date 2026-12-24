@@ -22,7 +22,7 @@ struct Nothing {};
 
 const std::vector<std::string> kTools{"none", "move", "zone", "attack", "protect"}, kFormations{"keep", "line", "wedge", "wall", "column"};
 Json place_json(DVec3 p) { return {{"right_m", p.x}, {"up_m", p.y}, {"fwd_m", -p.z}}; }
-std::string km(double m) { return m < 1000 ? std::format("{:.0f} m", m) : m < 10000 ? std::format("{:.1f} km", m / 1000) : std::format("{:.0f} km", m / 1000); }
+std::string km(double m) { return distance_text(m); }
 std::string time_text(double s) { return s < 90 ? std::format("{:.0f} s", s) : std::format("{:.0f} min", s / 60); }
 int percent(float f) { return f <= 0 ? 0 : std::max(1, int(std::lround(f * 100))); }
 std::string web(u32 c) { return std::format("#{:02x}{:02x}{:02x}", c & 255, c >> 8 & 255, c >> 16 & 255); }
@@ -58,6 +58,25 @@ DVec3 Commander::on_plane(DVec3 eye, DVec3 way, double height, double farthest) 
     if (t > 0 && t * level <= farthest) return {eye.x + way.x * t, height, eye.z + way.z * t};
     flat = level > 1e-9 ? flat * (farthest / level) : DVec3{};  // at or above the horizon: as far out as it goes
     return {eye.x + flat.x, height, eye.z + flat.z};
+}
+
+DVec3 Commander::on_ball(DVec3 eye, DVec3 way, DVec3 middle, double radius, bool other) {
+    const DVec3 from = eye - middle, off = from - way * dot(from, way);  // off: from the middle to where the look passes closest
+    const double d = length(off), share = d / radius;
+    DVec3 out;
+    if (share < 1) {
+        const double deep = std::sqrt(radius * radius - d * d);
+        const DVec3 near = (off - way * deep) * (1 / radius), far = (off + way * deep) * (1 / radius);
+        out = (std::abs(near.y) < std::abs(far.y)) != other ? near : far;
+    } else {
+        const DVec3 at = on_plane(eye, way, middle.y, 1e6) - middle;
+        const DVec3 rim = off * (1 / d), level = length(at) > 1e-6 ? normalized(DVec3{at.x, 0, at.z}) : rim;
+        const double k = std::clamp((share - 1) / 0.6, 0.0, 1.0), soft = k * k * (3 - 2 * k);
+        const DVec3 mix = rim * (1 - soft) + level * soft;
+        out = length(mix) > 1e-6 ? normalized(mix) : level;
+    }
+    if (std::abs(out.y) < 0.07) { out.y = 0; if (length(out) > 1e-6) out = normalized(out); }  // within 4 degrees: exactly level
+    return out;
 }
 
 Commander::Commander(Access& access, SceneFeed& scenes, Input& input, Camera& camera, Battles& battles) : access_(access), feed_(scenes), input_(input), camera_(camera), battles_(battles) {
@@ -308,11 +327,9 @@ void Commander::feed(const InputEvent& e, bool over) {
             if (placing_.pressed) {
                 if (std::hypot(x_ - placing_.press_x, y_ - placing_.press_y) > 10 * s) placing_.turned = true;
                 if (!placing_.turned) return;
-                const DVec3 at = on_plane(camera_.view().pos, way_at(x_, y_), placing_.spot.y, kFarthest);
-                if (tool_ == Tool::Zone) { placing_.radius = std::max(200.0, length(at - placing_.spot)); return; }
-                placing_.faces = true;
-                if (lifts) placing_.pitch = std::clamp(placing_.pitch - dy * 0.3f / s, -89.f, 89.f);
-                else if (length(at - placing_.spot) > 1) placing_.yaw = yaw_to(placing_.spot, at);
+                if (tool_ == Tool::Zone) placing_.radius = std::max(200.0, length(on_plane(camera_.view().pos, way_at(x_, y_), placing_.spot.y, kFarthest) - placing_.spot));
+            } else if (placing_.locked) {
+                if (std::hypot(x_ - placing_.press_x, y_ - placing_.press_y) > 10 * s) placing_.turned = true;
             } else if (lifts) {  // up and down with the mouse, about as fast as the pointer
                 const double far = length(placing_.spot - camera_.view().pos), per_px = 2 * far * std::tan(kFov * 0.5 * kRadPerDeg) / h_;
                 placing_.spot.y -= dy * per_px / std::max(0.35, std::cos(double(pitch_) * kRadPerDeg));
@@ -320,7 +337,7 @@ void Commander::feed(const InputEvent& e, bool over) {
             return;
         }
         case InputEvent::Wheel: {
-            if (placing_.on && holding("command_height")) { placing_.spot.y += e.y * std::max(10.0, away_ * 0.03); return; }
+            if (placing_.on && !placing_.locked && !placing_.pressed && holding("command_height")) { placing_.spot.y += e.y * std::max(10.0, away_ * 0.03); return; }
             const SceneShip* with = follow_ ? feed_.scene().find(follow_) : nullptr;
             const double before = away_goal_;
             away_goal_ = std::clamp(away_goal_ * std::pow(0.82, double(e.y)), with ? std::max(kClosest, 1.25 * with->type->radius_m) : 40.0, kFarthest);
@@ -342,6 +359,7 @@ void Commander::feed(const InputEvent& e, bool over) {
 void Commander::press(bool right) {
     if (placing_.on) {
         if (placing_.pressed) return;
+        if (placing_.locked) { place(); return; }  // the second click: this way
         placing_.pressed = true;
         placing_.press_x = x_; placing_.press_y = y_;
         return;
@@ -365,12 +383,18 @@ void Commander::press(bool right) {
     take_tool(Tool::Move);
     if (!placing_.on) return;
     placing_.spot = on_plane(camera_.view().pos, way_at(x_, y_), placing_.base, kFarthest);
-    placing_.pressed = true;
+    placing_.pressed = placing_.quick = true;
     placing_.press_x = x_; placing_.press_y = y_;
 }
 
 void Commander::release(bool right) {
-    if (placing_.on) { if (placing_.pressed) place(); return; }
+    if (placing_.on) {
+        if (!placing_.pressed) return;
+        // A click with the tool sets the place and then asks for the direction; dragging does both at once. The right button alone just goes there.
+        if (tool_ == Tool::Move && !placing_.turned && !placing_.quick) { placing_.pressed = false; placing_.locked = true; next_ = 0; return; }
+        place();
+        return;
+    }
     if (right || !left_) return;
     left_ = false;
     const bool more = holding("command_add") || holding("command_queue");
@@ -414,6 +438,20 @@ void Commander::release(bool right) {
     }
     if (const auto at = std::ranges::find(chosen_, on->id); more) { if (at != chosen_.end()) chosen_.erase(at); else chosen_.push_back(on->id); }
     else chosen_ = {on->id};
+}
+
+double Commander::ball_m() const {
+    double most = 0;
+    for (const SceneShip* s : led()) most = std::max<double>(most, s->type->radius_m);
+    const double per_px = 2 * length(placing_.spot - camera_.view().pos) * std::tan(kFov * 0.5 * kRadPerDeg) / h_;
+    return std::max(most * 1.25, per_px * 0.17 * h_);
+}
+
+void Commander::point() {
+    const DVec3 d = on_ball(camera_.view().pos, way_at(x_, y_), placing_.spot, ball_m(), holding("command_height"));
+    placing_.faces = true;
+    if (std::hypot(d.x, d.z) > 0.02) placing_.yaw = yaw_to({}, d);
+    placing_.pitch = float(std::clamp(std::asin(std::clamp(d.y, -1.0, 1.0)) / kRadPerDeg, -89.0, 89.0));
 }
 
 void Commander::place() {
@@ -464,7 +502,7 @@ void Commander::tell(const std::string& what, const std::string& value) {
 void Commander::key(const std::string& what, const Json& action) {
     if (what == "command_view") { open(!on()); return; }
     if (!on()) return;
-    if (what == "command_cancel") { if (tool_ != Tool::None) take_tool(Tool::None); else if (box_) box_ = left_ = false; else if (hidden) hidden = false; else chosen_.clear(); }
+    if (what == "command_cancel") { if (placing_.locked) { placing_.locked = placing_.turned = placing_.faces = false; placing_.roll = 0; } else if (tool_ != Tool::None) take_tool(Tool::None); else if (box_) box_ = left_ = false; else if (hidden) hidden = false; else chosen_.clear(); }
     else if (what == "command_move") take_tool(tool_ == Tool::Move ? Tool::None : Tool::Move);
     else if (what == "command_zone") take_tool(tool_ == Tool::Zone ? Tool::None : Tool::Zone);
     else if (what == "command_attack") take_tool(tool_ == Tool::Attack ? Tool::None : Tool::Attack);
@@ -540,7 +578,8 @@ void Commander::update(double dt, float width, float height) {
     camera_.command(v);
     camera_.update(0, std::nullopt);
 
-    if (placing_.on && !placing_.pressed && !holding("command_height") && !over_panel_) {
+    if (placing_.on && tool_ == Tool::Move && placing_.turned && (placing_.pressed || placing_.locked) && !orbiting_ && !over_panel_) point();
+    if (placing_.on && !placing_.pressed && !placing_.locked && !holding("command_height") && !over_panel_) {
         const double up = placing_.spot.y;
         placing_.spot = on_plane(v.pos, way_at(x_, y_), up, std::max(4 * away_, 2000.0));
     }
@@ -729,12 +768,12 @@ void Commander::publish() {
     j["formations"] = Json::array();
     for (size_t i = 0; i < kFormations.size(); ++i) { std::string name = kFormations[i]; name[0] = char(std::toupper(name[0])); j["formations"].push_back({{"id", kFormations[i]}, {"name", name}, {"on", i == size_t(formation_)}}); }
 
-    j["hint"] = tool_ == Tool::Move ? (placing_.pressed ? "Drag to turn it   \u00b7   Shift: nose up or down   \u00b7   Q E: roll   \u00b7   let go to confirm" : "Click to place   \u00b7   hold and drag to turn   \u00b7   Shift or R C: height   \u00b7   Ctrl: add to route   \u00b7   Esc")
+    j["hint"] = tool_ == Tool::Move ? (placing_.pressed || placing_.locked ? (placing_.locked ? "Point the bow anywhere, up and down too   \u00b7   Shift: the other side of the ball   \u00b7   Q E: roll   \u00b7   click to confirm   \u00b7   Esc: move it again" : "Point the bow anywhere, up and down too   \u00b7   Shift: the other side of the ball   \u00b7   Q E: roll   \u00b7   let go to confirm") : "Click to set the place, then point the bow   \u00b7   Shift or R C: height   \u00b7   Ctrl: add to route   \u00b7   Esc")
         : tool_ == Tool::Zone ? "Click the middle and drag the size   \u00b7   Shift or R C: height   \u00b7   Esc" : tool_ == Tool::Attack ? "Click an enemy   \u00b7   Ctrl: after its other orders   \u00b7   Esc" : tool_ == Tool::Protect ? "Click the ship to stay with   \u00b7   Esc" : "";
     if (placing_.on && !mine.empty()) {
         DVec3 middle;
         for (const auto* s : mine) middle = middle + s->pos1 * (1.0 / double(mine.size()));
-        j["placing"] = {{"at", place_json(placing_.spot)}, {"faces", placing_.faces}, {"yaw_deg", placing_.yaw}, {"pitch_deg", placing_.pitch}, {"roll_deg", placing_.roll}, {"radius_m", placing_.radius}, {"distance_m", length(placing_.spot - middle)}};
+        j["placing"] = {{"at", place_json(placing_.spot)}, {"locked", placing_.locked}, {"faces", placing_.faces}, {"yaw_deg", placing_.yaw}, {"pitch_deg", placing_.pitch}, {"roll_deg", placing_.roll}, {"radius_m", placing_.radius}, {"distance_m", length(placing_.spot - middle)}};
     }
     access_.publish("/command", std::move(j));
 }
@@ -807,7 +846,10 @@ void Commander::draw(Panels& p) {
             if (const double v = length(o.velocity); v > 3 && o.type->radius_m > 12) line(p, at, at + o.velocity * std::clamp(0.12 * away_ / v, 2.0, 30.0), faded(kWhite, 0.55f), 1.2f * s);
             if (ranges_ && may_order(o) && drawn <= 6) {
                 const float guns = o.type->gun_range_m;
-                if (guns > 0) circle(p, at, guns, faded(kAttack, 0.55f), 1.2f * s);
+                if (guns > 0) {
+                    circle(p, at, guns, faded(kAttack, 0.45f), 1.1f * s);
+                    if (const auto q = picture(at + to_double(rotate(camera_.view().rot, Vec3{1, 0, 0})) * double(guns))) p.tag(o.id ^ (1ull << 63), q->x, q->y, 0, "", km(guns), kAttack, 0.9f, false);
+                }
             }
         }
         if (!may_order(o) || (on && drawn > 60)) continue;
@@ -852,12 +894,25 @@ void Commander::draw(Panels& p) {
         double wide = ghosts_[0].type->radius_m;
         for (const Ghost& g : ghosts_) wide = std::max(wide, length(g.at - spot) + g.type->radius_m);
         if (tool_ == Tool::Move && placing_.faces) {
-            const DVec3 tip = spot + to_double(forward_of(face)) * std::max(wide * 1.7, away_ * 0.07);
+            const double ball = ball_m();
+            const Vec3 bow = forward_of(face);
+            const DVec3 tip = spot + to_double(bow) * std::max(ball, wide * 1.2);
+            if (placing_.pressed || placing_.locked) {  // the ball on which the bow rides, its level ring, and how far the bow is above or below that
+                if (const auto m = picture(spot, float(ball))) p.ring(m->x, m->y, m->size, faded(c, 0.35f), 1.2f * s);
+                circle(p, spot, ball, faded(c, 0.6f), 1.2f * s);
+                const DVec3 level = std::hypot(bow.x, bow.z) > 0.01f ? normalized(DVec3{bow.x, 0, bow.z}) : DVec3{0, 0, -1};
+                if (std::abs(placing_.pitch) > 0.5f) {
+                    line(p, spot, spot + level * ball, faded(c, 0.45f), 1.1f * s);
+                    const int n = std::max(3, int(std::abs(placing_.pitch) / 6));
+                    auto on_arc = [&](int i) { const double a = placing_.pitch * kRadPerDeg * i / n; return spot + level * (ball * std::cos(a)) + DVec3{0, ball * std::sin(a), 0}; };
+                    for (int i = 0; i < n; ++i) line(p, on_arc(i), on_arc(i + 1), faded(0xffffe0b0u, 0.9f), 1.8f * s);
+                }
+            }
             line(p, spot, tip, faded(0xffffe0b0u, 1), 2.4f * s);
             if (const auto a = picture(spot), b = picture(tip); a && b) {
                 const float dx = b->x - a->x, dy = b->y - a->y, n = std::max(1.f, std::hypot(dx, dy)), ux = dx / n * 13 * s, uy = dy / n * 13 * s;
                 p.shape({{b->x + ux, b->y + uy}, {b->x - uy * 0.6f, b->y + ux * 0.6f}, {b->x + uy * 0.6f, b->y - ux * 0.6f}}, 0xffffe0b0u);
-                p.text(b->x + ux * 1.5f, b->y + uy * 1.5f - 8 * s, std::format("{:03.0f}\u00b0{}", heading_of(to_double(forward_of(face))), std::abs(placing_.pitch) > 0.5f ? std::format("  {:+.0f}\u00b0", placing_.pitch) : ""), 0xffffe0b0u, 16 * s, 0);
+                p.text(b->x + ux * 1.5f, b->y + uy * 1.5f - 8 * s, std::format("{:03.0f}\u00b0{}", heading_of(to_double(forward_of(face))), std::abs(placing_.pitch) > 0.5f ? std::format("  {:.0f}\u00b0 {}", std::abs(placing_.pitch), placing_.pitch > 0 ? "up" : "down") : "  level"), 0xffffe0b0u, 16 * s, 0);
             }
         }
         if (const auto at = picture(spot, float(wide))) {
@@ -910,23 +965,14 @@ void Commander::draw(Panels& p) {
         if (g.count > 1) p.text(g.x + size + 4 * s, g.y - 8 * s, std::format("{}", g.count), c, 15 * s, 0);
     }
     std::ranges::stable_sort(names, {}, &Named::rank);
-    std::vector<std::pair<float, float>> taken;
+    for (const Sign& g : signs) p.keep_clear(g.x - 9 * s, g.y - 9 * s, g.x + (g.count > 1 ? 24 : 9) * s, g.y + 9 * s);
     for (const Named& n : names) {
         const SceneShip& o = *n.o;
-        const bool great = o.type->radius_m > 25, ours = may_order(o);
-        const float y = n.at.y + std::clamp(n.at.size * 0.42f, 14 * s, h_ * 0.3f) + 4 * s;
-        if (n.rank && std::ranges::any_of(taken, [&](const auto& t) { return std::abs(t.first - n.at.x) < 105 * s && std::abs(t.second - y) < 34 * s; })) continue;
-        taken.emplace_back(n.at.x, y);
-        const u32 c = battles_.colour_of(o.side);
-        p.text(n.at.x, y, nice_name(o.path), faded(n.rank < 2 ? kWhite : c, n.rank < 2 ? 1.f : 0.85f), 16 * s, 0.5f);
-        if (o.destroyed) { p.text(n.at.x, y + 18 * s, "Lost", kDim, 14 * s, 0.5f); continue; }
-        if (ours && (great || n.rank < 2)) {  // shield over hull
-            const float wide = (great ? 74.f : 44.f) * s, x = n.at.x - wide / 2;
-            float top = y + 20 * s;
-            auto bar = [&](float share, u32 tone) { p.shape({{x, top}, {x + wide, top}, {x + wide, top + 3 * s}, {x, top + 3 * s}}, 0x80140e0au); p.shape({{x, top}, {x + wide * share, top}, {x + wide * share, top + 3 * s}, {x, top + 3 * s}}, tone); top += 5 * s; };
-            if (o.shielded) bar(std::clamp(o.shield_frac, 0.f, 1.f), 0xffffb04au);
-            bar(std::clamp(o.hull_frac, 0.f, 1.f), o.hull_frac < 0.35f ? 0xff4a5effu : 0xffd8d0c8u);
-        } else if (n.rank < 2) p.text(n.at.x, y + 18 * s, condition(o), faded(c, 0.9f), 14 * s, 0.5f);
+        const bool near = n.rank < 2, bars = !o.destroyed && may_order(o) && (near || o.type->radius_m > 25);
+        std::pair<float, float> under;
+        const std::string state = o.destroyed ? "Lost" : near && !bars ? condition(o) : "";
+        if (!p.tag(o.id, n.at.x, n.at.y, std::clamp(n.at.size * 0.42f, 11 * s, h_ * 0.3f), nice_name(o.path), state, near ? kWhite : battles_.colour_of(o.side), o.destroyed ? 0.5f : 1.f, n.rank == 0, bars ? &under : nullptr) || !bars) continue;
+        p.gauge(under.first, under.second, 56 * s, o.shielded ? o.shield_frac : -1.f, o.hull_frac);
     }
     if (box_) {
         const float x0 = std::min(box_x_, x_), x1 = std::max(box_x_, x_), y0 = std::min(box_y_, y_), y1 = std::max(box_y_, y_);

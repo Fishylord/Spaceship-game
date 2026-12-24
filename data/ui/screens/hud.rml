@@ -28,7 +28,7 @@
 <div id="state_box" data-if="d.mass_kg > 0">
   <div class="vital"><div class="k">Shield</div><div class="bar"><div class="fill shield" data-style-width="d.shield_pct + '%'"></div></div><div class="v">{{d.shield_pct | round}}%</div></div>
   <div class="vital"><div class="k">Hull</div><div class="bar"><div class="fill" data-class-low="d.hull_pct < 35" data-style-width="d.hull_pct + '%'"></div></div><div class="v">{{d.hull_pct | round}}%</div></div>
-  <div class="line" data-if="d.weapon != ''">{{d.weapon}}<span data-if="d.locked">  ·  {{d.target}} locked</span><span class="warn" data-if="!d.adjust">  ·  no fire adjustment</span></div>
+  <div class="line" data-if="d.weapon != ''">{{d.weapon}}<span data-if="d.locked">  ·  target locked</span><span class="warn" data-if="!d.adjust">  ·  no fire adjustment</span></div>
   <div class="line warn" data-if="!d.drift_cancel">Drift cancel off: you coast</div>
   <div class="line" data-class-warn="d.short">Engines {{d.alive}} of {{d.engine_count}}<span data-if="d.short">, at their limit</span>  ·  turning {{d.turn_dps | round}}°/s</div>
 </div>

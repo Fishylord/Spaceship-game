@@ -209,6 +209,17 @@ TEST_CASE("the pointer finds its place on the plane, and a drag its direction") 
     CHECK(Commander::on_plane({0, -500, 0}, normalized(DVec3{0, 1, -1}), 0, 1e5).z == doctest::Approx(-500));  // from below
     CHECK(Commander::yaw_to({}, {0, 0, -10}) == doctest::Approx(0));
     CHECK(Commander::yaw_to({}, {10, 0, 0}) == doctest::Approx(90));
+    // The ball: the bow comes to lie under the pointer, near side or far, and far outside it is level.
+    const DVec3 above{0, 800, 1000}, ball{0, 0, 0};
+    for (const DVec3 bow : {normalized(DVec3{0.3, 0.2, -1}), normalized(DVec3{-1, 0.1, -0.2}), normalized(DVec3{0.5, -0.2, 1}), normalized(DVec3{0.2, 1, 0.1}), normalized(DVec3{0.1, -0.9, 0.5})}) {
+        const DVec3 way = normalized(bow * 200.0 - above);
+        const DVec3 one = Commander::on_ball(above, way, ball, 200, false), other = Commander::on_ball(above, way, ball, 200, true);
+        CHECK(std::max(dot(one, bow), dot(other, bow)) > 0.9999);
+        CHECK(std::abs(one.y) <= std::abs(other.y) + 1e-9);
+    }
+    const DVec3 far_out = Commander::on_ball(above, normalized(DVec3{900, 0, -400} - above), ball, 200, false);
+    CHECK(far_out.y == 0);
+    CHECK(Commander::yaw_to({}, far_out) == doctest::Approx(Commander::yaw_to({}, {900, 0, -400})));
     CHECK(Commander::nice_name("/ships/isd_imperial_2") == "Star Destroyer 2");
     CHECK(Commander::nice_name("/ships/x_wing_11") == "X-wing 11");
     CHECK(Commander::nice_name("/ships/red_1") == "Red 1");

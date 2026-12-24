@@ -44,6 +44,7 @@ private:
     void add_effects(const View& view, std::vector<Flame>& flames);
     void draw_markers();
     void turret_markers(const SceneShip& own, const Pose& pose, const View& view, float s, const std::function<std::optional<std::pair<float, float>>(Vec3)>& on_screen);
+    void ship_markers(const SceneShip* own, const View& view, float s, const std::function<std::optional<std::pair<float, float>>(Vec3)>& on_screen);
     void publish();
 
     Gpu& gpu_;

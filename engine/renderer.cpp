@@ -852,6 +852,79 @@ void Renderer::turret_markers(const SceneShip& own, const Pose& pose, const View
     if (able + blocked) panels_.label(cx, cy + 40 * s, std::format("{} of {}", on, able + blocked) + (far ? ", too far" : ""), far ? 0xc0b0a090u : 0xc0dbe6f0u);
 }
 
+// The other ships: a small sign for those too small to see, and for those that matter a name with the distance below it.
+void Renderer::ship_markers(const SceneShip* own, const View& view, float s, const std::function<std::optional<std::pair<float, float>>(Vec3)>& on_screen) {
+    const Scene& scene = feed_.scene();
+    const float w = float(gpu_.width()), h = float(gpu_.height()), tan_y = std::tan(view.fov_deg * 0.5f * kRadPerDeg);
+    struct Mark { const SceneShip* o; float x, y, half, far; int rank, count; };
+    std::vector<Mark> marks;
+    if (own) panels_.keep_clear(w * 0.5f - 42 * s, h * 0.5f - 34 * s, w * 0.5f + 42 * s, h * 0.5f + 56 * s);  // the reticle stays open
+    for (const SceneShip& o : scene.ships) {
+        if (o.path == input_.ship || o.wreck || o.inside) continue;
+        const Pose p = feed_.pose(o, false);
+        const Vec3 d = to_float(p.pos - view.pos);
+        const float far = length(d), size = o.type->radius_m / far / tan_y * h * 0.5f;
+        const bool target = own && own->has_guns && own->fire.target.id == o.id;
+        const auto at = on_screen(d);
+        if (target && (!at || at->first < 0 || at->second < 0 || at->first > w || at->second > h)) {  // off the picture: an arrow at the edge of a ring says where to turn
+            const Vec3 v = rotate(conjugate(view.rot), d);
+            const float n = std::max(1e-3f, std::hypot(v.x, v.y)), x = v.x / n, y = -v.y / n, r = 0.36f * h, cx = w * 0.5f + x * r, cy = h * 0.5f + y * r, big = 8 * s;
+            panels_.shape({{cx + x * big, cy + y * big}, {cx - x * big * 0.4f - y * big * 0.8f, cy - y * big * 0.4f + x * big * 0.8f}, {cx - x * big * 0.4f + y * big * 0.8f, cy - y * big * 0.4f - x * big * 0.8f}}, 0xff4a62ffu);
+            panels_.tag(o.id, cx, cy, big, Commander::nice_name(o.path), distance_text(far), battles_.colour_of(o.side), 1, true);
+            continue;
+        }
+        if (!at) continue;
+        Mark m{&o, at->first, at->second, std::clamp(size * 0.4f, 6 * s, h * 0.3f), far, target ? 0 : o.type->radius_m > 60 ? 1 : 2, 1};
+        if (target) {  // corners round what can be seen of the target
+            const bool locked = own->fire.locked;
+            float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
+            bool whole = true;
+            for (const Vec3& point : o.type->outermost) {
+                const auto q = on_screen(d + rotate(p.rot, point));
+                if (!q) { whole = false; break; }
+                x0 = std::min(x0, q->first); x1 = std::max(x1, q->first); y0 = std::min(y0, q->second); y1 = std::max(y1, q->second);
+            }
+            if (whole) {
+                const float cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, rx = std::max((x1 - x0) / 2 + 4 * s, 13 * s), ry = std::max((y1 - y0) / 2 + 4 * s, 13 * s), k = std::min(std::min(rx, ry) * 0.4f, 16 * s);
+                for (const auto& [sx, sy] : {std::pair{-1.f, -1.f}, {1.f, -1.f}, {1.f, 1.f}, {-1.f, 1.f}})
+                    panels_.path({{cx + sx * rx, cy + sy * (ry - k)}, {cx + sx * rx, cy + sy * ry}, {cx + sx * (rx - k), cy + sy * ry}}, 0xff4a62ff, (locked ? 2.2f : 1.2f) * s, false);
+                m.x = std::clamp(cx, 90 * s, w - 90 * s); m.y = cy; m.half = std::min(ry, h - 70 * s - cy);
+            } else { m.x = w * 0.5f; m.y = h * 0.07f; m.half = 0; }  // too close to go round it: its name moves to the top
+        } else if (size < 10 * s && !o.destroyed) {
+            if (m.rank == 2) {  // small ships in one spot share a sign
+                const auto near = std::ranges::find_if(marks, [&](const Mark& b) { return b.rank == 2 && b.o->side == o.side && !b.o->destroyed && std::hypot(b.x - m.x, b.y - m.y) < 24 * s; });
+                if (near != marks.end()) { ++near->count; near->far = std::min(near->far, far); continue; }
+            }
+            m.half = -(m.rank == 2 ? 4.f : 5.5f) * s;  // less than nothing: draw a sign
+        }
+        marks.push_back(m);
+    }
+    std::ranges::stable_sort(marks, {}, [](const Mark& m) { return std::pair{m.rank, m.far}; });
+    for (Mark& m : marks) {
+        const SceneShip& o = *m.o;
+        const u32 team = battles_.colour_of(o.side) & 0xffffff;
+        const float strength = o.destroyed ? 0.45f : m.rank == 0 ? 1.f : std::clamp(1.2f - m.far / 50000, 0.7f, 1.f);
+        if (m.half < 0) {
+            m.half = -m.half;
+            const float r = m.half;
+            const u32 fill = team | u32(255 * strength) << 24;
+            if (own && own->side != o.side) panels_.shape({{m.x, m.y - r}, {m.x + r, m.y}, {m.x, m.y + r}, {m.x - r, m.y}}, fill);
+            else panels_.ring(m.x, m.y, r * 0.8f, fill, 1.4f * s);
+            if (m.count > 1) panels_.text(m.x + r + 3 * s, m.y - 7 * s, std::to_string(m.count), fill, 12.5f * s, 0);
+        }
+        const bool aimed = own && std::hypot(m.x - w * 0.5f, m.y - h * 0.5f) < 90 * s;
+        if (m.rank == 2 && m.far > 2500 && !(aimed && m.count == 1)) continue;  // the sign is enough
+        const bool named = m.rank < 2 || (aimed && m.count == 1);
+        std::string detail = o.destroyed ? "Lost" : distance_text(m.far);
+        const bool secret = !scene.eyes.empty() && o.side != scene.eyes, bars = m.rank == 0 && !o.destroyed && !secret;  // a commander sees from outside only
+        if (bars) if (const auto left = std::ranges::count_if(o.turrets, [](const SceneTurret& t) { return t.health_frac > 0; }); size_t(left) < o.turrets.size()) detail += std::format("   {} of {} turrets", left, o.turrets.size());
+        if (m.rank == 0 && own->fire.locked && !o.destroyed) detail += "   Locked";
+        std::pair<float, float> under;
+        if (!panels_.tag(o.id, m.x, m.y, m.half, named ? Commander::nice_name(o.path) : "", detail, team | 0xff000000u, strength, m.rank == 0, bars ? &under : nullptr) || !bars) continue;
+        panels_.gauge(under.first, under.second, 56 * s, o.shielded ? o.shield_frac : -1.f, o.hull_frac);
+    }
+}
+
 void Renderer::draw_markers() {
     const Scene& scene = feed_.scene();
     const View view = viewer_.on ? viewer_.view() : camera_.view();
@@ -917,60 +990,16 @@ void Renderer::draw_markers() {
         if (at) {
             const float r = (coming ? 9.f : 6.f) * s;
             panels_.path({{at->first, at->second - r}, {at->first + r, at->second + r * 0.8f}, {at->first - r, at->second + r * 0.8f}}, tone, (coming ? 2.2f : 1.4f) * s, true);
-            if (coming) panels_.label(at->first, at->second + 12 * s, far < 1000 ? std::format("{:.0f} m", far) : std::format("{:.1f} km", far / 1000), tone);
+            if (coming) panels_.tag(m.id, at->first, at->second, r, "", distance_text(far), tone, 1, true);
         } else if (coming) {  // behind us or off the picture: an arrow at the edge of a ring
             const Vec3 p = rotate(conjugate(view.rot), d);
             const float n = std::max(1e-3f, std::hypot(p.x, p.y)), x = p.x / n, y = -p.y / n, r = 0.30f * h, big = 11 * s;
             const float cx = w * 0.5f + x * r, cy = h * 0.5f + y * r;
             panels_.path({{cx + x * big, cy + y * big}, {cx - y * big * 0.7f, cy + x * big * 0.7f}, {cx + y * big * 0.7f, cy - x * big * 0.7f}}, tone, 2.4f * s, true);
-            panels_.label(cx - x * 26 * s, cy - y * 26 * s - 8 * s, std::format("{:.1f} km", far / 1000), tone);
+            panels_.label(cx - x * 26 * s, cy - y * 26 * s - 7 * s, distance_text(far), 0xe0e6dcd2u);
         }
     }
-    std::vector<std::pair<float, float>> taken;  // so that labels never lie on top of each other
-    if (!commander_.on()) for (const SceneShip& o : scene.ships) {
-        if (o.path == input_.ship || o.wreck || o.inside) continue;
-        const Vec3 d = to_float(feed_.pose(o, false).pos - view.pos);
-        const u32 team = battles_.colour_of(o.side);
-        const bool enemy = own && own->side != o.side;
-        const auto at = on_screen(d);
-        if (!at) continue;
-        const float far = length(d), size = o.type->radius_m / far / tan_y * h * 0.5f;
-        const std::string distance = far < 1000 ? std::format("{:.0f} m", far) : std::format("{:.1f} km", far / 1000);
-        const bool target = own && own->has_guns && own->fire.target.id == o.id, locked = target && own->fire.locked;
-        float low = at->second + std::max(std::min(size * 0.35f, h * 0.3f), 10 * s), middle = at->first;
-        if (target) {  // corners round what can be seen of the target
-            const Pose p = feed_.pose(o, false);
-            const Vec3 place = to_float(p.pos - view.pos);
-            float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
-            bool whole = true;
-            for (const Vec3& point : o.type->outermost) {
-                const auto q = on_screen(place + rotate(p.rot, point));
-                if (!q) { whole = false; break; }
-                x0 = std::min(x0, q->first); x1 = std::max(x1, q->first); y0 = std::min(y0, q->second); y1 = std::max(y1, q->second);
-            }
-            if (whole) {
-                const float cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, rx = std::max((x1 - x0) / 2 + 4 * s, 14 * s), ry = std::max((y1 - y0) / 2 + 4 * s, 14 * s), k = std::min(rx, ry) * 0.4f;
-                for (const auto& [sx, sy] : {std::pair{-1.f, -1.f}, {1.f, -1.f}, {1.f, 1.f}, {-1.f, 1.f}})
-                    panels_.path({{cx + sx * rx, cy + sy * (ry - k)}, {cx + sx * rx, cy + sy * ry}, {cx + sx * (rx - k), cy + sy * ry}}, 0xff4a62ff, (locked ? 2.5f : 1.2f) * s, false);
-                if (locked) panels_.label(cx, cy - ry - 24 * s, "Locked", 0xff4a62ff);
-                middle = std::clamp(cx, 120 * s, w - 120 * s);
-                low = cy + ry;
-            } else { middle = w * 0.5f; low = h * 0.05f; }  // too close to go round it: its name moves to the top
-            low = std::min(low, h - 60 * s);
-        } else if (size < 10 * s && !o.destroyed) { if (enemy) panels_.diamond(at->first, at->second, 10 * s, (team & 0xffffff) | 0xc0000000u); else panels_.ring(at->first, at->second, 9 * s, (team & 0xffffff) | 0xb0000000u, 1.2f * s); }
-        const float y = low + 6 * s;
-        if (std::ranges::any_of(taken, [&](const auto& t) { return std::abs(t.first - middle) < 110 * s && std::abs(t.second - y) < 20 * s; })) continue;
-        if (!target && o.type->radius_m < 60 && far > 2500) continue;  // the mark is enough
-        taken.emplace_back(middle, y);
-        if (target) taken.emplace_back(middle, y + 18 * s);
-        panels_.label(middle, y, std::format("{}  {}{}", Commander::nice_name(o.path), distance, o.destroyed ? "  lost" : ""), o.destroyed ? 0x70dbe6f0u : (team & 0xffffff) | (target ? 0xff000000u : 0xd0000000u));
-        if (target) {
-            const bool secret = !scene.eyes.empty() && o.side != scene.eyes;  // a commander sees from outside only
-            std::string state = o.destroyed ? "destroyed" : secret ? "" : std::format("shield {:.0f}%  hull {:.0f}%", 100 * o.shield_frac, 100 * o.hull_frac);
-            if (!o.destroyed && !secret && !o.turrets.empty()) state += std::format("  turrets {} of {}", std::ranges::count_if(o.turrets, [](const SceneTurret& t) { return t.health_frac > 0; }), o.turrets.size());
-            panels_.label(middle, y + 18 * s, state, 0xffdbe6f0);
-        }
-    }
+    if (!commander_.on()) ship_markers(own, view, s, on_screen);
     std::string clock;
     if (commander_.on()) {}  // its panels say so
     else if (scene.paused) clock = "Paused";
