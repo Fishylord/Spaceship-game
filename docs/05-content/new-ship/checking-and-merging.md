@@ -66,7 +66,8 @@ The last line must be `done, 0 failed`. If frame times are suddenly twice as lon
 - The main folder belongs to the user, who may be playing from it. Work in a worktree under `.claude/worktrees/`; it builds into a folder of its own.
 - A fresh worktree has no `model.mesh` files. Copy them from the main folder, or build all with `tools/models.ps1`.
 - Other sessions work at the same time. Tell them before you touch the main folder and after, and ask which files they are changing. Shared files that clash: `sounds.json`, `weapons.json`, `decisions.md`, `sim/pilot.cpp`.
-- Commit small, on the branch. No bare `git stash`, since all worktrees share one. Do not push.
+- Commit small, on the branch. No bare `git stash`, since all worktrees share one.
+- The repository is on GitHub and public. Push only when the user asks. No personal details, no reference pictures of others and no recordings belong in it.
 - Stop only programs you started, by their id. Any other `game.exe` is the user's.
 - Game windows open on the second monitor, never on the main one. The picture tools open none.
 

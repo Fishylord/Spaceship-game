@@ -78,6 +78,7 @@ The last column is the share of structure in zones on the middle line; aim for 5
 What opens in the original opens here, and it is a real mechanic: the leaves move, are hit and let shots in. A leaf is a part `door_<id>` in `model.py`, drawn shut, plus an entry in `doors` with either `slide` or `pivot`, `axis` and `swing_deg` ([doors](../../02-simulation/ship-systems/hangars.md#doors)).
 
 - Take pictures shut and open. The usual faults: the leaf swings the wrong way (turn the sign), sticks out through another part, or leaves a gap.
+- A ship may have 12 leaves at most.
 - A leaf must be convex, or its solid shape loses its corners.
 - Build the room behind it completely, with lamps that belong to the hangar.
 - The place of the hangar, `at`, is the middle of its opening, and `way` the direction in which craft leave.
@@ -112,7 +113,7 @@ Fights are random. Run them on the finished ship, after the last change of model
 | Zones | 100 | 80 to 120, more is refused | user, D-054 |
 | Share on the middle line | 60% | 55 to 67% | measured on three ships |
 | Main part against edge part | 6 to 1 | 3 to 1 up to 20 to 1 | tuned |
-| Engine health `engine_hp` | 14,000 | 9,000 to 20,000 | tuned |
+| Engine health `engine_hp` | 14,000 | 14,000 to 20,000 | our five great ships |
 | Hatch `open_s`, great doors `doors_s` | 4 s, 8 s | | tuned |
 
 ## Data

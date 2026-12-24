@@ -28,9 +28,9 @@ The build works out for each turret, for every 5° round it, how low it can fire
 
 ### Gun figures
 
-Weapons stand in `data/weapons.json`, health and speed of the mounts under `turrets` in `zones.py`. Start from the nearest row, then change what the source says about this gun. Each shot of a turret counts for one barrel group, so look at interval, barrels and damage together.
+Weapons stand in `data/weapons.json`, health and speed of the mounts under `turrets` in `zones.py`. Start from the nearest row, then change what the source says about this gun. A turret fires **all its barrels at once, each with the full damage of the weapon**: a quad does four times what the row says. Compare guns by barrels × damage ÷ interval.
 
-| Step | Example | Damage (pierce + heat) | Interval | Range | Spread | `tighten_s` | Turn | Health |
+| Step | Example | Damage of one barrel (pierce + heat) | Interval | Range | Spread | `tighten_s` | Turn | Health |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Heavy | `victory_heavy` | 620 + 430 | 3.8 s | 15 km | 0.18° | 34 s | 20°/s | 5,000 |
 | Medium quad | `victory_quad` | 95 + 65 | 1.4 s | 11.5 km | 0.32° | 12 s | 30°/s | 2,200 |
@@ -47,7 +47,7 @@ Weapons stand in `data/weapons.json`, health and speed of the mounts under `turr
 What the user wanted from missiles, in this order: fast like real ones, able to turn, long reach, and visible.
 
 - **Thrust makes the bend.** The radius of a turn is speed squared over sideways acceleration. A higher turn rate alone changed nothing; more thrust and side jets did ([D-059](../../00-foundation/decisions.md)).
-- A missile more than 60° off its target cuts the motor and comes round on its jets. One that leaves a tube sideways therefore needs `jet_dps` and `jet_mps2`: 60 and 60 for the assault missile.
+- A missile more than 60° off its target cuts the motor and comes round on its jets; without jets only a weak push of the nozzle turns it. One that leaves a tube sideways therefore needs `jet_dps` and `jet_mps2`: 60 and 60 for the assault missile.
 - Large ones that miss should find it hard to turn back. Keep great torpedoes sluggish: 5°/s from jets.
 - Faster missiles spend less time under fire. If a defence test begins to fail, lower their `hp`; do not loosen the test.
 - `life_s` must cover the way: range divided by speed, plus the time to turn.
