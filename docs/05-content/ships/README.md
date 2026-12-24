@@ -1,6 +1,6 @@
 # Ships
 
-One folder of data per ship (`data/ships/<id>/`: `ship.json`, `hull.py`, `reference.json`) and one page here.
+One folder of data per ship (`data/ships/<id>/`, [what it holds](../new-ship/workflow.md#the-files-of-a-ship)) and one page here.
 
 | Ship | Length | Turning gun mounts | Fixed guns and launchers | Page | First needed |
 | --- | --- | --- | --- | --- | --- |
@@ -25,16 +25,6 @@ One folder of data per ship (`data/ships/<id>/`: `ship.json`, `hull.py`, `refere
 5. **Full Star Destroyer**, then the **Falcon** for multi-station play.
 6. **Fury, Sword, Lunar** prove the second setting.
 
-## How to add a ship, from nothing to flying
+## How to add a ship
 
-1. **Research.** Write the page: facts with sources and confidence, layout in `right_m/up_m/fwd_m`, shape recipe, combat character. Mark guesses `estimate`.
-2. **Pick rules.** Choose existing classes and weapon ids. A new weapon or shield kind is a rules entry, or a rule module in code if it behaves differently.
-3. **Ship file.** Write `ship.json` as in the [format](../ship-file-format.md), starting from the nearest ship with `extends` if useful. Run `asset.expand_ship` until it validates.
-4. **Handling.** Add a handling profile ([profiles](../../02-simulation/flight/handling-profiles.md)).
-5. **Fly the box.** Spawn with `ship.spawn`; a box hull is generated from its zones. Check mass, turn times and engine-out behaviour headless.
-6. **Hull recipe.** Write `hull.py`, run `asset.build_ship`, look at the previews, run `asset.check_proportions`, repeat.
-7. **Turrets.** Bake occlusion and view the firing-arc debug overlay.
-8. **Look and sound.** Assign materials, decals, engine and weapon sounds.
-9. **Balance.** Run the matching time-to-kill scenarios and tune rules, not the published facts.
-
-A ship is done when the file validates with no warnings, every part can be destroyed, previews match the reference ratios, and its scene holds the [frame rate](../../00-foundation/vision.md#quality-bar).
+Follow [building a new ship](../new-ship/README.md): the whole way from the first reference picture to the merge, with its tools. A model that somebody else made comes in with [one command](../asset-pipeline/adding-a-ship.md).

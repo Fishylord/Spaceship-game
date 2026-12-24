@@ -31,7 +31,7 @@ The full Imperial Star Destroyer: 135 guns, 7 engines, shield domes, hangars and
 ## Tasks
 
 <!-- steps:start -->
-1 of 48 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+1 of 53 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
 
 ### Engine
 
@@ -128,6 +128,16 @@ The full Imperial Star Destroyer: 135 guns, 7 engines, shield domes, hangars and
   - [ ] full greeble zones, caps, occluders, proportion checks.
 - [Textures](../05-content/asset-pipeline/textures.md)
   - [ ] wear channels, window emissive, streaming.
+- [Checking and merging a new ship](../05-content/new-ship/checking-and-merging.md)
+  - [ ] A picture test that compares each ship with approved pictures and shows what changed.
+- [Components and strength of a new ship](../05-content/new-ship/components-and-strength.md)
+  - [ ] Bring the Venator and the Lunar cruiser to the same rule of a hard core, if the user wants it.
+- [References and shape](../05-content/new-ship/references-and-shape.md)
+  - [ ] Real textures for writing and markings, once the texture work is done.
+- [Turrets and weapons of a new ship](../05-content/new-ship/turrets-and-weapons.md)
+  - [ ] Pictures of every turret kind beside its reference in the ship viewer.
+- [Building a ship, the workflow](../05-content/new-ship/workflow.md)
+  - [ ] Build a ship by this guide in a new session, and correct the guide where it was not enough.
 - [Ship file format](../05-content/ship-file-format.md)
   - [ ] hangars and launchers (built in M3), damage states, the full Star Destroyer. *(being built)*
 - [Millennium Falcon (YT-1300f)](../05-content/ships/star-wars/millennium-falcon.md)

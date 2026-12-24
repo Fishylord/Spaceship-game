@@ -69,7 +69,7 @@ TEST_CASE("a turret turns as fast as its motors allow and stops exactly on the m
 }
 
 TEST_CASE("no turret ever hits its own ship, and no barrel passes through the hull") {
-    for (const char* type : {"isd_imperial_1", "lunar_cruiser", "sword_frigate", "cr90_corvette", "venator"}) {
+    for (const char* type : {"isd_imperial_1", "lunar_cruiser", "sword_frigate", "cr90_corvette", "venator", "mc_cruiser", "vsd_victory_1"}) {
         CAPTURE(std::string(type));
         Deck d;
         const u64 s = d.ship(type, "s", "empire", {});

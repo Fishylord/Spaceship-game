@@ -10,7 +10,8 @@ A private spaceship simulator. Star Wars and Warhammer 40k ships at real size, w
 | Understand how it all fits together | [Architecture](00-foundation/architecture.md), then [decisions](00-foundation/decisions.md) |
 | See what gets built and when | [Roadmap](06-roadmap/README.md) |
 | Know how you will play it | [Control](04-control/README.md) |
-| Add or change a ship | [Ship file format](05-content/ship-file-format.md) |
+| Build a new ship | [Building a new ship](05-content/new-ship/README.md) |
+| Change a ship | [Ship file format](05-content/ship-file-format.md) |
 | Find a command | [Command catalogue](01-engine/ai-access/command-catalogue.md) |
 | Know the shared numbers | [Baselines](00-foundation/baselines.md), [strength table](02-simulation/defence-damage/README.md#master-strength-table) |
 
@@ -74,8 +75,9 @@ docs/
 
   05-content/
     ship-file-format.md
-    asset-pipeline/         blender-recipes  textures
-    ships/star-wars/        x-wing  tie-fighter  millennium-falcon  cr90-corvette  star-destroyer  mon-calamari-cruiser  venator
+    new-ship/               workflow  references-and-shape  turrets-and-weapons  components-and-strength  checking-and-merging
+    asset-pipeline/         blender-recipes  adding-a-ship  textures
+    ships/star-wars/        x-wing  tie-fighter  millennium-falcon  cr90-corvette  star-destroyer  mon-calamari-cruiser  venator  victory-star-destroyer
     ships/warhammer-40k/    fury-interceptor  sword-frigate  lunar-cruiser
 
   06-roadmap/               one document per milestone, m0 to m10

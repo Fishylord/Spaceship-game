@@ -32,7 +32,7 @@ The first real game: X-wings against TIEs, with weapons, shields, damage and sou
 ## Tasks
 
 <!-- steps:start -->
-20 of 57 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+24 of 61 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
 
 ### Engine
 
@@ -130,6 +130,14 @@ The first real game: X-wings against TIEs, with weapons, shields, damage and sou
 
 ### Content
 
+- [Checking and merging a new ship](../05-content/new-ship/checking-and-merging.md)
+  - [x] One command for all final checks, and the list of earlier mistakes.
+- [Components and strength of a new ship](../05-content/new-ship/components-and-strength.md)
+  - [x] `zonekit.py`, `duels.py` and the Victory's source as the example.
+- [Turrets and weapons of a new ship](../05-content/new-ship/turrets-and-weapons.md)
+  - [x] Rules for own turrets, gun steps, missiles, arcs and lines, from the work on the Victory.
+- [Building a ship, the workflow](../05-content/new-ship/workflow.md)
+  - [x] Guide and tools taken from the work on four great ships.
 - [Mon Calamari star cruiser](../05-content/ships/star-wars/mon-calamari-cruiser.md)
   - [x] Two flight decks with gates, lamps and 36 X-wings, four torpedo tubes in the bow.
 - [TIE/ln starfighter](../05-content/ships/star-wars/tie-fighter.md)

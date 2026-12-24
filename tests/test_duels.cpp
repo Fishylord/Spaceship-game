@@ -142,13 +142,20 @@ TEST_CASE("duels between great ships" * doctest::skip()) {
                      {"no missiles", [](Catalog& c) { for (auto& [id, s] : c.ships) s.launchers.clear(); }}, {"no hangars", [](Catalog& c) { for (auto& [id, s] : c.ships) s.hangars.clear(); }},
                      {"guns only", [](Catalog& c) { for (auto& [id, s] : c.ships) { s.launchers.clear(); s.hangars.clear(); } }}, {"no seeking", [](Catalog& c) { c.rules.pilots.seek_worn = 0; }}};
     const char* pick = std::getenv("DUEL");
-    const std::pair<const char*, const char*> pairs[]{{"isd_imperial_1", "mc_cruiser"}, {"isd_imperial_1", "isd_imperial_1"}, {"isd_imperial_1", "lunar_cruiser"}, {"mc_cruiser", "lunar_cruiser"}, {"isd_imperial_1", "venator"},
+    std::vector<std::pair<std::string, std::string>> pairs{{"isd_imperial_1", "mc_cruiser"}, {"isd_imperial_1", "isd_imperial_1"}, {"isd_imperial_1", "lunar_cruiser"}, {"mc_cruiser", "lunar_cruiser"}, {"isd_imperial_1", "venator"},
         {"vsd_victory_1", "venator"}, {"isd_imperial_1", "vsd_victory_1"}, {"vsd_victory_1", "vsd_victory_1"}, {"mc_cruiser", "vsd_victory_1"}, {"vsd_victory_1", "lunar_cruiser"}};
+    if (const char* only = std::getenv("DUEL_PAIR")) {  // any two ships, "a b": they need not be in the list
+        const std::string two = only;
+        const size_t gap = two.find(' ');
+        REQUIRE_MESSAGE(gap != std::string::npos, "DUEL_PAIR names two ships with a space between them");
+        pairs = {{two.substr(0, gap), two.substr(gap + 1)}};
+        for (const std::string& id : {pairs[0].first, pairs[0].second}) REQUIRE_MESSAGE(ready_data()->ships.contains(id), std::format("no ship {}", id));
+    }
     const int seconds = std::getenv("DUEL_S") ? std::atoi(std::getenv("DUEL_S")) : 300;
     const int seeds = std::getenv("DUEL_SEEDS") ? std::atoi(std::getenv("DUEL_SEEDS")) : 1;
     struct Job { Duel duel; std::string name; Report got; u64 seed{}; };
     std::vector<Job> all;
-    for (const Way& w : ways) if (!pick || std::string_view(w.name) == pick) for (const auto& [a, b] : pairs) if (!std::getenv("DUEL_PAIR") || std::string(a) + " " + b == std::getenv("DUEL_PAIR")) for (int i = 0; i < seeds; ++i) all.push_back({{a, b, 9000, w.change}, std::format("{}: {} against {}", w.name, a, b), {}, (std::getenv("DUEL_SEED") ? u64(std::atoi(std::getenv("DUEL_SEED"))) : 11) + u64(i)});
+    for (const Way& w : ways) if (!pick || std::string_view(w.name) == pick) for (const auto& [a, b] : pairs) for (int i = 0; i < seeds; ++i) all.push_back({{a, b, 9000, w.change}, std::format("{}: {} against {}", w.name, a, b), {}, (std::getenv("DUEL_SEED") ? u64(std::atoi(std::getenv("DUEL_SEED"))) : 11) + u64(i)});
     std::vector<std::jthread> crew;
     std::atomic<size_t> next{};
     for (int i = 0; i < 10; ++i) crew.emplace_back([&] { Jobs one(1); for (size_t n; (n = next++) < all.size();) {

@@ -43,7 +43,7 @@ A grey, full-size Star Destroyer with 135 turrets, sunlight, ray-traced shadows 
 ## Tasks
 
 <!-- steps:start -->
-28 of 42 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+29 of 43 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
 
 ### Engine
 
@@ -126,6 +126,8 @@ A grey, full-size Star Destroyer with 135 turrets, sunlight, ray-traced shadows 
   - [ ] command-line build, loft, sockets, export, axis test, previews; grey Star Destroyer. All but sockets and previews. *(being built)*
 - [Textures](../05-content/asset-pipeline/textures.md)
   - [x] flat materials and one tiling metal. Done as a plate pattern worked out in the shader.
+- [References and shape](../05-content/new-ship/references-and-shape.md)
+  - [x] Method used on four great ships; helpers and `solve_views.py` in the project.
 - [Mon Calamari star cruiser](../05-content/ships/star-wars/mon-calamari-cruiser.md)
   - [x] Hull, bulges, pods, turrets, engines, 100 zones, flight and weapons.
 - [Imperial I-class Star Destroyer](../05-content/ships/star-wars/star-destroyer.md)

@@ -30,7 +30,7 @@ CATEGORIES = {
     "04-control": "Taking over and time", "04-control/piloting": "Flying by hand", "04-control/fleet": "Fleet command",
     "04-control/ai": "AI pilots and captains", "04-control/ui": "Screens",
     "05-content/ships/star-wars": "Star Wars ships", "05-content/ships/warhammer-40k": "Warhammer 40k ships",
-    "05-content": "Ship files", "05-content/asset-pipeline": "Model and texture making",
+    "05-content": "Ship files", "05-content/new-ship": "Building a new ship", "05-content/asset-pipeline": "Model and texture making",
 }
 STEP = re.compile(r"^\s*\d+\.\s*(?:\[([xX~])\]\s*)?M(\d+):\s*(.+)$")
 LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")

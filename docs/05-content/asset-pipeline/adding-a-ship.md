@@ -8,7 +8,7 @@ status: draft
 
 ## Summary
 
-A ship is one folder in `data/ships`. Copy the folder and someone else has the ship; delete it and the ship is gone. A 3D model made elsewhere becomes such a folder with one command, and flies straight away with estimated numbers.
+A ship is one folder in `data/ships`. Copy the folder and someone else has the ship; delete it and the ship is gone. A 3D model made elsewhere becomes such a folder with one command, and flies straight away with estimated numbers. For a ship built here from reference pictures, see [building a new ship](../new-ship/README.md).
 
 ## Design
 
