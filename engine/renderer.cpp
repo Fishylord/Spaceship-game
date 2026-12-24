@@ -787,9 +787,11 @@ void Renderer::handle_input(double dt) {
     // Its panels take the place of the flight display.
     const bool commands = commander_.on() && !viewer_.on;
     ui_.set("command", commands && !commander_.hidden);
-    if (commands && ui_.open("hud")) { had_hud_ = true; ui_.set("hud", false); }
-    else if (!commander_.on() && commanding_ && had_hud_) { had_hud_ = false; if (!viewer_.on) ui_.set("hud", true); }
-    commanding_ = commander_.on();
+    // The flight display belongs to the view from the ship: away with it in the command view and the free camera, and back afterwards.
+    const bool off_ship = commander_.on() || camera_.mode == CameraMode::Free;
+    if (off_ship && !viewer_.on && ui_.open("hud")) { had_hud_ = true; ui_.set("hud", false); }
+    else if (!off_ship && off_ship_ && had_hud_) { had_hud_ = false; if (!viewer_.on) ui_.set("hud", true); }
+    off_ship_ = off_ship;
 }
 
 // The aim point, the nose and where the ship is really going. Drawn each frame from the newest mouse position.
@@ -855,16 +857,17 @@ void Renderer::turret_markers(const SceneShip& own, const Pose& pose, const View
 // The other ships: a small sign for those too small to see, and for those that matter a name with the distance below it.
 void Renderer::ship_markers(const SceneShip* own, const View& view, float s, const std::function<std::optional<std::pair<float, float>>(Vec3)>& on_screen) {
     const Scene& scene = feed_.scene();
+    const bool aboard = own && camera_.mode != CameraMode::Free;  // from outside there is no target and no reticle, and the own ship is one of the others
     const float w = float(gpu_.width()), h = float(gpu_.height()), tan_y = std::tan(view.fov_deg * 0.5f * kRadPerDeg);
     struct Mark { const SceneShip* o; float x, y, half, far; int rank, count; };
     std::vector<Mark> marks;
-    if (own) panels_.keep_clear(w * 0.5f - 42 * s, h * 0.5f - 34 * s, w * 0.5f + 42 * s, h * 0.5f + 56 * s);  // the reticle stays open
+    if (aboard) panels_.keep_clear(w * 0.5f - 42 * s, h * 0.5f - 34 * s, w * 0.5f + 42 * s, h * 0.5f + 56 * s);  // the reticle stays open
     for (const SceneShip& o : scene.ships) {
-        if (o.path == input_.ship || o.wreck || o.inside) continue;
+        if ((aboard && o.id == own->id) || o.wreck || o.inside) continue;
         const Pose p = feed_.pose(o, false);
         const Vec3 d = to_float(p.pos - view.pos);
         const float far = length(d), size = o.type->radius_m / far / tan_y * h * 0.5f;
-        const bool target = own && own->has_guns && own->fire.target.id == o.id;
+        const bool target = aboard && own->has_guns && own->fire.target.id == o.id;
         const auto at = on_screen(d);
         if (target && (!at || at->first < 0 || at->second < 0 || at->first > w || at->second > h)) {  // off the picture: an arrow at the edge of a ring says where to turn
             const Vec3 v = rotate(conjugate(view.rot), d);
@@ -912,7 +915,7 @@ void Renderer::ship_markers(const SceneShip* own, const View& view, float s, con
             else panels_.ring(m.x, m.y, r * 0.8f, fill, 1.4f * s);
             if (m.count > 1) panels_.text(m.x + r + 3 * s, m.y - 7 * s, std::to_string(m.count), fill, 12.5f * s, 0);
         }
-        const bool aimed = own && std::hypot(m.x - w * 0.5f, m.y - h * 0.5f) < 90 * s;
+        const bool aimed = aboard && std::hypot(m.x - w * 0.5f, m.y - h * 0.5f) < 90 * s;
         if (m.rank == 2 && m.far > 2500 && !(aimed && m.count == 1)) continue;  // the sign is enough
         const bool named = m.rank < 2 || (aimed && m.count == 1);
         std::string detail = o.destroyed ? "Lost" : distance_text(m.far);
@@ -981,7 +984,7 @@ void Renderer::draw_markers() {
         }
     }
     for (const SceneMissile& m : scene.missiles) {  // ours, and those that come for us: how far and how soon
-        const bool ours = own && m.owner == own->id, coming = own && m.target == own->id;
+        const bool aboard = own && camera_.mode != CameraMode::Free, ours = aboard && m.owner == own->id, coming = aboard && m.target == own->id;
         if (!ours && !coming) continue;
         const Vec3 d = to_float(m.pos + m.velocity * missile_lag(m) - view.pos);
         const auto at = on_screen(d);
@@ -1005,6 +1008,7 @@ void Renderer::draw_markers() {
     else if (scene.paused) clock = "Paused";
     else if (std::abs(scene.speed - 1) > 1e-6 || std::abs(scene.achieved - scene.speed) > 0.05 * scene.speed + 0.03) clock = std::format("{:g}x ({:.2f} actual)", scene.speed, scene.achieved);
     if (!clock.empty()) panels_.label(w * 0.5f, 18 * s, clock, 0xffffffff);
+    if (!commander_.on() && !commander_.note().empty()) panels_.label(w * 0.5f, 66 * s, commander_.note(), 0xffffffff);
     if (commander_.on()) {}
     else if (window_ && !window_->holding_mouse()) panels_.label(w * 0.5f, 42 * s, "Mouse free: click the view or press Esc to fly", 0xffdbe6f0);
     else if (input_.decoupled()) panels_.label(w * 0.5f, 42 * s, "Decoupled", 0xff47b3ff);

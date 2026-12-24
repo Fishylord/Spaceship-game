@@ -15,9 +15,11 @@ status: draft
 ### Screen (built)
 
 - **Top.** Left: spectator or player command, and `Switch`. Middle: clock, pause and speed. Right: set up battle, gun ranges, show all, keys, back.
-- **Left.** The fleets. Great ships have a row each; fighters of a type share one.
+- **Left.** The ship list. Great ships have a row each; fighters of a type share one that opens into single ships.
 - **Right.** The chosen ship: picture, shield, hull, speed, heading, bow angle, height, what it does, weapons, and fighters aboard, out and lost with `Launch`, `Recall` and `Doors`. For several ships, a list by type.
 - **Bottom.** Orders, behaviour, fire rule and, for groups, formation.
+
+During the set-up of a battle the ship list is on the right.
 
 Panels are flat and dark, without frames; colour marks only teams, warnings and what is switched on. `H` hides them.
 
@@ -34,7 +36,7 @@ Far away or outside the ball the direction is level, so a plain compass directio
 
 ### Spectator command and player command (built)
 
-Two separate ways to command. Changing from one to the other is a step of its own: `Switch` at the top left, then a choice; or before a battle, under "You command as" in the [set-up](battle-screen.md).
+Two separate ways to command. Changing from one to the other is a step of its own: `Switch` at the top left, then a choice; or before a battle, under "You command as" in the [set-up](battle-screen.md). `F9` in player command offers the change and then opens the set-up.
 
 | | Spectator command | Player command |
 | --- | --- | --- |
@@ -68,9 +70,19 @@ A weak signal is a question mark in the circle where it may be. A ship that was 
 
 A ship turns into an icon when under 24 px. Icon shape gives class (fighter, corvette, frigate, capital), outline gives side, a tick gives facing.
 
+### Ship list (built)
+
+- A click chooses a row, `Ctrl` and a click one more or one less, `Shift` and a click every row between. The name of a team chooses the whole team.
+- Pointing at a row shows small buttons at its right end: watch, fly, next team, next pilot, remove. They act on that row, or on all chosen ones if it is one of them. The rest of the row only chooses, so that a second click changes nothing.
+- Below the list is what can be done with all chosen ships: team, pilot, watch, remove (`Del`). Team, pilot and remove are for spectator command.
+
+![ship list](../../images/tactical-view/2026-12-24%20ship%20list.png)
+
+*2026-12-24: four of twelve TIEs chosen with `Shift`, their pilots made passive.*
+
 ### Selection
 
-Click, box, twice for all of a type, `Shift` to add, `Ctrl` and a number to store a group, and the fleet list. Later, a box should keep only the largest class inside it, so that dragging over a battle line never grabs its escorts.
+Click, box, twice for all of a type, `Shift` to add, `Ctrl` and a number to store a group, and the ship list. Later, a box should keep only the largest class inside it, so that dragging over a battle line never grabs its escorts.
 
 ![command view](../../images/tactical-view/2026-12-24%20command%20view.png)
 
@@ -116,9 +128,9 @@ Toggle by class, side, ordnance, debris, stale tracks. Contacts sort by threat o
 | --- | --- | --- |
 | `command.open` | `toggle` | Opens the command view, or goes back |
 | `command.set_role` | `role`, `side` | Spectator or player command; without arguments shows the choice |
-| `command.select` | `ships`, `row`, `add` | Chooses ships |
+| `command.select` | `ships`, `row`, `add`, `range`, `unfold` | Chooses ships, or opens a row of the list |
 | `command.set_tool` | `tool` | Move, area, attack, protect or none |
-| `command.tell` | `what`, `value` | Behaviour, fire rule, formation, hangars, stop, fly, follow; team, pilot and remove before the start |
+| `command.tell` | `what`, `value`, `row` | Behaviour, fire rule, formation, hangars, stop, fly, follow; team, pilot and remove before the start |
 | `command.look` | `ship`, `away_m`, `yaw_deg`, `pitch_deg`, `follow` | Places the camera |
 | `command.mouse` | `x`, `y`, `button`, `act` | The pointer, for tests and Claude |
 | `command.show_all` |  | Every ship in view |

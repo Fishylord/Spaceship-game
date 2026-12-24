@@ -13,9 +13,9 @@ u32 faded(u32 c, float a) { return (c & 0xffffffu) | u32(std::clamp(a, 0.f, 1.f)
 
 struct OpenArgs { bool toggle = false; };
 struct RoleArgs { std::string role, side; };
-struct PickArgs { std::vector<std::string> ships; std::string row; bool add = false; };
+struct PickArgs { std::vector<std::string> ships; std::string row; bool add = false, range = false, unfold = false; };
 struct ToolArgs { std::string tool; };
-struct TellArgs { std::string what, value; };
+struct TellArgs { std::string what, value, row; };
 struct LookArgs { std::string ship; std::optional<DVec3> at; std::optional<float> away_m, yaw_deg, pitch_deg; bool follow = false; };
 struct MouseArgs { float x = 0.5f, y = 0.5f; std::string button = "none", act = "move"; float wheel = 0; };
 struct Nothing {};
@@ -104,14 +104,16 @@ Commander::Commander(Access& access, SceneFeed& scenes, Input& input, Camera& ca
         c.example({{"role", "player"}, {"side", "rebel"}}).see({"/command", "/contacts/<side>"}).on_host();
         c.apply([this](Context&, const RoleArgs& a) {
             next_ = 0;
-            if (a.role.empty()) { switching_ = !switching_; return ok({{"choosing", switching_}}); }
+            if (a.role.empty()) { switching_ = !switching_; wants_setup_ = false; return ok({{"choosing", switching_}}); }
             const bool player = a.role == "player";
             if (player && !std::ranges::any_of(battles_.teams(), [&](const auto& t) { return t.id == a.side; }) && !known_.contains(a.side)) return fail("unknown_target", "A player needs a side to play for. The sides are in /command under roles.", "side");
-            switching_ = false;
+            const bool setup = wants_setup_ && !player;
+            switching_ = wants_setup_ = false;
             side_ = player ? a.side : "";
             if (battles_.on) return ok();  // still setting up: it begins with the fight
             chosen_.clear();
             take_tool(Tool::None);
+            if (setup) send("battle.open", Json::object());
             if (player) {
                 send("sim.set_speed", {{"factor", 1}});
                 if (const SceneShip* s = input_.ship.empty() ? nullptr : feed_.scene().find(input_.ship); s && s->side != side_) send("control.release", Json::object());
@@ -122,17 +124,24 @@ Commander::Commander(Access& access, SceneFeed& scenes, Input& input, Camera& ca
     {
         auto c = access.commands.add<PickArgs>("command.select", K::Session, "Chooses ships in the command view. Orders given with the mouse go to them.");
         c.arg("ships", &PickArgs::ships).doc("Paths; none: choose nothing");
-        c.arg("row", &PickArgs::row).doc("Or a row of the fleet list, from /command. Again: look at it");
-        c.arg("add", &PickArgs::add).doc("As well as those already chosen");
+        c.arg("row", &PickArgs::row).doc("Or a row of the fleet list, from /command; f: and a side is a whole team. Again: look at it");
+        c.arg("add", &PickArgs::add).doc("As well as those already chosen, as with Ctrl; a row that is chosen already is taken out");
+        c.arg("range", &PickArgs::range).doc("Every row from the one chosen last to this one, as with Shift");
+        c.arg("unfold", &PickArgs::unfold).doc("Only show the ships of the row one by one, or together again");
         c.example({{"ships", "/ships/red_1"}}).see({"/command"}).on_host();
         c.apply([this](Context&, const PickArgs& a) {
             std::vector<u64> ids;
             const Scene& scene = feed_.scene();
             for (const std::string& p : a.ships) if (const SceneShip* s = scene.find(p)) ids.push_back(s->id);
-            if (a.row.starts_with("s")) ids.push_back(std::strtoull(a.row.c_str() + 1, nullptr, 10));
-            else if (a.row.starts_with("t:")) for (const SceneShip& s : scene.ships) if (!s.wreck && !s.destroyed && !s.inside && a.row == "t:" + s.type->id + ":" + s.side) ids.push_back(s.id);
-            const bool more = a.add || holding("command_add") || holding("command_queue");
-            if (!a.row.empty() && !more && ids == chosen_) { key("command_follow", {}); return ok(); }
+            next_ = 0;
+            if (a.unfold) { if (!unfolded_.erase(a.row)) unfolded_.insert(a.row); return ok(); }
+            const auto end = std::ranges::find(rows_, a.row), begin = std::ranges::find(rows_, anchor_);
+            const bool range = !a.row.empty() && (a.range || holding("command_add")) && end != rows_.end() && begin != rows_.end(), more = a.add || holding("command_queue");
+            if (range) for (auto r = std::min(begin, end); r != std::max(begin, end) + 1; ++r) { for (const SceneShip* s : of_row(*r)) ids.push_back(s->id); }
+            else { for (const SceneShip* s : of_row(a.row)) ids.push_back(s->id); if (!a.row.empty()) anchor_ = a.row; }
+            if (!a.row.empty() && !more && !range && ids == chosen_) { key("command_follow", {}); return ok(); }
+            const bool taken = !ids.empty() && std::ranges::all_of(ids, [&](u64 id) { return std::ranges::find(chosen_, id) != chosen_.end(); });
+            if (!a.row.empty() && more && !range && taken) { std::erase_if(chosen_, [&](u64 id) { return std::ranges::find(ids, id) != ids.end(); }); return ok({{"chosen", chosen_.size()}}); }
             if (!more) chosen_.clear();
             for (const u64 id : ids) if (std::ranges::find(chosen_, id) == chosen_.end()) chosen_.push_back(id);
             next_ = 0;
@@ -147,10 +156,11 @@ Commander::Commander(Access& access, SceneFeed& scenes, Input& input, Camera& ca
     }
     {
         auto c = access.commands.add<TellArgs>("command.tell", K::Session, "Tells the chosen ships something: how to behave, when to fire, to stop, or what their fighters and hangar doors do.");
-        c.arg("what", &TellArgs::what).need().one_of({"duty", "fire", "formation", "stop", "launch", "recall", "doors", "fly", "follow", "ranges", "side", "stance", "remove"});
-        c.arg("value", &TellArgs::value).doc("duty: hunt, guard, hold, avoid. fire: free, answer, hold. formation: keep, line, wedge, wall, column");
+        c.arg("what", &TellArgs::what).need().one_of({"none", "duty", "fire", "formation", "stop", "launch", "recall", "doors", "fly", "follow", "ranges", "side", "stance", "remove"});
+        c.arg("value", &TellArgs::value).doc("duty: hunt, guard, hold, avoid. fire: free, answer, hold. formation: keep, line, wedge, wall, column. side: a team, or next. stance: hostile, neutral, passive, none, or next");
+        c.arg("row", &TellArgs::row).doc("Only the ships of this row of the fleet list; if it is among the chosen ones, all of those");
         c.example({{"what", "duty"}, {"value", "guard"}}).see({"/command"}).on_host();
-        c.apply([this](Context&, const TellArgs& a) { tell(a.what, a.value); return ok(); });
+        c.apply([this](Context&, const TellArgs& a) { tell(a.what, a.value, a.row); return ok(); });
     }
     {
         auto c = access.commands.add<LookArgs>("command.look", K::Session, "Moves the camera of the command view.");
@@ -219,6 +229,7 @@ void Commander::order(const std::string& cmd, Json args) {
 
 void Commander::open(bool yes) {
     if (yes == on()) return;
+    switching_ = wants_setup_ = false;
     take_tool(Tool::None);
     box_ = orbiting_ = left_ = false;
     if (!yes) {
@@ -489,15 +500,58 @@ void Commander::place() {
     if (queue) { take_tool(same); placing_.spot = p.spot; placing_.base = p.spot.y; }
 }
 
-void Commander::tell(const std::string& what, const std::string& value) {
+std::vector<const SceneShip*> Commander::of_row(const std::string& row) const {
+    std::vector<const SceneShip*> out;
+    if (row.size() < 2) return out;
+    for (const SceneShip& s : feed_.scene().ships) {
+        if (s.wreck || s.destroyed || s.inside) continue;
+        if (row[0] == 's' ? row == std::format("s{}", s.id) : row[0] == 'f' ? row == "f:" + s.side : row == "t:" + s.type->id + ":" + s.side) out.push_back(&s);
+    }
+    return out;
+}
+
+void Commander::tell(const std::string& what, const std::string& value, const std::string& row) {
+    if (!row.empty()) {  // a button on a row: like choosing that row first, unless it is one of several chosen
+        const auto those = of_row(row);
+        if (those.empty()) return;
+        if (!std::ranges::all_of(those, [&](const SceneShip* s) { return std::ranges::find(chosen_, s->id) != chosen_.end(); }) || what == "follow" || what == "fly") {
+            chosen_.clear();
+            for (const SceneShip* s : those) chosen_.push_back(s->id);
+            anchor_ = row;
+        }
+    }
+    if (what == "none") { chosen_.clear(); next_ = 0; return; }
+    // Changing the battle itself is for the spectator, and goes for ships of several teams at once.
+    if (what == "side" || what == "stance" || what == "remove") {
+        next_ = 0;
+        if (!eyes().empty()) { note_ = "Only in spectator command: use Switch at the top left"; note_until_ = seconds_since_start() + 3; return; }
+        const auto all = chosen();
+        if (all.empty()) return;
+        std::string to = value;
+        if (value == "next") {
+            constexpr std::array kMinds{"hostile", "neutral", "passive", "none"};
+            constexpr std::array kStances{Stance::Hostile, Stance::Neutral, Stance::Passive, Stance::None};
+            if (what == "stance") to = kMinds[size_t(std::ranges::find(kStances, all[0]->stance) - kStances.begin() + 1) % kMinds.size()];
+            else {
+                const auto& teams = battles_.teams();
+                if (teams.empty()) return;
+                to = teams[size_t(std::ranges::find(teams, all[0]->side, &Battles::Team::id) - teams.begin() + 1) % teams.size()].id;
+            }
+        }
+        for (const SceneShip* s : all) {
+            if (what == "remove") send("ship.despawn", {{"ship", s->path}});
+            else if (what == "side") send("ship.set_side", {{"ship", s->path}, {"side", to}});
+            else send("pilot.set_stance", {{"ship", s->path}, {"stance", to}});
+        }
+        if (what == "remove") chosen_.clear();
+        return;
+    }
     const auto ships = led();
     if (what == "duty") order("order.set_duty", {{"duty", value}});
     else if (what == "fire") order("order.set_fire", {{"fire", value}});
     else if (what == "stop") order("order.stop", Json::object());
     else if (what == "ranges") ranges_ = !ranges_;
     else if (what == "follow") key("command_follow", {});
-    else if (what == "side" || what == "stance") for (const SceneShip* s : ships) send(what == "side" ? "ship.set_side" : "pilot.set_stance", {{"ship", s->path}, {what, value}});
-    else if (what == "remove") { for (const SceneShip* s : ships) send("ship.despawn", {{"ship", s->path}}); chosen_.clear(); }
     else if (what == "formation") { if (const auto at = std::ranges::find(kFormations, value); at != kFormations.end()) formation_ = Formation(at - kFormations.begin()); }
     else if (what == "fly") { for (const SceneShip* s : ships) { was_flying_.clear(); send("control.take", {{"paths", s->path}}); if (battles_.on) send("battle.open", {{"toggle", true}}); input_.mouse_free = false; break; } }
     else for (const SceneShip* s : ships) {
@@ -511,14 +565,22 @@ void Commander::tell(const std::string& what, const std::string& value) {
 
 void Commander::key(const std::string& what, const Json& action) {
     if (what == "command_view") { open(!on()); return; }
+    if (what == "command_setup") {  // a player asks for the battle set-up: that needs the other command, so offer the change
+        open(true);
+        hidden = false;
+        switching_ = wants_setup_ = true;
+        next_ = 0;
+        return;
+    }
+    if (what == "command_locked") { note_ = on() ? "Only in spectator command: use Switch at the top left" : "Only in spectator command: Tab, then Switch"; note_until_ = seconds_since_start() + 3; next_ = 0; return; }
     if (!on()) return;
-    if (what == "command_cancel") { if (placing_.locked) { placing_.locked = placing_.turned = placing_.faces = false; placing_.roll = 0; } else if (tool_ != Tool::None) take_tool(Tool::None); else if (box_) box_ = left_ = false; else if (hidden) hidden = false; else chosen_.clear(); }
+    if (what == "command_cancel") { if (switching_) switching_ = wants_setup_ = false; else if (placing_.locked) { placing_.locked = placing_.turned = placing_.faces = false; placing_.roll = 0; } else if (tool_ != Tool::None) take_tool(Tool::None); else if (box_) box_ = left_ = false; else if (hidden) hidden = false; else chosen_.clear(); }
     else if (what == "command_move") take_tool(tool_ == Tool::Move ? Tool::None : Tool::Move);
     else if (what == "command_zone") take_tool(tool_ == Tool::Zone ? Tool::None : Tool::Zone);
     else if (what == "command_attack") take_tool(tool_ == Tool::Attack ? Tool::None : Tool::Attack);
     else if (what == "command_protect") take_tool(tool_ == Tool::Protect ? Tool::None : Tool::Protect);
-    else if (what == "command_locked") { note_ = "Only in spectator command: use Switch at the top left"; note_until_ = seconds_since_start() + 3; }
     else if (what == "command_stop") tell("stop", "");
+    else if (what == "command_remove") tell("remove", "");
     else if (what == "command_ranges") ranges_ = !ranges_;
     else if (what == "command_hide") hidden = !hidden;
     else if (what == "command_fly") tell("fly", "");
@@ -660,7 +722,7 @@ Json Commander::details(const SceneShip& s) const {
     j["limit"] = std::format("{:.0f}", s.handling.speed_limit_mps);
     if (!s.turrets.empty()) j["arms"].push_back({{"k", "Turrets"}, {"v", std::format("{} of {}", std::ranges::count_if(s.turrets, [](const SceneTurret& t) { return t.health_frac > 0; }), s.turrets.size())}});
     if (s.fire.rounds_max) j["arms"].push_back({{"k", "Ammunition"}, {"v", std::format("{}%", percent(float(s.fire.rounds) / float(s.fire.rounds_max)))}});
-    if (s.launchers) j["arms"].push_back({{"k", "Missiles loaded"}, {"v", std::format("{} of {}", s.missiles, s.launchers)}});
+    if (s.launchers) j["arms"].push_back({{"k", "Missiles"}, {"v", std::format("{} left, {} tube{}", s.missiles, s.launchers, s.launchers == 1 ? "" : "s")}});
     if (s.engines_frac < 0.995f) j["arms"].push_back({{"k", "Engines"}, {"v", std::format("{}%", percent(s.engines_frac))}});
     u32 inside = 0, out = 0, all = 0;
     for (size_t i = 0; i < s.bays.size(); ++i) {
@@ -705,6 +767,7 @@ void Commander::publish() {
     const bool player = !eyes().empty();
     j["player"] = player;
     j["switching"] = switching_;
+    j["wants_setup"] = wants_setup_;
     j["role"] = player ? "Player command" : "Spectator command";
     j["role_note"] = player ? "You play for " + battles_.name_of(side_) : "You command every ship";
     j["role_colour"] = player ? web(battles_.colour_of(side_)) : "#e4edf5";
@@ -712,45 +775,57 @@ void Commander::publish() {
     for (const auto& [name, n] : sides) if (!name.empty()) j["roles"].push_back({{"id", name}, {"name", battles_.name_of(name)}, {"on", name == side_}, {"colour", web(battles_.colour_of(name))}});
 
     // The fleet list: large ships one by one, small craft by type.
-    struct Row { std::string id, label, note, trouble; u32 colour; float hull = 1, shield = 0; bool shielded = false, on = false, ours = true; int count = 1, busy = 0; float radius = 0; };
-    std::map<std::string, std::vector<Row>> lists;
+    struct Row { std::string id, label, note, trouble; u32 colour; float hull = 1, shield = 0; bool shielded = false, on = false, ours = true; int count = 1, busy = 0; float radius = 0; std::string mind; int picked = 0; };
+    std::map<std::string, std::vector<Row>> lists, single;  // single: the ships of rows that are unfolded
+    auto mind_of = [](const SceneShip& s) -> std::string { return s.manned ? "You" : s.stance == Stance::Hostile ? "Hostile" : s.stance == Stance::Neutral ? "Neutral" : s.stance == Stance::Passive ? "Passive" : "Nobody"; };
     for (const SceneShip& s : scene.ships) {
         if (s.wreck || s.destroyed || s.inside) continue;
         auto& list = lists[s.side];
         const bool picked = std::ranges::find(chosen_, s.id) != chosen_.end(), ours = may_order(s);
         if (s.type->radius_m > 12 || s.manned) {
             const std::string task = ours ? task_of(s) : "";
-            list.push_back({std::format("s{}", s.id), nice_name(s.path), !ours ? condition(s) : task.empty() || s.manned ? doing_of(s) : task, ours ? trouble_of(s) : "", battles_.colour_of(s.side), ours ? s.hull_frac : 0, s.shield_frac, s.shielded && ours, picked, ours, 1, 0, s.type->radius_m});
+            list.push_back({std::format("s{}", s.id), nice_name(s.path), !ours ? condition(s) : task.empty() || s.manned ? doing_of(s) : task, ours ? trouble_of(s) : "", battles_.colour_of(s.side), ours ? s.hull_frac : 0, s.shield_frac, s.shielded && ours, picked, ours, 1, 0, s.type->radius_m, mind_of(s)});
             continue;
         }
         const std::string id = "t:" + s.type->id + ":" + s.side;
         auto at = std::ranges::find(list, id, &Row::id);
-        if (at == list.end()) { list.push_back({id, s.type->name, "", "", battles_.colour_of(s.side), 0, 0, false, true, ours, 0, 0, s.type->radius_m}); at = list.end() - 1; }
+        if (at == list.end()) { list.push_back({id, s.type->name, "", "", battles_.colour_of(s.side), 0, 0, false, true, ours, 0, 0, s.type->radius_m, mind_of(s)}); at = list.end() - 1; }
         ++at->count;
         at->hull += ours ? s.hull_frac : 0;
         at->on &= picked;
+        at->picked += picked;
+        if (at->mind != mind_of(s)) at->mind = "Mixed";
+        if (unfolded_.contains(id)) single[id].push_back({std::format("s{}", s.id), nice_name(s.path), !ours ? condition(s) : doing_of(s), ours ? trouble_of(s) : "", battles_.colour_of(s.side), ours ? s.hull_frac : 0, s.shield_frac, s.shielded && ours, picked, ours, 1, 0, s.type->radius_m, mind_of(s)});
         at->busy += !s.foe.empty();
     }
     auto rows = [&](const std::string& side) {
         Json out = Json::array();
         auto& list = lists[side];
+        auto put = [&](const Row& r, bool many, bool child) {
+            rows_.push_back(r.id);
+            out.push_back({{"id", r.id}, {"label", r.label}, {"note", r.trouble.empty() ? r.note : r.trouble}, {"trouble", !r.trouble.empty()}, {"hull", percent(r.hull)}, {"shield", percent(r.shield)}, {"shielded", r.shielded}, {"on", r.on}, {"ours", r.ours},
+                           {"count", many ? std::format("\u00d7{}", r.count) : ""}, {"many", many}, {"child", child}, {"unfolded", many && unfolded_.contains(r.id)}, {"mind", r.mind}});
+        };
         std::ranges::stable_sort(list, [](const Row& a, const Row& b) { return a.radius > b.radius; });
         for (Row& r : list) {
-            if (out.size() >= 26) break;
+            if (out.size() >= 60) break;
             const bool many = r.id[0] == 't';
             if (many) { r.hull /= float(r.count); r.note = r.ours ? (r.busy ? std::format("{} fighting", r.busy) : "Ready") : "Fighters"; }
-            out.push_back({{"id", r.id}, {"label", r.label}, {"note", r.note}, {"trouble", r.trouble}, {"hull", percent(r.hull)}, {"shield", percent(r.shield)}, {"shielded", r.shielded}, {"on", r.on}, {"ours", r.ours}, {"count", many ? std::format("\u00d7{}", r.count) : ""}});
+            if (many && r.picked && !r.on) r.note = std::format("{} of {} chosen", r.picked, r.count);
+            put(r, many, false);
+            if (many && unfolded_.contains(r.id)) for (const Row& k : single[r.id]) if (out.size() < 120) put(k, false, true);
         }
         return out;
     };
     j["fleets"] = Json::array();
+    rows_.clear();
     std::vector<std::string> order;
     if (!eyes().empty()) order.push_back(eyes());
     for (const auto& [name, n] : lists) if (name != eyes()) order.push_back(name);
     for (const std::string& name : order) {
         int n = 0;
         for (const Row& r : lists[name]) n += r.count;
-        j["fleets"].push_back({{"name", name.empty() ? "No side" : battles_.name_of(name)}, {"title", eyes().empty() ? "" : name == eyes() ? "Your fleet" : "Found"}, {"colour", web(battles_.colour_of(name))}, {"ships", std::format("{}", n)}, {"rows", rows(name)}});
+        j["fleets"].push_back({{"id", "f:" + name}, {"name", name.empty() ? "No side" : battles_.name_of(name)}, {"title", eyes().empty() ? "" : name == eyes() ? "Your fleet" : "Found"}, {"colour", web(battles_.colour_of(name))}, {"ships", std::format("{}", n)}, {"rows", rows(name)}});
     }
     j["contacts"] = Json::array();
     for (const SceneContact& c : scene.contacts) {
@@ -776,9 +851,9 @@ void Commander::publish() {
     for (const auto& [i, id, name] : {std::tuple{0, "hunt", "Hunt"}, {1, "guard", "Guard"}, {2, "hold", "Hold"}, {3, "avoid", "Avoid"}}) j["duties"].push_back({{"id", id}, {"name", name}, {"on", i == duty}});
     j["duty_help"] = duty == 0 ? "Goes after any enemy" : duty == 1 ? "Fights near its post, then returns" : duty == 2 ? "Stays exactly in place and shoots" : duty == 3 ? "Runs from enemies" : duty == 9 ? "Nobody steers it until it has an order" : "Mixed";
     j["teams"] = Json::array();
-    for (const auto& t : battles_.teams()) j["teams"].push_back({{"id", t.id}, {"name", t.name.substr(0, t.name.find(' '))}, {"colour", t.colour}, {"on", !mine.empty() && mine[0]->side == t.id}});
+    for (const auto& t : battles_.teams()) j["teams"].push_back({{"id", t.id}, {"name", t.name.substr(0, t.name.find(' '))}, {"colour", t.colour}, {"on", !ships.empty() && std::ranges::all_of(ships, [&](const SceneShip* s) { return s->side == t.id; })}});
     j["pilots"] = Json::array();
-    const int mind = same([](const SceneShip& s) { return int(s.stance); });
+    const int mind = !ships.empty() && std::ranges::all_of(ships, [&](const SceneShip* s) { return s->stance == ships[0]->stance; }) ? int(ships[0]->stance) : -1;
     for (const auto& [i, id, name] : {std::tuple{int(Stance::Hostile), "hostile", "Hostile"}, {int(Stance::Neutral), "neutral", "Neutral"}, {int(Stance::Passive), "passive", "Passive"}, {int(Stance::None), "none", "Nobody"}}) j["pilots"].push_back({{"id", id}, {"name", name}, {"on", i == mind}});
     j["fires"] = Json::array();
     for (const auto& [i, id, name] : {std::tuple{0, "free", "At will"}, {1, "answer", "If hit"}, {2, "hold", "Hold fire"}}) j["fires"].push_back({{"id", id}, {"name", name}, {"on", i == fire}});
@@ -985,6 +1060,7 @@ void Commander::draw(Panels& p) {
     for (const Sign& g : signs) p.keep_clear(g.x - 9 * s, g.y - 9 * s, g.x + (g.count > 1 ? 24 : 9) * s, g.y + 9 * s);
     for (const Named& n : names) {
         const SceneShip& o = *n.o;
+        if (n.rank == 1 && o.type->radius_m < 25 && n.at.size < 13 * s && std::ranges::any_of(signs, [&](const Sign& g) { return g.count > 1 && g.first->side == o.side && std::hypot(g.x - n.at.x, g.y - n.at.y) < 38 * s; })) continue;  // the shared sign says how many
         const bool near = n.rank < 2, bars = !o.destroyed && may_order(o) && (near || o.type->radius_m > 25);
         std::pair<float, float> under;
         const std::string state = o.destroyed ? "Lost" : near && !bars ? condition(o) : "";

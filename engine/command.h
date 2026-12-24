@@ -21,6 +21,8 @@ public:
     const std::vector<Ghost>& ghosts() const { return ghosts_; }  // where ships would be put, drawn as light
     double plane_m() const { return plane_; }               // height of the grid
 
+    std::string note() const { return seconds_since_start() < note_until_ ? note_ : ""; }  // for while its panels are away
+
     static std::string nice_name(std::string_view path);    // /ships/tie_3: TIE 3
     // Where the pointer lies on a level plane, and how a drag turns into a direction. On their own so that they can be tested.
     static DVec3 on_plane(DVec3 eye, DVec3 way, double height, double farthest);
@@ -48,7 +50,7 @@ private:
     void place();                                          // sends the order
     void send(const std::string& cmd, Json args);
     void order(const std::string& cmd, Json args);         // for the chosen ships
-    void tell(const std::string& what, const std::string& value);
+    void tell(const std::string& what, const std::string& value, const std::string& row = "");
     void make_ghosts();
     void publish();
     Json details(const SceneShip& s) const;
@@ -56,6 +58,7 @@ private:
     std::string doing_of(const SceneShip& s) const;
     std::string trouble_of(const SceneShip& s) const;
     bool may_order(const SceneShip& s) const { return eyes().empty() || s.side == eyes(); }
+    std::vector<const SceneShip*> of_row(const std::string& row) const;  // the ships behind a row of the fleet list
     std::string eyes() const { return battles_.on ? "" : side_; }  // the side a player plays for; empty: spectator, who sees and orders everything
     std::vector<const SceneShip*> chosen() const;          // that still exist
     std::vector<const SceneShip*> led() const;             // of those, the ones that take orders: all of one side
@@ -74,6 +77,10 @@ private:
     Camera& camera_;
     Battles& battles_;
     std::string side_, was_flying_;
+    std::set<std::string> unfolded_;                       // rows of the fleet list that show their ships one by one
+    std::vector<std::string> rows_;                        // of the fleet list, from top to bottom
+    std::string anchor_;                                   // where a range begins
+    bool wants_setup_ = false;                             // and the battle set-up comes after it
     bool switching_ = false;                               // the choice of the role is on the screen
     std::map<std::string, u32> known_;                     // the sides that have had ships here
     std::vector<u64> chosen_;

@@ -18,17 +18,31 @@
 #time button.held { background-color: #ffb454; color: #1a1206; }
 .icon { font-size: 18dp; vertical-align: middle; }
 
-#fleet { left: 24dp; top: 80dp; width: 312dp; max-height: 78%; padding: 14dp 14dp; overflow-y: auto; }
+#fleet { left: 24dp; top: 80dp; width: 372dp; padding: 14dp 14dp; }
 #fleet.aside { left: auto; right: 24dp; }
-.team { display: flex; align-items: center; margin: 4dp 0dp 8dp 0dp; font-size: 18dp; color: #f2f7fb; }
+#list { max-height: 760dp; overflow-y: auto; }
+.team { display: flex; align-items: center; margin: 0dp 0dp 5dp 0dp; padding: 5dp 8dp; font-size: 18dp; color: #f2f7fb; background-color: transparent; text-align: left; }
 .team .n { color: #7d90a1; }
-.fleet { margin-bottom: 14dp; }
-.ship { display: block; padding: 7dp 10dp 8dp 10dp; margin-bottom: 2dp; background-color: #ffffff07; border-left: 3dp transparent; text-align: left; }
+.fleet { margin-bottom: 12dp; }
+.ship { display: block; padding: 7dp 10dp 8dp 10dp; margin-bottom: 2dp; background-color: #ffffff07; border-left: 3dp transparent; }
 .ship:hover { background-color: #ffffff17; }
 .ship.on { background-color: #2b7fc04d; border-left-color: #4fb4ff; }
-.ship .line { display: flex; } .ship .label { flex: 1; color: #eaf1f6; font-size: 19dp; } .ship .count { color: #9fb3c4; font-size: 18dp; }
-.ship .note { font-size: 17dp; color: #8496a6; }
+.ship.child { margin-left: 18dp; padding: 4dp 10dp 5dp 10dp; }
+.ship .line { display: flex; align-items: center; } .ship .label { flex: 1; color: #eaf1f6; font-size: 19dp; }
+.ship button.count { color: #9fb3c4; font-size: 18dp; padding: 0dp 8dp; background-color: transparent; } .ship button.count .icon { font-size: 13dp; } .ship button.count:hover { color: #ffffff; background-color: #ffffff24; }
+.ship .note { font-size: 17dp; height: 24dp; color: #8496a6; white-space: nowrap; overflow: hidden; } .ship .note.warn { color: #ffb454; }
+/* Pointing at a row shows what can be done with it, at its right end: the rest of the row still only chooses it. */
+.ship { position: relative; }
+.ship .does { display: none; position: absolute; right: 6dp; top: 31dp; height: 26dp; background-color: #1c2530; }
+.ship.child .does { top: 28dp; }
+.ship:hover .does { display: flex; }
+.ship .does button { width: 28dp; height: 26dp; padding: 0dp; line-height: 26dp; background-color: transparent; color: #c4d2dd; } .ship .does .icon { font-size: 15dp; }
+.ship .does button:hover { background-color: #2b7fc0; color: #ffffff; } .ship .does button.danger:hover { background-color: #a8402f; }
+.ship .tip { display: none; position: absolute; right: 100%; top: 0dp; width: 178dp; height: 26dp; font-size: 17dp; text-align: right; padding-right: 8dp; background-color: #1c2530; color: #ffffff; white-space: nowrap; }
+.ship .does button:hover .tip { display: block; }
 .ship .bars { margin-top: 5dp; } .ship .bar { height: 3dp; margin-top: 2dp; } .ship .fill { height: 3dp; }
+#picked { border-top: 1dp #ffffff14; padding-top: 9dp; } #picked .line { display: flex; align-items: center; font-size: 18dp; color: #ffffff; } #picked .line button { font-size: 16dp; padding: 2dp 12dp; }
+#picked .tabs { margin-top: 5dp; } #picked .tabs button { font-size: 16dp; padding: 6dp 0dp; } #picked .dot { margin-right: 6dp; }
 
 #details { right: 24dp; top: 80dp; width: 372dp; padding: 0dp; }
 #details .pad { padding: 16dp 20dp 18dp 20dp; }
@@ -68,6 +82,7 @@
 </div>
 <div class="panel" id="chooser" data-if="d.open && d.switching">
   <div class="name">Switch command</div>
+  <div class="why warn" data-if="d.wants_setup">Setting up a battle needs spectator command.</div>
   <div class="way">Spectator command</div>
   <div class="why">See and order every ship, set up battles, change the speed of time. For watching fights.</div>
   <button id="role_spectator" data-class-on="!d.player" cmd="command.set_role" arg-role="spectator">Command everything</button>
@@ -88,26 +103,45 @@
   <button id="leave" cmd="command.open" arg-toggle="true">Back (Tab)</button>
 </div>
 
-<div class="panel" id="fleet" data-class-aside="d.setup" data-if="d.open && !d.switching && (!d.setup || d.count == 0)">
+<div class="panel" id="fleet" data-class-aside="d.setup" data-if="d.open && !d.switching">
+ <div id="list">
   <div class="fleet" data-for="f : d.fleets">
-    <div class="team"><span class="dot" data-style-background-color="f.colour"></span><span class="grow">{{f.name}}</span><span class="n">{{f.ships}}</span></div>
-    <button class="ship" data-for="r : f.rows" data-class-on="r.on" data-attr-id="'row_' + r.id" cmd="command.select" data-attr-arg-row="r.id">
-      <div class="line"><div class="label">{{r.label}}</div><div class="count">{{r.count}}</div></div>
-      <div class="note" data-if="r.trouble == ''">{{r.note}}</div>
-      <div class="note warn" data-if="r.trouble != ''">{{r.trouble}}</div>
+    <button class="team" data-attr-id="'team_' + f.id" cmd="command.select" data-attr-arg-row="f.id"><span class="dot" data-style-background-color="f.colour"></span><span class="grow">{{f.name}}</span><span class="n">{{f.ships}}</span></button>
+    <div class="ship" data-for="r : f.rows" data-class-on="r.on" data-class-child="r.child" data-attr-id="'row_' + r.id" cmd="command.select" data-attr-arg-row="r.id">
+      <div class="line"><div class="label">{{r.label}}</div><button class="count" data-if="r.many" data-class-unfolded="r.unfolded" data-attr-id="'unfold_' + r.id" cmd="command.select" data-attr-arg-row="r.id" arg-unfold="true">{{r.count}} <span class="icon" data-if="!r.unfolded">&#xE70D;</span><span class="icon" data-if="r.unfolded">&#xE70E;</span></button></div>
+      <div class="note" data-class-warn="r.trouble">{{r.note}}</div>
+      <div class="does">
+        <button data-attr-id="'watch_' + r.id" cmd="command.tell" arg-what="follow" data-attr-arg-row="r.id"><span class="icon">&#xE7B3;</span><div class="tip">Watch</div></button>
+        <button data-if="r.ours && !r.many" cmd="command.tell" arg-what="fly" data-attr-arg-row="r.id"><span class="icon">&#xE709;</span><div class="tip">Fly it</div></button>
+        <button data-if="!d.player" cmd="command.tell" arg-what="side" arg-value="next" data-attr-arg-row="r.id"><span class="icon">&#xE7C1;</span><div class="tip">To the next team</div></button>
+        <button data-if="!d.player" cmd="command.tell" arg-what="stance" arg-value="next" data-attr-arg-row="r.id"><span class="icon">&#xE77B;</span><div class="tip">Pilot: {{r.mind}}</div></button>
+        <button class="danger" data-if="!d.player" data-attr-id="'remove_' + r.id" cmd="command.tell" arg-what="remove" data-attr-arg-row="r.id"><span class="icon">&#xE74D;</span><div class="tip">Remove</div></button>
+      </div>
       <div class="bars" data-if="r.ours">
         <div class="bar" data-if="r.shielded"><div class="fill shield" data-style-width="r.shield + '%'"></div></div>
         <div class="bar"><div class="fill" data-class-low="r.hull < 35" data-style-width="r.hull + '%'"></div></div>
       </div>
-    </button>
+    </div>
   </div>
   <div class="fleet" data-if="d.contacts.size > 0">
     <div class="team dim">Out of sight</div>
     <div class="ship" data-for="c : d.contacts"><div class="label">{{c.label}}</div><div class="note">{{c.note}}</div></div>
   </div>
+ </div>
+ <div id="picked">
+  <div class="dim small" data-if="d.count == 0">Ctrl: pick several  ·  Shift: a range</div>
+  <div data-if="d.count > 0">
+   <div class="line"><div class="grow">{{d.count}} chosen</div><button id="pick_none" cmd="command.tell" arg-what="none">None</button></div>
+   <div data-if="!d.player">
+    <div class="tabs"><button data-for="x : d.teams" data-class-on="x.on" data-attr-id="'side_' + x.id" cmd="command.tell" arg-what="side" data-attr-arg-value="x.id"><span class="dot" data-style-background-color="x.colour"></span>{{x.name}}</button></div>
+    <div class="tabs"><button data-for="x : d.pilots" data-class-on="x.on" data-attr-id="'pilot_' + x.id" cmd="command.tell" arg-what="stance" data-attr-arg-value="x.id">{{x.name}}</button></div>
+   </div>
+   <div class="tabs"><button cmd="command.tell" arg-what="follow">Watch</button><button class="danger" id="remove" data-if="!d.player" cmd="command.tell" arg-what="remove">Remove (Del)</button></div>
+  </div>
+ </div>
 </div>
 
-<div class="panel" id="details" data-if="d.open && d.count == 1 && d.one.name != ''">
+<div class="panel" id="details" data-if="d.open && !d.setup && d.count == 1 && d.one.name != ''">
   <div class="head">
     <img data-attr-src="d.one.picture"/>
     <div class="name">{{d.one.name}}</div>
@@ -136,7 +170,7 @@
     <div class="tabs" style="margin-top: 16dp;"><button id="follow" data-class-on="d.one.following" cmd="command.tell" arg-what="follow">Follow (F)</button><button id="fly" data-if="d.one.ours && !d.one.lost" cmd="command.tell" arg-what="fly">Fly (Enter)</button></div>
   </div>
 </div>
-<div class="panel" id="group" style="right: 24dp; top: 80dp; width: 332dp;" data-if="d.open && d.count > 1">
+<div class="panel" id="group" style="right: 24dp; top: 80dp; width: 332dp;" data-if="d.open && !d.setup && d.count > 1">
   <h1>{{d.count}} ships</h1>
   <div class="kind" data-for="k : d.many"><img data-attr-src="k.picture"/><div class="grow">{{k.name}}<div class="bar" style="margin-top: 5dp; height: 3dp;"><div class="fill" style="height: 3dp;" data-class-low="k.hull < 35" data-style-width="k.hull + '%'"></div></div></div><div class="c">×{{k.count}}</div></div>
 </div>
@@ -150,11 +184,8 @@
   <button class="tool" id="tool_attack" data-class-on="d.tool == 'attack'" cmd="command.set_tool" arg-tool="attack"><span class="icon">&#xF272;</span>Attack <span class="key">T</span></button>
   <button class="tool" id="tool_protect" data-class-on="d.tool == 'protect'" cmd="command.set_tool" arg-tool="protect"><span class="icon">&#xEA18;</span>Protect <span class="key">B</span></button>
   <button class="tool" id="stop" cmd="command.tell" arg-what="stop"><span class="icon">&#xE71A;</span>Stop <span class="key">X</span></button>
-  <div class="block wide" data-if="d.setup"><div class="t">Team</div><div class="grid"><button style="width: 50%;" data-for="x : d.teams" data-class-on="x.on" data-attr-id="'side_' + x.id" cmd="command.tell" arg-what="side" data-attr-arg-value="x.id"><span class="dot" style="margin-right: 6dp;" data-style-background-color="x.colour"></span>{{x.name}}</button></div></div>
-  <div class="block" data-if="d.setup"><div class="t">Pilot</div><div class="grid"><button data-for="x : d.pilots" data-class-on="x.on" data-attr-id="'pilot_' + x.id" cmd="command.tell" arg-what="stance" data-attr-arg-value="x.id">{{x.name}}</button></div></div>
-  <button class="tool danger" id="remove" data-if="d.setup" cmd="command.tell" arg-what="remove"><span class="icon">&#xE74D;</span>Remove</button>
-  <div class="block" data-if="!d.setup"><div class="t">Behaviour</div><div class="grid"><button data-for="x : d.duties" data-class-on="x.on" data-attr-id="'duty_' + x.id" cmd="command.tell" arg-what="duty" data-attr-arg-value="x.id">{{x.name}}</button></div></div>
-  <div class="block" data-if="!d.setup"><div class="t">Fire</div><div class="grid"><button data-for="x : d.fires" data-class-on="x.on" data-attr-id="'fire_' + x.id" cmd="command.tell" arg-what="fire" data-attr-arg-value="x.id">{{x.name}}</button></div></div>
-  <div class="block wide" data-if="d.led > 1 && !d.setup"><div class="t">Formation</div><div class="grid"><button data-for="x : d.formations" data-class-on="x.on" data-attr-id="'form_' + x.id" cmd="command.tell" arg-what="formation" data-attr-arg-value="x.id">{{x.name}}</button></div></div>
+  <div class="block"><div class="t">Behaviour</div><div class="grid"><button data-for="x : d.duties" data-class-on="x.on" data-attr-id="'duty_' + x.id" cmd="command.tell" arg-what="duty" data-attr-arg-value="x.id">{{x.name}}</button></div></div>
+  <div class="block"><div class="t">Fire</div><div class="grid"><button data-for="x : d.fires" data-class-on="x.on" data-attr-id="'fire_' + x.id" cmd="command.tell" arg-what="fire" data-attr-arg-value="x.id">{{x.name}}</button></div></div>
+  <div class="block wide" data-if="d.led > 1"><div class="t">Formation</div><div class="grid"><button data-for="x : d.formations" data-class-on="x.on" data-attr-id="'form_' + x.id" cmd="command.tell" arg-what="formation" data-attr-arg-value="x.id">{{x.name}}</button></div></div>
 </div>
 </body></rml>
