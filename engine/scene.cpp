@@ -8,13 +8,59 @@ SceneFeed::SceneFeed(Access& access) : access_(access) {
 }
 SceneFeed::~SceneFeed() { access_.on_state = [] {}; }
 
-constexpr u64 kTrailTicks = 6;  // a point of a missile's trail every tenth of a second
+constexpr u64 kTrailTicks = 6;       // a point of a missile's trail every tenth of a second
+constexpr double kDriftS = 0.7;       // smoke soon stops following the ship it came from, or it would hang on its nose like a beam
+constexpr double kTrailSettlesS = 2;  // then points that a straight line can do without are left out
+
+// The trails of all missiles, also of those that are gone.
+void SceneFeed::leave_trails(Scene& s, u64 before) {
+    const World& w = access_.world;
+    const double now = double(w.tick) * kTickSeconds, lasts = w.catalog->rules.missiles.trail_s;
+    if ((before != ~u64(0) && w.tick < before) || w.swept != swept_) trails_.clear();  // a saved battle was loaded, or everything was removed
+    swept_ = w.swept;
+    if (w.tick != before) {
+        const double still = before < w.tick ? std::exp(-double(w.tick - before) * kTickSeconds / kDriftS) : 1;
+        for (auto& [id, t] : trails_) {
+            t.shown.origin = t.shown.origin + t.shown.drift * (kDriftS * (1 - still));
+            t.shown.drift = t.shown.drift * still;
+        }
+        const bool mark = w.tick / kTrailTicks != before / kTrailTicks;
+        for (const Missile& m : w.missiles) {
+            const WeaponType* type = w.catalog->weapon(m.weapon);
+            if (!type || !type->flight) continue;
+            const auto [it, fresh] = trails_.try_emplace(m.id);
+            SceneTrail& t = it->second.shown;
+            const DVec3 tail = m.pos_m - to_double(m.nose) * double(type->flight->body_m * 0.5f);
+            if (fresh) t = {m.id, m.owner.id, m.weapon, nullptr, tail, m.velocity_mps - to_double(m.nose) * double(type->flight->eject_mps), {}};
+            it->second.tail = {tail - t.origin, now, m.push > 0.05f, false};
+            if (fresh || mark) t.points.insert(t.points.begin(), it->second.tail);
+        }
+        for (auto& [id, trail] : trails_) {
+            SceneTrail& t = trail.shown;
+            if (t.missile && !w.missile(id)) { t.missile = 0; t.points.insert(t.points.begin(), trail.tail); }  // it hit, or gave up: the line ends where it was
+            auto& p = t.points;
+            for (size_t i = p.size() > 2 ? p.size() - 2 : 0; i >= 1; --i) {
+                if (p[i].settled || now - p[i].born_s < kTrailSettlesS) continue;
+                p[i].settled = true;
+                const TrailPoint &old = p[i + 1], &young = p[i - 1];
+                if (old.burnt != p[i].burnt || young.burnt != p[i].burnt || young.born_s - old.born_s > 1) continue;
+                const DVec3 line = young.at - old.at, to = p[i].at - old.at;
+                if (length(to - line * (dot(to, line) / std::max(1e-9, dot(line, line)))) < 0.5) p.erase(p.begin() + std::ptrdiff_t(i));
+            }
+            while (!p.empty() && now - p.back().born_s > lasts) p.pop_back();
+        }
+        std::erase_if(trails_, [](const auto& t) { return !t.second.shown.missile && t.second.shown.points.size() < 2; });
+    }
+    s.trails.clear();
+    for (const auto& [id, t] : trails_) if (const WeaponType* type = w.catalog->weapon(t.shown.weapon)) { s.trails.push_back(t.shown); s.trails.back().type = type; }
+}
 
 void SceneFeed::write() {  // simulation thread
     const World& w = access_.world;
     const bool ticked = w.tick != tick_;
     if (ticked) { before_.swap(now_); now_.clear(); }
     const bool step = w.tick == tick_ + 1;  // after a jump there is nothing to blend from
+    const u64 before = tick_;
     tick_ = w.tick;
     std::unordered_map<u64, bool> touched;
     if (ticked) for (const Move& m : w.last_moves()) if (m.touched) touched[m.id] = true;
@@ -157,19 +203,10 @@ void SceneFeed::write() {  // simulation thread
         const WeaponType* t = w.catalog->weapon(m.weapon);
         if (!t || !t->flight) continue;
         SceneMissile& o = s.missiles[flying++];
-        const auto [mine, fresh] = trails_.try_emplace(m.id);
-        if (fresh) mine->second.drift = m.velocity_mps - to_double(m.nose) * double(t->flight->eject_mps);
-        auto& past = mine->second.at;
-        if (ticked) for (DVec3& p : past) p = p + mine->second.drift * kTickSeconds;
-        if (ticked && w.tick % kTrailTicks == 0) {
-            if (m.push > 0.05f) past.insert(past.begin(), m.pos_m - to_double(m.nose) * double(t->flight->body_m * 0.5f));
-            else if (!past.empty()) past.pop_back();
-            if (past.size() > 20) past.resize(20);
-        }
-        o = {m.id, m.target.id, m.owner.id, t, m.side, m.pos_m, m.velocity_mps, m.nose, m.turn_radps, m.jets, m.push, float(m.age * kTickSeconds), m.target.id && m.lost_s <= 0, past};
+        o = {m.id, m.target.id, m.owner.id, t, m.side, m.pos_m, m.velocity_mps, m.nose, m.turn_radps, m.jets, m.push, float(m.age * kTickSeconds), m.target.id && m.lost_s <= 0};
     }
     s.missiles.resize(flying);
-    if (trails_.size() > w.missiles.size()) std::erase_if(trails_, [&](const auto& k) { return !w.missile(k.first); });
+    leave_trails(s, before);
     s.scars.clear();
     const SceneShip* under = nullptr;
     for (const Scar& c : w.scars) {

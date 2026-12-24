@@ -36,7 +36,7 @@ Lances and tractor or ion beams are segments from muzzle to hit, with scrolling 
 
 ### Torpedoes and missiles
 
-The body is a normal instanced mesh with motion vectors. The drive flare is additive. The trail is a ribbon of points added every 1/30 s of simulation time, stored relative to a 64-bit anchor, widening and fading over its life. In vacuum it is a short glowing exhaust; in atmosphere it becomes long lit smoke in the transparency layer.
+The body is a normal instanced mesh with motion vectors. The drive flare is additive. The trail is a chain of points added every 1/10 s of simulation time, stored relative to a 64-bit origin. For two seconds it is glowing smoke, then a [thin pale line](../../../02-simulation/weapons/guided-weapons.md#the-line-every-missile-leaves) that lasts, also when the missile is gone. Points that a straight line can do without are left out after two seconds, so a long line costs a few dozen quads. In atmosphere it will become long lit smoke in the transparency layer.
 
 ### Muzzle flash, impacts, flak
 
@@ -58,7 +58,8 @@ Additive particles need no sorting. Lit, blended ones are sorted per tile by the
 | `bolt_length_m` (light turbolaser) | 25 | 5 to 80 | tuned |
 | `core_r_m` / `glow_r_m` (light) | 0.4 / 2.0 | | tuned |
 | `max_particles` | 2,000,000 | 0.25M to 4M | estimate |
-| `trail_life_s` (vacuum) | 1.5 | 0.2 to 10 | tuned |
+| bright smoke (vacuum) | 2 s | 0.2 to 10 | tuned |
+| `trail_s`, `trail_light`: the line after it | 20 s, 0.3 | 0 to 60, 0 to 1 | tuned |
 
 ## Data
 
@@ -103,8 +104,9 @@ R4 goal: particle simulation 0.3 ms, additive drawing 0.2 ms, share of the trans
 
 1. [x] M2: Instanced bolts with depth test.
 2. [~] M3: Muzzle flash, impacts, particle system core with JSON emitters. Flashes, sparks, fire, shield ripples and flak cones were built in M2, without the JSON emitters.
-3. M5: Ribbons for trails, flak, sorting of lit particles.
-4. M9: Lance beams, macrocannon shell and capital torpedo effects.
+3. [x] M3: Trails that outlast the motor and the missile, for every missile.
+4. M5: Flak, sorting of lit particles.
+5. M9: Lance beams, macrocannon shell and capital torpedo effects.
 
 ## Sources
 

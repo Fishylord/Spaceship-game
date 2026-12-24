@@ -73,6 +73,10 @@ try:
         run("camera.set_view", anchor=k, offset=offset, look={"yaw_deg": math.degrees(math.atan2(look["right_m"] - offset["right_m"], look["fwd_m"] - offset["fwd_m"])), "pitch_deg": math.degrees(math.atan2(look["up_m"] - offset["up_m"], math.hypot(look["right_m"] - offset["right_m"], look["fwd_m"] - offset["fwd_m"])))})
         views[name] = measure(name)
         if "--pictures" in sys.argv: run("render.screenshot", width=1280, height=720, path=f"runs/bench/{name}.png")
+    run("weapon.launch", ship=k, count=80)  # and the lines they leave
+    time.sleep(16)
+    run("camera.set_view", anchor=k, offset=at(0, 900, -1500), look={"yaw_deg": 0, "pitch_deg": -8})
+    views["victory, 80 missiles"] = measure("victory, 80 missiles")
     ships = []
     for i in range(60):
         rebel = i % 2

@@ -167,7 +167,7 @@ struct WeaponRules {
         const auto c = r->second.find(target_class);
         return c == r->second.end() ? 1.f : c->second;
     }
-    struct { float dodge_s = 3, crowd = 6, give_up_s = 3, closing_only = 1; } missiles;
+    struct { float dodge_s = 3, crowd = 6, give_up_s = 3, closing_only = 1, trail_s = 20, trail_light = 0.3f; } missiles;  // trail_s, trail_light: the faint line that every missile leaves, only for the picture
     struct Type { float shield = 1; bool ricochets = false; float rip = 1, mark = 1; };
     std::array<Type, 5> types;
     struct { float kelvin_per_heat = 625, soften_k = 800, melt_k = 1800, melt_whole_plate_k = 1500, soft_share = 0.7f, patch_m = 20, cool_s = 4, shield_heat = 0.5f, shield_cool_s = 6; } heat;

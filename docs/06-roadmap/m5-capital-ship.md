@@ -44,7 +44,7 @@ The full Imperial Star Destroyer: 135 guns, 7 engines, shield domes, hangars and
 - [Explosions and debris](../01-engine/rendering/effects/explosions-and-debris.md)
   - [ ] Volume playback, baked library recipe, debris kit, staged ship death.
 - [Weapon fire and particles](../01-engine/rendering/effects/weapon-fire.md)
-  - [ ] Ribbons for trails, flak, sorting of lit particles.
+  - [ ] Flak, sorting of lit particles.
 - [Cluster detail levels](../01-engine/rendering/geometry/cluster-lod.md)
   - [ ] Offline graph builder and cache for all assets.
   - [ ] GPU hierarchy traversal and cluster selection.

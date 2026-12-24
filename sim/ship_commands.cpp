@@ -229,6 +229,7 @@ void register_ship_commands(CommandRegistry& r) {
             std::vector<u64> all;
             for (const auto& [id, e] : x.world.ordered()) if (x.world.reg.all_of<Ship>(e)) all.push_back(id);
             for (const u64 id : all) x.tx->destroy(id);
+            ++x.world.swept;
             if (!x.world.missiles.empty()) {
                 x.tx->on_undo([old = x.world.missiles](World& w) { w.missiles = old; }, [](World& w) { w.missiles.clear(); });
                 x.world.missiles.clear();

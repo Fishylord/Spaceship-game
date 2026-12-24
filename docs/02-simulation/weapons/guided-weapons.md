@@ -101,7 +101,7 @@ The six torpedoes of the X-wing and the eight missiles of the Falcon are the pub
 
 ### Looks
 
-Each kind has its own body, turned and dressed by `engine/missile_models.cpp`. The flame follows the motor, side jets fire where it pushes, and the trail stays where the motor burnt, so a hard turn draws its curve. Missiles that come for the player get a red mark with their distance, an arrow when they are off the picture, and a line on the [HUD](../../04-control/ui/hud.md).
+Each kind has its own body, turned and dressed by `engine/missile_models.cpp`. The flame follows the motor, side jets fire where it pushes, and the smoke stays where the motor burnt, so a hard turn draws its curve. Missiles that come for the player get a red mark with their distance, an arrow when they are off the picture, and a line on the [HUD](../../04-control/ui/hud.md).
 
 ![torpedo and missiles](../../images/guided-weapons/2026-12-23%20torpedo%20and%20missiles.png)
 
@@ -110,6 +110,29 @@ Each kind has its own body, turned and dressed by `engine/missile_models.cpp`. T
 ![plasma torpedoes](../../images/guided-weapons/2026-12-23%20plasma%20torpedoes%20leave%20the%20prow.png)
 
 *2026-12-23: six plasma torpedoes, 60 m long, leave the Lunar cruiser.*
+
+### The line every missile leaves
+
+This belongs to every missile and torpedo in the game. It comes from the shared `missiles` rules in `data/weapons.json`, so a new missile has it without asking for it.
+
+- **While the motor burns:** bright smoke, two seconds long, in the colour of the weapon.
+- **After that:** a thin, pale line, so one can still see where the missile came from. It goes on behind a missile that has burnt out and coasts, though a little dimmer.
+- **It outlasts the missile.** After a hit or a miss it stays and fades over `trail_s`.
+- **It stays in space.** Smoke follows the ship that fired for less than a second, then it stands still.
+- **It stays a line.** From far away it is never thinner than a pixel, close by it thins out, and the lines of a salvo are dimmer each, so 80 of them do not make a white bar.
+
+| Rule | Now | Range | Source |
+| --- | --- | --- | --- |
+| `trail_s` | 20 s | 0 to 60 | tuned |
+| `trail_light` | 0.3 | 0 to 1 | tuned, for one missile alone |
+
+![every missile leaves a line](../../images/guided-weapons/2026-12-24%20every%20missile%20leaves%20a%20line.png)
+
+*2026-12-24: all six kinds after eight seconds. Only the plasma torpedo on the right still pushes; the lines of the others remain.*
+
+![lines after a salvo](../../images/guided-weapons/2026-12-24%20lines%20after%20a%20salvo%20has%20hit.png)
+
+*2026-12-24: the lines of 80 missiles that have already hit.*
 
 ### Later
 
@@ -203,11 +226,12 @@ Scene R4: up to 300 guided weapons, under 0.1 ms.
 | Round its own bow | Target 2.2 km away, the Victory turns hard to either side | No missile passes through its own hull |
 | Captain | A Victory with its own captain, foe ahead | All 80 leave within a minute with the foe less than 32° off the bow |
 | Agility and reach | Assault missile and heavy torpedo at a target off to the side; a Venator crossing 20 km away | The assault missile bends its path by over 50° in 4 s and hits at 20 km |
+| Lines (`tests/test_play.cpp`) | Every weapon with a `flight`, burnt out, then shot down | The line reaches from the tube to the missile, outlasts it, fades after `trail_s`, and is gone when a new battle begins |
 | Repeatable | Saved and loaded in flight, 1 and 12 workers | Same result |
 
 ## Build steps
 
-1. [x] M3: Tubes behind hatches; proton torpedo and missiles with proportional navigation, lock, fuel, side jets, air, ammunition and point defence.
+1. [x] M3: Tubes behind hatches with wide arcs, both sides at a target ahead; a lasting line behind every missile; proton torpedo and missiles with proportional navigation, lock, fuel, side jets, air, ammunition and point defence.
 2. M4: Decoys, augmented term, jamming.
 3. [~] M9: Capital torpedoes with hit points; salvos that arrive from several sides are missing.
 
