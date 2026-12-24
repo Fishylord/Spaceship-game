@@ -45,6 +45,7 @@ private:
     std::string type_ = "x_wing_t65b", side_ = "rebel", stance_ = "hostile", scene_name_, note_;
     u32 count_ = 1;
     double apart_m_ = 6000, next_ = 0;
+    bool shown_ = false;
     bool begun_ = false;
     bool held_ = false;          // opening the screen stopped the game
     Json start_;                 // how it was when the fight began

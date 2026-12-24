@@ -329,7 +329,7 @@ void Input::set_throttle(float v, double time_s) {
 void Input::act(const std::string& name, const Json& a, double time_s) {
     const std::string cmd = a.value("cmd", ""), special = a.value("special", "");
     const Scene& scene = feed_.scene();
-    if (!scene.eyes.empty() && (cmd == "battle.open" || (cmd.starts_with("sim.") && special != "pause"))) { if (command_key) command_key("command_locked", a); }  // a player plays: no set-up, normal time
+    if (!scene.eyes.empty() && (cmd == "battle.open" || (cmd.starts_with("sim.") && special != "pause"))) { if (command_key) command_key(cmd == "battle.open" ? "command_setup" : "command_locked", a); }  // a player plays: no set-up, normal time
     else if (special.starts_with("command_")) { if (command_key) command_key(special, a); }
     else if (special == "free_mouse" && camera_.mode == CameraMode::Command) { if (command_key) command_key("command_cancel", a); }
     else if (special == "pause") send(cmd, {{"paused", !scene.paused}}, time_s);

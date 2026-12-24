@@ -20,7 +20,7 @@
       "key:w": "camera_forward", "key:s": "camera_back", "key:a": "camera_left", "key:d": "camera_right", "key:up": "camera_forward", "key:down": "camera_back", "key:left": "camera_left", "key:right": "camera_right",
       "key:q": "command_turn_left", "key:e": "command_turn_right", "key:f": "command_follow", "key:space": "pause",
       "key:lshift": "command_add", "key:lctrl": "command_queue", "key:r": "command_raise", "key:c": "command_lower",
-      "key:m": "command_move", "key:g": "command_zone", "key:t": "command_attack", "key:b": "command_protect", "key:x": "command_stop", "key:v": "command_ranges", "key:h": "command_hide", "key:enter": "command_fly", "key:z": "command_all",
+      "key:m": "command_move", "key:g": "command_zone", "key:t": "command_attack", "key:b": "command_protect", "key:x": "command_stop", "key:delete": "command_remove", "key:v": "command_ranges", "key:h": "command_hide", "key:enter": "command_fly", "key:z": "command_all",
       "key:1": "command_group_1", "key:2": "command_group_2", "key:3": "command_group_3", "key:4": "command_group_4", "key:5": "command_group_5", "key:6": "command_group_6", "key:7": "command_group_7", "key:8": "command_group_8", "key:9": "command_group_9"
     }
   },

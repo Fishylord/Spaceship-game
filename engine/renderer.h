@@ -62,7 +62,7 @@ private:
     Battles battles_;
     Commander commander_;
     std::vector<Draw> holograms_;                            // where the commander would put ships
-    bool had_hud_ = false, commanding_ = false;
+    bool had_hud_ = false, off_ship_ = false;
     Sounds sounds_;
     nvrhi::BufferHandle part_buffer_;                        // what the viewer colours: boxes in the ship's frame
     std::vector<PartBox> part_boxes_;

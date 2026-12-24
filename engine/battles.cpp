@@ -68,7 +68,7 @@ Battles::Battles(Access& access, SceneFeed& feed, Input& input, Camera& camera) 
                 held_ = false;
                 return ok({{"open", false}});
             }
-            if (!feed_.scene().eyes.empty()) return fail("precondition_failed", "A player cannot change the battle. Switch to spectator command first: command.set_role with role spectator.");
+            if (role && !role().empty()) return fail("precondition_failed", "A player cannot change the battle. Switch to spectator command first: command.set_role with role spectator.");
             if (!on) {
                 on = true;
                 note_.clear();
@@ -380,8 +380,9 @@ void Battles::update() {
     if (reload_) load();
     const Scene& scene = feed_.scene();
     if (look_s_ > 0 && seconds_since_start() > look_s_) { look_s_ = -1; if (input_.watching) show_all(); }
-    if ((!on && camera_.mode != CameraMode::Command) || seconds_since_start() < next_ || !scene.catalog) return;
+    if ((!on && !shown_ && camera_.mode != CameraMode::Command) || seconds_since_start() < next_ || !scene.catalog) return;
     next_ = seconds_since_start() + 0.25;
+    shown_ = on;  // once more after closing, so that /battle says so
     Json j = {{"open", on}, {"type", type_}, {"side", side_}, {"stance", stance_}, {"count", count_}, {"apart_m", apart_m_}, {"scene", scene_name_}, {"note", note_}, {"running", !scene.paused}, {"started", !start_.is_null()}, {"fighting", begun_}};
     const std::string mine = role ? role() : "";
     j["roles"] = Json::array({{{"side", ""}, {"role", "spectator"}, {"name", "Spectator"}, {"on", mine.empty()}}});

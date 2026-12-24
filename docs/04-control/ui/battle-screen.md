@@ -19,7 +19,7 @@ status: draft
 It is a drawer over the [command view](tactical-view.md), and opening it holds the game.
 
 - **Drawer.** Ship, team, pilot, how many, distance between the teams, `Add`, and the scenes that can be loaded.
-- **Placing.** Chosen ships are moved and pointed as holograms, exactly like giving orders, but they stand there at once. The bar below also changes their team and pilot, or removes them.
+- **Placing.** Chosen ships are moved and pointed as holograms, exactly like giving orders, but they stand there at once. The [ship list](tactical-view.md) on the right changes their team and pilot, or removes them.
 - **Start.** `Start battle` puts the drawer away and leaves the command view. `F9` brings it back, then also with `Back to the start`.
 
 ![set-up](../../images/battle-screen/2026-12-24%20set-up.png)
