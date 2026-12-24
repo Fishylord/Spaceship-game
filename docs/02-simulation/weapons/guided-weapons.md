@@ -66,9 +66,12 @@ shut --(a missile is to leave from there, or order open)--> opening (open_s) -->
 ```
 
 - A tube fires only when its hatch is at least 95% open.
-- If tubes point different ways, only those that have the target in front of them (`lock_deg`) fire, and only their hatch opens. If all of these are empty, the rest of the order is dropped.
+- Only tubes that have the target within `lock_deg` of their own direction fire, and only their hatch opens. The Victory's tubes point 70° to the side and have 100°, so each side reaches from 30° across the bow to 170° astern.
+- Where both sides reach the target, both hatches open, the sides fire in turn, and the salvo leaves twice as fast: 80 missiles in about 15 seconds.
+- If no side reaches it, straight astern or out of range, nothing is fired and the order is dropped.
+- A missile whose way to the target leads through its own ship is led round it, by the antennae of that ship (`round` in `/missiles`). This matters only when the target is near and the ship turns hard into it.
 - `O` or `hangar.doors` holds them open. Shutting them while missiles wait has no effect: they open to fire.
-- A captain turns a side with full tubes towards the foe, sends off the whole side and then turns the other one. `F` sends off a tenth of all tubes at once, at least one.
+- A captain keeps the foe where most loaded tubes reach it. For a Victory that is ahead, where its guns reach best too, so it need not turn a side. `F` sends off a tenth of all tubes at once, at least one.
 
 ![salvo](../../images/victory-star-destroyer/2026-12-24%20salvo.png)
 
@@ -196,7 +199,9 @@ Scene R4: up to 300 guided weapons, under 0.1 ms.
 | Ammunition | X-wing and Falcon fire everything | The X-wing is empty, the Falcon gets two new missiles after 80 s |
 | Salvo | 3 and 12 heavy torpedoes at a Mon Calamari cruiser | At most two thirds of 3 arrive, and a larger share of 12 |
 | Hatches | A Victory with a foe to starboard gets the order for 8 missiles | None leaves before the hatch is open, all 8 from starboard, all hit, the hatch shuts again; port stays shut |
-| Broadsides | A Victory with its own captain, foe ahead | It turns, and sends off at least 30 in 100 s |
+| Arcs | A Victory and targets at twelve bearings, above and below too | Each side fires where it should, half each ahead, none straight astern; all arrive, none passes through its own hull |
+| Round its own bow | Target 2.2 km away, the Victory turns hard to either side | No missile passes through its own hull |
+| Captain | A Victory with its own captain, foe ahead | All 80 leave within a minute with the foe less than 32° off the bow |
 | Agility and reach | Assault missile and heavy torpedo at a target off to the side; a Venator crossing 20 km away | The assault missile bends its path by over 50° in 4 s and hits at 20 km |
 | Repeatable | Saved and loaded in flight, 1 and 12 workers | Same result |
 

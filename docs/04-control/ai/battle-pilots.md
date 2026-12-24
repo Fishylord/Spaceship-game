@@ -57,7 +57,7 @@ A pilot sends some off when the seeker has locked, the target is of a class they
 
 - **At a great ship** a fighter sends two on a run whose spot has a worn shield (`torpedo_worn`), and else only on some runs (`torpedo_anyway`). Two of three fighters with torpedoes go for great ships.
 - **At a fighter** one at a time, never at one that crosses fast.
-- **A great ship** waits until most tubes are loaded and sends all. Its captain brings the bow round for that (`angle_tubes`).
+- **A great ship** waits until most tubes are loaded and sends all. Its captain keeps the foe where most loaded tubes reach it (`angle_tubes`): ahead for tubes in the bow, and also for the Victory, whose sides overlap ahead.
 - **Dodging.** A small ship turns hard across the path of a missile that is less than `dodge_s` away. The missile is faster, turns wider and flies past.
 
 ![falcon and missile](../../images/battle-pilots/2026-12-23%20falcon%20sends%20a%20missile%20after%20a%20TIE.png)

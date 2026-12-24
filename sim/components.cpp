@@ -527,6 +527,7 @@ const TypeDef& missile_type() {
         t.field("fuel_s", &Missile::fuel_s).doc("Seconds of full thrust left");
         t.field("hp", &Missile::hp);
         t.field("lost_s", &Missile::lost_s).doc("Since it last saw its target");
+        t.field("round", &Missile::round).doc("The way round its own ship, while that is in between; zero: the way is free");
         t.field("push", &Missile::push).doc("Of its motor now");
         t.field("jets", &Missile::jets).doc("Of its side jets now");
         t.check_complete<Missile>();

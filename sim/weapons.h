@@ -60,6 +60,7 @@ private:
     void launch(const Body& me, FireControl& fc, const Body* target);
     Vec3 place_of(entt::entity part) const;
     std::optional<Touch> touch(const Body& body, DVec3 from, DVec3 to) const;
+    Vec3 way_round(const Body& own, const Missile& m, DVec3 wanted, double far) const;
     void strike(const Strike& hit, std::vector<u8>& gone);
     enum class Outcome { Stopped, Shielded, Glanced };
     Outcome hurt(const Body& body, DVec3 at, DVec3 along, const Touch& touch, Blow blow, u64 cause);

@@ -46,14 +46,18 @@ On average a turret fires level over 246 of 360 degrees. Bolts are green.
 
 | Part | Count | Points | Note |
 | --- | --- | --- | --- |
-| Tube with one assault missile | 80 | 70° to either side of the bow | A new one after 240 s, while a magazine lives. Reaches 24 km and turns harder than any other missile of its size ([figures](../../../02-simulation/weapons/guided-weapons.md#parameters)) |
+| Tube with one assault missile | 80 | 70° to either side of the bow; reaches from 30° across the bow to 170° astern | A new one after 240 s, while a magazine lives. Reaches 24 km and turns harder than any other missile of its size ([figures](../../../02-simulation/weapons/guided-weapons.md#parameters)) |
 | Hatch | 2 pairs | — | The upper leaf rises 13.5°, the lower one drops 24°, in 4 s |
 
-The tubes lie side by side in groups of 2, 6, 6 and 6, two rows high. A salvo leaves only from the side that sees the target. How hatches work is in [guided weapons](../../../02-simulation/weapons/guided-weapons.md#tubes-behind-hatches).
+The tubes lie side by side in groups of 2, 6, 6 and 6, two rows high. Ahead the arcs of both sides overlap by 30° to either side, so with the bow on the target all 80 can go. How hatches work is in [guided weapons](../../../02-simulation/weapons/guided-weapons.md#tubes-behind-hatches).
 
 ![open hatches](../../../images/victory-star-destroyer/2026-12-24%20open%20hatches.png)
 
 *2026-12-24: the starboard hatches stand open, 40 tubes behind them.*
+
+![both sides fire ahead](../../../images/victory-star-destroyer/2026-12-24%20both%20sides%20fire%20ahead.png)
+
+*2026-12-24: the target is straight ahead, and both sides fire at it.*
 
 ### Engines and hangar
 
@@ -174,13 +178,13 @@ A missile ship: strong in the first two salvos, then a slow gun platform that ne
 
 | Eight duels of ten minutes, 2026-12-24 | Guns only | With fighters and missiles |
 | --- | --- | --- |
-| Against the Venator | won 7, no winner in 1 | lost 8, after two and a half to five minutes |
-| Against the Star Destroyer | lost 8, after five to seven minutes | lost 8, after four to six minutes |
+| Against the Venator | won 7, no winner in 1 | won 1, lost 7 after four and a half to eight minutes, three of them narrowly |
+| Against the Star Destroyer | lost 8, after five to seven minutes | lost 8, after four to seven minutes |
 | Against the Mon Calamari cruiser | lost 8, after three to five minutes | lost 8, after about two minutes |
-| Against the Lunar cruiser | lost 8, after four to eight minutes | lost 8, after four to seven minutes |
+| Against the Lunar cruiser | lost 8, after four to eight minutes | lost 8, after five to seven minutes |
 
 - Its guns alone beat a Venator. The 156 fighters of the Venator turn that round: 24 TIEs cannot hold them off, and they go for the head and the domes.
-- In those duels about nine of ten missiles hit. Two broadsides take some 50,000 off a hull, a few percent of a great ship: they hurt what is already weakened.
+- In those duels about nine of ten missiles hit. A salvo of 80 takes about 50,000 off the hull of a Star Destroyer or a Venator, 34,000 off a Mon Calamari cruiser with its three layers of shield, and 12,000 off a Lunar: it hurts what is already weakened.
 - **Hard core, soft edge.** Terraces, tower, bridge, reactor and the middle of the bow hold roughly two to ten times as much for their size as wings, trenches and hatches.
 - Weak points: the magazines behind the middle tubes, the domes, and the open sides while the hatches stand up.
 - Slow: 100 m/s, and it takes well over half a minute to turn a quarter.

@@ -213,6 +213,7 @@ struct Missile {
     float fuel_s{};            // seconds of full thrust left. Side jets drink from the same tank
     float hp{};
     float lost_s{};            // since it last saw its target
+    Vec3 round;                // the way round its own ship, while that lies between it and the target; zero: the way is free
     float push{};              // of its motor now, 0 to 1
     Vec3 jets;                 // of its side jets now, 0 to 1, in system axes
 };

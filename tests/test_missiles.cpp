@@ -344,13 +344,87 @@ TEST_CASE("the missile of the Victory reaches 20 km and turns far tighter than t
     CHECK(f.seen["missile.hit"] == 1);
 }
 
-TEST_CASE("the captain of a Victory turns a side with full tubes to the foe and empties it") {
+TEST_CASE("each side of the Victory fires from across the bow to almost straight behind, both sides ahead, and no missile touches its own ship") {
+    struct Way { double turn, up; bool starboard, port; };
+    for (const Way& one : {Way{0, 0, true, true}, {-25, 0, true, true}, {25, 0, true, true}, {45, 0, true, false}, {-45, 0, false, true}, {90, 0, true, false}, {-130, 0, false, true}, {165, 0, true, false}, {180, 0, false, false}, {0, 50, true, true}, {0, -50, true, true}, {-20, 25, true, true}}) {
+        CAPTURE(one.turn); CAPTURE(one.up);
+        Range f;
+        const double a = one.turn / 57.29578, b = one.up / 57.29578;
+        const u64 v = f.ship("vsd_victory_1", "v", "a", {});
+        f.ship("isd_imperial_1", "t", "b", {9000 * std::sin(a) * std::cos(b), 9000 * std::sin(b), -9000 * std::cos(a) * std::cos(b)});
+        const ShipType& type = f.world.catalog->ships.at("vsd_victory_1");
+        f.run("weapon.set_target", {{"ship", "/ships/v"}, {"target", "/ships/t"}});
+        f.ticks(60 * 5);
+        f.run("weapon.launch", {{"ship", "/ships/v"}, {"count", 16}});
+        auto left = [&](float side) { u32 n = 0; for (const u64 p : f.world.children(v)) if (const Launcher* l = f.world.get<Launcher>(p); l && l->axis.x * side > 0) n += l->loaded; return n; };
+        std::map<u64, DVec3> was;
+        int through = 0;
+        for (int i = 0; i < 60 * 30; ++i) {
+            f.ticks(1);
+            const Transform& me = *f.world.get<Transform>(v);
+            for (const Missile& m : f.world.missiles) {
+                const DVec3 now = rotate(conjugate(to_double(me.rot)), m.pos_m - me.pos_m);
+                if (const auto it = was.find(m.id); it != was.end() && m.age > 90) through += type.first(it->second, now, f.world.hull_state(f.world.find(v), type)).has_value();
+                was[m.id] = now;
+            }
+        }
+        const int sent = one.starboard || one.port ? 16 : 0;
+        MESSAGE("turn ", one.turn, " up ", one.up, ": from starboard ", 40 - left(1), ", port ", 40 - left(-1), ", hit ", f.seen["missile.hit"], ", shot down ", f.seen["missile.shot_down"], ", through its own hull ", through);
+        CHECK(40 - left(1) == (one.starboard ? one.port ? 8 : 16 : 0));
+        CHECK(40 - left(-1) == (one.port ? one.starboard ? 8 : 16 : 0));
+        CHECK(f.seen["missile.launched"] == sent);
+        CHECK(f.seen["missile.hit"] + f.seen["missile.shot_down"] == sent);
+        CHECK(through == 0);
+        CHECK(f.world.get<Hull>(v)->structure == f.world.get<Hull>(v)->structure_max);
+    }
+}
+
+TEST_CASE("missiles go round the bow of their own ship when it turns hard into them and the target is near") {
+    for (const double turn : {-32.0, -26.0, 26.0, 32.0}) for (const double yaw : {-1.0, 1.0}) {
+        CAPTURE(turn); CAPTURE(yaw);
+        Range f;
+        const u64 v = f.ship("vsd_victory_1", "v", "a", {});
+        f.ship("cr90_corvette", "t", "b", {2200 * std::sin(turn / 57.29578), 0, -2200 * std::cos(turn / 57.29578)});
+        const ShipType& type = f.world.catalog->ships.at("vsd_victory_1");
+        f.run("weapon.set_target", {{"ship", "/ships/v"}, {"target", "/ships/t"}});
+        f.ticks(60 * 4);
+        f.run("helm.set_throttle", {{"ship", "/ships/v"}, {"value", 1}});
+        f.run("helm.set_turn", {{"ship", "/ships/v"}, {"yaw", yaw}});
+        f.run("weapon.launch", {{"ship", "/ships/v"}, {"count", 12}});
+        std::map<u64, DVec3> was;
+        int through = 0;
+        for (int i = 0; i < 60 * 14; ++i) {
+            f.ticks(1);
+            const Transform& me = *f.world.get<Transform>(v);
+            for (const Missile& m : f.world.missiles) {
+                const DVec3 now = rotate(conjugate(to_double(me.rot)), m.pos_m - me.pos_m);
+                if (const auto it = was.find(m.id); it != was.end() && m.age > 90) through += type.first(it->second, now, f.world.hull_state(f.world.find(v), type)).has_value();
+                was[m.id] = now;
+            }
+        }
+        CHECK(f.seen["missile.launched"] > 0);
+        CHECK(through == 0);
+    }
+}
+
+TEST_CASE("the captain of a Victory sends off both sides at a foe ahead, without turning a side to it") {
     Range f;
-    const u64 v = f.ship("vsd_victory_1", "v", "a", {}, "hostile");
-    f.ship("isd_imperial_1", "t", "b", {0, 0, -9000}, "none", 180);
-    f.ticks(60 * 100);
-    MESSAGE(f.seen["missile.launched"], " missiles sent off, ", f.seen["missile.hit"], " hit, ", f.loaded(v), " left");
-    CHECK(f.seen["missile.launched"] >= 30);
-    CHECK(f.seen["missile.hit"] >= 15);
+    const u64 v = f.ship("vsd_victory_1", "v", "a", {}, "hostile"), t = f.ship("isd_imperial_1", "t", "b", {0, 0, -9000}, "none", 180);
+    double most = 0;  // how far off its bow the foe was while missiles left
+    int last = 0, done = 0;
+    for (int i = 0; i < 60 * 60; ++i) {
+        f.ticks(1);
+        if (f.seen["missile.launched"] == last) continue;
+        last = f.seen["missile.launched"];
+        done = i;
+        const Transform& me = *f.world.get<Transform>(v);
+        const DVec3 d = rotate(conjugate(to_double(me.rot)), normalized(f.world.get<Transform>(t)->pos_m - me.pos_m));
+        most = std::max(most, std::acos(std::clamp(-d.z, -1.0, 1.0)) * 57.29578);
+    }
+    f.ticks(60 * 20);
+    MESSAGE(last, " missiles sent off by ", done / 60, " s, foe at most ", most, " deg off the bow; ", f.seen["missile.hit"], " hit, ", f.loaded(v), " left");
+    CHECK(last == 80);
+    CHECK(most < 32);
+    CHECK(f.seen["missile.hit"] >= 60);
     CHECK(f.world.get<Hull>(v)->structure > 0.5f * f.world.get<Hull>(v)->structure_max);
 }

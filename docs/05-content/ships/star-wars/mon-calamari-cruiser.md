@@ -181,8 +181,8 @@ Every bulge is a component of its own, and so are engines, bridge, flight decks 
 
 | Eight duels of ten minutes, 2026-12-24 | Guns only | With fighters |
 | --- | --- | --- |
-| Against the Star Destroyer | won 1, lost 1, no winner in 6 | won 8, after four and a half to six and a half minutes |
-| Against the Lunar cruiser | lost 1, no winner in 7 | won 7, no winner in 1 |
+| Against the Star Destroyer | won 1, lost 1, no winner in 6 | won 8, after four and a half to seven minutes |
+| Against the Lunar cruiser | lost 1, no winner in 7 | won 8, after four to ten minutes |
 | Against the Victory | won 8 | won 8, after about two minutes |
 
 - Many small guns: far better against fighters than a Star Destroyer.

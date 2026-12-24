@@ -595,20 +595,20 @@ struct Cockpit {
             if (far < one->range_m) guns.push_back({turret_axes(t.up), &type, kind.highest_deg, strength});
         }
         const DVec3 way = normalized(foe.at - me.at);
-        std::vector<Vec3> tube_axes;
-        bool tubes = false;  // loaded, and the foe within reach: the bow has to come round for a moment
+        struct Side { Vec3 axis; float lock_deg = 0; u32 all = 0, loaded = 0; };  // tubes that point the same way: a ship may have some on either side
+        std::vector<Side> sides;
+        double tubes = 0;  // loaded, and the foe within reach: it may have to come round for a moment
         if (fc && p.missile_wait_s <= 0) {
-            struct Side { Vec3 axis; u32 all = 0, loaded = 0; };  // tubes that point the same way: a ship may have some on either side
-            std::vector<Side> sides;
             for (const auto e : me.rig->launchers) {
                 const Launcher& l = w.reg.get<Launcher>(e);
                 auto side = std::ranges::find_if(sides, [&](const Side& o) { return dot(o.axis, l.axis) > 0.999f; });
                 if (side == sides.end()) { sides.push_back({l.axis}); side = sides.end() - 1; }
                 ++side->all;
+                if (const WeaponType* t = w.catalog->weapon(l.weapon); t && t->flight) side->lock_deg = t->flight->lock_deg;
                 if (const WeaponType* t = w.catalog->weapon(l.weapon); t && l.health_frac > 0 && l.loaded && far < 0.85 * t->range_m) ++side->loaded;
             }
-            for (const Side& o : sides) if (o.loaded && o.loaded * 3 >= o.all * 2) tube_axes.push_back(o.axis);
-            tubes = !tube_axes.empty();
+            std::erase_if(sides, [](const Side& o) { return !o.loaded || o.loaded * 3 < o.all * 2; });
+            for (const Side& o : sides) tubes += o.loaded;
         }
         const DVec3 most{half.y * half.z, half.x * half.z, half.x * half.y};
         const double widest = length(most);
@@ -632,10 +632,9 @@ struct Cockpit {
                 const double stern = std::clamp((d.z - 0.1) / 0.4, 0.0, 1.0);
                 score -= t.weight * (care * (0.6 * worn / std::max(1e-9, size) + 0.4 * open) + rules_p.angle_stern * stern + rules_p.angle_small * (std::abs(d.x) * most.x + std::abs(d.y) * most.y + std::abs(d.z) * most.z) / widest);
             }
-            if (tubes) {
-                double best = -1;
-                for (const Vec3 a : tube_axes) best = std::max(best, dot(to_double(at), to_double(a)));
-                score += rules_p.angle_tubes * std::clamp((best - 0.5) / 0.4, 0.0, 1.0);
+            if (tubes > 0) for (const Side& o : sides) {  // the share of its tubes that can fire like this
+                const double off = std::acos(std::clamp(dot(to_double(at), to_double(o.axis)), -1.0, 1.0)) / kRad;
+                score += rules_p.angle_tubes * o.loaded / tubes * std::clamp((o.lock_deg + 30 - off) / 34, 0.0, 1.0);
             }
             score += rules_p.angle_range * std::clamp(too_far, -1.0, 1.0) * dot(lie.nose, way);
             score -= rules_p.angle_turn * std::abs(turn - lies) / 180 + 0.05 * (std::abs(roll) / 40 + std::abs(up) / 20);

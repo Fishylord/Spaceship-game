@@ -11,10 +11,33 @@ constexpr double kDt = kTickSeconds, kPi = 3.14159265358979323846, kRad = kPi / 
 constexpr size_t kMostMissiles = 2000;
 constexpr u32 kOwnerSafeTicks = 300;
 constexpr float kHatchStaysS = 6;  // open after the last missile
+constexpr double kClearOfOwnM = 35;  // room a missile leaves between itself and the ship it came from
+constexpr u32 kLookRoundTicks = 6;
 
 DVec3 flat(DVec3 v, DVec3 along) { return v - along * dot(v, along); }
 DVec3 at_most(DVec3 v, double most) { const double n = length(v); return n > most ? v * (most / n) : v; }
 }  // namespace
+
+// The direction nearest to the wanted one that does not lead through the ship the missile came from. Zero: the wanted one is free.
+Vec3 Battle::way_round(const Body& own, const Missile& m, DVec3 wanted, double far) const {
+    const DQuat in = conjugate(own.rot1);
+    const DVec3 from = rotate(in, m.pos_m - own.at1), aim = rotate(in, wanted);
+    const double reach = std::min(far, 2.2 * own.type->radius_m);
+    auto free = [&](DVec3 d) {
+        const DVec3 a = normalized(cross(d, std::abs(d.y) < 0.9 ? DVec3{0, 1, 0} : DVec3{1, 0, 0})), b = cross(a, d);
+        for (const DVec3 off : {DVec3{}, b * kClearOfOwnM, b * -kClearOfOwnM, a * kClearOfOwnM, a * -kClearOfOwnM}) if (own.type->first(from + off, from + off + d * reach, own.now)) return false;
+        return true;
+    };
+    if (free(aim)) return {};
+    const DVec3 a = normalized(cross(aim, std::abs(aim.y) < 0.9 ? DVec3{0, 1, 0} : DVec3{1, 0, 0})), b = cross(a, aim);
+    for (const double off : {10.0, 20.0, 32.0, 46.0, 62.0, 80.0, 100.0}) for (int k = 0; k < 8; ++k) {
+        const double turn = k * kPi / 4;
+        const DVec3 d = aim * std::cos(off * kRad) + (b * std::cos(turn) + a * std::sin(turn)) * std::sin(off * kRad);
+        if (free(d)) return to_float(rotate(own.rot1, d));
+    }
+    const DVec3 on = m.velocity_mps - own.move->velocity;  // still too close to the hull: on as it left the tube
+    return length(on) > 1 ? to_float(normalized(on)) : m.nose;
+}
 
 // One tick of one missile: what it sees, what it wants, and what its motor and jets can give.
 void Battle::steer(Missile& m, const WeaponType& t) const {
@@ -46,6 +69,12 @@ void Battle::steer(Missile& m, const WeaponType& t) const {
         los = to * (1 / far);
         sees = far - goal->type->radius_m < f.see_m && std::acos(std::clamp(dot(nose, los), -1.0, 1.0)) - edge < f.see_deg * kRad;
     }
+    // Its own ship may be in between: then it is led round, by the antennae of that ship, whatever its own seeker sees.
+    const Body* own = goal ? body_of(m.owner.id) : nullptr;
+    if (!own || own->type->radius_m < 60 || length(m.pos_m - own->at1) > 1.6 * own->type->radius_m) m.round = {};
+    else if ((m.age + u32(m.id)) % kLookRoundTicks == 0 || m.age * kDt < f.eject_s + kDt) m.round = way_round(*own, m, los, length(to));
+    const bool rounding = length(m.round) > 0.5f;
+    if (rounding) { los = to_double(m.round); v = own->move->velocity - m.velocity_mps; sees = true; }
     m.lost_s = sees ? 0 : m.target.id || m.lost_s > 0 ? m.lost_s + float(kDt) : 0;
     if (!sees && m.lost_s > f.remember_s) m.target = {};  // it has given up: from now on it is a rocket
 
@@ -55,7 +84,7 @@ void Battle::steer(Missile& m, const WeaponType& t) const {
     if (sees) {
         const double far = length(to), closing = -dot(v, los);
         along = std::clamp((t.speed_mps - dot(m.velocity_mps, los)) * 2.0, 0.0, double(f.thrust_mps2));
-        across = closing > 0.25 * t.speed_mps ? cross(cross(to, v) * (1 / (far * far)), los) * (f.lead * closing) : flat(v, los) * 1.5;
+        across = !rounding && closing > 0.25 * t.speed_mps ? cross(cross(to, v) * (1 / (far * far)), los) * (f.lead * closing) : flat(v, los) * 1.5;
         across = at_most(across, f.thrust_mps2 * 1.5 + f.jet_mps2);
     } else if (m.target.id || m.age * kDt < f.eject_s + 1 + t.speed_mps / f.thrust_mps2) along = std::clamp((t.speed_mps - speed) * 2.0, 0.0, double(f.thrust_mps2));  // blind, or never aimed: straight on
     DVec3 jets;
@@ -164,6 +193,8 @@ void Battle::launch(const Body& me, FireControl& fc, const Body* target) {
     bool magazine = false, any = false;
     for (const auto e : me.rig->modules) if (const Module& k = w_.reg.get<Module>(e); k.kind == ModuleKind::Magazine) { any = true; magazine |= k.health_frac > 0; }
     fc.salvo_s = std::max(0.f, fc.salvo_s - float(kDt));
+    u32 ready[33]{};                  // loaded tubes that see the target, behind each hatch; the last: without one
+    auto group = [](const Launcher& l) { return l.hatch >= 0 && l.hatch < 32 ? u32(l.hatch) : 32u; };
     Launcher* best = nullptr;
     const WeaponType* best_weapon = nullptr;
     entt::entity best_e = entt::null;
@@ -195,14 +226,31 @@ void Battle::launch(const Body& me, FireControl& fc, const Body* target) {
         seen |= faces;  // the target has to stay in front of the tubes for a while
         if (!tube.loaded) continue;
         some |= faces;
-        if (tube.wait_s > 0 || (best && (best_sees > faces || (best_sees == faces && tube.loaded <= best->loaded)))) continue;
+        if (faces) ++ready[group(tube)];
+    }
+    for (const auto e : me.rig->launchers) {  // one that sees it, then from the side with more left, so that both sides fire in turn; then the fullest
+        Launcher& tube = w_.reg.get<Launcher>(e);
+        const WeaponType* t = w_.catalog->weapon(tube.weapon);
+        if (!t || !t->flight || tube.health_frac <= 0 || hull.destroyed || !tube.loaded || tube.wait_s > 0) continue;
+        const bool faces = target && sees(tube, *t);
+        if (best) {
+            if (faces != best_sees) { if (best_sees) continue; }
+            else if (faces && ready[group(tube)] != ready[group(*best)]) { if (ready[group(tube)] < ready[group(*best)]) continue; }
+            else if (tube.loaded <= best->loaded) continue;
+        }
         best = &tube; best_weapon = t; best_e = e; best_sees = faces;
     }
     if (seen && !best_sees) {  // only from the side that sees it: the others would have to fly round their own ship
         best = nullptr;
         if (!some) fc.launch = 0;
     }
-    if (fc.launch && !hull.destroyed && best && best->hatch >= 0) needed |= 1u << best->hatch;
+    if (target && !seen && best && best->hatch >= 0) { best = nullptr; fc.launch = 0; }  // no side can turn to it: great salvos are not thrown away
+    u32 sides = 0;  // how many groups of tubes can fire now
+    for (const u32 n : ready) sides += n > 0;
+    if (fc.launch && !hull.destroyed && best && best->hatch >= 0) {
+        needed |= 1u << best->hatch;
+        if (best_sees) for (u32 i = 0; i < 32; ++i) if (ready[i] && ready[i] + fc.launch > ready[group(*best)]) needed |= 1u << i;  // its turn comes in this salvo
+    }
     for (const auto e : me.rig->hatches) {
         TubeHatch& h = w_.reg.get<TubeHatch>(e);
         if (hull.destroyed || h.index >= me.type->tube_hatches.size()) continue;
@@ -225,7 +273,7 @@ void Battle::launch(const Body& me, FireControl& fc, const Body* target) {
     const MissileFlight& f = *best_weapon->flight;
     --best->loaded;
     best->wait_s = best_weapon->interval_s;
-    fc.salvo_s = std::clamp(best_weapon->interval_s * 0.15f, 0.12f, 1.f);
+    fc.salvo_s = std::clamp(best_weapon->interval_s * 0.15f, 0.12f, 1.f) / float(std::max(1u, sides));
     const DVec3 way = rotate(rot, to_double(best->axis)), arm = rotate(rot, to_double(best->pos_m) - me.move->com_m);
     Missile m;
     m.owner = {me.rig->id};

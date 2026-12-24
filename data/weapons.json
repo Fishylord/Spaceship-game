@@ -152,7 +152,7 @@
     "assault_missile": {"name": "Assault concussion missile", "role": "anti_ship", "type": "explosive", "speed_mps": 900, "range_m": 24000, "interval_s": 2, "layers": 2, "rip": 1.6,
       "pierce": 420, "blast": 900, "penetration_mm": 700, "depth_m": 28, "blast_radius_m": 28, "fuse_depth_m": 12, "colour": "#ffb25a", "length_m": 16, "width_m": 1.6,
       "flight": {"hp": 70, "size_m": 3, "body_m": 9, "eject_mps": 60, "eject_s": 0.9, "thrust_mps2": 420, "burn_s": 15, "life_s": 48, "vector_dps": 90, "jet_dps": 60, "jet_mps2": 60, "turn_s": 0.4, "drag": 0.0002,
-        "see_deg": 100, "see_m": 36000, "lock_s": 2.5, "lock_deg": 80, "remember_s": 3, "lead": 4}},
+        "see_deg": 125, "see_m": 36000, "lock_s": 2.5, "lock_deg": 100, "remember_s": 3, "lead": 4}},
     "plasma_torpedo": {"name": "Plasma torpedo", "role": "anti_ship", "type": "piercing_explosive", "speed_mps": 800, "range_m": 23000, "interval_s": 5, "layers": 6, "rip": 3,
       "pierce": 7000, "blast": 13000, "penetration_mm": 2500, "depth_m": 120, "blast_radius_m": 110, "fuse_depth_m": 60, "colour": "#ffb060", "length_m": 70, "width_m": 7,
       "flight": {"hp": 720, "size_m": 12, "body_m": 60, "eject_mps": 60, "eject_s": 1.5, "thrust_mps2": 110, "burn_s": 25, "life_s": 70, "vector_dps": 9, "turn_s": 2, "drag": 0.0002,
