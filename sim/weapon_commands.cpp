@@ -237,14 +237,21 @@ void register_weapon_commands(CommandRegistry& r) {
     }
     {
         struct Doors { EntityRef ship; std::string order = "open", hangar; };
-        auto c = r.add<Doors>("hangar.doors", K::Intent, "Opens or shuts the hangar doors of a ship, or leaves them to open by themselves when a craft wants through.");
+        auto c = r.add<Doors>("hangar.doors", K::Intent, "Opens or shuts the hangar doors of a ship and the hatches of its missile tubes, or leaves them to open by themselves when a craft wants through or a missile is to leave.");
         c.arg("ship", &Doors::ship).need().has("Ship");
-        c.arg("order", &Doors::order).one_of({"auto", "open", "shut", "toggle"}).doc("toggle: open if it is not told to be open, else auto");
-        c.arg("hangar", &Doors::hangar).doc("Only this one, a name in /ships/<id>/hangars; empty: all");
-        c.example({{"ship", "/ships/red_1"}, {"order", "open"}}).raises({"hangar.opening", "hangar.closed"}).see({"/ships/<id>/hangars"});
+        c.arg("order", &Doors::order).one_of({"auto", "open", "shut", "toggle"}).doc("toggle: open if it is not told to be open, else auto. Hatches of tubes always open to fire, so shut and auto are the same for them");
+        c.arg("hangar", &Doors::hangar).doc("Only this one, a name in /ships/<id>/hangars or /ships/<id>/hatches; empty: all");
+        c.example({{"ship", "/ships/red_1"}, {"order", "open"}}).raises({"hangar.opening", "hangar.closed", "tubes.opening", "tubes.shut"}).see({"/ships/<id>/hangars", "/ships/<id>/hatches"});
         c.apply([](Context& x, const Doors& a) {
             const auto type = x.world.catalog->ships.find(x.world.get<Ship>(a.ship.id)->type);
             u32 count = 0;
+            for (const u64 p : x.world.children(a.ship.id)) if (TubeHatch* h = x.world.find_part<TubeHatch>(p)) {
+                if (!a.hangar.empty() && x.world.get<Name>(p)->id != a.hangar) continue;
+                ++count;
+                if (x.dry_run) continue;
+                h->held = a.order == "open" || (a.order == "toggle" && !h->held);
+                h->idle_s = 1e3f;
+            }
             for (const u64 p : x.world.children(a.ship.id)) if (Hangar* h = x.world.find_part<Hangar>(p)) {
                 if (type == x.world.catalog->ships.end() || h->index >= type->second.hangars.size() || type->second.hangars[h->index].doors_s <= 0) continue;
                 if (!a.hangar.empty() && x.world.get<Name>(p)->id != a.hangar) continue;
@@ -253,7 +260,7 @@ void register_weapon_commands(CommandRegistry& r) {
                 h->order = a.order == "open" || (a.order == "toggle" && h->order != DoorOrder::Open) ? DoorOrder::Open : a.order == "shut" ? DoorOrder::Shut : DoorOrder::Auto;
                 h->idle_s = 1e3f;
             }
-            return count || x.dry_run ? ok({{"hangars", count}}) : fail("precondition_failed", "This ship has no hangar with doors.", "ship");
+            return count || x.dry_run ? ok({{"hangars", count}}) : fail("precondition_failed", "This ship has no hangar and no tubes with doors.", "ship");
         });
     }
     {

@@ -21,16 +21,17 @@ Each missile has a place, a speed, a nose direction and a turn rate. It inherits
 | What turns it | Works when | Who has it |
 | --- | --- | --- |
 | Swinging nozzle (`vector_dps`) | The motor burns | All |
-| Side jets (`jet_dps`, `jet_mps2`), which also push it sideways | There is fuel | Concussion missile, heavy torpedo |
+| Side jets (`jet_dps`, `jet_mps2`), which also push it sideways | There is fuel | Concussion missile, assault missile, heavy torpedo |
 | Fins (`fin_dps`) | In air, better when fast | Proton torpedo, concussion missile, Fury missile |
 
 The motor pushes along the nose. To bend its path a missile has to point its motor sideways, which costs forward push and takes time (`turn_s`). A missile without side jets must keep its motor burning just to turn. Without fuel in space it goes straight on, whatever its seeker sees.
 
 ```text
 turn radius = speed^2 / thrust
-proton torpedo  1020 m/s, 320 m/s2 : 3.3 km
-heavy torpedo    950 m/s, 130 m/s2 : 6.9 km
-plasma torpedo   800 m/s,  75 m/s2 : 8.5 km
+proton torpedo  1020 m/s, 460 m/s2 : 2.3 km
+assault missile  900 m/s, 420 m/s2 : 1.9 km
+heavy torpedo    950 m/s, 190 m/s2 : 4.8 km
+plasma torpedo   800 m/s, 110 m/s2 : 5.8 km
 X-wing           400 m/s           : about 0.3 km
 ```
 
@@ -56,6 +57,23 @@ A ship can send a missile off at any time, but it only follows a target that was
 
 On a great ship it goes for one spot: the section the pilot is attacking, the hull under the player's reticle, or else a section whose shield is worn ([batteries](turrets/fire-control.md) choose in the same way).
 
+### Tubes behind hatches
+
+Some ships carry their tubes behind doors, as the Victory does in its wings. A hatch is made of [doors](../ship-systems/hangars.md#doors): leaves that are components, are hit and break off like the rest.
+
+```text
+shut --(a missile is to leave from there, or order open)--> opening (open_s) --> open --(6 s without one)--> closing --> shut
+```
+
+- A tube fires only when its hatch is at least 95% open.
+- If tubes point different ways, only those that have the target in front of them (`lock_deg`) fire, and only their hatch opens. If all of these are empty, the rest of the order is dropped.
+- `O` or `hangar.doors` holds them open. Shutting them while missiles wait has no effect: they open to fire.
+- A captain turns a side with full tubes towards the foe, sends off the whole side and then turns the other one. `F` sends off a tenth of all tubes at once, at least one.
+
+![salvo](../../images/victory-star-destroyer/2026-12-24%20salvo.png)
+
+*2026-12-24: a Victory sends off its starboard missiles.*
+
 ### Hits
 
 Contact and near bursts use the path flown in the tick, not its end point. A direct hit goes through [shield layers](../defence-damage/shields/shield-net.md), as many as `layers` says, and then [armour](../defence-damage/armour-and-penetration.md). `proximity_m` bursts missiles made against fighters beside their target.
@@ -73,6 +91,7 @@ A missile has `hp` and `size_m`. Enemy bolts, shells and flak bursts can hit it.
 | Falcon | Does not run dry | 2 × 4 concussion missiles | 75 s each per tube |
 | Fury | Does not run dry | 2 × 2 missiles | 110 s each per tube |
 | Mon Calamari cruiser | Does not run dry | 4 × 1 heavy proton torpedo | 130 s |
+| Victory | Does not run dry | 80 × 1 assault missile | 240 s |
 | Lunar cruiser | Does not run dry | 6 × 1 plasma torpedo | 150 s |
 
 The six torpedoes of the X-wing and the eight missiles of the Falcon are the published numbers. How many shots the gas of a blaster gives is stated nowhere we found; it is set so that most fights end first. New missiles come up from a magazine only while the ship's magazine and power last. Falcon and Fury pay for guns that never run dry with weaker hits on great ships ([classes](../../04-control/ai/battle-pilots.md)), and the fixed guns of the Fury with less help in aiming ([fire adjustment](fire-adjustment.md)).
@@ -98,13 +117,20 @@ Each kind has its own body, turned and dressed by `engine/missile_models.cpp`. T
 
 In `weapons` of `data/weapons.json`, under `flight`; a change applies while the game runs.
 
-| Weapon | Best speed | Thrust | Burn | Life | Turning | Hit points | Source |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Proton torpedo | 1,020 m/s (Mach 3) | 320 m/s² | 6 s | 12 s | 80°/s | 14 | tuned |
-| Concussion missile | 1,360 m/s (Mach 4) | 480 m/s² | 5 s | 9 s | 110°/s and 60 from jets | 9 | tuned |
-| Fury missile | 1,190 m/s (Mach 3.5) | 360 m/s² | 6 s | 11 s | 70°/s | 20 | tuned |
-| Heavy proton torpedo | 950 m/s (Mach 2.8) | 130 m/s² | 16 s | 36 s | 14°/s and 3 from jets | 280 | tuned |
-| Plasma torpedo | 800 m/s (Mach 2.4) | 75 m/s² | 22 s | 50 s | 6°/s | 720 | tuned |
+| Weapon | Best speed | Reach | Thrust | Burn | Life | Turning | Hit points | Source |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Proton torpedo | 1,020 m/s (Mach 3) | 7.5 km | 460 m/s² | 7 s | 16 s | 110°/s | 14 | tuned |
+| Concussion missile | 1,360 m/s (Mach 4) | 6.5 km | 700 m/s² | 6 s | 12 s | 150°/s and 90 from jets | 9 | tuned |
+| Fury missile | 1,190 m/s (Mach 3.5) | 7.5 km | 520 m/s² | 7 s | 15 s | 100°/s | 20 | tuned |
+| Assault concussion missile | 900 m/s (Mach 2.6) | 24 km | 420 m/s² | 15 s | 48 s | 90°/s and 60 from jets | 70 | tuned |
+| Heavy proton torpedo | 950 m/s (Mach 2.8) | 20 km | 190 m/s² | 18 s | 48 s | 20°/s and 5 from jets | 250 | tuned |
+| Plasma torpedo | 800 m/s (Mach 2.4) | 23 km | 110 m/s² | 25 s | 70 s | 9°/s | 720 | tuned |
+
+On 2026-12-24 all of them got about 1.45 times the thrust and reach, because the user found them too sluggish, and the assault missile of the Victory far more: its first version bent its path by 2° in four seconds at a target off to the side, now it is 80°. Raising the turn rate alone would not have helped, since thrust makes the bend. A hard turn also needs the side jets: a missile more than 60° off cuts its motor until it has come round.
+
+![missiles curve round](../../images/guided-weapons/2026-12-24%20assault%20missiles%20curve%20round.png)
+
+*2026-12-24: missiles leave the wing of a Victory sideways and turn towards a Star Destroyer ahead.*
 
 The speeds follow real missiles, with Mach 1 as 340 m/s: [AIM-120](https://en.wikipedia.org/wiki/AIM-120_AMRAAM) about Mach 4, [SM-6](https://www.globalmilitary.net/compare/missiles/rim-161-sm-3-vs-rim-174-sm-6/) Mach 3.5, the heavy anti-ship missile [P-800](https://en.wikipedia.org/wiki/P-800_Oniks) Mach 2 to 2.9. The great torpedoes have fewer hit points than when they were slow, because they spend a third of the time under fire.
 
@@ -113,7 +139,8 @@ The speeds follow real missiles, with Mach 1 as 340 m/s: [AIM-120](https://en.wi
 ## Data
 
 ```cpp
-struct Launcher { Vec3 pos_m, axis; std::string weapon; float hp_max, health_frac; u32 loaded, most; float wait_s, restock_s, restocked_s; };
+struct Launcher { Vec3 pos_m, axis; std::string weapon; float hp_max, health_frac; u32 loaded, most; float wait_s, restock_s, restocked_s; i32 hatch; };
+struct TubeHatch { u32 index; float open, idle_s; bool held; };
 struct Missile  { u64 id; EntityRef owner; u32 weapon; EntityRef target; i32 zone; Vec3 spot; DVec3 pos_m, velocity_mps; Vec3 nose, turn_radps; float fuel_s, hp, lost_s; };
 ```
 
@@ -122,6 +149,13 @@ In a ship file:
 ```json
 { "gun_rounds": 4000,
   "launchers": [ {"id": "torpedo", "weapon": "proton_torpedo", "rounds": 3, "restock_s": 0, "at": {"right_m": 0.45, "up_m": -0.35, "fwd_m": 2.2}, "mirror": ["right"]} ] }
+```
+
+Tubes behind hatches: `heading_deg` turns a tube to the right of the bow. A mirrored tube looks the other way and belongs to the hatch with `_p` instead of `_s`. The doors in `layout.json` name the hatch with `"tubes": "tubes_s"`.
+
+```json
+{ "tube_hatches": [ {"id": "tubes_s", "name": "Starboard hatches", "open_s": 4}, {"id": "tubes_p", "name": "Port hatches", "open_s": 4} ],
+  "launchers": [ {"id": "tube_01_upper", "weapon": "assault_missile", "rounds": 1, "restock_s": 240, "at": {"right_m": 239, "up_m": 2.9, "fwd_m": -122}, "mirror": ["right"], "heading_deg": 69.85, "hatch": "tubes"} ] }
 ```
 
 ## Commands
@@ -140,6 +174,8 @@ In a ship file:
 | `/missiles` | Every missile: target, what it sees, speed, fuel |
 | `/ships/<id>/weapons` | Rounds, lock time and every tube |
 | `missile.launched`, `missile.hit`, `missile.shot_down`, `missile.spent` | Weapon, who, target or damage |
+| `/ships/<id>/hatches` | How far each hatch is open, and whether it is held |
+| `tubes.opening`, `tubes.shut` | Which hatch |
 | `weapon.empty` | The guns have run dry |
 
 ## Performance
@@ -159,11 +195,14 @@ Scene R4: up to 300 guided weapons, under 0.1 ms.
 | Air | Burnt out at full speed | It slows down in air and not in space |
 | Ammunition | X-wing and Falcon fire everything | The X-wing is empty, the Falcon gets two new missiles after 80 s |
 | Salvo | 3 and 12 heavy torpedoes at a Mon Calamari cruiser | At most two thirds of 3 arrive, and a larger share of 12 |
+| Hatches | A Victory with a foe to starboard gets the order for 8 missiles | None leaves before the hatch is open, all 8 from starboard, all hit, the hatch shuts again; port stays shut |
+| Broadsides | A Victory with its own captain, foe ahead | It turns, and sends off at least 30 in 100 s |
+| Agility and reach | Assault missile and heavy torpedo at a target off to the side; a Venator crossing 20 km away | The assault missile bends its path by over 50° in 4 s and hits at 20 km |
 | Repeatable | Saved and loaded in flight, 1 and 12 workers | Same result |
 
 ## Build steps
 
-1. [x] M3: Proton torpedo and missiles with proportional navigation, lock, fuel, side jets, air, ammunition and point defence.
+1. [x] M3: Tubes behind hatches; proton torpedo and missiles with proportional navigation, lock, fuel, side jets, air, ammunition and point defence.
 2. M4: Decoys, augmented term, jamming.
 3. [~] M9: Capital torpedoes with hit points; salvos that arrive from several sides are missing.
 

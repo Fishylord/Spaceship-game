@@ -9,6 +9,7 @@ One folder of data per ship (`data/ships/<id>/`: `ship.json`, `hull.py`, `refere
 | CR90 corvette | 150 m | 6 | 0 | [cr90-corvette](star-wars/cr90-corvette.md) | M4 |
 | Imperial I Star Destroyer | 1,600 m | 135 (+10 tractors) | 0 | [star-destroyer](star-wars/star-destroyer.md) | M2 hull, M5 |
 | Mon Calamari star cruiser | 1,400 m | 147 | 0 | [mon-calamari-cruiser](star-wars/mon-calamari-cruiser.md) | M2 hull, M5 |
+| Victory I Star Destroyer | 900 m | 50 | 80 tubes | [victory-star-destroyer](star-wars/victory-star-destroyer.md) | M2 hull, M3 |
 | Venator Star Destroyer | 1,137 m | 68 | 4 tubes | [venator](star-wars/venator.md) | M2 hull, M3 |
 | Millennium Falcon | 34.75 m | 2 (+1 blaster) | 2 launchers | [millennium-falcon](star-wars/millennium-falcon.md) | M5 |
 | Fury interceptor | 65 m | 0 | 4 guns, 2 bays | [fury-interceptor](warhammer-40k/fury-interceptor.md) | M9 |

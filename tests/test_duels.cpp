@@ -142,7 +142,8 @@ TEST_CASE("duels between great ships" * doctest::skip()) {
                      {"no missiles", [](Catalog& c) { for (auto& [id, s] : c.ships) s.launchers.clear(); }}, {"no hangars", [](Catalog& c) { for (auto& [id, s] : c.ships) s.hangars.clear(); }},
                      {"guns only", [](Catalog& c) { for (auto& [id, s] : c.ships) { s.launchers.clear(); s.hangars.clear(); } }}, {"no seeking", [](Catalog& c) { c.rules.pilots.seek_worn = 0; }}};
     const char* pick = std::getenv("DUEL");
-    const std::pair<const char*, const char*> pairs[]{{"isd_imperial_1", "mc_cruiser"}, {"isd_imperial_1", "isd_imperial_1"}, {"isd_imperial_1", "lunar_cruiser"}, {"mc_cruiser", "lunar_cruiser"}, {"isd_imperial_1", "venator"}};
+    const std::pair<const char*, const char*> pairs[]{{"isd_imperial_1", "mc_cruiser"}, {"isd_imperial_1", "isd_imperial_1"}, {"isd_imperial_1", "lunar_cruiser"}, {"mc_cruiser", "lunar_cruiser"}, {"isd_imperial_1", "venator"},
+        {"vsd_victory_1", "venator"}, {"isd_imperial_1", "vsd_victory_1"}, {"vsd_victory_1", "vsd_victory_1"}, {"mc_cruiser", "vsd_victory_1"}, {"vsd_victory_1", "lunar_cruiser"}};
     const int seconds = std::getenv("DUEL_S") ? std::atoi(std::getenv("DUEL_S")) : 300;
     const int seeds = std::getenv("DUEL_SEEDS") ? std::atoi(std::getenv("DUEL_SEEDS")) : 1;
     struct Job { Duel duel; std::string name; Report got; u64 seed{}; };

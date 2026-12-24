@@ -251,6 +251,109 @@ def venator(seed=11):
     return g
 
 
+def wheel(p, at, s, r, wide, holes=20):
+    """The end of a cross drum, seen from the side: a rim with a ring of slots, and a stepped hub. s: which side it faces."""
+    p.turned(np.asarray(at, float), (s, 0, 0), np.array([(0, .98), (wide * .15, 1.06), (wide * .75, 1.06), (wide, .98), (wide, .90), (wide * .82, .86), (wide * .82, .66), (wide * 1.0, .62), (wide * 1.0, .30), (wide * .9, .26), (wide * .9, 0)]) * [1, r],
+             [STEEL, PALE, PALE, PALE, STEEL, DARK * 1.4, STEEL, PALE, HULL, STEEL], 40, rough=.45, metal=.35, fine=.5)
+    w = np.arange(holes) * 2 * np.pi / holes; d, e = np.stack([w * 0, np.cos(w), np.sin(w)], 1), np.stack([w * 0, -np.sin(w), np.cos(w)], 1)
+    p.boxes(np.asarray(at, float) + d * r * .76 + [s * wide * .84, 0, 0], [[r * .035, wide * .14, r * .10]], e, (s, 0, 0), d, PALE, .6, rough=.45, metal=.4, fine=.2)
+
+
+def victory_heavy(seed=31):
+    """The DBY-827 as the Victory carries it: a long house that narrows to the rear, a great drum across its front with a toothed wheel at each end, a lit slit under the drum, and two short guns low beside the wheels."""
+    g = Gun(seed); p, rng, skin = g.house, g.rng, g.house.skin
+    drum(g, [(0, 8.3), (.9, 8.3), (1.1, 7.7), (1.9, 7.7), (2.1, 7.1), (2.3, 7.0)], [STEEL, PALE, HULL, PALE, STEEL], 48)
+    w = np.arange(28) * np.pi / 14; d, e = np.stack([np.cos(w), w * 0, np.sin(w)], 1), np.stack([-np.sin(w), w * 0, np.cos(w)], 1); p.boxes(d * 8.0 + [0, 1.0, 0], [[.3, .2, .22]], e, (0, 1, 0), d, STEEL, .5, rough=.5, metal=.5, fine=.2)
+    c, r = np.array([0, 6.2, 3.5]), 3.7
+    # The house: low and narrow at the back; its roof runs forward without a break and bends down over the front like a visor.
+    ring = lambda x, y0, y1, k: ring8(-x, x, y0, y1, k)
+    loft(p, rng, skin, [(-10.6, ring(2.7, 3.6, 7.0, .7)), (-9.2, ring(3.6, 2.8, 8.4, .9)), (-3.5, ring(4.8, 2.3, 10.0, 1.1)), (2.4, ring(5.2, 2.3, 10.3, .9)), (4.4, ring(5.2, 5.3, 9.9, .7)), (5.8, ring(5.2, 5.3, 9.1, .5)), (6.8, ring(5.2, 5.4, 7.9, .4)), (7.3, ring(5.1, 5.5, 6.7, .3))], PALE, 4.6, 1.5)
+    for x in (-1.8, 0, 1.8):                                               # vents and lids on its back
+        p.boxes([[x, 10.5, -1.4 - abs(x) * .5]], [[.62, .5, 1.9]], (1, 0, 0), unit((0, 1, -.05)), unit((0, .05, 1)), HULL, .6, rough=.55, metal=.3, fine=.4)
+        for q in (-1.2, -.4, .4, 1.2): p.boxes([[x, 11.0 + q * .04, -1.4 - abs(x) * .5 + q]], [[.52, .14, .14]], (1, 0, 0), unit((0, 1, -.05)), unit((0, .05, 1)), DARK * 1.7, .6, rough=.5, metal=.4)
+    p.plates([np.array([(-1.9, 10.3, 2.2), (1.9, 10.3, 2.2), (1.3, 9.9, 4.6), (-1.3, 9.9, 4.6)])], unit((0, 1, .17)), .22, HULL, rough=.58, metal=.2, fine=.4)     # the plate on its brow
+    p.boxes([[0, 9.6, -5.8]], [[2.1, .3, 2.0]], (1, 0, 0), unit((0, 1, -.27)), unit((0, .27, 1)), HULL, .6, rough=.55, metal=.3, fine=.4)
+    for s in (-1, 1):
+        p.rods([[s * 3.2, 9.7, -6.6]], [[s * 3.6, 10.6, -1.0]], .22, STEEL, 8, rough=.45, metal=.55, fine=.3); p.boxes([[s * 4.6, 5.8, -5.0]], [[1.7, .3, 1.7]], unit((s * .16, 0, 1)), unit((s, .1, -.16)), (0, 1, 0), HULL, .6, rough=.55, metal=.3, fine=.4)
+        p.turned(np.array([s * 1.6, 5.2, -10.4]), (0, 0, -1), [(0, .9), (.5, .9), (.7, .6), (.3, .5), (.3, 0)], [PALE, STEEL, STEEL, DARK], 18, rough=.45, metal=.4)
+        p.turned(c + [s * 4.9, 0, 0], (s, 0, 0), np.array([(0, r * .9), (.5, r * .9), (.7, r)]), [STEEL, HULL], 40, rough=.5, metal=.3, fine=.4); wheel(p, c + [s * 5.5, 0, 0], s, r, 1.4)
+    skin.hull([[(x, c[1] + r * np.cos(q), c[2] + r * np.sin(q)) for q in np.arange(12) * np.pi / 6] for x in (-6.9, 6.9)])
+    # The slit under it with its row of lamps, and the lip below.
+    z = 6.6
+    p.boxes([[0, 4.7, z]], [[3.7, .7, .75]], (1, 0, 0), (0, 0, 1), (0, 1, 0), DARK, .5, rough=.5, metal=.4); p.boxes([[0, 5.6, z + .1], [0, 3.8, z + .1]], [[4.1, .9, .22]], (1, 0, 0), (0, 0, 1), (0, 1, 0), PALE, .7, rough=.5, metal=.3, fine=.4)
+    x = np.linspace(-3.2, 3.2, 12); q = np.stack([np.stack([x + a * .2, np.full(12, 4.7 + b * .27), np.full(12, z + .76)], 1) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))], 1); p.quads(q, rgb("#ffe6a8"), 1, outward=np.array([[0, 0, 1.0]]), rough=.4, glow=.95)
+    block(p, rng, skin, [(2.0, 1.8), (6.6, 1.8), (8.0, 3.5), (2.0, 3.6)], -4.3, 4.3, HULL, 3.4, 1.1, lean=-.05, scale=.35)
+    g.pivot = np.array([0, 4.7, 4.4]); b = g.guns
+    for s in (-1, 1):
+        block(p, rng, skin, [(4.6, 2.6), (4.6, 5.8), (8.4, 5.7), (8.9, 4.7), (8.4, 3.2), (6.4, 2.6)], *sorted((s * 3.9, s * 4.5)), HULL, 2.4, .8, scale=.3)
+        barrel(g, s * 5.35, 0, [(-.5, 0), (-.5, .95), (3.6, .95), (3.9, 1.15), (5.4, 1.15), (5.7, .78), (6.1, .70), (7.7, .62), (7.75, .92), (9.3, .92), (9.5, .78), (9.5, .46), (7.9, .40), (7.8, 0)],
+               [STEEL, HULL, STEEL, PALE, STEEL, STEEL, STEEL, STEEL, HULL, STEEL, DARK, DARK * .6, DARK * .4], 22, ((0, 1),))
+        hoops(b, g.pivot + [s * 5.35, 0, 0], .86, (6.2, 6.9), .35, PALE, 20); fins(b, g.pivot + [s * 5.35, 0, 0], 1.12, 1.26, 4.0, 5.3, 12, .09, STEEL)
+    openness(g.house, 14, 8); openness(g.guns, 10, 6)
+    return g
+
+
+def victory_quad(seed=32):
+    """The quad turrets on the ledge of the Victory: a round armoured hump on a ring, a disc wheel on each shoulder, and two long thin guns beside each other on every wheel."""
+    g = Gun(seed); p, rng, skin = g.house, g.rng, g.house.skin
+    drum(g, [(0, 5.0), (.5, 5.0), (.65, 4.6), (1.1, 4.6), (1.25, 4.1), (1.5, 4.0)], [STEEL, PALE, HULL, DARK, STEEL], 40)
+    # The hump: every section is a round-shouldered box, highest behind the middle, with a face like a prow in front.
+    loft(p, rng, skin, [(-3.9, ring8(-1.7, 1.7, 1.3, 3.8, .5)), (-2.6, ring8(-2.3, 2.3, 1.3, 5.4, .9)), (-.2, ring8(-2.5, 2.5, 1.3, 5.9, 1.0)), (2.2, ring8(-2.4, 2.4, 1.3, 4.9, 1.0)), (3.9, ring8(-2.0, 2.0, 1.3, 3.6, .8)), (4.6, ring8(-1.6, 1.6, 1.4, 2.6, .4))], PALE, 2.6, .9)
+    p.boxes([[0, 5.75, 1.0]], [[1.15, .2, .95]], (1, 0, 0), unit((0, 1, .42)), unit((0, -.42, 1)), DARK * 1.5, .5, rough=.5, metal=.4)             # the vent on its brow, and a window
+    for q in np.linspace(-.8, .8, 6): p.boxes([[0, 5.9 - q * .4, 1.0 + q * .92]], [[1.1, .12, .07]], (1, 0, 0), unit((0, 1, .42)), unit((0, -.42, 1)), STEEL, .6, rough=.5, metal=.5)
+    for x in (-.9, 0, .9): p.rods([[x, 5.4, -2.6]], [[x * .8, 6.3, -.6]], .2, STEEL, 8, rough=.45, metal=.5); p.rods([[x * .8, 6.3, -.6]], [[x * .8, 5.9, .4]], .2, STEEL, 8, rough=.45, metal=.5)
+    p.boxes([[-.9, 3.4, 4.25], [.95, 3.2, 4.3]], [[.45, .16, .5], [.5, .16, .32]], (1, 0, 0), unit((0, .5, 1)), unit((0, 1, -.5)), HULL, .6, rough=.5, metal=.35, fine=.2)
+    g.pivot = np.array([0, 4.5, -.7]); b = g.guns
+    b.rods([g.pivot + [-3.2, 0, 0]], [g.pivot + [3.2, 0, 0]], .7, STEEL, 16, rough=.4, metal=.6)
+    for s in (-1, 1):
+        c = g.pivot + [s * 4.35, .0, -.2]; p.boxes([[s * 2.75, 2.8, -1.0]], [[.55, 1.5, 1.3]], (1, 0, 0), (0, 1, 0), (0, 0, 1), HULL, .5, rough=.5, metal=.35, fine=.3)
+        b.turned(c, (s, 0, 0), np.array([(-.55, 0), (-.55, 1.8), (-.3, 2.15), (.35, 2.15), (.55, 1.9), (.55, 1.45), (.35, 1.35), (.35, .95), (.75, .85), (.85, .5), (.85, 0)]), [STEEL, STEEL, HULL, PALE, STEEL, PALE, STEEL, PALE, PALE, STEEL], 30, rough=.45, metal=.35, fine=.4)
+        b.skin.hull([[(c[0] + x, c[1] + 2.0 * np.cos(q), c[2] + 2.0 * np.sin(q)) for q in np.arange(8) * np.pi / 4] for x in (-.55, .8)])
+        block(b, rng, b.skin, [(.6, 3.7), (.4, 5.5), (2.8, 5.3), (3.3, 4.9), (3.3, 3.8)], *sorted((s * 2.75, s * 4.75)), HULL, 1.8, .6, scale=.22)
+        for x in (3.25, 4.25):
+            barrel(g, s * x, .1, [(1.2, 0), (1.2, .40), (4.4, .40), (4.6, .30), (7.0, .27), (7.1, .19), (10.4, .16), (10.45, .28), (11.3, .28), (11.4, .22), (11.4, .12), (10, .1), (9.9, 0)],
+                   [STEEL, HULL, STEEL, STEEL, STEEL, STEEL, DARK * 1.5, STEEL, STEEL, DARK, DARK * .6, DARK * .4], 14, ((0, 1),), fine=.15)
+            hoops(b, g.pivot + [s * x, .1, 0], .36, (4.8, 5.4, 6.0), .22, PALE, 14)
+    openness(g.house, 12, 5); openness(g.guns, 8, 3)
+    return g
+
+
+def victory_twin(seed=33):
+    """The bow turrets of the Victory: a small house of leaning ribs like a folded hood, with a long thin gun low on either side."""
+    g = Gun(seed); p, rng, skin = g.house, g.rng, g.house.skin
+    drum(g, [(0, 3.3), (.5, 3.3), (.7, 2.9), (1.1, 2.8)], [STEEL, PALE, STEEL], 32)
+    loft(p, rng, skin, [(-2.5, ring8(-1.1, 1.1, .9, 2.6, .4)), (-1.5, ring8(-1.6, 1.6, .9, 4.0, .7)), (.4, ring8(-1.7, 1.7, .9, 4.6, .8)), (1.6, ring8(-1.5, 1.5, .9, 3.6, .7)), (2.4, ring8(-1.1, 1.1, 1.0, 2.2, .4))], HULL, 1.8, .7)
+    for z, y, w in ((-2.0, 3.6, 1.55), (-1.15, 4.4, 1.85), (-.25, 4.75, 1.95), (.65, 4.6, 1.9), (1.5, 3.9, 1.75)):                                  # the ribs: bent plates that reach over it from side to side
+        q = np.array([(-w, 1.0), (w, 1.0), (w, y - 1.5), (w * .66, y + .15), (-w * .66, y + .15), (-w, y - 1.5)])
+        for e in (-1, 1): p.plates([np.stack([q[:, 0], q[:, 1], np.full(6, z)], 1)], (0, 0, e), .21, PALE, rough=.5, metal=.25, fine=.2)
+    p.boxes([[0, 3.2, 2.25]], [[.6, .2, .4]], (1, 0, 0), unit((0, .5, 1)), unit((0, 1, -.5)), DARK, .5, rough=.3, metal=.5)
+    g.pivot = np.array([0, 2.5, .2])
+    for s in (-1, 1):
+        p.turned(np.array([s * 1.6, 2.5, .2]), (s, 0, 0), [(0, 1.1), (.35, 1.1), (.45, .8), (.3, .7), (.3, 0)], [HULL, PALE, STEEL, DARK], 20, rough=.45, metal=.4)
+        block(g.guns, rng, g.guns.skin, [(-1.0, 2.0), (-1.0, 3.0), (1.6, 3.0), (2.0, 2.0)], *sorted((s * 1.95, s * 2.75)), PALE, 1.2, .5, scale=.16)
+        barrel(g, s * 2.35, 0, [(1, 0), (1, .34), (2.7, .34), (2.9, .24), (5.0, .21), (5.1, .15), (7.6, .13), (7.65, .24), (8.4, .24), (8.45, .18), (8.45, .1), (7.4, .08), (7.3, 0)],
+               [STEEL, HULL, STEEL, STEEL, STEEL, STEEL, DARK * 1.5, STEEL, STEEL, DARK, DARK * .6, DARK * .4], 14, ((0, 1),), fine=.15)
+    openness(g.house, 12, 3); openness(g.guns, 8, 2)
+    return g
+
+
+def victory_light(seed=34):
+    """The small twin turrets of the Victory: a ball with a flat box across it, turning in a round tray."""
+    g = Gun(seed); p, rng, skin = g.house, g.rng, g.house.skin
+    drum(g, [(0, 3.2), (.75, 3.2), (.95, 3.0), (.95, 2.7), (.45, 2.6), (.45, 0)], [STEEL, PALE, PALE, STEEL, DARK * 1.4], 32, solid=False); skin.hull([rim(3.1, 0), rim(3.1, .9)])
+    c = np.array([0, 1.7, -.1]); q = np.linspace(0, np.pi / 2, 7)
+    p.turned(c - [0, 1.2, 0], (0, 1, 0), [(0, 1.7), (1.2, 1.95)] + [(1.2 + 1.95 * np.sin(v), 1.95 * np.cos(v)) for v in q[1:]], [HULL, PALE, PALE, HULL, PALE, PALE, HULL], 28, rough=.48, metal=.28, fine=.4); skin.hull([rim(1.8, .5), rim(1.9, 1.9), rim(1.1, 3.4)])
+    f = block(p, rng, skin, [(-1.5, 1.2), (-1.6, 2.6), (-.9, 3.2), (.7, 3.1), (1.2, 2.4), (1.2, 1.2)], -2.15, 2.15, HULL, 1.5, .5, scale=.2); gear(g, [v for v in f[2:] if v.n[1] > .7], 8, .15, STEEL)
+    p.turned(np.array([.7, 3.3, -.6]), (0, 1, 0), [(0, .4), (.25, .4), (.5, .2), (.5, 0)], [STEEL, PALE, HULL], 14, rough=.45, metal=.35); p.boxes([[0, 2.6, 1.2]], [[.5, .1, .22]], (1, 0, 0), (0, 0, 1), (0, 1, 0), DARK, .5, rough=.3, metal=.5)
+    g.pivot = np.array([0, 1.95, .4])
+    for s in (-1, 1):
+        p.turned(np.array([s * 2.1, 1.95, .1]), (s, 0, 0), [(0, .85), (.25, .85), (.35, .55), (.35, 0)], [PALE, STEEL, HULL], 16, rough=.45, metal=.4)
+        barrel(g, s * 1.35, 0, [(.2, 0), (.2, .36), (1.9, .36), (2.05, .25), (3.6, .22), (3.7, .14), (5.9, .12), (5.95, .22), (6.6, .22), (6.65, .16), (6.65, .09), (5.6, .07), (5.5, 0)],
+               [STEEL, HULL, STEEL, STEEL, STEEL, STEEL, DARK * 1.5, STEEL, STEEL, DARK, DARK * .6, DARK * .4], 12, ((0, 1),), fine=.12)
+    openness(g.house, 12, 3); openness(g.guns, 8, 2)
+    return g
+
+
 def corvette(size, barrels, seed, hull, steel, pale):
     """A corvette's laser turret: a ball in a round collar, with long barrels that stand out of a slit."""
     g = Gun(seed); p, rng, skin, k = g.house, g.rng, g.house.skin, size

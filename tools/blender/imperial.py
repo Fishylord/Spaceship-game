@@ -495,15 +495,15 @@ WALLKINDS = dict(panels=.34, rooms=.16, louvre=.14, blocks=.14, guns=.10, drums=
 
 # ---- terraces
 
-def deck(p, skin, plan, height, foot, zones, walls=None, deep=6.0, thick=1.5, big=40, small=11, busy=1.0, lights=1.0, tier=5.2, kinds=None, smooth=(), clear=()):
-    """A sloping roof with thin overhanging edges on recessed walls. plan: outline of the starboard part, front to back.
+def deck(p, skin, plan, height, foot, zones, walls=None, deep=6.0, thick=1.5, big=40, small=11, busy=1.0, lights=1.0, tier=5.2, kinds=None, smooth=(), clear=(), pieces=None):
+    """A sloping roof with thin overhanging edges on recessed walls. plan: outline of the starboard part, front to back. pieces: convex parts of it to cover, if it has holes.
     walls: numbers of its edges that have one; smooth: those with armour instead of machinery."""
     count = len(plan) - 1
     walls = range(count) if walls is None else walls
     pure = [q for i, q in enumerate(plan) if i in (0, len(plan) - 1) or abs(np.cross(np.append(np.subtract(plan[i], plan[i - 1]), 0), np.append(np.subtract(plan[i + 1], plan[i]), 0))[2]) > 1e-6]
     for s in (1, -1):
         c = np.array([(s * x, height(x, f), f) for x, f in pure])
-        skin_plate(p, c, Y, HULL, big, small, busy, .05, [((s * x, height(x, f), f), r) for x, f, r in clear], .9, .85)
+        for c in [c] if pieces is None else [np.array([(s * x, height(x, f), f) for x, f in q]) for q in pieces]: skin_plate(p, c, Y, HULL, big, small, busy, .05, [((s * x, height(x, f), f), r) for x, f, r in clear], .9, .85)
         for i in range(count):
             (x0, f0), (x1, f1) = plan[i], plan[i + 1]
             q0, q1 = np.array([s * x0, height(x0, f0), f0]), np.array([s * x1, height(x1, f1), f1])

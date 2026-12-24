@@ -65,6 +65,14 @@ try:
         run("camera.set_view", anchor=v, offset=offset, look={"yaw_deg": math.degrees(math.atan2(look["right_m"] - offset["right_m"], look["fwd_m"] - offset["fwd_m"])), "pitch_deg": math.degrees(math.atan2(look["up_m"] - offset["up_m"], math.hypot(look["right_m"] - offset["right_m"], look["fwd_m"] - offset["fwd_m"])))})
         views[name] = measure(name)
         if "--pictures" in sys.argv: run("render.screenshot", width=1280, height=720, path=f"runs/bench/{name}.png")
+    k = "/ships/victory_0"  # open hatches with 40 tubes and their lamps, then the bay with the hangar
+    run("ship.spawn", type="vsd_victory_1", id="victory_0", side="none", at=at(4000, 1500, 4000))
+    run("hangar.doors", ship=k, order="open")
+    time.sleep(10)
+    for name, offset, look in (("victory, open hatches", at(640, 40, 60), at(240, 0, -160)), ("victory, terraces", at(260, 200, 260), at(0, 70, -120)), ("victory, engines", at(300, 60, -760), at(0, 0, -400))):
+        run("camera.set_view", anchor=k, offset=offset, look={"yaw_deg": math.degrees(math.atan2(look["right_m"] - offset["right_m"], look["fwd_m"] - offset["fwd_m"])), "pitch_deg": math.degrees(math.atan2(look["up_m"] - offset["up_m"], math.hypot(look["right_m"] - offset["right_m"], look["fwd_m"] - offset["fwd_m"])))})
+        views[name] = measure(name)
+        if "--pictures" in sys.argv: run("render.screenshot", width=1280, height=720, path=f"runs/bench/{name}.png")
     ships = []
     for i in range(60):
         rebel = i % 2

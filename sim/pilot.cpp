@@ -201,11 +201,19 @@ struct Cockpit {
     // ---- missiles and torpedoes
     // Sends some off when it pays: at whom they are made for, at a distance from which they can still turn, and at a great ship rather where
     // its shield is torn, since there are few of them. See docs/04-control/ai/battle-pilots.md.
+    // Whether a tube points at it well enough. Only great ships have tubes that point different ways.
+    bool faces(const Launcher& tube, const Seen& foe) const {
+        const WeaponType* t = w.catalog->weapon(tube.weapon);
+        if (!me.great || !t || !t->flight) return true;
+        const DVec3 d = foe.at - me.at;
+        const double far = std::max(1.0, length(d)), edge = std::atan2(foe.reach * 0.4, far);
+        return std::acos(std::clamp(dot(d, rotate(me.rot, to_double(tube.axis))) / far, -1.0, 1.0)) - edge < t->flight->lock_deg * kRad;
+    }
     void use_missiles(const Seen& foe) {
         if (!fc || me.rig->launchers.empty() || fc->launch || p.missile_wait_s > 0) return;
         const WeaponType* t = nullptr;
         u32 loaded = 0, tubes = 0;
-        for (const auto e : me.rig->launchers) if (const Launcher& l = w.reg.get<Launcher>(e); l.health_frac > 0) { ++tubes; loaded += l.loaded; if (l.loaded) t = w.catalog->weapon(l.weapon); }
+        for (const auto e : me.rig->launchers) if (const Launcher& l = w.reg.get<Launcher>(e); l.health_frac > 0 && faces(l, foe)) { ++tubes; loaded += l.loaded; if (l.loaded) t = w.catalog->weapon(l.weapon); }
         if (!t || !t->flight || fc->target.id != foe.id || fc->seeker_s < t->flight->lock_s) return;
         const double far = length(foe.at - me.at) - foe.reach, likes = rules.liking(t->role, foe.type->ship_class);
         const bool great = foe.type->radius_m > 60;
@@ -481,11 +489,20 @@ struct Cockpit {
             if (far < one->range_m) guns.push_back({turret_axes(t.up), &type, kind.highest_deg, strength});
         }
         const DVec3 way = normalized(foe.at - me.at);
+        std::vector<Vec3> tube_axes;
         bool tubes = false;  // loaded, and the foe within reach: the bow has to come round for a moment
         if (fc && p.missile_wait_s <= 0) {
-            u32 loaded = 0;
-            for (const auto e : me.rig->launchers) if (const Launcher& l = w.reg.get<Launcher>(e); l.health_frac > 0 && l.loaded) if (const WeaponType* t = w.catalog->weapon(l.weapon); t && far < 0.85 * t->range_m) ++loaded;
-            tubes = loaded * 3 >= me.rig->launchers.size() * 2 && loaded > 0;
+            struct Side { Vec3 axis; u32 all = 0, loaded = 0; };  // tubes that point the same way: a ship may have some on either side
+            std::vector<Side> sides;
+            for (const auto e : me.rig->launchers) {
+                const Launcher& l = w.reg.get<Launcher>(e);
+                auto side = std::ranges::find_if(sides, [&](const Side& o) { return dot(o.axis, l.axis) > 0.999f; });
+                if (side == sides.end()) { sides.push_back({l.axis}); side = sides.end() - 1; }
+                ++side->all;
+                if (const WeaponType* t = w.catalog->weapon(l.weapon); t && l.health_frac > 0 && l.loaded && far < 0.85 * t->range_m) ++side->loaded;
+            }
+            for (const Side& o : sides) if (o.loaded && o.loaded * 3 >= o.all * 2) tube_axes.push_back(o.axis);
+            tubes = !tube_axes.empty();
         }
         const DVec3 most{half.y * half.z, half.x * half.z, half.x * half.y};
         const double widest = length(most);
@@ -509,7 +526,11 @@ struct Cockpit {
                 const double stern = std::clamp((d.z - 0.1) / 0.4, 0.0, 1.0);
                 score -= t.weight * (care * (0.6 * worn / std::max(1e-9, size) + 0.4 * open) + rules_p.angle_stern * stern + rules_p.angle_small * (std::abs(d.x) * most.x + std::abs(d.y) * most.y + std::abs(d.z) * most.z) / widest);
             }
-            if (tubes) score += rules_p.angle_tubes * std::clamp((dot(lie.nose, way) - 0.5) / 0.4, 0.0, 1.0);
+            if (tubes) {
+                double best = -1;
+                for (const Vec3 a : tube_axes) best = std::max(best, dot(to_double(at), to_double(a)));
+                score += rules_p.angle_tubes * std::clamp((best - 0.5) / 0.4, 0.0, 1.0);
+            }
             score += rules_p.angle_range * std::clamp(too_far, -1.0, 1.0) * dot(lie.nose, way);
             score -= rules_p.angle_turn * std::abs(turn - lies) / 180 + 0.05 * (std::abs(roll) / 40 + std::abs(up) / 20);
             return score;

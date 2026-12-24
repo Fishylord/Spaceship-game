@@ -12,7 +12,7 @@ struct Event;
 struct Rig {  // a moving object with its engines, found once and kept until the set of objects changes
     u64 id{};
     entt::entity e{};
-    std::vector<entt::entity> engines, zones, guns, turrets, modules, launchers, hangars;  // by id
+    std::vector<entt::entity> engines, zones, guns, turrets, modules, launchers, hangars, hatches;  // by id
 };
 
 struct Move {  // where one body goes this tick, in 64-bit

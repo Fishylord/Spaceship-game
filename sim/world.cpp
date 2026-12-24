@@ -117,7 +117,7 @@ const std::vector<Rig>& World::rigs() {
     rigs_.clear();
     std::unordered_map<u64, size_t> where;
     for (const auto& [id, e] : ordered()) {  // an owner always has a lower id than what belongs to it
-        if (reg.all_of<Transform, RigidBody>(e)) { where[id] = rigs_.size(); rigs_.push_back({id, e, {}, {}, {}, {}, {}, {}, {}}); }
+        if (reg.all_of<Transform, RigidBody>(e)) { where[id] = rigs_.size(); rigs_.push_back({.id = id, .e = e}); }
         else if (const Parent* p = reg.try_get<Parent>(e))
             if (const auto it = where.find(p->owner.id); it != where.end()) {
                 Rig& r = rigs_[it->second];
@@ -128,6 +128,7 @@ const std::vector<Rig>& World::rigs() {
                 else if (reg.all_of<Module>(e)) r.modules.push_back(e);
                 else if (reg.all_of<Launcher>(e)) r.launchers.push_back(e);
                 else if (reg.all_of<Hangar>(e)) r.hangars.push_back(e);
+                else if (reg.all_of<TubeHatch>(e)) r.hatches.push_back(e);
             }
     }
     return rigs_;

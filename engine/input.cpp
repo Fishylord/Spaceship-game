@@ -335,7 +335,7 @@ void Input::act(const std::string& name, const Json& a, double time_s) {
         else if (s->fire.locked) send_ship("weapon.clear_target", Json::object(), time_s);
     }
     else if (special == "self_choose") { if (const SceneShip* s = scene.find(ship); s && s->has_guns) send_ship(cmd, Json::object(), time_s); }
-    else if (special == "launch") { if (const SceneShip* s = scene.find(ship); s && s->missiles) send_ship(cmd, {{"count", 1}}, time_s); }
+    else if (special == "launch") { if (const SceneShip* s = scene.find(ship); s && s->missiles) send_ship(cmd, {{"count", std::max<size_t>(1, s->type->launchers.size() / 10)}}, time_s); }  // a ship with eighty tubes sends off a few at a time
     else if (special == "land") { if (const SceneShip* s = scene.find(ship); s && s->type->radius_m < 60) send_ship(cmd, {{"on", !s->asked}}, time_s); }
     else if (special == "hangar") {
         const SceneShip* s = scene.find(ship);

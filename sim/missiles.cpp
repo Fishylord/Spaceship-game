@@ -10,6 +10,7 @@ namespace {
 constexpr double kDt = kTickSeconds, kPi = 3.14159265358979323846, kRad = kPi / 180;
 constexpr size_t kMostMissiles = 2000;
 constexpr u32 kOwnerSafeTicks = 300;
+constexpr float kHatchStaysS = 6;  // open after the last missile
 
 DVec3 flat(DVec3 v, DVec3 along) { return v - along * dot(v, along); }
 DVec3 at_most(DVec3 v, double most) { const double n = length(v); return n > most ? v * (most / n) : v; }
@@ -166,7 +167,21 @@ void Battle::launch(const Body& me, FireControl& fc, const Body* target) {
     Launcher* best = nullptr;
     const WeaponType* best_weapon = nullptr;
     entt::entity best_e = entt::null;
-    bool seen = false;
+    bool seen = false, some = false;  // some: at least one tube is loaded and points the right way
+    u32 needed = 0;                   // which hatches a missile waits for
+    // Whether a tube has the target in front of it. Tubes that point the same way share the answer.
+    Vec3 last_axis;
+    const WeaponType* last_weapon = nullptr;
+    bool last_sees = false;
+    auto sees = [&](const Launcher& tube, const WeaponType& t) {
+        if (&t == last_weapon && tube.axis.x == last_axis.x && tube.axis.y == last_axis.y && tube.axis.z == last_axis.z) return last_sees;
+        last_axis = tube.axis;
+        last_weapon = &t;
+        const DVec3 d = target->move->at1 - me.move->at1, way = rotate(rot, to_double(tube.axis));
+        const double far = std::max(1.0, length(d)), edge = std::atan2(target->type->radius_m * 0.4, far);
+        return last_sees = far - target->type->radius_m < t.range_m && std::acos(std::clamp(dot(d, way) / far, -1.0, 1.0)) - edge < t.flight->lock_deg * kRad;
+    };
+    bool best_sees = false;
     for (const auto e : me.rig->launchers) {
         Launcher& tube = w_.reg.get<Launcher>(e);
         const WeaponType* t = w_.catalog->weapon(tube.weapon);
@@ -176,17 +191,35 @@ void Battle::launch(const Body& me, FireControl& fc, const Body* target) {
             tube.restocked_s += float(kDt) * hull.power;
             if (tube.restocked_s >= tube.restock_s) { tube.restocked_s = 0; ++tube.loaded; }
         }
-        if (target && !seen) {  // the target has to stay in front of the tubes for a while
-            const DVec3 d = target->move->at1 - me.move->at1, way = rotate(rot, to_double(tube.axis));
-            const double far = std::max(1.0, length(d)), edge = std::atan2(target->type->radius_m * 0.4, far);
-            seen = far - target->type->radius_m < t->range_m && std::acos(std::clamp(dot(d, way) / far, -1.0, 1.0)) - edge < t->flight->lock_deg * kRad;
-        }
-        if (tube.loaded && tube.wait_s <= 0 && (!best || tube.loaded > best->loaded)) { best = &tube; best_weapon = t; best_e = e; }
+        const bool faces = target && sees(tube, *t);
+        seen |= faces;  // the target has to stay in front of the tubes for a while
+        if (!tube.loaded) continue;
+        some |= faces;
+        if (tube.wait_s > 0 || (best && (best_sees > faces || (best_sees == faces && tube.loaded <= best->loaded)))) continue;
+        best = &tube; best_weapon = t; best_e = e; best_sees = faces;
+    }
+    if (seen && !best_sees) {  // only from the side that sees it: the others would have to fly round their own ship
+        best = nullptr;
+        if (!some) fc.launch = 0;
+    }
+    if (fc.launch && !hull.destroyed && best && best->hatch >= 0) needed |= 1u << best->hatch;
+    for (const auto e : me.rig->hatches) {
+        TubeHatch& h = w_.reg.get<TubeHatch>(e);
+        if (hull.destroyed || h.index >= me.type->tube_hatches.size()) continue;
+        const HatchType& kind = me.type->tube_hatches[h.index];
+        h.idle_s = needed >> h.index & 1 ? 0.f : std::min(1e3f, h.idle_s + float(kDt));
+        const bool open = h.held || h.idle_s < kHatchStaysS;
+        const float was = h.open;
+        h.open = std::clamp(h.open + float(open ? kDt : -kDt) / kind.open_s, 0.f, 1.f);
+        if (was <= 0 && h.open > 0) w_.emit("tubes.opening", me.rig->id, {{"hatch", kind.id}});
+        if (was > 0 && h.open <= 0) w_.emit("tubes.shut", me.rig->id, {{"hatch", kind.id}});
+        if (best && best->hatch == i32(h.index) && h.open < 0.95f) best_weapon = nullptr;  // not far enough open yet
     }
     fc.seeker_s = seen && fc.track_s > 0 ? std::min(1000.f, fc.seeker_s + float(kDt)) : 0;
     if (hull.destroyed) fc.launch = 0;
     if (!fc.launch || fc.salvo_s > 0) return;
     if (!best) { if (std::ranges::none_of(me.rig->launchers, [&](entt::entity e) { const Launcher& l = w_.reg.get<Launcher>(e); return l.health_frac > 0 && l.loaded > 0; })) fc.launch = 0; return; }
+    if (!best_weapon) return;
     --fc.launch;
     if (w_.missiles.size() >= kMostMissiles) return;
     const MissileFlight& f = *best_weapon->flight;

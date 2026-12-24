@@ -182,6 +182,8 @@ void SceneFeed::write() {  // simulation thread
         else if (e->type == "hangar.lost") text = "Hangar lost";
         else if (e->type == "hangar.opening") text = e->data.value("hatch", false) ? "Hatch opening" : "Hangar doors opening";
         else if (e->type == "hangar.closed") text = "Hangar doors shut";
+        else if (e->type == "tubes.opening") text = "Missile hatches opening";
+        else if (e->type == "tubes.shut") text = "Missile hatches shut";
         else if (e->type == "turret.destroyed") {
             text = "Turret destroyed: " + e->data.value("turret", "");
             const u64 id = w.id_of(e->subject);

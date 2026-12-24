@@ -115,6 +115,13 @@ struct Launcher {  // a tube for missiles or torpedoes
     float wait_s{};            // until it can send off the next
     float restock_s{};         // how long one more takes to come up from the ship's magazine; 0: only a hangar brings new ones
     float restocked_s{};       // of that, done
+    i32 hatch = -1;            // the hatch in front of it, in ShipType::tube_hatches
+};
+struct TubeHatch {  // doors in front of a group of tubes: they open to fire and shut again. See docs/02-simulation/weapons/guided-weapons.md
+    u32 index{};               // in ShipType::tube_hatches
+    float open{};              // 0 to 1
+    float idle_s = 1e3f;       // since a missile last left or was to leave
+    bool held{};               // told to stay open
 };
 enum class DoorOrder : u8 { Auto, Open, Shut };  // Auto: they open when a craft wants through
 struct Hangar {  // where small ships start and land. See docs/02-simulation/ship-systems/hangars.md

@@ -81,9 +81,13 @@ HullState World::hull_state(entt::entity ship, const ShipType& type) const {
     if (const Hull* hull = reg.try_get<Hull>(ship)) now.gone = hull->lost();
     if (type.doors.empty()) return now;
     if (const Hull* hull = reg.try_get<Hull>(ship); hull && hull->from.id) for (u32 i = 0; i < type.doors.size(); ++i) now.open[i] = type.doors[i].hatch ? 0 : hull->ajar;
+    auto eased = [](float x) { return x * x * (3 - 2 * x); };  // heavy doors start and stop slowly
+    for (const auto& [e, h, parent] : reg.view<const TubeHatch, const Parent>().each()) {
+        if (find(parent.owner.id) != ship) continue;
+        for (u32 i = 0; i < type.doors.size(); ++i) if (type.doors[i].tubes == i32(h.index)) now.open[i] = eased(h.open);
+    }
     for (const auto& [e, h, parent] : reg.view<const Hangar, const Parent>().each()) {
         if (find(parent.owner.id) != ship) continue;
-        auto eased = [](float x) { return x * x * (3 - 2 * x); };  // heavy doors start and stop slowly
         for (u32 i = 0; i < type.doors.size(); ++i) if (type.doors[i].hangar == h.index) now.open[i] = eased(type.doors[i].hatch ? h.hatch : h.doors);
     }
     return now;

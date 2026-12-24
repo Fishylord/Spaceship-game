@@ -192,8 +192,9 @@ A fortress that wins face to face and dies to what gets behind it.
 | Eight duels of ten minutes, 2026-12-24 | Guns only | With fighters and torpedoes |
 | --- | --- | --- |
 | Against the Venator | won 8 | won 8 |
-| Against the Mon Calamari cruiser, after its rework | won 1, lost 1, no winner in 6 | lost 8, after four and a half to eight minutes |
-| Against the Lunar cruiser | no winner in 8; 15 to 32% of its own hull left | no winner in 8; 66 to 86% of its own hull left |
+| Against the Mon Calamari cruiser, after its rework | won 1, lost 1, no winner in 6 | lost 8, after four and a half to six and a half minutes |
+| Against the Lunar cruiser | no winner in 8; 15 to 32% of its own hull left | no winner in 8; 43 to 80% of its own hull left |
+| Against the Victory | won 8 | won 8, after four to six minutes |
 
 - Ventral guns cannot fire upwards and dorsal guns cannot fire down; only centre and flank turrets concentrate broadside.
 - Weak against fighters: the XX-9 batteries can shoot at them but rarely hit, so its TIE wing does that job. The source also mentions aft point-defence lasers without giving a number, so they are not modelled yet and are not part of the 135.

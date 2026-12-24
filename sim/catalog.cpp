@@ -268,7 +268,9 @@ struct Build {
             DoorType one;
             one.id = d.text("id");
             d.path = "doors." + one.id;
-            one.hangar_id = d.text("hangar");
+            one.hangar_id = d.text("hangar", false);
+            one.tubes_id = d.text("tubes", false);
+            if (one.hangar_id.empty() == one.tubes_id.empty()) d.report("E002", "hangar", "or \"tubes\" is needed, and only one of them: what the door belongs to");
             const std::string zone = d.text("zone"), on = d.text("on", false);
             const auto z = std::ranges::find(t.zones, zone, &ZoneBox::id);
             if (z == t.zones.end()) d.report("E102", "zone", std::format("is {}, which is not one of the zones", zone)); else one.zone = u32(z - t.zones.begin());
@@ -282,8 +284,12 @@ struct Build {
             if (d.get("slide")) one.slide = d.point("slide");
             one.swing_deg = float(d.number("swing_deg", 0, -180, 180));
             if (d.get("axis")) {
-                const auto way = kDirections.find(d.text("axis"));
-                if (way == kDirections.end()) d.report("E002", "axis", "should be up, down, left, right, fwd or aft"); else one.axis = way->second;
+                const Json& axis = *d.get("axis");
+                if (axis.is_array() && axis.size() == 3 && std::ranges::all_of(axis, [](const Json& n) { return n.is_number(); }) && length(Vec3{axis[0], axis[1], axis[2]}) > 0.1f) one.axis = normalized(Vec3{axis[0], axis[1], -axis[2].get<float>()});
+                else {
+                    const auto way = axis.is_string() ? kDirections.find(axis.get<std::string>()) : kDirections.end();
+                    if (way == kDirections.end()) d.report("E002", "axis", "should be up, down, left, right, fwd or aft, or a direction such as [0.3, 0, 0.9]: right, up, fwd", axis); else one.axis = way->second;
+                }
             }
             d.finish();
             t.doors.push_back(std::move(one));
@@ -560,6 +566,24 @@ struct Build {
             }
         }
         t.gun_rounds = u32(r.number("gun_rounds", 0, 0, 1e6));
+        if (const Json* list = r.get("tube_hatches")) {
+            if (!list->is_array()) r.report("E002", "tube_hatches", "should be a list");
+            else for (const auto& own : *list) {
+                Reader g(own, file, "tube_hatches", errors);
+                HatchType one;
+                one.id = g.text("id");
+                g.path = "tube_hatches." + one.id;
+                one.name = g.text("name");
+                one.open_s = float(g.number("open_s", {}, 0.1, 1000));
+                if (!ids.insert(one.id).second) g.report("E101", "id", std::format("gives the name {} twice", one.id));
+                t.tube_hatches.push_back(std::move(one));
+                g.finish();
+            }
+        }
+        for (auto& d : t.doors) if (!d.tubes_id.empty()) {
+            const auto h = std::ranges::find(t.tube_hatches, d.tubes_id, &HatchType::id);
+            if (h == t.tube_hatches.end()) r.report("E102", "tube_hatches", std::format("has no {}, to which the layout gives the door {}", d.tubes_id, d.id)); else d.tubes = i32(h - t.tube_hatches.begin());
+        }
         if (const Json* list = r.get("launchers")) {
             if (!list->is_array()) r.report("E002", "launchers", "should be a list");
             else for (const auto& own : *list) {
@@ -576,6 +600,11 @@ struct Build {
                     const auto way = kDirections.find(g.text("way"));
                     if (way == kDirections.end()) g.report("E002", "way", "should be up, down, left, right, fwd or aft"); else one.axis = way->second;
                 }
+                if (g.get("heading_deg")) {  // to the right of the bow
+                    const float turn = float(g.number("heading_deg", 0, -180, 180) * 3.14159265358979 / 180);
+                    one.axis = {std::sin(turn), 0, -std::cos(turn)};
+                }
+                const std::string hatch = g.text("hatch", false);
                 one.rounds = u32(g.number("rounds", {}, 1, 1000));
                 one.restock_s = float(g.number("restock_s", 0, 0, 1e5));
                 one.hp = float(g.number("hp", t.gun_hp > 0 ? t.gun_hp : 1, 0.1, 1e6));
@@ -583,6 +612,11 @@ struct Build {
                     LauncherType made = one;
                     made.id = id + c.suffix;
                     made.pos_m = flipped(at, c.flip);
+                    made.axis = flipped(one.axis, c.flip);
+                    if (!hatch.empty()) {  // mirrored tubes have hatches of their own on each side, named the same way
+                        const auto h = std::ranges::find(t.tube_hatches, hatch + c.suffix, &HatchType::id);
+                        if (h == t.tube_hatches.end()) g.report("E102", "hatch", std::format("needs {} in tube_hatches", hatch + c.suffix)); else made.hatch = i32(h - t.tube_hatches.begin());
+                    }
                     if (!ids.insert(made.id).second) g.report("E101", "id", std::format("gives the name {} twice", made.id));
                     t.launchers.push_back(std::move(made));
                 }

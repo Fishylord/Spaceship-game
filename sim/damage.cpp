@@ -344,7 +344,7 @@ void Battle::break_up() {
             rest.structure_max = float(pieces[p.at].weight - std::floor(pieces[p.at].weight / 1e9) * 1e9);
             rest.structure = rest.structure_max;
             rest.lose(ZoneSet::first(n).without(zones));
-            for (u32 i = 0; i < type.doors.size(); ++i) if (!type.doors[i].hatch) rest.ajar = std::max(rest.ajar, now.open[i]);
+            for (u32 i = 0; i < type.doors.size(); ++i) if (!type.doors[i].hatch && type.doors[i].tubes < 0) rest.ajar = std::max(rest.ajar, now.open[i]);
             rest.from = {hull.from.id ? hull.from.id : ship};
             w_.reg.emplace_or_replace<Hull>(e, rest);
             for (Scar& s : w_.scars) if (s.ship.id == ship && zones.has(s.zone)) s.ship.id = made;

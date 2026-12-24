@@ -240,7 +240,16 @@ std::deque<ComponentDef> build() {
         t.field("wait_s", &Launcher::wait_s).doc("Until it can send off the next");
         t.field("restock_s", &Launcher::restock_s).doc("How long one more takes to come from the magazine; 0: only a hangar brings new ones");
         t.field("restocked_s", &Launcher::restocked_s).doc("Of that, done");
+        t.field("hatch", &Launcher::hatch).is_derived();
         t.check_complete<Launcher>();
+    }
+    {
+        auto& t = add<TubeHatch>(all, "TubeHatch", "Doors in front of a group of missile tubes. They open before the first missile leaves and shut a while after the last.");
+        t.field("index", &TubeHatch::index).is_derived();
+        t.field("open", &TubeHatch::open).range(0, 1).doc("How far they are open");
+        t.field("idle_s", &TubeHatch::idle_s).is_derived();
+        t.field("held", &TubeHatch::held).doc("Told to stay open");
+        t.check_complete<TubeHatch>();
     }
     {
         auto& t = add<Hangar>(all, "Hangar", "Where small ships start, land and are made ready again.");
@@ -531,6 +540,7 @@ template const ComponentDef& component_of<Module>();
 template const ComponentDef& component_of<Gun>();
 template const ComponentDef& component_of<Launcher>();
 template const ComponentDef& component_of<Hangar>();
+template const ComponentDef& component_of<TubeHatch>();
 template const ComponentDef& component_of<Berth>();
 template const ComponentDef& component_of<Turret>();
 template const ComponentDef& component_of<FireControl>();

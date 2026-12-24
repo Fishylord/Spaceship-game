@@ -51,7 +51,7 @@ TEST_CASE("a torpedo finds a ship that flies steadily across") {
 }
 
 TEST_CASE("missiles are as fast as real ones: Mach 2 to 4, within seconds") {
-    for (const auto& [weapon, seconds] : {std::pair{"proton_torpedo", 5}, {"concussion_missile", 5}, {"fury_missile", 5}, {"heavy_torpedo", 10}, {"plasma_torpedo", 14}}) {
+    for (const auto& [weapon, seconds] : {std::pair{"proton_torpedo", 5}, {"concussion_missile", 5}, {"fury_missile", 5}, {"heavy_torpedo", 10}, {"assault_missile", 6}, {"plasma_torpedo", 14}}) {
         CAPTURE(std::string(weapon));
         Range f;
         f.missile(weapon, {}, {}, 0);
@@ -273,4 +273,84 @@ TEST_CASE("a battle with missiles and hangars is the same after saving and with 
     const u64 first = play(one, false);
     CHECK(play(many, false) == first);
     CHECK(play(many, true) == first);
+}
+
+TEST_CASE("the Victory opens the hatches on the side of its target, sends off missiles from there only, and shuts them again") {
+    Range f;
+    const u64 v = f.ship("vsd_victory_1", "v", "a", {}), t = f.ship("isd_imperial_1", "t", "b", {5000, 0, 0}, "none", 90);
+    const ShipType& type = f.world.catalog->ships.at("vsd_victory_1");
+    CHECK(type.zones.size() == 101);
+    CHECK(type.turrets.size() == 50);
+    REQUIRE(type.launchers.size() == 80);
+    REQUIRE(type.tube_hatches.size() == 2);
+    auto hatch = [&](const char* id) { return f.world.get<TubeHatch>(f.world.id_of(std::string("/ships/v/hatches/") + id))->open; };
+    auto loaded = [&](float side) { u32 n = 0; for (const u64 p : f.world.children(v)) if (const Launcher* l = f.world.get<Launcher>(p); l && l->axis.x * side > 0) n += l->loaded; return n; };
+    auto way = [&](DVec3 from, DVec3 to) { const auto hit = type.first(from, to, f.world.hull_state(f.world.find(v), type)); return hit ? type.zones[hit->zone].id : std::string("nothing"); };
+    CHECK(loaded(1) == 40);
+    CHECK(loaded(-1) == 40);
+    const DVec3 above{290, 200, 210}, tubes{290, 8, 210};  // down through the upper leaf
+    CHECK(way(above, tubes) == "hatch_upper_s");
+    f.run("weapon.set_target", {{"ship", "/ships/v"}, {"target", "/ships/t"}});
+    f.ticks(60 * 5);  // the seekers need a while
+    CHECK(hatch("tubes_s") == 0);
+    f.run("weapon.launch", {{"ship", "/ships/v"}, {"count", 8}});
+    f.ticks(60 * 2);
+    CHECK(hatch("tubes_s") > 0.3f);
+    CHECK(f.seen["missile.launched"] == 0);  // not through shut hatches
+    f.ticks(60 * 6);
+    CHECK(f.seen["missile.launched"] == 8);
+    CHECK(loaded(1) == 32);
+    CHECK(loaded(-1) == 40);
+    CHECK(hatch("tubes_p") == 0);
+    CHECK(f.seen["tubes.opening"] == 1);
+    for (const Missile& m : f.world.missiles) { CHECK(m.target.id == t); CHECK(m.velocity_mps.x > 0); }
+    f.ticks(60 * 16);
+    CHECK(f.seen["missile.hit"] == 8);
+    CHECK(f.seen["tubes.shut"] == 1);
+    CHECK(hatch("tubes_s") == 0);
+    CHECK(f.world.get<Hull>(v)->structure == f.world.get<Hull>(v)->structure_max);  // none came back to its own ship
+
+    // On command they stay open, and then the way in is free.
+    f.run("hangar.doors", {{"ship", "/ships/v"}, {"hangar", "tubes_s"}, {"order", "open"}});
+    f.ticks(60 * 12);
+    CHECK(hatch("tubes_s") == 1);
+    CHECK(hatch("tubes_p") == 0);
+    CHECK(way({500, -2, 210}, {250, -2, 210}) != "hatch_upper_s");
+    f.run("hangar.doors", {{"ship", "/ships/v"}, {"order", "shut"}});
+    f.ticks(60 * 6);
+    CHECK(hatch("tubes_s") == 0);
+}
+
+TEST_CASE("the missile of the Victory reaches 20 km and turns far tighter than the other great ones") {
+    double turned[2]{};
+    int i = 0;
+    for (const char* weapon : {"assault_missile", "heavy_torpedo"}) {
+        Range f;
+        const u64 aim = f.ship("cr90_corvette", "t", "b", {9000, 0, 0});  // straight to the side
+        f.missile(weapon, {}, {}, aim, 60);  // within what both seekers see
+        f.world.missiles[0].velocity_mps = {0, 0, -900};  // and it flies ahead at full speed
+        f.ticks(60 * 4);
+        REQUIRE(f.world.missiles.size() == 1);
+        const DVec3 v = f.world.missiles[0].velocity_mps;
+        turned[i++] = std::atan2(v.x, -v.z) * 57.3;
+    }
+    MESSAGE("path bent after 4 s: assault missile ", turned[0], " deg, heavy torpedo ", turned[1], " deg");
+    CHECK(turned[0] > 50);
+    CHECK(turned[0] > 1.8 * turned[1]);
+    Range f;
+    const u64 t = f.ship("venator", "t", "b", {0, 0, -20000}, "none", 90, {100, 0, 0});
+    f.missile("assault_missile", {}, {}, t);
+    f.ticks(60 * 30);
+    CHECK(f.seen["missile.hit"] == 1);
+}
+
+TEST_CASE("the captain of a Victory turns a side with full tubes to the foe and empties it") {
+    Range f;
+    const u64 v = f.ship("vsd_victory_1", "v", "a", {}, "hostile");
+    f.ship("isd_imperial_1", "t", "b", {0, 0, -9000}, "none", 180);
+    f.ticks(60 * 100);
+    MESSAGE(f.seen["missile.launched"], " missiles sent off, ", f.seen["missile.hit"], " hit, ", f.loaded(v), " left");
+    CHECK(f.seen["missile.launched"] >= 30);
+    CHECK(f.seen["missile.hit"] >= 15);
+    CHECK(f.world.get<Hull>(v)->structure > 0.5f * f.world.get<Hull>(v)->structure_max);
 }

@@ -40,7 +40,7 @@ shut --(craft want out or in, or order open)--> opening (doors_s) --> open --(8 
 - **Open means open.** Where a door stood, shots, missiles and ships go through and hit what is inside.
 - **Lost doors.** A door that breaks off no longer closes the way. The hangar goes on.
 
-Doors swing about an axis or slide, and can ride on another door, as the hatch does.
+Doors swing about an axis or slide, and can ride on another door, as the hatch does. The axis is a direction such as `up`, or three numbers (right, up, fwd) for a hinge that lies askew. Doors can also stand before missile tubes ([hatches](../weapons/guided-weapons.md#tubes-behind-hatches)).
 
 ![hatch](../../images/hangars/2026-12-23%20hatch%20open%20for%20three%20fighters.png)
 
@@ -116,7 +116,7 @@ Doors, in `layout.json`:
 | --- | --- | --- |
 | `hangar.launch` | `ship`, `count` | Sends small ships out, `count` from each hangar, one after the other |
 | `hangar.recall` | `ship` | Calls them home; they stay |
-| `hangar.doors` | `ship`, `order`: `auto`, `open`, `shut`, `toggle`; `hangar` | Opens or shuts the doors of one hangar, or of all |
+| `hangar.doors` | `ship`, `order`: `auto`, `open`, `shut`, `toggle`; `hangar` | Opens or shuts the doors of one hangar or one group of tubes, or of all |
 | `hangar.land` | `ship`, `on` | A small ship asks to land, or takes it back |
 
 ## Queries and events

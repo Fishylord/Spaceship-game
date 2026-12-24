@@ -389,6 +389,8 @@ std::optional<Json> ship_view(const World& w, u64 id, std::string_view name) {
             }
             u32 loaded = 0, most = 0;
             float next = 1e9f, wait = 1e9f;
+            bool opening = false;
+            for (const u64 p : w.children(id)) if (const TubeHatch* h = w.get<TubeHatch>(p)) opening |= f->launch && h->open < 0.95f && h->idle_s <= 0;
             const WeaponType* kind = nullptr;
             for (const u64 p : w.children(id)) if (const Launcher* l = w.get<Launcher>(p); l && l->health_frac > 0) {
                 loaded += l->loaded; most += l->most;
@@ -402,7 +404,7 @@ std::optional<Json> ship_view(const World& w, u64 id, std::string_view name) {
                 j["tubes"] = std::format("{}: {} of {}", kind->name, loaded, most);
                 j["lock_pct"] = loaded ? tidy(100 * have) : 0;
                 j["tubes_ready"] = loaded && have >= 1 && wait <= 0;
-                j["tubes_state"] = !loaded ? (more.empty() ? "Empty: land to load new ones (L)" : "Empty, " + more) : !f->target.id ? "No target" + (more.empty() ? "" : ", " + more) : have >= 1 ? "Locked: launch (F)" : have > 0 ? "Locking" : "Keep the target in front";
+                j["tubes_state"] = opening ? std::string("Hatches opening") : !loaded ? (more.empty() ? "Empty: land to load new ones (L)" : "Empty, " + more) : !f->target.id ? "No target" + (more.empty() ? "" : ", " + more) : have >= 1 ? "Locked: launch (F)" : have > 0 ? "Locking" : "Keep the target in front";
             }
         }
         for (const u64 p : w.children(id)) if (const Hangar* h = w.get<Hangar>(p)) {

@@ -51,6 +51,11 @@ struct LauncherType {
     u32 rounds = 1;                // it holds when full
     float restock_s{};             // see Launcher
     float hp = 1;
+    i32 hatch = -1;                // in ShipType::tube_hatches: these have to be open first
+};
+struct HatchType {  // doors in front of a group of tubes
+    std::string id, name;
+    float open_s = 1;
 };
 struct HangarType {
     std::string id, name, craft;   // craft: a ship type
@@ -60,9 +65,10 @@ struct HangarType {
     float doors_s{}, hatch_s{};    // how long its doors take to open; 0: it has none
     u32 hatch_for{};               // this many craft at once leave by the hatch
 };
-struct DoorType {  // a piece of the hull that swings or slides aside to open a hangar
-    std::string id, hangar_id;
-    u32 hangar{}, zone{};          // no two doors share a zone
+struct DoorType {  // a piece of the hull that swings or slides aside to open a hangar, or to free a group of tubes
+    std::string id, hangar_id, tubes_id;
+    u32 hangar = ~0u, zone{};      // no two doors share a zone
+    i32 tubes = -1;                // or in ShipType::tube_hatches
     i32 on = -1;                   // the door it sits in and moves with
     bool hatch{};                  // opens with the hatch of its hangar, not with its doors
     Vec3 pivot, axis{0, 1, 0}, slide;
@@ -206,6 +212,7 @@ struct ShipType {
     Torquers torquers;
     std::vector<GunType> guns;
     std::vector<LauncherType> launchers;
+    std::vector<HatchType> tube_hatches;
     std::vector<HangarType> hangars;
     std::vector<DoorType> doors;
     std::vector<LampType> lamps;

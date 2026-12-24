@@ -103,6 +103,16 @@ std::vector<MeshVertex> missile_shape(const std::string& id, Vec3 hot) {
         m.nozzle(0.42f, 0.062f, 0.08f, steel, hot, 28);
         return std::move(m.v);
     }
+    if (id == "assault_missile") {  // of the Victory: a blunt round cap as one sees it in its tube, a long body in two shades, jets at both ends, short wide fins
+        lathe({{-0.5f, 0.001f, steel}, {-0.498f, 0.020f, steel}, {-0.485f, 0.024f, dark}, {-0.480f, 0.060f, white}, {-0.455f, 0.088f, white}, {-0.42f, 0.104f, white}, {-0.415f, 0.112f, steel}, {-0.39f, 0.112f, steel}, {-0.385f, 0.100f, dark}, {-0.27f, 0.100f, grey}, {-0.265f, 0.094f, dark}, {-0.25f, 0.094f, lamp}, {-0.245f, 0.100f, dark},
+               {-0.12f, 0.100f, white}, {-0.115f, 0.106f, steel}, {-0.095f, 0.106f, steel}, {-0.09f, 0.100f, dark}, {-0.06f, 0.100f, red}, {0.17f, 0.100f, grey}, {0.175f, 0.106f, steel}, {0.195f, 0.106f, steel}, {0.20f, 0.100f, dark}, {0.36f, 0.100f, white}, {0.365f, 0.110f, steel}, {0.41f, 0.110f, steel}, {0.42f, 0.078f, dark}, {0.43f, 0.01f, dark}}, 32);
+        jets(-0.33f, 0.100f, 4, 0.018f); jets(0.29f, 0.100f, 4, 0.018f);
+        bolts(-0.402f, 0.112f, 16, 0.004f, dark); bolts(-0.105f, 0.106f, 16, 0.004f, dark); bolts(0.185f, 0.106f, 16, 0.004f, dark);
+        ribs(-0.05f, 0.165f, 0.100f, 8, 0.004f, 0.005f, dark);
+        for (int i = 0; i < 4; ++i) m.fin((float(i) + 0.5f) * kPi / 2, 0.095f, 0.22f, 0.41f, 0.185f, 0.32f, 0.43f, 0.006f, grey);
+        m.nozzle(0.41f, 0.078f, 0.08f, steel, hot, 28);
+        return std::move(m.v);
+    }
     if (id == "plasma_torpedo") {  // as long as a street of houses: an armoured prow, ribs, plates, and four engine houses on fins
         const Paint iron{{0.27f, 0.28f, 0.30f}, 0.55f, 0.6f}, bone{{0.55f, 0.51f, 0.42f}, 0.6f, 0.2f};
         lathe({{-0.5f, 0.001f, brass}, {-0.49f, 0.010f, brass}, {-0.478f, 0.014f, brass}, {-0.472f, 0.026f, iron}, {-0.42f, 0.052f, iron}, {-0.415f, 0.060f, brass}, {-0.405f, 0.060f, brass}, {-0.40f, 0.054f, dark}, {-0.33f, 0.070f, red}, {-0.325f, 0.079f, brass}, {-0.31f, 0.079f, brass}, {-0.305f, 0.072f, dark}, {-0.292f, 0.072f, lamp}, {-0.288f, 0.080f, iron},

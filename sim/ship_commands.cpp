@@ -99,8 +99,9 @@ static void fit_battle(Tx& tx, u64 id, const ShipType& type) {
         const u64 p = part("launchers", g.id);
         const Launcher old = w.get<Launcher>(p) ? *w.get<Launcher>(p) : Launcher{};
         const u32 loaded = old.most ? u32(std::lround(double(g.rounds) * old.loaded / old.most)) : g.rounds;
-        tx.edit<Launcher>(p) = {g.pos_m, g.axis, g.weapon, g.hp, old.health_frac, loaded, g.rounds, old.wait_s, g.restock_s, old.restocked_s};
+        tx.edit<Launcher>(p) = {g.pos_m, g.axis, g.weapon, g.hp, old.health_frac, loaded, g.rounds, old.wait_s, g.restock_s, old.restocked_s, g.hatch};
     }
+    for (u32 i = 0; i < type.tube_hatches.size(); ++i) tx.edit<TubeHatch>(part("hatches", type.tube_hatches[i].id)).index = i;
     for (u32 i = 0; i < type.hangars.size(); ++i) {
         const HangarType& g = type.hangars[i];
         const u64 p = part("hangars", g.id);
@@ -123,7 +124,7 @@ static void fit_battle(Tx& tx, u64 id, const ShipType& type) {
         to.rounds = u32(std::lround(left * type.gun_rounds));
     }
     if (type.radius_m < 60 && !w.get<Berth>(id)) tx.edit<Berth>(id) = {};
-    for (const u64 p : w.children(id)) if ((w.get<Zone>(p) || w.get<Gun>(p) || w.get<Turret>(p) || w.get<Module>(p) || w.get<Launcher>(p) || w.get<Hangar>(p)) && !kept.contains(p)) tx.destroy(p);
+    for (const u64 p : w.children(id)) if ((w.get<Zone>(p) || w.get<Gun>(p) || w.get<Turret>(p) || w.get<Module>(p) || w.get<Launcher>(p) || w.get<TubeHatch>(p) || w.get<Hangar>(p)) && !kept.contains(p)) tx.destroy(p);
 }
 
 void fit_out(Tx& tx, u64 id, const ShipType& type) {

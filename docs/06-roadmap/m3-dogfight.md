@@ -32,7 +32,7 @@ The first real game: X-wings against TIEs, with weapons, shields, damage and sou
 ## Tasks
 
 <!-- steps:start -->
-10 of 50 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+11 of 51 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
 
 ### Engine
 
@@ -76,7 +76,7 @@ The first real game: X-wings against TIEs, with weapons, shields, damage and sou
   - [x] Choosing targets by key. Built in M2.
   - [ ] Power and sensor damage make the area larger.
 - [Guided weapons](../02-simulation/weapons/guided-weapons.md)
-  - [x] Proton torpedo and missiles with proportional navigation, lock, fuel, side jets, air, ammunition and point defence.
+  - [x] Tubes behind hatches; proton torpedo and missiles with proportional navigation, lock, fuel, side jets, air, ammunition and point defence.
 - [Projectiles](../02-simulation/weapons/projectiles.md)
   - [ ] Swept relative tests, falloff, inherited velocity, damage hand-off. Built in M2 except falloff. *(being built)*
 - [Turret aiming and arcs](../02-simulation/weapons/turrets/aiming-and-arcs.md)
@@ -129,6 +129,8 @@ The first real game: X-wings against TIEs, with weapons, shields, damage and sou
   - [ ] wing and pylon damage with mass change.
 - [Venator Star Destroyer](../05-content/ships/star-wars/venator.md)
   - [x] Four hangars with doors, hatch, lamps, torpedo tubes.
+- [Victory I Star Destroyer](../05-content/ships/star-wars/victory-star-destroyer.md)
+  - [x] 80 tubes behind hatches, belly hangar with doors, 24 TIEs.
 - [T-65B X-wing](../05-content/ships/star-wars/x-wing.md)
   - [ ] cannons with convergence, gas for 4,000 shots and launchers (built), shield generator, cockpit camera, astromech repair hook. *(being built)*
   - [ ] S-foil animation and both weapon states.
