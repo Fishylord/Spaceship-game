@@ -134,6 +134,8 @@ const std::vector<Rig>& World::rigs() {
 }
 
 void World::step(Jobs& jobs) {
+    run_sight(*this);
+    run_orders(*this);
     run_pilots(*this, jobs);
     const auto& all = rigs();
     moves_.assign(all.size(), {});
@@ -211,6 +213,13 @@ StateHash World::hash() const {
         h.sections.emplace_back("scars", section.digest());
         total.value(h.sections.back().second);
     }
+    if (!orders.empty() || !contacts.empty()) {
+        Hasher section;
+        for (const Order& o : orders) hash_fields(order_type(), &o, section);
+        for (const Contact& c : contacts) hash_fields(contact_type(), &c, section);
+        h.sections.emplace_back("command", section.digest());
+        total.value(h.sections.back().second);
+    }
     h.total = total.digest();
     return h;
 }
@@ -232,7 +241,10 @@ Json World::save() const {
     Json torn = Json::array(), marks = Json::array();
     for (const Scar& c : scars) marks.push_back(to_json(scar_type(), &c, this, JsonMode::Exact));
     for (const NetCell& t : net) torn.push_back(to_json(net_cell_type(), &t, this, JsonMode::Exact));
-    return {{"format", kSnapshotFormat}, {"tick", tick}, {"seed", seed}, {"next_id", next_id_}, {"entities", std::move(list)}, {"next_shot", next_shot_}, {"shots", std::move(flying)}, {"net", std::move(torn)}, {"scars", std::move(marks)}, {"missiles", std::move(guided)}, {"air", air}};
+    Json told = Json::array(), known = Json::array();
+    for (const Order& o : orders) told.push_back(to_json(order_type(), &o, this, JsonMode::Exact));
+    for (const Contact& c : contacts) known.push_back(to_json(contact_type(), &c, this, JsonMode::Exact));
+    return {{"orders", std::move(told)}, {"contacts", std::move(known)}, {"format", kSnapshotFormat}, {"tick", tick}, {"seed", seed}, {"next_id", next_id_}, {"entities", std::move(list)}, {"next_shot", next_shot_}, {"shots", std::move(flying)}, {"net", std::move(torn)}, {"scars", std::move(marks)}, {"missiles", std::move(guided)}, {"air", air}};
 }
 
 std::optional<Error> World::load(const Json& s) {
@@ -262,6 +274,8 @@ std::optional<Error> World::load(const Json& s) {
         for (const auto& v : s.value("shots", Json::array())) if (auto e = from_json(shot_type(), v, &next.shots.emplace_back(), nullptr, JsonMode::Exact)) return e;
         for (const auto& v : s.value("missiles", Json::array())) if (auto e = from_json(missile_type(), v, &next.missiles.emplace_back(), nullptr, JsonMode::Exact)) return e;
         next.air = s.value("air", 0.f);
+        for (const auto& v : s.value("orders", Json::array())) if (auto e = from_json(order_type(), v, &next.orders.emplace_back(), nullptr, JsonMode::Exact)) return e;
+        for (const auto& v : s.value("contacts", Json::array())) if (auto e = from_json(contact_type(), v, &next.contacts.emplace_back(), nullptr, JsonMode::Exact)) return e;
         for (const auto& v : s.value("net", Json::array())) if (auto e = from_json(net_cell_type(), v, &next.net.emplace_back(), nullptr, JsonMode::Exact)) return e;
         for (const auto& v : s.value("scars", Json::array())) if (auto e = from_json(scar_type(), v, &next.scars.emplace_back(), nullptr, JsonMode::Exact)) return e;
     } catch (const nlohmann::json::exception& e) {
@@ -284,6 +298,8 @@ void World::become(World& next) {
     net = std::move(next.net);
     net_table_.rebuild(net);
     scars = std::move(next.scars);
+    orders = std::move(next.orders);
+    contacts = std::move(next.contacts);
     flashes.clear();
     paths_.clear();
     path_by_id_.clear();
@@ -332,6 +348,12 @@ std::string World::save_bytes() const {
     w.value(u32(missile_type().fields.size()));
     w.value(u32(missiles.size()));
     for (const auto& f : missile_type().fields) for (const Missile& m : missiles) write_field(f, &m, w);
+    w.value(u32(order_type().fields.size()));
+    w.value(u32(orders.size()));
+    for (const auto& f : order_type().fields) for (const Order& o : orders) write_field(f, &o, w);
+    w.value(u32(contact_type().fields.size()));
+    w.value(u32(contacts.size()));
+    for (const auto& f : contact_type().fields) for (const Contact& c : contacts) write_field(f, &c, w);
     return std::move(w.data);
 }
 
@@ -389,6 +411,14 @@ std::optional<Error> World::load_bytes(std::string_view bytes) {
                     if (r.value<u32>() == missile_type().fields.size()) {
                         next.missiles.resize(r.value<u32>());
                         for (const auto& f : missile_type().fields) for (Missile& m : next.missiles) read_field_bytes(f, &m, r);
+                        if (r.at < r.data.size() && r.value<u32>() == order_type().fields.size()) {
+                            next.orders.resize(r.value<u32>());
+                            for (const auto& f : order_type().fields) for (Order& o : next.orders) read_field_bytes(f, &o, r);
+                            if (r.at < r.data.size() && r.value<u32>() == contact_type().fields.size()) {
+                                next.contacts.resize(r.value<u32>());
+                                for (const auto& f : contact_type().fields) for (Contact& c : next.contacts) read_field_bytes(f, &c, r);
+                            }
+                        }
                     }
                 }
             }

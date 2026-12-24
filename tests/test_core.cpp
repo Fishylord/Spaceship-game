@@ -117,7 +117,7 @@ TEST_CASE("directions follow the conventions") {
 
 TEST_CASE("every command is described and its example passes a dry run without changing anything") {
     Game g(pool());
-    REQUIRE(g.run("ship.spawn", {{"type", "tie_ln"}, {"id", "tie_1"}, {"at", {{"fwd_m", 900}}}})["ok"] == true);  // some examples need a second ship
+    REQUIRE(g.run("ship.spawn", {{"type", "tie_ln"}, {"id", "tie_1"}, {"side", "empire"}, {"at", {{"fwd_m", 900}}}})["ok"] == true);  // some examples need a second ship
     REQUIRE(g.run("ship.spawn", {{"type", "x_wing_t65b"}, {"id", "red_1"}})["ok"] == true);
     REQUIRE(g.run("ship.despawn", {{"ship", "/ships/red_1"}})["ok"] == true);
     const std::string empty = g.hash();

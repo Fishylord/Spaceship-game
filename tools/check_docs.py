@@ -32,6 +32,7 @@ REQUIRED_SHIP = ["Summary", "Reference facts", "Layout", "Zones", "Shape recipe"
 # Domain -> path prefixes (relative to docs/) allowed to define its commands.
 OWNERS = {
     "battle": ["04-control/ui"],
+    "command": ["04-control/ui"],
     "scene": ["04-control/ui"],
     "pilot": ["04-control/ai"],
     "sim": ["04-control/time-control"],

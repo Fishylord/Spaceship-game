@@ -828,7 +828,9 @@ static void read_weapons(const Json& j, Catalog& to, std::vector<Error>& errors)
                         {"section_hurt", &to.rules.turrets.section_hurt}, {"section_gutted", &to.rules.turrets.section_gutted}, {"section_size", &to.rules.turrets.section_size}, {"section_large", &to.rules.turrets.section_large}});
     if (to.rules.turrets.range_shift_keep > 1) r.report("E002", "turrets.range_shift_keep", "should be from 0 to 1");
     auto& p = to.rules.pilots;
-    numbers("pilots", {{"sight_m", &p.sight_m}, {"flee_m", &p.flee_m}, {"calm_s", &p.calm_s}, {"fight_share", &p.fight_share}, {"pass_m", &p.pass_m}, {"turn_back_m", &p.turn_back_m}, {"look_back_s", &p.look_back_s}, {"run_s", &p.run_s},
+    numbers("sight", {{"base_m", &to.rules.sight.base_m}, {"own_power", &to.rules.sight.own_power}, {"their_power", &to.rules.sight.their_power}, {"know_share", &to.rules.sight.know_share}, {"signal_factor", &to.rules.sight.signal_factor}, {"quiet", &to.rules.sight.quiet},
+                      {"remember_s", &to.rules.sight.remember_s}, {"signal_error", &to.rules.sight.signal_error}, {"signal_s", &to.rules.sight.signal_s}});
+    numbers("pilots", {{"guard_m", &p.guard_m}, {"arrive_share", &p.arrive_share}, {"sight_m", &p.sight_m}, {"flee_m", &p.flee_m}, {"calm_s", &p.calm_s}, {"fight_share", &p.fight_share}, {"pass_m", &p.pass_m}, {"turn_back_m", &p.turn_back_m}, {"look_back_s", &p.look_back_s}, {"run_s", &p.run_s},
                        {"angle", &p.angle}, {"angle_every_s", &p.angle_every_s}, {"angle_keep", &p.angle_keep}, {"angle_stern", &p.angle_stern}, {"angle_small", &p.angle_small}, {"angle_range", &p.angle_range}, {"angle_turn", &p.angle_turn}, {"angle_tubes", &p.angle_tubes},
                        {"seek_worn", &p.seek_worn}, {"seek_s", &p.seek_s}, {"spot_dice", &p.spot_dice}, {"torpedo_worn", &p.torpedo_worn}, {"torpedo_anyway", &p.torpedo_anyway}, {"home_hull", &p.home_hull}, {"home_m", &p.home_m}});
     numbers("missiles", {{"dodge_s", &to.rules.missiles.dodge_s}, {"crowd", &to.rules.missiles.crowd}, {"give_up_s", &to.rules.missiles.give_up_s}});

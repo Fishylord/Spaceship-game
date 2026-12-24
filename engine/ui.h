@@ -11,6 +11,8 @@ namespace Rml { class Context; class ElementDocument; class Element; }
 
 namespace ssg {
 
+struct Catalog;
+
 class Ui {
 public:
     Ui(Gpu& gpu, Shaders& shaders, Access& access);  // adds the ui commands
@@ -24,6 +26,8 @@ public:
     void upload(nvrhi::ICommandList* cmd);
     void draw(nvrhi::ICommandList* cmd, nvrhi::IFramebuffer* target);
     bool open(const std::string& screen) const;
+    void set(const std::string& screen, bool shown);  // shows or hides it, if it is not so already
+    std::function<std::shared_ptr<const Catalog>()> catalog;  // for pictures of ships: <img src="ship:isd_imperial_1"/>
 
 private:
     struct Impl;
@@ -42,6 +46,7 @@ private:
     std::map<std::string, std::unique_ptr<Screen>> screens_;
     std::atomic<bool> reload_{false};
     bool pointer_on_screen_ = false;
+    double try_again_s_ = 0;
 };
 
 }  // namespace ssg

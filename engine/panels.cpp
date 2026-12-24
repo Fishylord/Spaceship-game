@@ -18,6 +18,7 @@ Panels::Panels(Gpu& gpu, Shaders& shaders, Access& access) : gpu_(gpu), shaders_
     io.BackendRendererName = "ssg_nvrhi";
     const fs::path font = "C:/Windows/Fonts/segoeui.ttf";
     if (fs::exists(font)) io.Fonts->AddFontFromFileTTF(font.string().c_str(), 18);
+    if (const fs::path nicer = "C:/Windows/Fonts/bahnschrift.ttf"; fs::exists(nicer)) lettering_ = io.Fonts->AddFontFromFileTTF(nicer.string().c_str(), 18);
     ImGui::StyleColorsDark();
     auto& s = ImGui::GetStyle();
     s.WindowRounding = 4;
@@ -74,6 +75,8 @@ bool Panels::feed(const InputEvent& e) {
 }
 
 void Panels::begin(double frame_ms) {
+    taken_.clear();
+    sides_before_ = std::exchange(sides_, {});
     auto& io = ImGui::GetIO();
     io.DisplaySize = ImVec2(float(std::max(1u, gpu_.width())), float(std::max(1u, gpu_.height())));
     io.DeltaTime = float(std::clamp(frame_ms / 1000, 1e-4, 0.1));
@@ -91,12 +94,73 @@ void Panels::path(const std::vector<std::pair<float, float>>& points, u32 colour
     for (const auto& [x, y] : points) p.emplace_back(x, y);
     ImGui::GetBackgroundDrawList()->AddPolyline(p.data(), int(p.size()), colour, closed ? ImDrawFlags_Closed : 0, width);
 }
-void Panels::label(float x, float y, const std::string& text, u32 colour) {
-    const ImVec2 size = ImGui::CalcTextSize(text.c_str());
-    auto* d = ImGui::GetBackgroundDrawList();
-    d->AddText({x - size.x * 0.5f + 1, y + 1}, colour & 0xff000000u, text.c_str());
-    d->AddText({x - size.x * 0.5f, y}, colour, text.c_str());
+void Panels::shape(const std::vector<std::pair<float, float>>& points, u32 colour) {
+    std::vector<ImVec2> p;
+    for (const auto& [x, y] : points) p.emplace_back(x, y);
+    ImGui::GetBackgroundDrawList()->AddConcavePolyFilled(p.data(), int(p.size()), colour);
 }
+void Panels::text(float x, float y, const std::string& text, u32 colour, float size, float middle) {
+    ImFont* font = lettering_ ? static_cast<ImFont*>(lettering_) : ImGui::GetFont();
+    const ImVec2 wide = font->CalcTextSizeA(size, 1e6f, 0, text.c_str());
+    auto* d = ImGui::GetBackgroundDrawList();
+    const ImVec2 at{std::round(x - wide.x * middle), std::round(y)};
+    const u32 dark = (colour >> 24) * 2 / 5 << 24;  // a soft edge all round, not a hard shadow to one side
+    for (const auto& [dx, dy] : {std::pair{-1.f, 0.f}, {1.f, 0.f}, {0.f, -1.f}, {0.f, 1.f}}) d->AddText(font, size, {at.x + dx, at.y + dy}, dark, text.c_str());
+    d->AddText(font, size, at, colour, text.c_str());
+}
+std::string distance_text(double m) {
+    if (m < 100) return std::format("{:.0f} m", m);
+    if (m < 995) return std::format("{:.0f} m", std::round(m / 10) * 10);
+    return m < 9950 ? std::format("{:.1f} km", m / 1000) : std::format("{:.0f} km", m / 1000);
+}
+
+u32 Panels::mix(u32 a, u32 b, float share) {
+    u32 out = 0;
+    for (int i = 0; i < 32; i += 8) out |= u32(std::lround(float(a >> i & 255) * (1 - share) + float(b >> i & 255) * share)) << i;
+    return out;
+}
+
+bool Panels::tag(u64 id, float x, float y, float half, const std::string& name, const std::string& detail, u32 colour, float strength, bool must, std::pair<float, float>* under) {
+    const float s = ImGui::GetIO().DisplaySize.y / 1080, big = 14 * s, small = 12.5f * s, gap = 5 * s;
+    ImFont* font = lettering_ ? static_cast<ImFont*>(lettering_) : ImGui::GetFont();
+    const float wide = std::max(font->CalcTextSizeA(big, 1e6f, 0, name.c_str()).x, font->CalcTextSizeA(small, 1e6f, 0, detail.c_str()).x);
+    const float high = (name.empty() ? 0 : big + 1 * s) + (detail.empty() ? 0 : small) + (under ? 10 * s : 0);
+    auto box = [&](int side) -> std::array<float, 4> {
+        const float x0 = side == 1 ? x + half * 1.7f + gap : side == 2 ? x - half * 1.7f - gap - wide : x - wide / 2, y0 = side == 0 ? y + half + gap : side == 3 ? y - half - gap - high : y - high / 2;
+        return {x0, y0, x0 + wide, y0 + high};
+    };
+    auto free = [&](const std::array<float, 4>& b) {
+        return std::ranges::none_of(taken_, [&](const auto& t) { return b[0] < t[2] + 4 * s && t[0] < b[2] + 4 * s && b[1] < t[3] + 2 * s && t[1] < b[3] + 2 * s; });
+    };
+    const auto before = sides_before_.find(id);
+    const int first = before == sides_before_.end() ? 0 : before->second;
+    int side = free(box(first)) ? first : -1;
+    for (int i = 0; i < 4 && side < 0; ++i) if (free(box(i))) side = i;
+    if (side < 0) { if (!must) return false; side = first; }
+    const auto b = box(side);
+    taken_.push_back(b);
+    sides_[id] = side;
+    const float middle = side == 1 ? 0.f : side == 2 ? 1.f : 0.5f, at = side == 1 ? b[0] : side == 2 ? b[2] : x;
+    const u32 seen = u32(255 * strength) << 24, quiet = u32(205 * strength) << 24;
+    float top = b[1];
+    if (!name.empty()) { text(at, top, name, (mix(colour, 0xffffffff, 0.45f) & 0xffffff) | seen, big, middle); top += big + 1 * s; }
+    if (!detail.empty()) { text(at, top, detail, 0xe6dcd2u | quiet, small, middle); top += small; }
+    if (under) *under = {side == 1 ? b[0] : side == 2 ? b[2] - 56 * s : x - 28 * s, top + 4 * s};
+    return true;
+}
+
+void Panels::gauge(float x, float y, float wide, float shield, float hull) {
+    const float s = ImGui::GetIO().DisplaySize.y / 1080;
+    auto* d = ImGui::GetBackgroundDrawList();
+    for (const auto& [share, colour] : {std::pair{shield, 0xffffb44fu}, {hull, hull < 0.35f ? 0xff4a5effu : 0xfff1eae6u}}) {
+        if (share < 0) continue;
+        d->AddRectFilled({x, y}, {x + wide, y + 2 * s}, 0x46ffffffu);
+        d->AddRectFilled({x, y}, {x + wide * std::min(share, 1.f), y + 2 * s}, colour);
+        y += 4 * s;
+    }
+}
+
+void Panels::label(float x, float y, const std::string& text_, u32 colour) { text(x, y, text_, colour, 14 * ImGui::GetIO().DisplaySize.y / 1080, 0.5f); }
 
 // Everything about one ship's engines, straight from the simulation's own copy, with kill buttons.
 void Panels::ship_window(const Scene& scene, const std::string& path) {
