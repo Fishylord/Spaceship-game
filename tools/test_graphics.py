@@ -234,10 +234,35 @@ try:
     tap = lambda name: (key(name), time.sleep(0.1), key(name, 0))
     screens = lambda: value("/ui")["screens"]
     run("control.take", {"paths": "/ships/cap"}); run("ui.open", {"screen": "hud"})
-    aboard, _ = wait(lambda: screens() == ["hud"])
+    aboard, _ = wait(lambda: "hud" in screens())
     tap("f6"); outside, _ = wait(lambda: screens() == [] and value("/camera")["mode"] == "free")
-    tap("f6"); again, _ = wait(lambda: screens() == ["hud"] and value("/camera")["mode"] == "chase")
+    tap("f6"); again, _ = wait(lambda: "hud" in screens() and value("/camera")["mode"] == "chase")
     check("the free camera hides the flight display, and flying brings it back", aboard and outside and again, (aboard, outside, again, screens()))
+    # The squadron panel: Caps frees the mouse for it, its buttons give orders, and the right button says whom to attack or protect.
+    run("ship.spawn", {"type": "vsd_victory_1", "id": "carrier", "side": "empire", "stance": "none", "at": {"right_m": 0, "up_m": 3000, "fwd_m": 0}})
+    run("ship.spawn", {"type": "isd_imperial_1", "id": "prey", "side": "rebel", "stance": "none", "at": {"right_m": 0, "up_m": 3000, "fwd_m": 7000}})
+    wait(lambda: run("control.take", {"paths": "/ships/carrier"})["ok"])
+    wing = lambda n: next(x for x in value("/squadrons") if x["ship"] == "/ships/carrier" and x["squadron"] == n)
+    quiet, _ = wait(lambda: screens() == ["hud", "squadrons"] and value("/squadron_panel")["open"] and not value("/squadron_panel")["free"])
+    tap("caps"); free, _ = wait(lambda: value("/squadron_panel")["free"])
+    check("a ship with fighters shows its squadrons, and Caps frees the mouse", quiet and free, (quiet, free, screens()))
+    press = lambda name: wait(lambda: run("ui.click", {"element": name})["ok"], 3)
+    press("squad_s1"); press("tell_circle"); circling, _ = wait(lambda: wing(1)["order"] == "circle")
+    key("lctrl"); press("squad_s2"); key("lctrl", 0); both, _ = wait(lambda: value("/squadron_panel")["chosen"] == 2)
+    press("squads_none"); press("squad_s2"); run("weapon.clear_target", {"ship": "/ships/carrier"})
+    press("tell_attack"); picking, _ = wait(lambda: value("/squadron_panel")["picking"])
+    def hit(button):  # clicks its way over the middle of the picture until something is under the pointer
+        for y in (0.5, 0.48, 0.46, 0.52, 0.44, 0.54):
+            for x in (0.5, 0.49, 0.51, 0.48, 0.52):
+                if run("squadron.click", {"x": x, "y": y, "button": button})["result"]["order"] and not value("/squadron_panel")["picking"]: return True
+    told = hit("left"); attacks, _ = wait(lambda: wing(2)["order"] == "attack" and wing(2)["target"] == "/ships/prey")
+    check("squadrons are told to circle and to attack, one chosen on the picture", circling and both and picking and told and attacks, (circling, both, picking, told, attacks, wing(1), wing(2)))
+    press("tell_home"); home, _ = wait(lambda: wing(2)["order"] == "home")
+    pointed = hit("right"); again, _ = wait(lambda: wing(2)["order"] == "attack")
+    tap("caps"); caught, _ = wait(lambda: not value("/input")["mouse_free"])
+    tap("f6"); away, _ = wait(lambda: screens() == []); tap("f6"); back, _ = wait(lambda: screens() == ["hud", "squadrons"])
+    check("they come home, the right button attacks, and Caps and F6 put the panel away", home and pointed and again and caught and away and back, (home, pointed, again, caught, away, back, wing(2), value("/ui")["errors"]))
+    run("control.take", {"paths": "/ships/cap"}); run("ship.despawn", {"ship": "/ships/carrier"}); run("ship.despawn", {"ship": "/ships/prey"})
     tap("f9"); asked, _ = wait(lambda: value("/command")["switching"] and value("/command")["open"] and not value("/battle")["open"])
     run("ui.click", {"element": "role_spectator"}); set_up, _ = wait(lambda: value("/battle")["open"] and "battle" in screens())
     tap("f9"); closed, _ = wait(lambda: screens() == ["command"] and not value("/battle")["open"])

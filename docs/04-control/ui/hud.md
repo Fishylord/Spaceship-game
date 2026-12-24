@@ -73,7 +73,7 @@ With `G` only the chosen kind is shown. The box at the lower left lists every we
 
 ### Ammunition, missiles and hangar (built)
 
-The box at the lower left shows how many shots the gas gives, the torpedoes left with the state of their lock, and on a carrier the craft inside and out. A red line in the middle counts the seconds to the next missile that comes for you; a red arrow points to it when it is off the picture. When landing, a line says what the hangar is doing.
+The box at the lower left shows how many shots the gas gives, and the torpedoes left with the state of their lock. On a carrier the [squadron panel](../fleet/squadrons-and-drones.md#built-in-m3) on the right shows its fighters. A red line in the middle counts the seconds to the next missile that comes for you; a red arrow points to it when it is off the picture. When landing, a line says what the hangar is doing.
 
 ![gas and torpedoes](../../images/hud/2026-12-23%20gas%20and%20torpedoes.png)
 

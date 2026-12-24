@@ -247,7 +247,7 @@ void run_hangars(World& w) {
         // The first free place, of the squadrons that are to be filled.
         const u32 size = squadron_size(kind);
         u32 place = 0;
-        auto free = [&](bool any) { for (place = 0; place < kind.most_out; ++place) if (!taken[o.id].contains(place) && (any || h.squads >> (place / size) & 1)) return true; return false; };
+        auto free = [&](bool any) { for (place = 0; place < kind.most_out; ++place) if (!taken[o.id].contains(place) && (any ? !(w.wing(o.id, place / size) && w.wing(o.id, place / size)->task == WingTask::Home) : h.squads >> (place / size) & 1)) return true; return false; };
         if (h.squads && !free(false)) { h.squads = h.wanted = 0; continue; }
         if (!h.squads && !free(true)) continue;
         taken[o.id].insert(place);

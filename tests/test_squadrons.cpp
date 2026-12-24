@@ -122,6 +122,10 @@ TEST_CASE("one squadron is called home and stays, the other flies on; what makes
     f.ticks(60 * 20);
     CHECK(f.craft(0).empty());
     CHECK(f.world.get<Hangar>(f.world.id_of("/ships/c/hangars/tie_hangar"))->stored == before + 6);
+    // Its captain may send out more, but not of the squadron that is to stay.
+    for (const u64 p : f.world.children(f.id)) if (Hangar* h = f.world.find_part<Hangar>(p)) h->wanted = 6;
+    f.ticks(60 * 15);
+    CHECK(f.craft(0).empty());
     // All home, then only one out again.
     f.run("hangar.recall", {{"ship", "/ships/c"}});
     f.ticks(60);
