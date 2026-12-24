@@ -135,6 +135,7 @@ struct Hangar {  // where small ships start and land. See docs/02-simulation/shi
     float doors{}, hatch{};    // how far they are open, 0 to 1. A hatch is the small way out, for a few craft
     float idle_s{};            // since they were last needed
     DoorOrder order{};
+    u32 squads{};              // the next craft are for these squadrons, a bit for each; 0: for any
 };
 enum class BerthPhase : u8 { Out, Coming, Inside, Leaving };
 struct Berth {  // of a small ship: which hangar it belongs to, and whether it is in one
@@ -143,7 +144,9 @@ struct Berth {  // of a small ship: which hangar it belongs to, and whether it i
     float timer_s{};
     Vec3 from;                 // where the tractor beam took it, in the frame of its carrier
     bool asked{};              // wants to land: the next hangar in reach takes it in
-    u32 place{};               // its own waiting place in front of the opening
+    u32 place{};               // its own place in its squadrons, and in the queue in front of the opening
+    bool called{};             // home, to stay there
+    bool own{};                // it was told something of its own, and does not follow its squadron
 };
 enum class TurretState : u8 { Rest, Turning, OnTarget, HullInTheWay, TooFar, NoTarget };
 struct Turret {  // a gun house that turns on the hull and can be shot off
@@ -290,20 +293,29 @@ struct Pilot {
 };
 
 // What a commander told a ship to do. In one list, in the order given; the first one of a ship is the one it carries out. See docs/04-control/fleet/orders.md.
-enum class OrderKind : u8 { Move, Attack, Protect };
+enum class OrderKind : u8 { Move, Attack, Protect, Circle };
 struct Order {
     u64 id{};
     EntityRef ship, target;    // target: whom to attack or protect
     OrderKind kind{};
-    DVec3 at;                  // the place to go to; for Protect the place beside the target, in its frame
+    DVec3 at;                  // the place to go to; for Protect the place beside the target, in its frame. For Circle how far along the circle (x) and how high (y)
     bool faces{};              // and lie there like this:
     Quat face;
-    float radius_m{};          // Move: then guard this area
+    float radius_m{};          // Move: then guard this area. Circle: how wide
     float pace_mps{};          // no faster than this, so that a group stays together; 0: its own speed
     float lost_s{};            // Attack: how long nobody has seen the target
     bool done{};
 };
 const TypeDef& order_type();
+// The standing order of one squadron of a hangar. Without one it hunts. See docs/04-control/fleet/squadrons-and-drones.md.
+enum class WingTask : u8 { Hunt, Attack, Protect, Circle, Home };
+struct Wing {
+    EntityRef hangar;
+    u32 number{};              // within its hangar, from 0
+    WingTask task{};
+    EntityRef target;          // whom to attack, protect or circle
+};
+const TypeDef& wing_type();
 // What one side knows of a ship of another. See docs/02-simulation/ship-systems/sensors.md.
 enum class Sight : u8 { None, Signal, Track, Known };  // Signal: something is about there. Track: seen, but not what it is. Known: type and name
 struct Contact {

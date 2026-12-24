@@ -8,6 +8,7 @@
 #include "engine/input.h"
 #include "engine/meshes.h"
 #include "engine/panels.h"
+#include "engine/squadron_panel.h"
 #include "engine/sounds.h"
 #include "engine/ui.h"
 #include "engine/viewer.h"
@@ -61,6 +62,7 @@ private:
     Viewer viewer_;
     Battles battles_;
     Commander commander_;
+    SquadronPanel squadrons_;
     std::vector<Draw> holograms_;                            // where the commander would put ships
     bool had_hud_ = false, off_ship_ = false;
     Sounds sounds_;

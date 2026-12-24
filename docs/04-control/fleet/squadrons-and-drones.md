@@ -14,6 +14,30 @@ A squadron is a group of small craft with a home hangar, wingman pairs, and shar
 
 ## Design
 
+### Built in M3
+
+The craft of a hangar fly in squadrons of up to eight, numbered through all hangars of the carrier: two of eight and three of two on the Venator, two of six on the Victory. Every craft has a place in its squadron, and one that is lost is replaced in the same place.
+
+| Order | What the squadron does |
+| --- | --- |
+| `hunt` | Goes for any enemy; this is what it does without an order |
+| `attack` | Goes for one ship until it is destroyed, then protects the carrier |
+| `protect` | Stays beside the carrier or another ship and fights who comes near |
+| `circle` | Flies round the carrier in a chain and stays there, whoever comes |
+| `home` | Lands and stays |
+
+- **Standing order.** The squadron keeps its order, not the craft, so newcomers carry on with it. Whoever is told something and is still inside is sent out.
+- **Single craft.** One craft can be told something else. It returns to the order of its squadron when that is done or the squadron is told something new. Orders from the command view count the same way.
+- **Circle.** `1.15 × radius + 180 m` wide, 90 m from craft to craft, squadrons shared out evenly and at three heights. It is level with the system plane, whichever way the carrier turns.
+
+**The panel.** While you fly a ship with fighters, its squadrons are on the right: who is out, what they do, how they are. It stays quiet until `Caps Lock` frees the mouse; the ship flies on meanwhile. Then click a squadron, `Ctrl` for several, `Shift` for a range, the arrow for its single fighters, and use the buttons. With nothing chosen they go to all. Attack takes your target, or asks for a click on a ship. The right button on any ship attacks it, or protects it if it is a friend. `Caps Lock` or a click on the view flies on.
+
+![squadron panel](../../images/squadrons-and-drones/2026-12-24%20squadron%20panel.png)
+
+*2026-12-24: squadron 1 attacks, squadron 2 protects a corvette, and one of its fighters has been told to circle the Venator.*
+
+The rest of this page is the plan for more.
+
 ### Structure
 
 A squadron has flights of four (two pairs). Each pair is a leader and a wingman. Squadron orders are ordinary [orders](orders.md) on the group. Extra squadron behaviours:
@@ -126,8 +150,14 @@ The complement of 72 TIE fighters for a Star Destroyer is from memory; the ship 
 
 ## Commands
 
+Built: `squadron.order`, and on the player's side `squadron.select`, `squadron.tell` and `squadron.click`. The others are planned.
+
 | Command | Arguments | Effect |
 | --- | --- | --- |
+| `squadron.order` | `ship`, `squadron` or `craft`, `order`, `target` | Gives a standing order; `launch` only fills up the squadron |
+| `squadron.select` | `row`, `add`, `range`, `unfold` | Chooses in the panel |
+| `squadron.tell` | `what`, `row`, `target` | A button of the panel |
+| `squadron.click` | `x`, `y`, `button` | A click in the view, for tests |
 | `squadron.create` | id, carrier, craft, kind | Form a squadron |
 | `squadron.spawn` | id, class, count, faction, at | Create craft and their squadron, for scenarios |
 | `squadron.set_behaviour` | squadron, behaviour, subject, radius | Choose cap, strike and so on |
@@ -143,6 +173,9 @@ The complement of 72 TIE fighters for a Star Destroyer is from memory; the ship 
 
 | Path or event | Returns or carries |
 | --- | --- |
+| `/squadrons` | Built: every squadron with its order, target and craft |
+| `/squadron_panel` | Built: what the panel shows |
+| `squadron.done` | Built: its target is gone, it returns to the carrier |
 | `/squadrons/<id>` | Members, state, propellant, stores, behaviour |
 | `/ships/<id>/hangar` | Craft by state, bay status, queue, ETAs |
 | `squadron.launched`, `squadron.recovered` | squadron, count |
@@ -156,8 +189,13 @@ Scene R4, 100 fighters: squadron and deck logic under 0.02 ms a tick. For swarms
 
 ## Tests
 
+The first three are built, in `tests/test_squadrons.cpp`; the panel is tested in `tools/test_graphics.py`.
+
 | Test | Setup | Passes when |
 | --- | --- | --- |
+| Circle | A squadron of six round a Victory, 40 s | Within 25% of the circle, more than 30 m apart |
+| Standing orders | Two squadrons, one loss, the target removed | Replacement has the same order; the attackers return |
+| Home | One squadron called home | It stays inside, the other flies on; the same after saving |
 | `launch_time` | 12 ready craft, 1 bay | All flying in 96 ± 2 s |
 | `bingo_return` | Strike with limited fuel | All reach the carrier with propellant above 0 |
 | `lead_swap` | Take a wingman, fly hard, release | No wingman collision; original leader restored |
@@ -166,11 +204,12 @@ Scene R4, 100 fighters: squadron and deck logic under 0.02 ms a tick. For swarms
 
 ## Build steps
 
-1. M3: Pairs, wingman behaviour, quick commands.
-2. M6: Squadrons, behaviours, fuel and stores.
-3. M6: Hangar states, launch and recovery.
-4. M6: Guide swap on taking control.
-5. M6: Drones, lost-link rules, swarm cells.
+1. [x] M3: Squadrons of a hangar with standing orders, and the panel to command them.
+2. M3: Pairs, wingman behaviour, quick commands.
+3. M6: Squadrons, behaviours, fuel and stores.
+4. M6: Hangar states, launch and recovery.
+5. M6: Guide swap on taking control.
+6. M6: Drones, lost-link rules, swarm cells.
 
 ## Sources
 

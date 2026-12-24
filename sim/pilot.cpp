@@ -250,6 +250,15 @@ struct Cockpit {
         go_to(kept.at + rotate(kept.rot, task->at), kept.v, &kept.rot, 0, false);
         shoot_past(foe);
     }
+    // Round another ship, in a chain with the others: each flies after a point that runs along the circle.
+    void circle(const Seen& kept, const Seen* foe) {
+        p.doing = Doing::Holding;
+        const double r = std::max(50.0, double(task->radius_m)), pace = std::min(0.45 * double(feel.speed_limit_mps), std::sqrt(0.6 * double(feel.side_mps2) * r));
+        const double at = task->at.x / r + std::fmod(pace / r * double(w.tick) * kTickSeconds, 2 * kPi);
+        const DVec3 out{std::cos(at), 0, std::sin(at)}, on{-out.z, 0, out.x};
+        go_to(kept.at + out * r + DVec3{0, task->at.y, 0}, kept.v + on * pace, nullptr, 0, false);
+        shoot_past(foe);
+    }
     void stay_at_post(const Seen* foe) {
         p.doing = Doing::Holding;
         DQuat face = to_double(p.post_rot);
@@ -388,6 +397,7 @@ struct Cockpit {
     bool wants_home() const {
         const Berth* b = w.reg.try_get<Berth>(me.e);
         if (!b || big || !fc) return false;
+        if (b->called) return true;
         if (b->home.id) if (const Hangar* bay = w.get<Hangar>(b->hangar.id); bay && bay->recall) return true;
         const Hull* hull = w.reg.try_get<Hull>(me.e);
         if (hull && hull->structure < rules.pilots.home_hull * hull->structure_max) return true;
@@ -728,8 +738,9 @@ struct Cockpit {
         if (foe && p.stance != Stance::Passive) use_missiles(*foe);
         if (dodge()) return;
         if (go_home()) return;
-        const Seen* kept = task && task->kind == OrderKind::Protect ? find(task->target.id) : nullptr;
+        const Seen* kept = task && (task->kind == OrderKind::Protect || task->kind == OrderKind::Circle) ? find(task->target.id) : nullptr;
         if (task && task->kind == OrderKind::Move) travel(foe);
+        else if (kept && task->kind == OrderKind::Circle) circle(*kept, foe);
         else if (kept && (!foe || big || p.stance == Stance::Passive)) stay_beside(*kept, foe);
         else if (task && !foe) { if (!search()) wait(); }
         else if (!task && p.duty == Duty::Hold && p.stance != Stance::Passive) stay_at_post(foe);

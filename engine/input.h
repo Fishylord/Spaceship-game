@@ -24,6 +24,8 @@ public:
     bool watching = false;                                   // flies none, on purpose: pilots fly them all
     std::optional<Vec3> aim;                                 // where the player points, in system axes
     bool mouse_free = false, developer_panels = false;
+    bool choosing = false;                                   // the pointer is on the squadron panel: Ctrl and Shift choose there, and do not touch the speed
+    bool held(const std::string& input) const { return held_.contains(input); }  // key:lctrl
     bool gunner() const { return gunner_; }                  // the ship has turrets: the mouse points them and the keys steer
     bool drifting() const { return drift_; }
     bool decoupled() const { return decoupled_; }

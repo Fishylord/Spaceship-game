@@ -48,7 +48,7 @@ Json spread(const std::deque<float>& values) {
 
 Renderer::Renderer(Gpu& gpu, Access& access, SceneFeed& feed, Window* window, bool speakers)
     : gpu_(gpu), access_(access), feed_(feed), window_(window), shaders_(gpu, access), graph_(gpu), picture_graph_(gpu), camera_(access, feed), input_(access, feed, camera_), ui_(gpu, shaders_, access),
-      panels_(gpu, shaders_, access), meshes_(gpu), viewer_(access, feed), battles_(access, feed, input_, camera_), commander_(access, feed, input_, camera_, battles_), sounds_(access, feed, speakers) {
+      panels_(gpu, shaders_, access), meshes_(gpu), viewer_(access, feed), battles_(access, feed, input_, camera_), commander_(access, feed, input_, camera_, battles_), squadrons_(access, feed, input_, commander_), sounds_(access, feed, speakers) {
     auto* d = gpu_.device();
     nvrhi::BindingLayoutDesc l;
     l.visibility = nvrhi::ShaderType::All;
@@ -798,6 +798,8 @@ void Renderer::handle_input(double dt) {
                 continue;
             }
             if (e.kind == InputEvent::Key && (!used || !e.down)) input_.feed(e);
+            if (e.kind == InputEvent::MousePlace) squadrons_.point(e.x, e.y, used);
+            if (e.kind == InputEvent::Button && e.down && !used && e.code < 2 && squadrons_.shown() && squadrons_.click(e.code == 1)) continue;  // an order for the squadrons
             if (e.kind == InputEvent::Button && e.down && e.code == 0 && !used) input_.mouse_free = false;  // clicking the view flies again
         }
     }
@@ -814,6 +816,10 @@ void Renderer::handle_input(double dt) {
     if (off_ship && !viewer_.on && ui_.open("hud")) { had_hud_ = true; ui_.set("hud", false); }
     else if (!off_ship && off_ship_ && had_hud_) { had_hud_ = false; if (!viewer_.on) ui_.set("hud", true); }
     off_ship_ = off_ship;
+    const SceneShip* own = off_ship || viewer_.on || !ui_.open("hud") || ui_.open("inspector") || ui_.open("keys") ? nullptr : feed_.scene().find(input_.ship);
+    if (own && (own->bays.empty() || own->destroyed)) own = nullptr;
+    squadrons_.update(own);
+    ui_.set("squadrons", own != nullptr);
 }
 
 // The aim point, the nose and where the ship is really going. Drawn each frame from the newest mouse position.
@@ -1025,6 +1031,7 @@ void Renderer::draw_markers() {
         }
     }
     if (!commander_.on()) ship_markers(own, view, s, on_screen);
+    if (!commander_.on()) squadrons_.draw(panels_, s);
     std::string clock;
     if (commander_.on()) {}  // its panels say so
     else if (scene.paused) clock = "Paused";
@@ -1032,7 +1039,7 @@ void Renderer::draw_markers() {
     if (!clock.empty()) panels_.label(w * 0.5f, 18 * s, clock, 0xffffffff);
     if (!commander_.on() && !commander_.note().empty()) panels_.label(w * 0.5f, 66 * s, commander_.note(), 0xffffffff);
     if (commander_.on()) {}
-    else if (window_ && !window_->holding_mouse()) panels_.label(w * 0.5f, 42 * s, "Mouse free: click the view or press Esc to fly", 0xffdbe6f0);
+    else if (window_ ? !window_->holding_mouse() : squadrons_.shown() && input_.mouse_free) panels_.label(w * 0.5f, 42 * s, squadrons_.shown() ? squadrons_.hint() : "Mouse free: click the view or press Esc to fly", 0xffdbe6f0);
     else if (input_.decoupled()) panels_.label(w * 0.5f, 42 * s, "Decoupled", 0xff47b3ff);
     else if (input_.drifting()) panels_.label(w * 0.5f, 42 * s, "Drift", 0xff47b3ff);
 

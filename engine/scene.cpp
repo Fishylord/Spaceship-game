@@ -126,6 +126,10 @@ void SceneFeed::write() {  // simulation thread
             o.wreck = hull && hull->from.id;
             o.asked = berth && berth->asked;
             o.home = berth ? berth->home.id : 0;
+            o.bay = berth ? berth->hangar.id : 0;
+            o.place = berth ? berth->place : 0;
+            o.called = berth && berth->called;
+            o.own_order = berth && berth->own;
             o.missiles = o.launchers = o.hangars = 0;
             o.recalled = false;
             o.orders.clear();
@@ -162,7 +166,9 @@ void SceneFeed::write() {  // simulation thread
             if (const auto owner = where.find(w.reg.get<Parent>(e).owner.id); owner != where.end()) {
                 SceneShip& o = s.ships[owner->second];
                 const HangarType* kind = bay->index < o.type->hangars.size() ? &o.type->hangars[bay->index] : nullptr;
-                o.bays.push_back({kind ? kind->id : "", bay->stored, bay->out, bay->wanted, bay->lost, bay->recall, kind && kind->doors_s > 0, bay->doors, bay->order});
+                o.bays.push_back({kind ? kind->id : "", bay->stored, bay->out, bay->wanted, bay->lost, bay->recall, kind && kind->doors_s > 0, bay->doors, bay->order, id, bay->index, bay->squads});
+                if (kind) o.bays.back().wings.resize(squadrons_in(*kind));
+                for (const Wing& g : w.wings) if (g.hangar.id == id && g.number < o.bays.back().wings.size()) o.bays.back().wings[g.number] = {g.task, g.target.id};
                 if (bay->lost) continue;
                 ++s.ships[owner->second].hangars; s.ships[owner->second].recalled |= bay->recall; }
         } else if (const Engine* engine = w.reg.try_get<Engine>(e)) {
