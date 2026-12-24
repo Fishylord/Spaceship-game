@@ -183,10 +183,15 @@ struct WeaponRules {
         float battery_size = 6, section_s = 2, section_keep = 1.6f, section_share = 0.4f, section_join = 0.5f, section_worn = 2.5f, section_hurt = 1.5f, section_gutted = 0.5f, section_size = 0, section_large = 0.15f;
     } turrets;
     struct {  // ships that fly themselves
+        float guard_m = 6000, arrive_share = 0.1f;  // how far from its post a ship goes to fight; how near to a place, in its own lengths, counts as there
         float sight_m = 60000, flee_m = 9000, calm_s = 30, fight_share = 0.4f, pass_m = 220, turn_back_m = 1700, look_back_s = 3, run_s = 6;
         float angle = 1, angle_every_s = 2, angle_keep = 0.08f, angle_stern = 3, angle_small = 0.15f, angle_range = 0.6f, angle_turn = 0.25f, angle_tubes = 0.25f;
         float seek_worn = 0.35f, seek_s = 20, spot_dice = 0.5f, torpedo_worn = 0.25f, torpedo_anyway = 0.35f, home_hull = 0.4f, home_m = 15000;
     } pilots;
+    struct {  // who sees whom. See docs/02-simulation/ship-systems/sensors.md
+        float base_m = 7000, own_power = 0.18f, their_power = 0.22f, know_share = 0.6f, signal_factor = 3.5f, quiet = 0.7f, remember_s = 45, signal_error = 0.2f, signal_s = 6;
+        float reach(float own_radius_m, float their_radius_m, float glow) const { return base_m * std::pow(own_radius_m * 0.1f, own_power) * std::pow(their_radius_m * 0.1f, their_power) * (quiet + (1 - quiet) * glow); }  // glow: how hard its engines run, 0 to 1
+    } sight;
 };
 const std::array<const char*, 5>& damage_type_names();
 

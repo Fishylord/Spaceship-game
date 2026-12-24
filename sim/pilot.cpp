@@ -53,7 +53,11 @@ struct Cockpit {
     const WeaponRules& rules;
     const WeaponType* gun{};  // one that points ahead; null: turrets, or nothing
     bool big;
+    const std::vector<u8>* seen{};  // whom my side sees, by place in `all`
+    Order* task{};                  // what I am told to do
+    bool more{};                    // and something after it
 
+    bool sees(const Seen& o) const { return !seen || (*seen)[size_t(&o - all.data())]; }
     double dice(u32 n) const { return random_unit(w.seed, me.id, Stream::AiChoice, w.tick, n); }
     const Seen* find(u64 id) const {
         const auto it = std::ranges::lower_bound(all, id, {}, &Seen::id);
@@ -125,7 +129,21 @@ struct Cockpit {
     }
 
     // ---- whom to fight
+    // What the orders leave open: see docs/04-control/fleet/orders.md.
+    bool may_fight(const Seen& o) const {
+        if (task && task->kind == OrderKind::Attack) return o.id == task->target.id;
+        if (p.stance == Stance::Passive) return true;
+        if (p.fire == FireRule::Hold || (p.fire == FireRule::Answer && !angry(o))) return false;
+        const auto within = [&](DVec3 middle, double reach) { return length(o.at - middle) - o.type->radius_m < reach; };
+        const double guns = std::max(double(me.type->gun_range_m), gun ? double(gun->range_m) : 0.0), near = std::max(double(rules.pilots.guard_m), big ? guns : 0.0);
+        if (task && task->kind == OrderKind::Move) return within(me.at, guns);
+        if (task) { const Seen* kept = find(task->target.id); return kept && within(kept->at, (big ? near : 0.6 * near) + kept->type->radius_m); }
+        if (p.duty == Duty::Hold) return within(me.at, guns);
+        if (p.duty == Duty::Guard) return within(p.home, p.post_m > 0 ? double(p.post_m) : near);
+        return true;
+    }
     const Seen* choose() {
+        if (task && task->kind == OrderKind::Attack) { const Seen* o = find(task->target.id); return o && !o->dead && sees(*o) ? o : nullptr; }
         const Seen* best = nullptr;
         // Two of three fighters that still carry something against great ships go for those; the third keeps other fighters off them.
         const WeaponType* carried = nullptr;
@@ -133,6 +151,7 @@ struct Cockpit {
         double least = p.stance == Stance::Passive ? std::max<double>(rules.pilots.flee_m, 0) : rules.pilots.sight_m;
         for (const Seen& o : all) {
             if (o.id == me.id || o.dead || o.side == me.side) continue;
+            if (!sees(o) || !may_fight(o)) continue;
             if (p.stance == Stance::Neutral && !angry(o)) continue;
             if (p.stance == Stance::Passive && !angry(o) && !o.hunts) continue;
             const double far = std::max(0.0, length(o.at - me.at) - o.type->radius_m);
@@ -161,7 +180,7 @@ struct Cockpit {
     // ---- what to do
     void wait() {
         p.doing = Doing::Waiting;
-        const double range = 1500 + 6.0 * me.type->radius_m;
+        const double range = p.post_m > 0 && p.duty != Duty::Hunt ? 0.7 * p.post_m : 1500 + 6.0 * me.type->radius_m;
         if (p.timer_s <= 0 || dot(to_double(p.way), to_double(p.way)) < 0.5) {  // another way every now and then, but never far from home
             p.timer_s = float(big ? 60 : 15);
             const double turn = 2 * kPi * dice(0);
@@ -170,6 +189,93 @@ struct Cockpit {
         }
         h.right = h.up = 0;
         steer(to_double(p.way), 0.25);
+    }
+
+    // ---- going to a place and staying there
+    void roll_to(DVec3 up) {
+        const double off = std::atan2(dot(rotate(me.rot, DVec3{1, 0, 0}), up), dot(rotate(me.rot, DVec3{0, 1, 0}), up));
+        h.roll = std::abs(off) < 0.01 ? 0 : float(std::clamp(off * 1.2, -0.8, 0.8));
+    }
+    // Flies to a place that may itself move, slows down in time, and lies there as asked. Returns how far it still is.
+    // Far away the nose leads; for the last bit, and for short ways, it slides, since side thrusters can carry it there.
+    double go_to(DVec3 place, DVec3 carried, const DQuat* face, double pace, bool pass) {
+        const double top = feel.speed_limit_mps, limit = pace > 0 ? std::min(pace, top) : top;
+        const DVec3 to = place - me.at;
+        const double far = length(to), brake = std::max(0.2, 0.6 * std::min(double(feel.rev_mps2), 1.5 * double(feel.side_mps2)));
+        const double rate = pass ? limit : std::min({limit, std::sqrt(2 * brake * far), far * std::min(0.5, 0.45 * double(feel.velocity_gain))});
+        const DVec3 dir = far > 1e-3 ? to * (1 / far) : DVec3{};
+        const bool slides = !pass && rate <= 0.24 * top;
+        h.engaged = h.aiming = h.assist_rotation = h.assist_translation = h.assist_limiter = true;
+        h.pitch = h.yaw = h.forward = 0;
+        DVec3 want = carried + dir * rate;
+        if (slides) {  // beside others: gives way to whoever is about to be touched
+            for (const Seen& o : all) {
+                if (o.id == me.id || o.reach < me.type->radius_m / 8 || length(o.at - me.at) > o.type->radius_m + me.type->radius_m * 1.5 + 30) continue;
+                const DVec3 local = local_of(o, me.at);
+                const double gap = distance_to_box(to_float(local), o.low, o.high) - me.type->radius_m, room = 0.15 * me.type->radius_m + 5;
+                if (gap < room) want = want + rotate(o.rot, out_of(local, o.low, o.high)) * (0.2 * top * std::min(1.0, 1 - gap / room));
+            }
+        } else if (length(want) > 1) want = clear_way(normalized(want)) * length(want);
+        const DVec3 own = rotate(conjugate(me.rot), want);
+        const double side = 0.25 * top;
+        const DVec3 flat = [&] { DVec3 f = forward(me); if (std::abs(f.y) < 0.9) f.y = 0; return normalized(f); }();
+        const bool turned = slides || length(want) < 1;
+        const DVec3 aim = !turned ? normalized(want) : face ? rotate(*face, DVec3{0, 0, -1}) : length(carried) > 0.2 * top ? normalized(carried) : flat;
+        const double along = -own.z / top;
+        h.aim = to_float(aim);
+        h.throttle = float(std::clamp(turned ? along : std::max(0.0, along), -1.0, 1.0));
+        h.right = turned || big ? float(std::clamp(own.x / side, -1.0, 1.0)) : 0;
+        h.up = turned || big ? float(std::clamp(own.y / side, -1.0, 1.0)) : 0;
+        h.roll = 0;
+        if (turned && face) roll_to(rotate(*face, DVec3{0, 1, 0}));
+        else if (big || turned) roll_to({0, 1, 0});
+        return far;
+    }
+    bool lies_as(const DQuat& face) const {
+        return dot(forward(me), rotate(face, DVec3{0, 0, -1})) > 0.9986 && dot(rotate(me.rot, DVec3{0, 1, 0}), rotate(face, DVec3{0, 1, 0})) > 0.9945;  // 3 and 6 degrees
+    }
+    void shoot_past(const Seen* foe) {  // fixed guns fire if somebody happens to be in front of them
+        if (foe && gun && fc && p.stance != Stance::Passive) shoot(*foe, lead(foe->at - me.at, foe->v - me.v, gun->speed_mps));
+    }
+    void travel(const Seen* foe) {
+        p.doing = Doing::Moving;
+        const DQuat face = to_double(task->face);
+        const bool pass = more && !task->faces;
+        const double far = go_to(task->at, {}, task->faces ? &face : nullptr, task->pace_mps, pass), near = std::max(6.0, 2.0 * me.type->radius_m * rules.pilots.arrive_share);
+        if (pass ? far < std::max(80.0, 1.2 * me.type->radius_m) + 0.5 * length(me.v) : far < near && length(me.v) < 0.03 * feel.speed_limit_mps + 1 && (!task->faces || lies_as(face))) task->done = true;
+        shoot_past(foe);
+    }
+    void stay_beside(const Seen& kept, const Seen* foe) {
+        p.doing = Doing::Holding;
+        go_to(kept.at + rotate(kept.rot, task->at), kept.v, &kept.rot, 0, false);
+        shoot_past(foe);
+    }
+    void stay_at_post(const Seen* foe) {
+        p.doing = Doing::Holding;
+        DQuat face = to_double(p.post_rot);
+        const bool aims = foe && gun && fc;  // guns that only point ahead: turns to whoever comes into reach, but does not go after him
+        const DVec3 want = aims ? lead(foe->at - me.at, foe->v - me.v, gun->speed_mps) : DVec3{};
+        const double far = go_to(p.home, {}, p.post_faces ? &face : nullptr, 0, false);
+        if (aims && far < 200) { h.aim = to_float(normalized(want)); h.roll = 0; }
+        if (aims) shoot(*foe, want);
+    }
+    // Nobody in sight, but something is known: goes and looks.
+    bool search() {
+        const Contact* best = nullptr;
+        double least = 1e300;
+        for (const Contact& c : w.contacts) {
+            if (c.side != me.side || c.now >= Sight::Track || (task && task->kind == OrderKind::Attack && c.ship.id != task->target.id)) continue;
+            const double far = length(c.at - me.at);
+            if (c.now == Sight::None && far < 0.3 * w.catalog->rules.sight.base_m) continue;  // been there
+            if (const Seen* o = find(c.ship.id); !o || o->dead) continue;
+            const double score = far * (c.ship.id % 5 == me.id % 5 ? 0.8 : 1);  // not all to the same one
+            if (score < least) { least = score; best = &c; }
+        }
+        if (!best) return false;
+        p.doing = Doing::Searching;
+        h.right = h.up = 0;
+        steer(best->at + best->velocity_mps * 5.0 - me.at, big ? 0.8 : 0.7);
+        return true;
     }
 
     // The spot to shoot at: the ship, or on a great one a block of its hull. Each run goes for another one, and rather for one whose shield
@@ -450,7 +556,7 @@ struct Cockpit {
         std::vector<Threat> threats;
         double sum = 0;
         for (const Seen& o : all) {
-            if (o.dead || o.side == me.side || o.type->radius_m < 60 || (o.id != foe.id && !o.hunts)) continue;
+            if (o.dead || o.side == me.side || o.type->radius_m < 60 || !sees(o) || (o.id != foe.id && !o.hunts)) continue;
             const double far = length(o.at - me.at) - o.type->radius_m - me.type->radius_m;
             if (o.id != foe.id && far > 1.2 * o.type->gun_range_m) continue;
             threats.push_back({normalized(o.at - me.at), std::max(1.0, double(o.type->fire_power)) * std::clamp(2.5 - 1.5 * far / std::max(1.0, double(o.type->gun_range_m)), 0.02, 1.0)});
@@ -563,7 +669,7 @@ struct Cockpit {
         if (fc) fc->firing = false;
         DVec3 away;
         for (const Seen& o : all) {
-            if (o.dead || o.side == me.side || !(o.hunts || angry(o))) continue;
+            if (o.dead || o.side == me.side || !sees(o) || !(o.hunts || angry(o))) continue;
             const DVec3 d = me.at - o.at;
             const double far = std::max(50.0, length(d));
             if (far < rules.pilots.flee_m * 2) away = away + d * (1 / (far * far * far));
@@ -602,7 +708,13 @@ struct Cockpit {
         if (foe && p.stance != Stance::Passive) use_missiles(*foe);
         if (dodge()) return;
         if (go_home()) return;
-        if (!foe) wait();
+        const Seen* kept = task && task->kind == OrderKind::Protect ? find(task->target.id) : nullptr;
+        if (task && task->kind == OrderKind::Move) travel(foe);
+        else if (kept && (!foe || big || p.stance == Stance::Passive)) stay_beside(*kept, foe);
+        else if (task && !foe) { if (!search()) wait(); }
+        else if (!task && p.duty == Duty::Hold && p.stance != Stance::Passive) stay_at_post(foe);
+        else if (!foe && p.duty == Duty::Hunt) { if (p.stance != Stance::Hostile || p.fire != FireRule::Free || !search()) wait(); }
+        else if (!foe) { if (p.post_m > 0 && !big) wait(); else stay_at_post(nullptr); }
         else if (p.stance == Stance::Passive || (!gun && !(fc && me.type->armed()))) flee(*foe);
         else if (gun) dogfight(*foe);
         else broadside(*foe);
@@ -655,6 +767,17 @@ void run_pilots(World& w, Jobs& jobs) {
         }
         all.push_back(one);
     }
+    // What each side sees, and the first order of each ship.
+    std::map<std::string_view, std::vector<u8>> sight;
+    for (const Seen& s : all) sight.try_emplace(s.side, std::vector<u8>(all.size()));
+    for (const Contact& c : w.contacts) {
+        if (c.now < Sight::Track) continue;
+        const auto by = sight.find(c.side);
+        const auto it = std::ranges::lower_bound(all, c.ship.id, {}, &Seen::id);
+        if (by != sight.end() && it != all.end() && it->id == c.ship.id) by->second[size_t(it - all.begin())] = 1;
+    }
+    std::unordered_map<u64, std::pair<Order*, bool>> tasks;
+    for (Order& o : w.orders) if (const auto [it, first] = tasks.try_emplace(o.ship.id, &o, false); !first) it->second.second = true;
     for (Seen& s : all) if (const auto n = after.find(s.id); n != after.end()) s.hunters = n->second;
     jobs.for_chunks(u32(flown.size()), 16, Priority::High, [&](u32, u32 begin, u32 end) {
         for (u32 i = begin; i < end; ++i) {
@@ -665,6 +788,8 @@ void run_pilots(World& w, Jobs& jobs) {
             if (me.dead) { if (h.engaged) { h = {}; if (fc) fc->firing = false; } continue; }
             if (!p.settled) { p.home = me.at; p.settled = true; }
             Cockpit c{w, all, me, p, h, fc, w.reg.get<Handling>(me.e), w.catalog->rules, nullptr, me.type->radius_m > 60};
+            c.seen = &sight.find(me.side)->second;
+            if (const auto t = tasks.find(me.id); t != tasks.end()) { c.task = t->second.first; c.more = t->second.second; }
             for (const auto g : me.rig->guns) if (const Gun& gun = w.reg.get<Gun>(g); fc && gun.health_frac > 0) { c.gun = w.catalog->weapon(gun.weapon); break; }
             c.fly();
         }

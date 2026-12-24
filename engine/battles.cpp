@@ -338,6 +338,9 @@ const char* doing_text(Doing doing) {
         case Doing::Fleeing: return "running from";
         case Doing::LookingBack: return "shooting back at";
         case Doing::Dodging: return "dodging a missile";
+        case Doing::Moving: return "on its way";
+        case Doing::Holding: return "in position";
+        case Doing::Searching: return "searching";
         case Doing::Landing: return "flying home";
     }
     return "";

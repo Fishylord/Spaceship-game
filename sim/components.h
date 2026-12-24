@@ -248,7 +248,9 @@ Vec3 net_middle(i32 side, i32 q, i32 r, float cell_m);  // in the plane through 
 
 // Who sits in a ship that the player does not fly. See docs/04-control/ai/battle-pilots.md.
 enum class Stance : u8 { None, Neutral, Hostile, Passive };  // None: nobody. Neutral: fights only those who hit it. Passive: runs, and shoots back
-enum class Doing : u8 { Waiting, Closing, Attacking, BreakingOff, Fleeing, LookingBack, Dodging, Landing };
+enum class Doing : u8 { Waiting, Closing, Attacking, BreakingOff, Fleeing, LookingBack, Dodging, Landing, Moving, Holding, Searching };
+enum class Duty : u8 { Hunt, Guard, Hold };           // Hunt: goes after any enemy. Guard: fights near its post and comes back to it. Hold: never leaves it
+enum class FireRule : u8 { Free, Answer, Hold };      // Answer: only at a side that hit it. Hold: at nobody but missiles
 struct Pilot {
     Stance stance{};
     bool manned{};             // the player has the controls
@@ -271,7 +273,40 @@ struct Pilot {
     Vec3 spot;
     u32 spot_run{};
     float missile_wait_s{};    // until it sends off more missiles
+    Duty duty{};
+    FireRule fire{};
+    // Its post is `home`: where it was last ordered to.
+    float post_m{};            // how far round it an area to guard reaches; 0: the usual distance
+    bool post_faces{};         // and which way it lies there
+    Quat post_rot;
 };
+
+// What a commander told a ship to do. In one list, in the order given; the first one of a ship is the one it carries out. See docs/04-control/fleet/orders.md.
+enum class OrderKind : u8 { Move, Attack, Protect };
+struct Order {
+    u64 id{};
+    EntityRef ship, target;    // target: whom to attack or protect
+    OrderKind kind{};
+    DVec3 at;                  // the place to go to; for Protect the place beside the target, in its frame
+    bool faces{};              // and lie there like this:
+    Quat face;
+    float radius_m{};          // Move: then guard this area
+    float pace_mps{};          // no faster than this, so that a group stays together; 0: its own speed
+    float lost_s{};            // Attack: how long nobody has seen the target
+    bool done{};
+};
+const TypeDef& order_type();
+// What one side knows of a ship of another. See docs/02-simulation/ship-systems/sensors.md.
+enum class Sight : u8 { None, Signal, Track, Known };  // Signal: something is about there. Track: seen, but not what it is. Known: type and name
+struct Contact {
+    std::string side;          // who knows it
+    EntityRef ship;
+    Sight now{}, best{};       // best: what was found out before; it is not forgotten while the contact lasts
+    DVec3 at, velocity_mps;    // where it is, or was last seen
+    float error_m{};           // how far off that may be
+    float age_s{};             // since it was last seen
+};
+const TypeDef& contact_type();
 
 struct FlightComputer {
     Vec3 wanted_force_n, got_force_n, wanted_torque_nm, got_torque_nm;

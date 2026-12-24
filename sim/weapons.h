@@ -94,6 +94,7 @@ private:
     World& w_;
     Jobs& jobs_;
     std::vector<Body> bodies_;
+    std::map<std::string, std::vector<u8>, std::less<>> seen_by_;  // whom each side sees, by place in bodies_
     std::unordered_map<u64, u32> by_id_;
 };
 
