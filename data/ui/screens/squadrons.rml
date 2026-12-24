@@ -1,0 +1,73 @@
+<rml><head><title>Squadrons</title><link type="text/rcss" href="../base.rcss"/>
+<style>
+/* Quiet while flying: only a soft shade. With the mouse free it becomes a panel with buttons. */
+#squads { right: 24dp; top: 110dp; width: 352dp; padding: 12dp 12dp; background-color: #05080c9c; }
+#squads.free { background-color: #090e14e0; }
+.top { display: flex; align-items: center; margin-bottom: 8dp; padding: 0dp 10dp; } .top .t { flex: 1; font-size: 16dp; color: #9fb3c4; text-transform: uppercase; letter-spacing: 1.5dp; } .top .n { font-size: 16dp; color: #9fb3c4; }
+#rows { max-height: 720dp; overflow-y: auto; }
+.squad { display: block; position: relative; padding: 7dp 10dp 8dp 10dp; margin-bottom: 2dp; border-left: 3dp transparent; }
+.free .squad { background-color: #ffffff07; } .free .squad:hover { background-color: #ffffff17; }
+.free .squad.on { background-color: #2b7fc04d; border-left-color: #4fb4ff; }
+.line { display: flex; align-items: center; } .label { flex: 1; color: #eaf1f6; font-size: 19dp; } .label .k { color: #8496a6; font-size: 16dp; }
+.idle .label { color: #9fb3c4; }
+.squad button.count { color: #c4d2dd; font-size: 18dp; padding: 0dp 6dp; background-color: transparent; } .squad button.count .icon { font-size: 13dp; } .squad button.count:hover { color: #ffffff; background-color: #ffffff24; }
+.note { font-size: 17dp; height: 24dp; color: #a9bac8; white-space: nowrap; overflow: hidden; } .note.warn { color: #ffb454; } .idle .note { color: #7d90a1; }
+.pips { display: flex; margin-top: 5dp; } .pip { flex: 1; height: 4dp; margin-right: 3dp; background-color: #ffffff1c; } .pip.out { background-color: #4fb4ff; } .pip.hurt { background-color: #ffb454; }
+.squad .does { display: none; position: absolute; right: 6dp; top: 32dp; height: 26dp; background-color: #1c2530; }
+.free .squad:hover .does { display: flex; }
+.does button { width: 28dp; height: 26dp; padding: 0dp; line-height: 26dp; background-color: transparent; color: #c4d2dd; } .does .icon { font-size: 15dp; }
+.does button:hover { background-color: #2b7fc0; color: #ffffff; }
+.tip { display: none; position: absolute; right: 100%; top: 0dp; width: 150dp; height: 26dp; font-size: 17dp; text-align: right; padding-right: 8dp; background-color: #1c2530; color: #ffffff; white-space: nowrap; }
+.does button:hover .tip { display: block; }
+.one { display: block; margin: 0dp 0dp 2dp 16dp; padding: 4dp 10dp 5dp 10dp; border-left: 3dp transparent; font-size: 16dp; }
+.free .one { background-color: #ffffff05; } .free .one:hover { background-color: #ffffff17; } .free .one.on { background-color: #2b7fc04d; border-left-color: #4fb4ff; }
+.one .no { width: 34dp; color: #eaf1f6; } .one .d { flex: 1; color: #a9bac8; white-space: nowrap; overflow: hidden; } .one .d.own { color: #ffe0a8; } .one .f { width: 66dp; text-align: right; color: #7d90a1; }
+.one .bar { height: 3dp; margin-top: 2dp; } .one .fill { height: 3dp; }
+#hint { padding: 4dp 10dp 0dp 10dp; font-size: 16dp; color: #9fb3c4; } #hint .key { color: #ffffff; }
+#orders { border-top: 1dp #ffffff14; margin-top: 6dp; padding-top: 9dp; }
+#orders .whom { display: flex; align-items: center; font-size: 18dp; color: #ffffff; padding: 0dp 10dp; height: 28dp; } #orders .whom button { font-size: 16dp; padding: 2dp 12dp; }
+.tools { display: flex; flex-wrap: wrap; margin-top: 5dp; } .tools button { width: 33.3%; padding: 9dp 0dp 7dp 0dp; font-size: 16dp; color: #c4d2dd; background-color: transparent; } .tools button:hover { background-color: #ffffff1a; color: #ffffff; } .tools .icon { display: block; font-size: 23dp; margin-bottom: 3dp; color: #eaf1f6; }
+.tools button.on { background-color: #a8402f; color: #ffffff; }
+.foot { font-size: 16dp; color: #8496a6; padding: 7dp 10dp 0dp 10dp; }
+</style></head>
+<body data-model="squadrons" q-source="/squadron_panel" q-rate="12">
+<div class="panel" id="squads" data-class-free="d.free" data-if="d.open">
+  <div class="top"><div class="t">Squadrons</div><div class="n">{{d.out}} out  ·  {{d.aboard}} aboard</div></div>
+  <div id="rows">
+    <div data-for="r : d.rows">
+      <div class="squad" data-class-on="r.on" data-class-idle="r.idle" data-attr-id="'squad_' + r.id" cmd="squadron.select" data-attr-arg-row="r.id">
+        <div class="line"><div class="label">{{r.name}}  <span class="k">{{r.kind}}</span></div><button class="count" data-attr-id="'unfold_' + r.id" cmd="squadron.select" data-attr-arg-row="r.id" arg-unfold="true">{{r.out}}/{{r.full}} <span class="icon" data-if="r.foldable && !r.unfolded">&#xE70D;</span><span class="icon" data-if="r.foldable && r.unfolded">&#xE70E;</span></button></div>
+        <div class="note" data-class-warn="r.warn">{{r.state}}</div>
+        <div class="pips"><div class="pip" data-for="p : r.pips" data-class-out="p.out" data-class-hurt="p.hurt"></div></div>
+        <div class="does">
+          <button data-attr-id="'attack_' + r.id" cmd="squadron.tell" arg-what="attack" data-attr-arg-row="r.id"><span class="icon">&#xF272;</span><div class="tip">Attack</div></button>
+          <button data-attr-id="'protect_' + r.id" cmd="squadron.tell" arg-what="protect" data-attr-arg-row="r.id"><span class="icon">&#xEA18;</span><div class="tip">Protect me</div></button>
+          <button data-attr-id="'circle_' + r.id" cmd="squadron.tell" arg-what="circle" data-attr-arg-row="r.id"><span class="icon">&#xE895;</span><div class="tip">Circle me</div></button>
+          <button data-attr-id="'home_' + r.id" cmd="squadron.tell" arg-what="home" data-attr-arg-row="r.id"><span class="icon">&#xE80F;</span><div class="tip">Come home</div></button>
+        </div>
+      </div>
+      <div class="one" data-for="o : r.craft" data-class-on="o.on" data-attr-id="'craft_' + o.id" cmd="squadron.select" data-attr-arg-row="o.id">
+        <div class="line"><div class="no">{{o.label}}</div><div class="d" data-class-own="o.own">{{o.doing}}</div><div class="f">{{o.far}}</div></div>
+        <div class="bar" data-if="o.shielded"><div class="fill shield" data-style-width="o.shield + '%'"></div></div>
+        <div class="bar"><div class="fill" data-class-low="o.hull < 35" data-style-width="o.hull + '%'"></div></div>
+      </div>
+    </div>
+  </div>
+  <div id="hint" data-if="!d.free"><span class="key">Caps</span> give orders  ·  <span class="key">H</span> launch or recall all</div>
+  <div id="orders" data-if="d.free">
+    <div class="whom"><div class="grow" id="whom">{{d.whom}}</div><button id="squads_none" data-if="d.chosen > 0" cmd="squadron.select">None</button></div>
+    <div class="tools">
+      <button id="tell_attack" data-class-on="d.picking" cmd="squadron.tell" arg-what="attack"><span class="icon">&#xF272;</span>Attack</button>
+      <button id="tell_protect" cmd="squadron.tell" arg-what="protect"><span class="icon">&#xEA18;</span>Protect me</button>
+      <button id="tell_circle" cmd="squadron.tell" arg-what="circle"><span class="icon">&#xE895;</span>Circle me</button>
+      <button id="tell_hunt" cmd="squadron.tell" arg-what="hunt"><span class="icon">&#xE721;</span>Hunt freely</button>
+      <button id="tell_launch" cmd="squadron.tell" arg-what="launch"><span class="icon">&#xE709;</span>Launch</button>
+      <button id="tell_home" cmd="squadron.tell" arg-what="home"><span class="icon">&#xE80F;</span>Come home</button>
+    </div>
+    <div class="foot warn" data-if="d.note != ''">{{d.note}}</div>
+    <div class="foot" data-if="d.note == '' && d.picking">Click the ship to attack</div>
+    <div class="foot" data-if="d.note == '' && !d.picking && d.target != ''">Attack: {{d.target}}, or right click a ship</div>
+    <div class="foot" data-if="d.note == '' && !d.picking && d.target == ''">Right click a ship: attack or protect it</div>
+  </div>
+</div>
+</body></rml>

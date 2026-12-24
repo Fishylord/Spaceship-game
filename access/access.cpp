@@ -19,6 +19,7 @@ Access::Access(World& w, Jobs& j) : world(w), jobs(j) {
     register_helm_commands(commands);
     register_weapon_commands(commands);
     register_order_commands(commands);
+    register_squadron_commands(commands);
     register_core_commands();
     provide("/data/ships", [this](std::string_view rest) -> std::optional<Json> {
         Json all = Json::object();
@@ -47,6 +48,28 @@ Access::Access(World& w, Jobs& j) : world(w), jobs(j) {
     provide("/orders", [this](std::string_view) -> std::optional<Json> {
         Json all = Json::array();
         for (const Order& o : world.orders) all.push_back(to_json(order_type(), &o, &world, JsonMode::People));
+        return all;
+    });
+    provide("/squadrons", [this](std::string_view) -> std::optional<Json> {  // every squadron that flies or was told something, by carrier
+        Json all = Json::array();
+        for (const auto& [id, e] : world.ordered()) {
+            const Ship* ship = world.reg.try_get<Ship>(e);
+            const auto type = ship ? world.catalog->ships.find(ship->type) : world.catalog->ships.end();
+            if (type == world.catalog->ships.end() || type->second.hangars.empty()) continue;
+            std::map<u32, std::pair<u64, const Hangar*>> bays;
+            for (const u64 p : world.children(id)) if (const Hangar* h = world.get<Hangar>(p); h && h->index < type->second.hangars.size()) bays[h->index] = {p, h};
+            u32 number = 0;
+            for (const auto& [index, bay] : bays) {
+                const HangarType& kind = type->second.hangars[index];
+                for (u32 k = 0; k < squadrons_in(kind); ++k) {
+                    ++number;
+                    Json craft = Json::array();
+                    for (const auto& [c, ce] : world.ordered()) if (const Berth* b = world.reg.try_get<Berth>(ce); b && b->hangar.id == bay.first && b->home.id == id && b->place / squadron_size(kind) == k) craft.push_back(world.path_of(c));
+                    const Wing* g = world.wing(bay.first, k);
+                    all.push_back({{"ship", world.path_of(id)}, {"squadron", number}, {"hangar", kind.id}, {"order", g ? to_json(wing_type(), g, &world, JsonMode::People)["task"] : Json("hunt")}, {"target", g && g->target.id ? Json(world.path_of(g->target.id)) : Json(nullptr)}, {"craft", std::move(craft)}});
+                }
+            }
+        }
         return all;
     });
     provide("/contacts", [this](std::string_view side) -> std::optional<Json> {  // /contacts/rebel: what that side knows

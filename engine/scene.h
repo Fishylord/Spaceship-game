@@ -16,7 +16,7 @@ struct SceneTurret { u32 index{}; float health_frac = 1, turn_deg{}, raise_deg{}
 struct SceneNet { u64 ship{}; i32 side{}; Vec3 at, normal; float whole{}, quiet_s{}; u32 torn{}, seed{}; bool solid = true; u32 layer{}, under{}; };  // under: how many layers lie below it. torn: a bit for each neighbour that is a hole
 struct SceneScar { u64 ship{}; u32 zone{}, kind{}; Vec3 at, normal; float size_m{}, depth{}, heat{}; double at_s{}; };  // at_s: simulated time of the last hit there
 struct SceneOrder { u64 id{}, target{}; OrderKind kind{}; DVec3 at; bool faces{}; Quat face; float radius_m{}; };
-struct SceneHangar { std::string name; u32 stored{}, out{}, wanted{}; bool lost{}, recall{}, has_doors{}; float doors{}; DoorOrder order{}; };
+struct SceneHangar { std::string name; u32 stored{}, out{}, wanted{}; bool lost{}, recall{}, has_doors{}; float doors{}; DoorOrder order{}; u64 id{}; u32 index{}, squads{}; std::vector<std::pair<WingTask, u64>> wings; };  // wings: the order of each squadron, and whom it is about
 struct SceneContact { u64 id{}; Sight now{}, best{}; std::string name; const ShipType* type{}; DVec3 at, velocity; float error_m{}, age_s{}; };  // what is known of a ship that cannot be seen now. type: null if not known
 struct SceneShip {
     u64 id{};
@@ -42,7 +42,9 @@ struct SceneShip {
     bool inside{};                  // in a hangar, out of sight
     BerthPhase berth{};
     bool asked{};                   // wants to land
-    u64 home{};                     // the ship that carries it
+    u64 home{}, bay{};              // the ship that carries it, and the hangar there
+    u32 place{};                    // in the squadrons of that hangar
+    bool called{}, own_order{};     // it is to come home; it was told something apart from its squadron
     u32 missiles{}, launchers{};    // loaded, and tubes that work
     u32 hangars{};                  // that still work
     bool doors{};                   // of a hangar are open, or opening

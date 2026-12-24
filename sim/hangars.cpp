@@ -117,12 +117,13 @@ void run_hangars(World& w) {
     std::vector<One> hangars;
     std::vector<std::pair<u64, entt::entity>> craft;
     std::map<u64, u32> flying;  // by hangar
+    std::map<u64, std::set<u32>> taken;  // the places in its squadrons
     for (const Rig& r : w.rigs()) {
         const Hull* hull = w.reg.try_get<Hull>(r.e);
         const Ship* s = w.reg.try_get<Ship>(r.e);
         if (!s || !hull) continue;
         if (const Berth* b = w.reg.try_get<Berth>(r.e); b && !hull->destroyed) {
-            if (b->hangar.id && b->home.id) ++flying[b->hangar.id];
+            if (b->hangar.id && b->home.id) { ++flying[b->hangar.id]; taken[b->hangar.id].insert(b->place); }
             if (b->phase != BerthPhase::Out || b->asked) craft.emplace_back(r.id, r.e);
         }
         if (r.hangars.empty()) continue;
@@ -153,7 +154,7 @@ void run_hangars(World& w) {
                 const Transform& at = *w.get<Transform>(o.carrier);
                 landing |= w.reg.get<Ship>(e).side == o.side && length(w.reg.get<Transform>(e).pos_m - at.pos_m) < o.type->radius_m + kSeesComingM;
             } else if (b.hangar.id == o.id && b.phase == BerthPhase::Leaving) passing = true;
-            else if (b.hangar.id == o.id) landing |= b.phase == BerthPhase::Coming || (b.phase == BerthPhase::Inside && !h.recall && b.timer_s < kind.doors_s + 1);
+            else if (b.hangar.id == o.id) landing |= b.phase == BerthPhase::Coming || (b.phase == BerthPhase::Inside && !h.recall && !b.called && b.timer_s < kind.doors_s + 1);
         }
         const u32 leaving = h.lost ? 0 : std::min({h.wanted, h.stored, kind.most_out - std::min(kind.most_out, h.out)});
         const float doors = h.doors, hatch = h.hatch;
@@ -215,7 +216,7 @@ void run_hangars(World& w) {
             w.emit("hangar.landed", carrier, {{"craft", w.path_of(id)}});
             continue;
         }
-        if (h->recall && !manned) { into_store.emplace_back(id, b.hangar.id); continue; }
+        if ((h->recall || b.called) && !manned) { into_store.emplace_back(id, b.hangar.id); continue; }
         if (!free) continue;  // the doors are not open yet
         Tx tx(w);
         make_whole(tx, id);
@@ -243,8 +244,16 @@ void run_hangars(World& w) {
         const auto mouth = mouth_of(w, o.carrier, h);
         if (!h.stored || type == w.catalog->ships.end()) { h.wanted = 0; continue; }
         if (h.out >= kind.most_out || !mouth || !o.free) continue;
+        // The first free place, of the squadrons that are to be filled.
+        const u32 size = squadron_size(kind);
+        u32 place = 0;
+        auto free = [&](bool any) { for (place = 0; place < kind.most_out; ++place) if (!taken[o.id].contains(place) && (any || h.squads >> (place / size) & 1)) return true; return false; };
+        if (h.squads && !free(false)) { h.squads = h.wanted = 0; continue; }
+        if (!h.squads && !free(true)) continue;
+        taken[o.id].insert(place);
         --h.stored;
         --h.wanted;
+        if (!h.wanted) h.squads = 0;
         ++h.out;
         h.wait_s = kind.launch_s;
         std::string name;
@@ -265,7 +274,7 @@ void run_hangars(World& w) {
         Berth& b = tx.edit<Berth>(id);
         b.home = {o.carrier};
         b.hangar = {o.id};
-        b.place = turn % std::max(1u, kind.most_out);
+        b.place = place;
         tx.commit();
         let_go(w, id, *w.find_part<Berth>(id), *mouth, kind, rot, (float(turn % 3) - 1) * type->second.radius_m * 2.4f);
         w.emit("hangar.launched", o.carrier, {{"craft", "/ships/" + name}, {"again", false}});

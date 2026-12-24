@@ -38,6 +38,7 @@ public:
     std::vector<NetCell> net;   // worn and broken patches of shields, in the order they were first worn
     std::vector<Scar> scars;    // what hits have left on hulls, grouped by ship
     std::vector<Order> orders;  // what commanders told ships to do, in the order given
+    std::vector<Wing> wings;    // what squadrons are told, in the order in which they were first told something
     std::vector<Contact> contacts;  // what each side knows of the others, by side and ship
     std::vector<Flash> flashes; // what the last tick's hits and bursts look like; not part of the state
 
@@ -70,6 +71,7 @@ public:
     const Contact* contact(std::string_view side, u64 ship) const;  // null: it knows nothing of it
     Sight sees(std::string_view side, u64 ship) const { const Contact* c = contact(side, ship); return c ? c->now : Sight::None; }
     const Order* order_of(u64 ship) const { for (const Order& o : orders) if (o.ship.id == ship) return &o; return nullptr; }  // the one it carries out
+    Wing* wing(u64 hangar, u32 number);  // null: it was never told anything
     void give(Order o) { o.id = next_shot_++; orders.push_back(o); }
     void launch(Shot shot) { shot.id = next_shot_++; shots.push_back(shot); }
     void send_off(Missile m) { m.id = next_shot_++; missiles.push_back(std::move(m)); }
@@ -119,6 +121,10 @@ void run_orders(World& world);              // takes away what is done; before t
 // Where the ships of a group go so that none is in another's way: `at` is where they are now, `face` which way the group will look.
 enum class Formation : u8 { Keep, Line, Wedge, Wall, Column };
 std::vector<DVec3> formation_places(Formation how, std::span<const float> radii, std::span<const DVec3> at, DVec3 centre, DQuat face);
+DVec3 place_beside(const World& world, u64 ship, u64 kept);  // where it stays while it protects another, in that one's frame
+void run_squadrons(World& world);           // hands their orders to craft that have none; before the orders
+u32 squadrons_in(const HangarType& hangar);
+u32 squadron_size(const HangarType& hangar);
 void run_pilots(World& world, Jobs& jobs);  // ships that fly themselves; before movement, once a tick
 void run_hangars(World& world);             // starting, landing and making ready; at the end of the tick
 // The opening of a hangar and the way out of it, in system axes; nothing if it is lost.
