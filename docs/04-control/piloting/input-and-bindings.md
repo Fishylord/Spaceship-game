@@ -94,6 +94,7 @@ Rules: no global binding uses a modifier. Fighter and Free camera use `LShift` a
 | `0` | Wing: return to carrier | `order` |
 | `L` | In a fighter: ask to land, again to take it back | `hangar` |
 | `H` | On a carrier: send fighters out, or call them home | `hangar` |
+| `Caps` | On a carrier: free the mouse for the [squadron panel](../fleet/squadrons-and-drones.md#built-in-m3), or fly on. `Ctrl` and `Shift` choose there meanwhile and leave the speed alone | `squadron_mouse` |
 | `O` | On a carrier with doors: open the hangar doors, or shut them | `hangar_doors` |
 | `C` | Cycle cockpit, chase | `camera` |
 | `LAlt` | Free look (hold) | `camera` |

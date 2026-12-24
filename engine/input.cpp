@@ -17,7 +17,7 @@ struct SetAxis { std::string axis = "aim"; float sensitivity = 1; };
 
 const std::map<int, std::string>& keys() {
     static const std::map<int, std::string> k = [] {
-        std::map<int, std::string> m{{VK_ESCAPE, "esc"}, {VK_TAB, "tab"}, {VK_SPACE, "space"}, {VK_RETURN, "enter"}, {VK_BACK, "backspace"}, {VK_DELETE, "delete"}, {VK_INSERT, "insert"},
+        std::map<int, std::string> m{{VK_ESCAPE, "esc"}, {VK_TAB, "tab"}, {VK_CAPITAL, "caps"}, {VK_SPACE, "space"}, {VK_RETURN, "enter"}, {VK_BACK, "backspace"}, {VK_DELETE, "delete"}, {VK_INSERT, "insert"},
             {VK_HOME, "home"}, {VK_END, "end"}, {VK_PRIOR, "pageup"}, {VK_NEXT, "pagedown"}, {VK_LEFT, "left"}, {VK_RIGHT, "right"}, {VK_UP, "up"}, {VK_DOWN, "down"},
             {VK_LSHIFT, "lshift"}, {VK_RSHIFT, "rshift"}, {VK_LCONTROL, "lctrl"}, {VK_RCONTROL, "rctrl"}, {VK_LMENU, "lalt"}, {VK_RMENU, "ralt"},
             {VK_OEM_PERIOD, "period"}, {VK_OEM_COMMA, "comma"}, {VK_OEM_MINUS, "minus"}, {VK_OEM_PLUS, "equals"}, {VK_OEM_5, "backslash"}, {VK_OEM_1, "semicolon"}, {VK_OEM_2, "slash"}, {VK_OEM_3, "backquote"},
@@ -333,7 +333,7 @@ void Input::act(const std::string& name, const Json& a, double time_s) {
     else if (special.starts_with("command_")) { if (command_key) command_key(special, a); }
     else if (special == "free_mouse" && camera_.mode == CameraMode::Command) { if (command_key) command_key("command_cancel", a); }
     else if (special == "pause") send(cmd, {{"paused", !scene.paused}}, time_s);
-    else if (special == "free_mouse") mouse_free = !mouse_free;
+    else if (special == "free_mouse" || special == "squadron_mouse") mouse_free = !mouse_free;
     else if (special == "developer_panels") { developer_panels = !developer_panels; mouse_free = developer_panels; }
     else if (special == "free_camera") camera_.toggle_free();
     else if (special == "next_ship") {
@@ -467,7 +467,7 @@ void Input::update(double dt) {
         if (a == actions_.end()) continue;
         newest = std::max(newest, h.since);
         if (a->contains("special")) doing.insert((*a)["special"].get<std::string>());
-        if (a->contains("rate")) rate += (*a)["rate"].value("value", 0.f);
+        if (a->contains("rate") && !(choosing && (input == "key:lctrl" || input == "key:lshift"))) rate += (*a)["rate"].value("value", 0.f);
         if (a->contains("repeat_s") && scene.paused && now >= repeat_at_[name]) { repeat_at_[name] = now + a->value("repeat_s", 0.1); send(a->value("cmd", ""), (*a)["args"], now); }
     }
 

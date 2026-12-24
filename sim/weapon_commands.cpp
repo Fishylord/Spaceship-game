@@ -220,7 +220,15 @@ void register_weapon_commands(CommandRegistry& r) {
         c.apply([](Context& x, const Fly& a) {
             u32 stored = 0;
             bool any = false;
-            for (const u64 p : x.world.children(a.ship.id)) if (Hangar* h = x.world.find_part<Hangar>(p)) { any = true; h->recall = false; h->wanted = h->lost ? 0 : std::min(a.count, h->stored); stored += h->wanted; }
+            for (const u64 p : x.world.children(a.ship.id)) if (Hangar* h = x.world.find_part<Hangar>(p)) {
+                any = true;
+                h->recall = false;
+                h->squads = 0;
+                h->wanted = h->lost ? 0 : std::min(a.count, h->stored);
+                stored += h->wanted;
+                if (!x.dry_run) for (Wing& g : x.world.wings) if (g.hangar.id == p && g.task == WingTask::Home) g.task = WingTask::Hunt;
+                if (!x.dry_run) for (const auto& [id, e] : x.world.ordered()) if (Berth* b = x.world.reg.try_get<Berth>(e); b && b->hangar.id == p) b->called = false;
+            }
             if (!any) return x.dry_run ? ok() : fail("precondition_failed", "This ship has no hangar.", "ship");
             return ok({{"will_leave", stored}});
         });

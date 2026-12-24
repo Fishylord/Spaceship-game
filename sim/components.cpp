@@ -265,6 +265,7 @@ std::deque<ComponentDef> build() {
         t.field("hatch", &Hangar::hatch).range(0, 1).doc("How far the small hatch in its doors is open");
         t.field("idle_s", &Hangar::idle_s).is_derived();
         t.field("order", &Hangar::order).one_of({"auto", "open", "shut"}).doc("auto: the doors open when a craft wants through, and close again");
+        t.field("squads", &Hangar::squads).is_derived();
         t.check_complete<Hangar>();
     }
     {
@@ -276,6 +277,8 @@ std::deque<ComponentDef> build() {
         t.field("from", &Berth::from).is_derived();
         t.field("asked", &Berth::asked).doc("It wants to land: the next hangar of its side within reach takes it in");
         t.field("place", &Berth::place).doc("Its own waiting place in front of the opening");
+        t.field("called", &Berth::called).doc("It is on its way home, to stay there");
+        t.field("own", &Berth::own).doc("It was told something of its own and does not follow its squadron");
         t.check_complete<Berth>();
     }
     {
@@ -410,13 +413,26 @@ const TypeDef& net_cell_type() {
     return type;
 }
 
+const TypeDef& wing_type() {
+    static const TypeDef type = [] {
+        TypeDef t = describe<Wing>("Wing", "The standing order of one squadron of a hangar.");
+        t.field("hangar", &Wing::hangar);
+        t.field("number", &Wing::number).doc("Within its hangar, from 0");
+        t.field("task", &Wing::task).one_of({"hunt", "attack", "protect", "circle", "home"});
+        t.field("target", &Wing::target);
+        t.check_complete<Wing>();
+        return t;
+    }();
+    return type;
+}
+
 const TypeDef& order_type() {
     static const TypeDef type = [] {
         TypeDef t = describe<Order>("Order", "What a commander told a ship to do.");
         t.field("id", &Order::id);
         t.field("ship", &Order::ship);
         t.field("target", &Order::target);
-        t.field("kind", &Order::kind).one_of({"move", "attack", "protect"});
+        t.field("kind", &Order::kind).one_of({"move", "attack", "protect", "circle"});
         t.field("at", &Order::at).in("m").doc("Where to go; for protect the place beside the target, in its frame");
         t.field("faces", &Order::faces);
         t.field("face", &Order::face).doc("How to lie there, if faces");

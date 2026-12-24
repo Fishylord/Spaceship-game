@@ -23,6 +23,14 @@ public:
 
     std::string note() const { return seconds_since_start() < note_until_ ? note_ : ""; }  // for while its panels are away
 
+    // Also for the squadron panel, in the view from the ship.
+    struct Picture { float x, y, far, size; };              // of a ship on the screen
+    std::optional<Picture> picture(DVec3 at, float radius = 0) const;
+    const SceneShip* under(float x, float y) const;         // the ship at a place on the screen
+    std::string doing_of(const SceneShip& s) const;
+    float width() const { return w_; }
+    float height() const { return h_; }
+
     static std::string nice_name(std::string_view path);    // /ships/tie_3: TIE 3
     // Where the pointer lies on a level plane, and how a drag turns into a direction. On their own so that they can be tested.
     static DVec3 on_plane(DVec3 eye, DVec3 way, double height, double farthest);
@@ -39,7 +47,6 @@ private:
         double base = 0, radius = 3000;  // base: height of the ships that are to go
         float yaw = 0, pitch = 0, roll = 0, press_x = 0, press_y = 0;
     };
-    struct Picture { float x, y, far, size; };             // of a ship on the screen
     void open(bool yes);
     void frame(const std::vector<const SceneShip*>& ships);
     void take_tool(Tool t);
@@ -55,16 +62,13 @@ private:
     void publish();
     Json details(const SceneShip& s) const;
     std::string task_of(const SceneShip& s) const;
-    std::string doing_of(const SceneShip& s) const;
     std::string trouble_of(const SceneShip& s) const;
     bool may_order(const SceneShip& s) const { return eyes().empty() || s.side == eyes(); }
     std::vector<const SceneShip*> of_row(const std::string& row) const;  // the ships behind a row of the fleet list
     std::string eyes() const { return battles_.on ? "" : side_; }  // the side a player plays for; empty: spectator, who sees and orders everything
     std::vector<const SceneShip*> chosen() const;          // that still exist
     std::vector<const SceneShip*> led() const;             // of those, the ones that take orders: all of one side
-    const SceneShip* under(float x, float y) const;
     DVec3 way_at(float x, float y) const;
-    std::optional<Picture> picture(DVec3 at, float radius = 0) const;
     bool holding(const char* what) const { return input_.holding.contains(std::string(what) == "command_height" ? "command_add" : what); }
     // drawing
     void line(Panels& p, DVec3 a, DVec3 b, u32 colour, float width, bool dashed = false) const;

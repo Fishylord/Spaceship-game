@@ -53,7 +53,7 @@ powershell -ExecutionPolicy Bypass -File tools/ship/sheet.ps1 -Out runs/piece.pn
 python -X utf8 tools/check_docs.py --write
 ```
 
-7. Run everything. It takes about six minutes; do not touch sources while it builds:
+7. Run everything. It takes about six minutes, so run it in the background; do not touch sources while it builds:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools/check_all.ps1
@@ -116,14 +116,14 @@ Say in plain words what is new and what the user can try, with the key to press.
 
 ## Data
 
-Results of the last full run, in `runs/logs/check_all.txt`:
+A full run as `runs/logs/check_all.txt` shows it. A step after a change of C++ takes longer, since it builds:
 
 ```text
-a9969be 2026-12-24T13:05:10
-dev exit 0, 118 s, runs\logs\check_dev.txt
-release exit 0, 74 s, runs\logs\check_release.txt
-debug exit 0, 121 s, runs\logs\check_debug.txt
-bench exit 0, 49 s, runs\logs\check_bench.txt
+0105179 2026-12-24T11:42:22
+dev exit 0, 85 s, runs\logs\check_dev.txt
+release exit 0, 19 s, runs\logs\check_release.txt
+debug exit 0, 169 s, runs\logs\check_debug.txt
+bench exit 0, 85 s, runs\logs\check_bench.txt
 done, 0 failed
 ```
 

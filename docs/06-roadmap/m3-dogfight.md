@@ -32,7 +32,7 @@ The first real game: X-wings against TIEs, with weapons, shields, damage and sou
 ## Tasks
 
 <!-- steps:start -->
-24 of 61 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+25 of 62 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
 
 ### Engine
 
@@ -101,6 +101,7 @@ The first real game: X-wings against TIEs, with weapons, shields, damage and sou
 - [Orders](../04-control/fleet/orders.md)
   - [x] Order records, queue, move, area, attack, protect, behaviour, fire rules.
 - [Squadrons and drones](../04-control/fleet/squadrons-and-drones.md)
+  - [x] Squadrons of a hangar with standing orders, and the panel to command them.
   - [ ] Pairs, wingman behaviour, quick commands.
 - [Camera](../04-control/piloting/camera.md)
   - [ ] turret camera, transitions, picking.

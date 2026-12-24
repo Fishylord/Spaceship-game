@@ -136,6 +136,7 @@ const std::vector<Rig>& World::rigs() {
 
 void World::step(Jobs& jobs) {
     run_sight(*this);
+    run_squadrons(*this);
     run_orders(*this);
     run_pilots(*this, jobs);
     const auto& all = rigs();
@@ -221,6 +222,12 @@ StateHash World::hash() const {
         h.sections.emplace_back("command", section.digest());
         total.value(h.sections.back().second);
     }
+    if (!wings.empty()) {
+        Hasher section;
+        for (const Wing& g : wings) hash_fields(wing_type(), &g, section);
+        h.sections.emplace_back("squadrons", section.digest());
+        total.value(h.sections.back().second);
+    }
     h.total = total.digest();
     return h;
 }
@@ -245,7 +252,9 @@ Json World::save() const {
     Json told = Json::array(), known = Json::array();
     for (const Order& o : orders) told.push_back(to_json(order_type(), &o, this, JsonMode::Exact));
     for (const Contact& c : contacts) known.push_back(to_json(contact_type(), &c, this, JsonMode::Exact));
-    return {{"orders", std::move(told)}, {"contacts", std::move(known)}, {"format", kSnapshotFormat}, {"tick", tick}, {"seed", seed}, {"next_id", next_id_}, {"entities", std::move(list)}, {"next_shot", next_shot_}, {"shots", std::move(flying)}, {"net", std::move(torn)}, {"scars", std::move(marks)}, {"missiles", std::move(guided)}, {"air", air}};
+    Json groups = Json::array();
+    for (const Wing& g : wings) groups.push_back(to_json(wing_type(), &g, this, JsonMode::Exact));
+    return {{"wings", std::move(groups)}, {"orders", std::move(told)}, {"contacts", std::move(known)}, {"format", kSnapshotFormat}, {"tick", tick}, {"seed", seed}, {"next_id", next_id_}, {"entities", std::move(list)}, {"next_shot", next_shot_}, {"shots", std::move(flying)}, {"net", std::move(torn)}, {"scars", std::move(marks)}, {"missiles", std::move(guided)}, {"air", air}};
 }
 
 std::optional<Error> World::load(const Json& s) {
@@ -276,6 +285,7 @@ std::optional<Error> World::load(const Json& s) {
         for (const auto& v : s.value("missiles", Json::array())) if (auto e = from_json(missile_type(), v, &next.missiles.emplace_back(), nullptr, JsonMode::Exact)) return e;
         next.air = s.value("air", 0.f);
         for (const auto& v : s.value("orders", Json::array())) if (auto e = from_json(order_type(), v, &next.orders.emplace_back(), nullptr, JsonMode::Exact)) return e;
+        for (const auto& v : s.value("wings", Json::array())) if (auto e = from_json(wing_type(), v, &next.wings.emplace_back(), nullptr, JsonMode::Exact)) return e;
         for (const auto& v : s.value("contacts", Json::array())) if (auto e = from_json(contact_type(), v, &next.contacts.emplace_back(), nullptr, JsonMode::Exact)) return e;
         for (const auto& v : s.value("net", Json::array())) if (auto e = from_json(net_cell_type(), v, &next.net.emplace_back(), nullptr, JsonMode::Exact)) return e;
         for (const auto& v : s.value("scars", Json::array())) if (auto e = from_json(scar_type(), v, &next.scars.emplace_back(), nullptr, JsonMode::Exact)) return e;
@@ -301,6 +311,7 @@ void World::become(World& next) {
     scars = std::move(next.scars);
     orders = std::move(next.orders);
     contacts = std::move(next.contacts);
+    wings = std::move(next.wings);
     flashes.clear();
     paths_.clear();
     path_by_id_.clear();
@@ -355,6 +366,9 @@ std::string World::save_bytes() const {
     w.value(u32(contact_type().fields.size()));
     w.value(u32(contacts.size()));
     for (const auto& f : contact_type().fields) for (const Contact& c : contacts) write_field(f, &c, w);
+    w.value(u32(wing_type().fields.size()));
+    w.value(u32(wings.size()));
+    for (const auto& f : wing_type().fields) for (const Wing& g : wings) write_field(f, &g, w);
     return std::move(w.data);
 }
 
@@ -418,6 +432,10 @@ std::optional<Error> World::load_bytes(std::string_view bytes) {
                             if (r.at < r.data.size() && r.value<u32>() == contact_type().fields.size()) {
                                 next.contacts.resize(r.value<u32>());
                                 for (const auto& f : contact_type().fields) for (Contact& c : next.contacts) read_field_bytes(f, &c, r);
+                                if (r.at < r.data.size() && r.value<u32>() == wing_type().fields.size()) {
+                                    next.wings.resize(r.value<u32>());
+                                    for (const auto& f : wing_type().fields) for (Wing& g : next.wings) read_field_bytes(f, &g, r);
+                                }
                             }
                         }
                     }

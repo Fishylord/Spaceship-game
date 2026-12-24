@@ -38,9 +38,31 @@ const ShipType* type_of(const World& w, u64 id) {
 }
 void crew(Pilot& p) { if (p.stance == Stance::None) p.stance = Stance::Hostile; }  // an order brings somebody to carry it out
 void clear(World& w, u64 ship) { std::erase_if(w.orders, [&](const Order& o) { return o.ship.id == ship; }); }
+void own_order(World& w, u64 ship) { if (Berth* b = w.find_part<Berth>(ship)) { b->own = true; b->called = false; } }  // what a commander tells a craft goes before its squadron's order
 bool room_for(const World& w, u64 ship) { return size_t(std::ranges::count_if(w.orders, [&](const Order& o) { return o.ship.id == ship; })) < kMostOrders; }
 
 }  // namespace
+
+DVec3 place_beside(const World& w, u64 ship, u64 target) {
+    const ShipType *type = type_of(w, ship), *kept = type_of(w, target);
+    if (!type || !kept) return {};
+    const Transform& t = *w.get<Transform>(target);
+    // Counts who is there already, so that each gets a place of its own.
+    const u32 small = u32(std::ranges::count_if(w.orders, [&](const Order& o) { const ShipType* k = o.kind == OrderKind::Protect && o.target.id == target && o.ship.id != ship && w.get<Ship>(o.ship.id) ? type_of(w, o.ship.id) : nullptr; return k && k->radius_m <= kGreatM; }));
+    if (type->radius_m > kGreatM) {  // a great ship keeps the side it is on, but near
+        DVec3 beside = rotate(conjugate(normalized(to_double(t.rot))), w.get<Transform>(ship)->pos_m - t.pos_m);
+        const double room = 1.6 * (type->radius_m + kept->radius_m) + 30;
+        beside.y *= 0.5;
+        return beside * (std::clamp(length(beside), room, 3 * room) / std::max(1.0, length(beside)));
+    }
+    if (kept->radius_m > kGreatM) {  // small ones spread round a great one
+        const double turn = small * 2.399963, up = 0.5 - double(small % 7) / 7;
+        return DVec3{std::cos(turn), up, std::sin(turn)} * (kept->radius_m * 1.1 + 150 + 20 * (small % 5));
+    }
+    const u32 pair = small / 2 + 1;  // wingmen: left, right, left, each a little farther back
+    const double step = 2.2 * (type->radius_m + kept->radius_m) + 8;
+    return {(small % 2 ? 1 : -1) * step * pair, 0.15 * step * pair, step * 0.8 * pair};
+}
 
 std::vector<DVec3> formation_places(Formation how, std::span<const float> radii, std::span<const DVec3> at, DVec3 centre, DQuat face) {
     const size_t n = radii.size();
@@ -115,7 +137,7 @@ void run_orders(World& w) {
         if (!w.get<Ship>(o.ship.id) || (hull && hull->destroyed)) return true;
         if (!seen.insert(o.ship.id).second) return false;  // waits for the one before it
         Pilot& p = *w.find_part<Pilot>(o.ship.id);
-        auto over = [&](const char* how, const char* why) { w.emit(how, o.ship.id, {{"kind", o.kind == OrderKind::Move ? "move" : o.kind == OrderKind::Attack ? "attack" : "protect"}, {"why", why}}); return true; };
+        auto over = [&](const char* how, const char* why) { w.emit(how, o.ship.id, {{"kind", o.kind == OrderKind::Move ? "move" : o.kind == OrderKind::Attack ? "attack" : o.kind == OrderKind::Protect ? "protect" : "circle"}, {"why", why}}); return true; };
         auto stay = [&] { p.home = w.get<Transform>(o.ship.id)->pos_m; p.settled = true; p.post_faces = false; };
         if (o.kind == OrderKind::Move) {
             if (!o.done) return false;
@@ -128,7 +150,7 @@ void run_orders(World& w) {
         }
         const Hull* theirs = w.get<Hull>(o.target.id);
         const bool gone = !w.get<Ship>(o.target.id) || (theirs && theirs->destroyed);
-        if (o.kind == OrderKind::Protect) { if (gone) { stay(); return over("order.failed", "lost whom to protect"); } return false; }
+        if (o.kind == OrderKind::Protect || o.kind == OrderKind::Circle) { if (gone) { stay(); return over("order.failed", "lost whom to protect"); } return false; }
         if (gone) { stay(); return over("order.completed", "destroyed"); }
         const Contact* c = w.contact(w.get<Ship>(o.ship.id)->side, o.target.id);
         o.lost_s = c && c->now >= Sight::Track ? 0 : o.lost_s + float(kTickSeconds);
@@ -177,6 +199,7 @@ void register_order_commands(CommandRegistry& r) {
                 if (x.dry_run) continue;
                 Pilot& p = *w.find_part<Pilot>(ids[i]);
                 crew(p);
+                own_order(w, ids[i]);
                 if (!a.queue) clear(w, ids[i]);
                 if (!room_for(w, ids[i])) return fail("precondition_failed", std::format("{} has {} orders already.", w.path_of(ids[i]), kMostOrders), "queue");
                 // Who is sent somewhere stays there: otherwise it would leave at once to hunt.
@@ -206,6 +229,7 @@ void register_order_commands(CommandRegistry& r) {
                 crew(p);
                 if (p.stance == Stance::Passive) p.stance = Stance::Hostile;
                 if (p.fire == FireRule::Hold) p.fire = FireRule::Free;
+                own_order(x.world, id);
                 if (!a.queue) clear(x.world, id);
                 if (!room_for(x.world, id)) return fail("precondition_failed", std::format("{} has {} orders already.", x.world.path_of(id), kMostOrders), "queue");
                 x.world.give({0, {id}, a.target, OrderKind::Attack});
@@ -223,33 +247,14 @@ void register_order_commands(CommandRegistry& r) {
         c.check([](Context& x, const TargetArgs& a) { return ships_known(x, a.ships); });
         c.apply([](Context& x, const TargetArgs& a) {
             World& w = x.world;
-            const ShipType* kept = type_of(w, a.target.id);
-            const Transform& t = *w.get<Transform>(a.target.id);
-            u32 small = u32(std::ranges::count_if(w.orders, [&](const Order& o) { const ShipType* k = o.kind == OrderKind::Protect && o.target.id == a.target.id && w.get<Ship>(o.ship.id) ? type_of(w, o.ship.id) : nullptr; return k && k->radius_m <= kGreatM; }));
             for (const u64 id : ids_of(w, a.ships)) {
                 if (id == a.target.id || x.dry_run) continue;
-                const ShipType* type = type_of(w, id);
-                if (!type || !kept) continue;
                 Pilot& p = *w.find_part<Pilot>(id);
                 crew(p);
                 if (!a.queue) clear(w, id);
                 if (!room_for(w, id)) return fail("precondition_failed", std::format("{} has {} orders already.", w.path_of(id), kMostOrders), "queue");
-                DVec3 beside = rotate(conjugate(normalized(to_double(t.rot))), w.get<Transform>(id)->pos_m - t.pos_m);
-                const double room = 1.6 * (type->radius_m + kept->radius_m) + 30;
-                if (type->radius_m > kGreatM) {  // a great ship keeps the side it is on, but near
-                    beside.y *= 0.5;
-                    beside = beside * (std::clamp(length(beside), room, 3 * room) / std::max(1.0, length(beside)));
-                } else if (kept->radius_m > kGreatM) {  // small ones spread round a great one
-                    const double turn = small * 2.399963, up = 0.5 - double(small % 7) / 7;
-                    beside = DVec3{std::cos(turn), up, std::sin(turn)} * (kept->radius_m * 1.1 + 150 + 20 * (small % 5));
-                    ++small;
-                } else {  // wingmen: left, right, left, each a little farther back
-                    const u32 pair = small / 2 + 1;
-                    const double step = 2.2 * (type->radius_m + kept->radius_m) + 8;
-                    beside = {(small % 2 ? 1 : -1) * step * pair, 0.15 * step * pair, step * 0.8 * pair};
-                    ++small;
-                }
-                w.give({0, {id}, a.target, OrderKind::Protect, beside});
+                own_order(w, id);
+                w.give({0, {id}, a.target, OrderKind::Protect, place_beside(w, id, a.target.id)});
                 w.emit("order.given", id, {{"kind", "protect"}});
             }
             return ok();
@@ -263,6 +268,7 @@ void register_order_commands(CommandRegistry& r) {
         c.apply([](Context& x, const ShipsArgs& a) {
             if (x.dry_run) return ok();
             for (const u64 id : ids_of(x.world, a.ships)) {
+                own_order(x.world, id);
                 clear(x.world, id);
                 Pilot& p = *x.world.find_part<Pilot>(id);
                 crew(p);
@@ -285,6 +291,7 @@ void register_order_commands(CommandRegistry& r) {
         c.apply([](Context& x, const DutyArgs& a) {
             if (x.dry_run) return ok();
             for (const u64 id : ids_of(x.world, a.ships)) {
+                own_order(x.world, id);
                 Pilot& p = *x.world.find_part<Pilot>(id);
                 const Duty now = a.duty == "guard" ? Duty::Guard : a.duty == "hold" ? Duty::Hold : Duty::Hunt;
                 if (now != Duty::Hunt && p.duty == Duty::Hunt && !x.world.order_of(id)) { p.home = x.world.get<Transform>(id)->pos_m; p.settled = true; p.post_faces = false; p.post_m = 0; }

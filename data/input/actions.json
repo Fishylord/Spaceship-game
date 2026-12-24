@@ -32,6 +32,7 @@
   "decoupled": {"help": "Coast: drift cancel off", "group": "Sliding and drifting", "cmd": "helm.set_assist", "special": "decoupled"},
 
   "hangar": {"help": "On a carrier: send fighters out, or call them home", "group": "Ships and view", "cmd": "hangar.launch", "special": "hangar"},
+  "squadron_mouse": {"help": "Free the mouse for the squadron panel, or fly on", "group": "Ships and view", "special": "squadron_mouse"},
   "hangar_doors": {"help": "On a carrier: open or shut the hangar doors", "group": "Ships and view", "cmd": "hangar.doors", "special": "doors"},
   "land": {"help": "In a fighter: ask to land, or never mind", "group": "Ships and view", "cmd": "hangar.land", "special": "land"},
   "next_ship": {"help": "Fly the next ship", "group": "Ships and view", "cmd": "control.take", "special": "next_ship"},

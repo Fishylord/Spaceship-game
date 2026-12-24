@@ -81,6 +81,7 @@ void register_ship_commands(CommandRegistry& r);
 void register_helm_commands(CommandRegistry& r);
 void register_weapon_commands(CommandRegistry& r);
 void register_order_commands(CommandRegistry& r);
+void register_squadron_commands(CommandRegistry& r);
 
 // Gives a ship the parts, mass and handling of its type. Used on spawning, and again when the ship file changes.
 void fit_out(Tx& tx, u64 ship, const ShipType& type);

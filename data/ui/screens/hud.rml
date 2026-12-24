@@ -33,13 +33,12 @@
   <div class="line" data-class-warn="d.short">Engines {{d.alive}} of {{d.engine_count}}<span data-if="d.short">, at their limit</span>  ·  turning {{d.turn_dps | round}}°/s</div>
 </div>
 <div id="left_side">
-<div id="arms_box" data-if="d.mass_kg > 0 && (d.rounds != '' || d.tubes != '' || d.bay != '')">
+<div id="arms_box" data-if="d.mass_kg > 0 && (d.rounds != '' || d.tubes != '')">
   <div data-if="d.rounds != ''" data-class-warn="d.rounds_low">{{d.rounds}}</div>
   <div class="bar" data-if="d.rounds != ''"><div class="fill" data-class-low="d.rounds_low" data-style-width="d.rounds_pct + '%'"></div></div>
   <div data-if="d.tubes != ''">{{d.tubes}}</div>
   <div class="bar" data-if="d.tubes != '' && d.lock_pct > 0"><div class="fill lock" data-style-width="d.lock_pct + '%'"></div></div>
   <div class="dim" data-if="d.tubes != ''" data-class-good="d.tubes_ready">{{d.tubes_state}}</div>
-  <div data-if="d.bay != ''">{{d.bay}}</div>
 </div>
 <div id="guns_box" data-if="d.mass_kg > 0 && d.guns.size > 0">
   <div class="row" data-for="g : d.guns" data-class-off="!g.chosen">
