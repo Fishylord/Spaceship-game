@@ -15,6 +15,9 @@ struct SceneEngine {
 struct SceneTurret { u32 index{}; float health_frac = 1, turn_deg{}, raise_deg{}, turn_dps{}, raise_dps{}, loaded = 1, aim_m{}; TurretState state{}; };
 struct SceneNet { u64 ship{}; i32 side{}; Vec3 at, normal; float whole{}, quiet_s{}; u32 torn{}, seed{}; bool solid = true; u32 layer{}, under{}; };  // under: how many layers lie below it. torn: a bit for each neighbour that is a hole
 struct SceneScar { u64 ship{}; u32 zone{}, kind{}; Vec3 at, normal; float size_m{}, depth{}, heat{}; double at_s{}; };  // at_s: simulated time of the last hit there
+struct SceneOrder { u64 id{}, target{}; OrderKind kind{}; DVec3 at; bool faces{}; Quat face; float radius_m{}; };
+struct SceneHangar { std::string name; u32 stored{}, out{}, wanted{}; bool lost{}, recall{}, has_doors{}; float doors{}; DoorOrder order{}; };
+struct SceneContact { u64 id{}; Sight now{}, best{}; std::string name; const ShipType* type{}; DVec3 at, velocity; float error_m{}, age_s{}; };  // what is known of a ship that cannot be seen now. type: null if not known
 struct SceneShip {
     u64 id{};
     std::string path, side, foe;    // foe: the path of whom its pilot is after
@@ -46,6 +49,11 @@ struct SceneShip {
     bool recalled{};                // its craft are on their way home, to stay
     FireControl fire;
     bool shielded{};
+    std::vector<SceneOrder> orders;  // the first one is being carried out
+    std::vector<SceneHangar> bays;
+    Duty duty{};
+    FireRule fire_rule{};
+    float engines_frac = 1;         // how much of its main thrust still works
     float hull_frac = 1, shield_frac = 0;  // shield: of the weakest facing, 0 without one
 };
 struct SceneShot { DVec3 pos, velocity; u32 colour{}; float length_m{}, width_m{}, age_s{}; };
@@ -73,6 +81,9 @@ struct Scene {
     std::vector<SceneMissile> missiles;
     std::vector<SceneNet> net;
     std::vector<SceneScar> scars;   // grouped by ship
+    std::string eyes;               // the side whose eyes these are: other ships are only here if it sees them. Empty: everything is
+    std::vector<SceneContact> contacts;  // what that side knows of the rest
+    const SceneShip* find(u64 id) const { const auto it = std::ranges::lower_bound(ships, id, {}, &SceneShip::id); return it != ships.end() && it->id == id ? &*it : nullptr; }
     const SceneShip* find(std::string_view path) const {
         for (const auto& s : ships) if (s.path == path) return &s;
         return nullptr;
@@ -111,6 +122,7 @@ public:
     Pose pose(const SceneShip& ship, bool ahead) const; // ahead: guessed forward to now, for the ship being flown; else a tick behind, exact
     std::vector<SceneEvent> take_events();
     std::vector<SceneFlash> take_flashes();
+    void see_as(std::string side) { std::scoped_lock lock(mutex_); eyes_ = std::move(side); }  // from the next state on; empty: everything
     double now() const { return clock_.at; }           // the smooth clock
 
     // The smooth clock, on its own so that it can be tested. Seconds of simulated time, 0 to 1.5 ticks past the newest state.
@@ -128,6 +140,7 @@ private:
     std::unordered_map<u64, std::pair<DVec3, Quat>> before_, now_;  // simulation side: poses of the last two ticks
     u64 tick_ = ~u64(0), seen_event_ = 0;
     std::mutex mutex_;
+    std::string eyes_;
     std::vector<SceneEvent> events_;
     std::vector<SceneFlash> flashes_;
     u32 flash_count_ = 0;

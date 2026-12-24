@@ -21,6 +21,8 @@ public:
     void diamond(float x, float y, float size, u32 colour);
     void path(const std::vector<std::pair<float, float>>& points, u32 colour, float width, bool closed);
     void label(float x, float y, const std::string& text, u32 colour);        // centred
+    void shape(const std::vector<std::pair<float, float>>& points, u32 colour);  // filled
+    void text(float x, float y, const std::string& text, u32 colour, float size, float middle);  // middle: 0 begins at x, 0.5 is centred
     void build(double frame_ms, const Json& gpu_times, const Scene& scene, const std::string& ship);
     void upload(nvrhi::ICommandList* cmd);                                    // fonts and vertices, before drawing
     void draw(nvrhi::ICommandList* cmd, nvrhi::IFramebuffer* target);         // stretches to the size of the target
@@ -33,6 +35,7 @@ private:
     Shaders& shaders_;
     Access& access_;
     ImGuiContext* context_{};
+    void* lettering_{};                                                       // the font of the player's screens
     nvrhi::SamplerHandle sampler_;
     nvrhi::BindingLayoutHandle layout_;
     nvrhi::BufferHandle vertices_, indices_;

@@ -27,8 +27,10 @@ void SceneFeed::write() {  // simulation thread
     s.speed = access_.clock.speed;
     s.achieved = access_.clock.achieved;
     s.catalog = w.catalog;
+    { std::scoped_lock lock(mutex_); s.eyes = eyes_; }
     size_t n = 0;
     std::unordered_map<u64, size_t> where;
+    std::unordered_map<u64, float> thrust;
     for (const auto& [id, e] : w.ordered()) {
         const Ship* ship = w.reg.try_get<Ship>(e);
         if (ship) {
@@ -80,6 +82,11 @@ void SceneFeed::write() {  // simulation thread
             o.home = berth ? berth->home.id : 0;
             o.missiles = o.launchers = o.hangars = 0;
             o.recalled = false;
+            o.orders.clear();
+            o.bays.clear();
+            o.engines_frac = 1;
+            o.duty = pilot ? pilot->duty : Duty::Hunt;
+            o.fire_rule = pilot ? pilot->fire : FireRule::Free;
             if (o.wreck) for (u32 k = 0; k < o.type->turrets.size(); ++k) if (!o.now.gone.has(o.type->turrets[k].zone)) {  // the turrets on a piece went with it
                 SceneTurret lost;
                 lost.index = k;
@@ -106,7 +113,12 @@ void SceneFeed::write() {  // simulation thread
         } else if (const Launcher* tube = w.reg.try_get<Launcher>(e)) {
             if (const auto owner = where.find(w.reg.get<Parent>(e).owner.id); owner != where.end() && tube->health_frac > 0) { s.ships[owner->second].missiles += tube->loaded; ++s.ships[owner->second].launchers; }
         } else if (const Hangar* bay = w.reg.try_get<Hangar>(e)) {
-            if (const auto owner = where.find(w.reg.get<Parent>(e).owner.id); owner != where.end() && !bay->lost) { ++s.ships[owner->second].hangars; s.ships[owner->second].recalled |= bay->recall; }
+            if (const auto owner = where.find(w.reg.get<Parent>(e).owner.id); owner != where.end()) {
+                SceneShip& o = s.ships[owner->second];
+                const HangarType* kind = bay->index < o.type->hangars.size() ? &o.type->hangars[bay->index] : nullptr;
+                o.bays.push_back({kind ? kind->id : "", bay->stored, bay->out, bay->wanted, bay->lost, bay->recall, kind && kind->doors_s > 0, bay->doors, bay->order});
+                if (bay->lost) continue;
+                ++s.ships[owner->second].hangars; s.ships[owner->second].recalled |= bay->recall; }
         } else if (const Engine* engine = w.reg.try_get<Engine>(e)) {
             const auto owner = where.find(w.reg.get<Parent>(e).owner.id);
             const Gimbal* gimbal = w.reg.try_get<Gimbal>(e);
@@ -115,9 +127,22 @@ void SceneFeed::write() {  // simulation thread
             SceneEngine one{engine->pos_m, to_float(swung(*engine, gimbal)), engine->output_frac, engine->force_max_n, engine->thruster};
             if (!one.thruster) for (const EngineType& t : o.type->engines) if (!t.thruster && t.pos_m == engine->pos_m) { one.radius_m = t.radius_m; one.glow = t.glow; break; }
             o.engines.push_back(one);
+            if (!one.thruster) { float& most = thrust[o.id]; const float had = most * o.engines_frac; most += engine->force_max_n; o.engines_frac = (had + engine->force_max_n * (engine->enabled ? engine->health_frac : 0)) / std::max(1.f, most); }
         }
     }
     s.ships.resize(n);
+    for (const Order& one : w.orders) if (const auto of = where.find(one.ship.id); of != where.end()) s.ships[of->second].orders.push_back({one.id, one.target.id, one.kind, one.at, one.faces, one.face, one.radius_m});
+    // What the eyes cannot see is not in the picture at all, so nothing that draws, sounds or points at ships has to think of it.
+    s.contacts.clear();
+    if (!s.eyes.empty()) {
+        for (const Contact& c : w.contacts) {
+            const auto of = where.find(c.ship.id);
+            if (c.side != s.eyes || c.now >= Sight::Track || of == where.end()) continue;
+            const SceneShip& o = s.ships[of->second];
+            s.contacts.push_back({c.ship.id, c.now, c.best, c.best == Sight::Known ? o.path : "", c.best == Sight::Known ? o.type : nullptr, c.at, c.velocity_mps, c.error_m, c.age_s});
+        }
+        std::erase_if(s.ships, [&](const SceneShip& o) { return o.side != s.eyes && !o.wreck && w.sees(s.eyes, o.id) < Sight::Track; });
+    }
     s.shots.clear();
     for (const Shot& one : w.shots) if (const WeaponType* t = w.catalog->weapon(one.weapon)) s.shots.push_back({one.pos_m, one.velocity_mps, t->colour, t->length_m, t->width_m, float(one.age * kTickSeconds)});
     size_t flying = 0;
@@ -145,6 +170,7 @@ void SceneFeed::write() {  // simulation thread
         if (!under || under->id != c.ship.id) { const auto o = std::ranges::find(s.ships, c.ship.id, &SceneShip::id); under = o == s.ships.end() ? nullptr : &*o; }
         Vec3 at = c.at;  // a mark on a door moves with it
         if (u32 door = 0; under && !under->type->doors.empty() && under->type->door_in(c.zone, &door)) at = under->type->door_place(door, under->now)(at);
+        if (!under) continue;
         s.scars.push_back({c.ship.id, c.zone, c.kind, at, c.normal, c.size_m, c.depth, c.heat, double(c.tick) * kTickSeconds});
     }
     s.net.clear();
@@ -154,6 +180,7 @@ void SceneFeed::write() {  // simulation thread
         if (c.ship.id != whose) { whose = c.ship.id; shield = w.get<Shield>(whose); }
         u32 torn = 0;
         if (c.solid) for (int i = 0; i < 6; ++i) if (const NetCell* next = w.patch(c.ship.id, c.side, c.q + kNetWays[i][0], c.r + kNetWays[i][1], c.layer); next && !next->solid) torn |= 1u << i;
+        if (!s.eyes.empty() && !std::as_const(s).find(c.ship.id)) continue;
         s.net.push_back({c.ship.id, c.side, c.at, c.normal, c.whole, c.quiet_s, torn, (u32(c.q) * 7u + u32(c.r) * 13u + u32(c.layer) * 5u) & 31u, c.solid, u32(c.layer), shield && shield->layers > u32(c.layer) ? shield->layers - 1 - u32(c.layer) : 0});
     }
     if (ticked && !w.flashes.empty()) {
@@ -194,6 +221,7 @@ void SceneFeed::write() {  // simulation thread
         else if (e->type == "helm.saturated") text = "The engines cannot give what you ask";
         else if (e->type == "data.reloaded" && e->tick > 0) text = "Ship files reloaded";
         else if (e->type == "data.load_failed") text = "A ship file has a mistake: " + e->data.value("message", "");
+        if (!text.empty() && e->type == "ship.destroyed" && !s.eyes.empty()) if (const u64 id = w.id_of(e->subject); where.contains(id) && !std::as_const(s).find(id)) continue;  // nobody saw it
         if (!text.empty()) fresh.push_back({e->type, e->subject, std::move(text)});
     }
     if (!access_.events().empty()) seen_event_ = access_.events().back().id;

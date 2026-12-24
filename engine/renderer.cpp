@@ -25,7 +25,7 @@ ViewConstants constants_of(const View& v, float width, float height, Vec3 streak
     put(c.right, right, tan_y * width / height);
     put(c.up, up, tan_y);
     put(c.forward, forward, kNear);
-    put(c.grid, {wrap(v.pos.x, 1000), float(std::clamp(v.pos.y, -1e7, 1e7)), wrap(v.pos.z, 1000)}, 1);
+    put(c.grid, {wrap(v.pos.x, 10000), float(std::clamp(v.pos.y, -1e7, 1e7)), wrap(v.pos.z, 10000)}, 1);
     put(c.dust, {wrap(v.pos.x, kDustBox), wrap(v.pos.y, kDustBox), wrap(v.pos.z, kDustBox)}, kDustBox);
     put(c.streak, streak, 0);
     c.size_px[0] = width;
@@ -48,7 +48,7 @@ Json spread(const std::deque<float>& values) {
 
 Renderer::Renderer(Gpu& gpu, Access& access, SceneFeed& feed, Window* window, bool speakers)
     : gpu_(gpu), access_(access), feed_(feed), window_(window), shaders_(gpu, access), graph_(gpu), picture_graph_(gpu), camera_(access, feed), input_(access, feed, camera_), ui_(gpu, shaders_, access),
-      panels_(gpu, shaders_, access), meshes_(gpu), viewer_(access, feed), battles_(access, feed, input_, camera_), sounds_(access, feed, speakers) {
+      panels_(gpu, shaders_, access), meshes_(gpu), viewer_(access, feed), battles_(access, feed, input_, camera_), commander_(access, feed, input_, camera_, battles_), sounds_(access, feed, speakers) {
     auto* d = gpu_.device();
     nvrhi::BindingLayoutDesc l;
     l.visibility = nvrhi::ShaderType::All;
@@ -107,8 +107,8 @@ Renderer::Renderer(Gpu& gpu, Access& access, SceneFeed& feed, Window* window, bo
     const auto attribute = [](const char* name, nvrhi::Format f, size_t offset, size_t stride) { return nvrhi::VertexAttributeDesc().setName(name).setFormat(f).setOffset(u32(offset)).setElementStride(u32(stride)); };
     // Ships are drawn twice: first only their depth, then their light where nothing is in front. Light costs rays, so it pays to work it out once.
     // One that has lost zones needs its own first pass, which leaves out what is gone.
-    for (const char* name : {"ship_depth", "ship_depth_cut", "ship"}) shaders_.add({name, std::string_view(name) == "ship_depth_cut" ? "hull_depth.slang" : "ship.slang", [this, behind, attribute, light = std::string_view(name) == "ship", cut = std::string_view(name) == "ship_depth_cut"](nvrhi::GraphicsPipelineDesc& p, nvrhi::IDevice* dev, nvrhi::IShader* vs) {
-        behind(p, !light);
+    for (const char* name : {"ship_depth", "ship_depth_cut", "ship", "hologram"}) shaders_.add({name, std::string_view(name) == "ship_depth_cut" ? "hull_depth.slang" : std::string_view(name) == "hologram" ? "hologram.slang" : "ship.slang", [this, behind, glow, attribute, holo = std::string_view(name) == "hologram", light = std::string_view(name) == "ship" || std::string_view(name) == "hologram", cut = std::string_view(name) == "ship_depth_cut"](nvrhi::GraphicsPipelineDesc& p, nvrhi::IDevice* dev, nvrhi::IShader* vs) {
+        if (holo) glow(p); else behind(p, !light);
         if (light) p.renderState.depthStencilState.depthFunc = nvrhi::ComparisonFunc::GreaterOrEqual;
         else { if (!cut) p.PS = nullptr; p.renderState.blendState.targets[0].setColorWriteMask(nvrhi::ColorMask(0)); }
         p.bindingLayouts = {ship_layout_};
@@ -165,6 +165,7 @@ Renderer::Renderer(Gpu& gpu, Access& access, SceneFeed& feed, Window* window, bo
     access_.publish("/render/device", gpu_.adapter());
 
     viewer_.model_facts = [this](const std::string& id) { const Json all = meshes_.list(); return all.contains(id) ? all[id] : Json::object(); };
+    ui_.catalog = [this] { return feed_.scene().catalog; };
     viewer_.opened = [this] { input_.lose_focus(); };
     using K = CommandKind;
     {
@@ -325,6 +326,31 @@ void Renderer::add_ships(const View& view, const SceneShip* shown, float height_
     }
 }
 
+// The ships a commander is about to put somewhere, as light. After the real ones in the same list of copies.
+void Renderer::add_holograms(const View& view, float height_px, float tan_y) {
+    for (const Commander::Ghost& g : commander_.ghosts()) {
+        const Vec3 at = to_float(g.at - view.pos), x = rotate(g.rot, {1, 0, 0}), y = rotate(g.rot, {0, 1, 0}), z = rotate(g.rot, {0, 0, 1});
+        const float size = g.type->radius_m / std::max(length(at), 0.1f) * height_px / tan_y;
+        if (size < 2) continue;
+        const Meshes::Ship& model = meshes_.of(*g.type, cmd_);
+        const Meshes::Mesh& mesh = model.detailed && size > 14 ? model.close : model.solid;
+        auto add = [&](u32 part, Vec3 px, Vec3 py, Vec3 pz, Vec3 place) {
+            if (!mesh.parts[part].indices || instances_.size() >= kMaxInstances) return;
+            holograms_.push_back({&mesh, part, u32(instances_.size()), 1, mesh.parts[part].first_index, mesh.parts[part].indices, false});
+            instances_.push_back({{{px.x, py.x, pz.x, place.x}, {px.y, py.y, pz.y, place.y}, {px.z, py.z, pz.z, place.z}}, {g.colour.x, g.colour.y, g.colour.z, 0}, {0, 0, 0, 0}});
+        };
+        add(0, x, y, z, at);
+        for (u32 i = 0; i < g.type->doors.size(); ++i) add(mesh.of_door[i], x, y, z, at);
+        if (size > 60) for (const TurretType& u : g.type->turrets) {
+            const Quat turn = normalized(g.rot * turret_rotation(u.up, u.heading_deg));
+            const Vec3 place = at + rotate(g.rot, u.pos_m);
+            const u32 part = mesh.of_kind[u.kind];
+            if (!part || std::max(length(mesh.parts[part].low), length(mesh.parts[part].high)) / std::max(1.f, length(place)) * height_px / tan_y < 3) continue;
+            add(part, rotate(turn, {1, 0, 0}), rotate(turn, {0, 1, 0}), rotate(turn, {0, 0, 1}), place);
+        }
+    }
+}
+
 // What hits have left on hulls. Fixed to the ship, and glowing until it has cooled.
 void Renderer::add_marks(const View& view, float height_px, float tan_x, float tan_y) {
     marks_.clear();
@@ -390,7 +416,7 @@ void Renderer::add_effects(const View& view, std::vector<Flame>& flames) {
 
     const double now = scene.paused ? double(scene.tick) * kTickSeconds : feed_.now(), past = now - double(scene.tick) * kTickSeconds;
     const SceneShip* own = scene.find(input_.ship);
-    const DVec3 ride = own && camera_.mode != CameraMode::Free ? own->velocity : DVec3{};
+    const DVec3 ride = own && camera_.mode != CameraMode::Free && camera_.mode != CameraMode::Command ? own->velocity : DVec3{};
     for (const SceneShot& s : scene.shots) {
         // Bolts leave our own guns where the ship is drawn, guessed ahead, and arrive where others are drawn, a tick behind.
         const double lag = scene.paused ? 0 : std::min(1.0, s.age_s / 0.3) * kTickSeconds;
@@ -573,8 +599,10 @@ void Renderer::add_scene(Graph& graph, Tex target, const View& view, bool viewer
 
     // The dust streaks with the speed of the ship we ride on.
     Vec3 streak;
-    if (const SceneShip* s = scene.find(input_.ship); s && !viewer && !scene.paused && camera_.mode != CameraMode::Free) streak = to_float(s->velocity * (-1.0 / 90));
+    if (const SceneShip* s = scene.find(input_.ship); s && !viewer && !scene.paused && camera_.mode != CameraMode::Free && camera_.mode != CameraMode::Command) streak = to_float(s->velocity * (-1.0 / 90));
+    const bool above = commander_.on() && !viewer && view.pos == camera_.view().pos && view.rot == camera_.view().rot;
     ViewConstants v = constants_of(view, w, h, streak);
+    if (above) { v.grid[1] = float(std::clamp(view.pos.y - commander_.plane_m(), -1e7, 1e7)); v.grid[3] = 2; }
     const SceneShip* shown = viewer ? viewer_.ship(seconds_since_start()) : nullptr;
     if (shown) {
         viewer_.table(part_boxes_, first_zone_, first_turret_);
@@ -591,6 +619,8 @@ void Renderer::add_scene(Graph& graph, Tex target, const View& view, bool viewer
     if (!viewer) add_marks(view, h, v.right[3], v.up[3]);
     if (!viewer || shown) add_ships(view, shown, h, v.right[3], v.up[3], *draws);
     else { instances_.clear(); ray_instances_.clear(); }
+    holograms_.clear();
+    if (above) add_holograms(view, h, v.up[3]);
     if (!viewer) add_effects(view, flames);
     add_lamps(view, shown, flames);
     if (!metal_) metal_ = make_metal(gpu_.device(), cmd_);
@@ -656,6 +686,27 @@ void Renderer::add_scene(Graph& graph, Tex target, const View& view, bool viewer
     std::vector<Tex> seen = {colour, depth};
     seen.insert(seen.end(), hurt.begin(), hurt.end());
     graph.add({"ships", seen, {colour, depth}, [=](nvrhi::ICommandList* cmd) { ships(cmd, true); }});
+    // Holograms: first only how near they are, so that only their front shows, then their light.
+    if (!holograms_.empty()) graph.add({"holograms", {colour, depth}, {colour, depth}, [=, this, &graph, list = holograms_](nvrhi::ICommandList* cmd) {
+        auto* frame = graph.framebuffer(colour, depth);
+        nvrhi::BindingSetDesc b;
+        b.bindings = {nvrhi::BindingSetItem::PushConstants(0, sizeof(ViewConstants)), nvrhi::BindingSetItem::RayTracingAccelStruct(0, world_rays_), nvrhi::BindingSetItem::StructuredBuffer_SRV(1, part_buffer_),
+                      nvrhi::BindingSetItem::Texture_SRV(2, no_marks_), nvrhi::BindingSetItem::StructuredBuffer_SRV(3, zone_buffer_), nvrhi::BindingSetItem::Texture_SRV(4, no_marks_), nvrhi::BindingSetItem::Texture_SRV(5, no_marks_),
+                      nvrhi::BindingSetItem::Texture_SRV(6, metal_), nvrhi::BindingSetItem::StructuredBuffer_SRV(7, lamp_buffer_), nvrhi::BindingSetItem::Sampler(0, tiled_)};
+        const nvrhi::BindingSetHandle set = gpu_.device()->createBindingSet(b, ship_layout_);
+        for (const char* shader : {"ship_depth", "hologram"}) for (const Draw& i : list) {
+            nvrhi::GraphicsState state;
+            state.pipeline = shaders_.pipeline(shader, frame);
+            state.framebuffer = frame;
+            state.bindings = {set};
+            state.vertexBuffers = {{i.mesh->vertices, 0, 0}, {instance_buffer_, 1, 0}};
+            state.indexBuffer = {i.mesh->indices, nvrhi::Format::R32_UINT, 0};
+            state.viewport.addViewportAndScissorRect(nvrhi::Viewport(w, h));
+            cmd->setGraphicsState(state);
+            cmd->setPushConstants(&v, sizeof v);
+            cmd->drawIndexed(nvrhi::DrawArguments().setVertexCount(i.indices).setStartIndexLocation(i.first_index).setStartVertexLocation(i.mesh->parts[i.part].first_vertex).setInstanceCount(i.count).setStartInstanceLocation(i.first));
+        }
+    }});
     graph.add({"glow", {colour, depth}, {colour}, [=, this, count = u32(flames.size())](nvrhi::ICommandList* cmd) {
         if (viewer) return;
         start(cmd, "grid", true);
@@ -719,6 +770,11 @@ void Renderer::handle_input(double dt) {
             if (hold) { if (e.kind != InputEvent::MousePlace && e.kind != InputEvent::Text) input_.feed(e); continue; }
             // The pointer is free: screens first, since they are on top, then panels, then the keys that still make sense.
             const bool used = ui_.feed(e) || panels_.feed(e);
+            if (commander_.on()) {  // the view from above: what the panels leave over chooses ships and places them
+                if (e.kind == InputEvent::MousePlace || !used || (e.kind == InputEvent::Button && !e.down)) commander_.feed(e, used);
+                if (e.kind == InputEvent::Key && (!used || !e.down)) input_.feed(e);
+                continue;
+            }
             if (e.kind == InputEvent::Key && (!used || !e.down)) input_.feed(e);
             if (e.kind == InputEvent::Button && e.down && e.code == 0 && !used) input_.mouse_free = false;  // clicking the view flies again
         }
@@ -727,6 +783,13 @@ void Renderer::handle_input(double dt) {
     panels_.visible = input_.developer_panels && !viewer_.on && !battles_.on;
     ui_.ship = input_.ship;
     battles_.update();
+    commander_.update(viewer_.on ? 0 : dt, float(gpu_.width()), float(gpu_.height()));
+    // Its panels take the place of the flight display.
+    const bool commands = commander_.on() && !viewer_.on;
+    ui_.set("command", commands && !commander_.hidden);
+    if (commands && ui_.open("hud")) { had_hud_ = true; ui_.set("hud", false); }
+    else if (!commander_.on() && commanding_ && had_hud_) { had_hud_ = false; if (!viewer_.on) ui_.set("hud", true); }
+    commanding_ = commander_.on();
 }
 
 // The aim point, the nose and where the ship is really going. Drawn each frame from the newest mouse position.
@@ -806,7 +869,8 @@ void Renderer::draw_markers() {
             }
         return;
     }
-    const SceneShip* own = scene.find(input_.ship);
+    if (commander_.on()) commander_.draw(panels_);
+    const SceneShip* own = commander_.on() ? nullptr : scene.find(input_.ship);
     if (own && camera_.mode != CameraMode::Free) {
         const Pose p = feed_.pose(*own, true);
         const Vec3 nose = forward_of(p.rot);
@@ -863,7 +927,7 @@ void Renderer::draw_markers() {
         }
     }
     std::vector<std::pair<float, float>> taken;  // so that labels never lie on top of each other
-    for (const SceneShip& o : scene.ships) {
+    if (!commander_.on()) for (const SceneShip& o : scene.ships) {
         if (o.path == input_.ship || o.wreck || o.inside) continue;
         const Vec3 d = to_float(feed_.pose(o, false).pos - view.pos);
         const u32 team = battles_.colour_of(o.side);
@@ -899,18 +963,21 @@ void Renderer::draw_markers() {
         if (!target && o.type->radius_m < 60 && far > 2500) continue;  // the mark is enough
         taken.emplace_back(middle, y);
         if (target) taken.emplace_back(middle, y + 18 * s);
-        panels_.label(middle, y, std::format("{}  {}{}", o.path.substr(o.path.rfind('/') + 1), distance, o.destroyed ? "  lost" : ""), o.destroyed ? 0x70dbe6f0u : (team & 0xffffff) | (target ? 0xff000000u : 0xd0000000u));
+        panels_.label(middle, y, std::format("{}  {}{}", Commander::nice_name(o.path), distance, o.destroyed ? "  lost" : ""), o.destroyed ? 0x70dbe6f0u : (team & 0xffffff) | (target ? 0xff000000u : 0xd0000000u));
         if (target) {
-            std::string state = o.destroyed ? "destroyed" : std::format("shield {:.0f}%  hull {:.0f}%", 100 * o.shield_frac, 100 * o.hull_frac);
-            if (!o.destroyed && !o.turrets.empty()) state += std::format("  turrets {} of {}", std::ranges::count_if(o.turrets, [](const SceneTurret& t) { return t.health_frac > 0; }), o.turrets.size());
+            const bool secret = !scene.eyes.empty() && o.side != scene.eyes;  // a commander sees from outside only
+            std::string state = o.destroyed ? "destroyed" : secret ? "" : std::format("shield {:.0f}%  hull {:.0f}%", 100 * o.shield_frac, 100 * o.hull_frac);
+            if (!o.destroyed && !secret && !o.turrets.empty()) state += std::format("  turrets {} of {}", std::ranges::count_if(o.turrets, [](const SceneTurret& t) { return t.health_frac > 0; }), o.turrets.size());
             panels_.label(middle, y + 18 * s, state, 0xffdbe6f0);
         }
     }
     std::string clock;
-    if (scene.paused) clock = "Paused";
+    if (commander_.on()) {}  // its panels say so
+    else if (scene.paused) clock = "Paused";
     else if (std::abs(scene.speed - 1) > 1e-6 || std::abs(scene.achieved - scene.speed) > 0.05 * scene.speed + 0.03) clock = std::format("{:g}x ({:.2f} actual)", scene.speed, scene.achieved);
     if (!clock.empty()) panels_.label(w * 0.5f, 18 * s, clock, 0xffffffff);
-    if (window_ && !window_->holding_mouse()) panels_.label(w * 0.5f, 42 * s, "Mouse free: click the view or press Esc to fly", 0xffdbe6f0);
+    if (commander_.on()) {}
+    else if (window_ && !window_->holding_mouse()) panels_.label(w * 0.5f, 42 * s, "Mouse free: click the view or press Esc to fly", 0xffdbe6f0);
     else if (input_.decoupled()) panels_.label(w * 0.5f, 42 * s, "Decoupled", 0xff47b3ff);
     else if (input_.drifting()) panels_.label(w * 0.5f, 42 * s, "Drift", 0xff47b3ff);
 
@@ -918,7 +985,10 @@ void Renderer::draw_markers() {
     for (auto& e : feed_.take_events()) {
         const bool own = !input_.ship.empty() && e.subject.starts_with(input_.ship) && (e.subject.size() == input_.ship.size() || e.subject[input_.ship.size()] == '/');
         if (own) sounds_.event(e.type);
-        if (own || e.subject.empty() || e.type == "ship.destroyed") messages_.emplace_back(now + 5, std::move(e.text));
+        if (!own && !e.subject.empty() && e.type != "ship.destroyed") continue;
+        if (e.type == "ship.destroyed") e.text = Commander::nice_name(e.subject) + " destroyed";
+        std::erase_if(messages_, [&](const auto& m) { return m.second == e.text; });  // said again: only once on the screen
+        messages_.emplace_back(now + 5, std::move(e.text));
     }
     while (!messages_.empty() && (messages_.front().first < now || messages_.size() > 6)) messages_.pop_front();
     float y = h * 0.14f;

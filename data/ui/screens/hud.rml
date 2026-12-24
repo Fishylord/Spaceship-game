@@ -1,46 +1,39 @@
 <rml><head><title>Flight</title><link type="text/rcss" href="../base.rcss"/>
 <style>
-#speed_box { left: 34%; bottom: 40dp; width: 330dp; }
-#state_box { right: 32%; bottom: 40dp; width: 310dp; }
-.big { font-size: 46dp; font-weight: bold; margin-right: 8dp; }
-.fill.back { background-color: #ffb347; }
-#hint { position: absolute; right: 24dp; bottom: 16dp; color: #8ea3b5; }
-.bar { width: 100%; margin: 8dp 0dp; }
-#left_side { position: absolute; left: 24dp; bottom: 40dp; width: 520dp; }
-#guns_box { position: relative; width: 480dp; font-size: 20dp; }
-#guns_box .row { padding: 2dp 0dp; }
-#guns_box .gun { width: 210dp; }
-#guns_box .state { white-space: nowrap; }
-#guns_box .bar { width: 70dp; height: 8dp; margin: 0dp 10dp 0dp 0dp; }
-#guns_box .fill { height: 8dp; }
-.off { opacity: 0.45; }
-#arms_box { position: relative; width: 380dp; margin-bottom: 8dp; }
-.fill.low { background-color: #ff6a4a; }
-.fill.lock { background-color: #7ae05c; }
-.good { color: #7ae05c; }
-#incoming { position: absolute; left: 0dp; right: 0dp; top: 26%; text-align: center; color: #ff624a; font-size: 26dp; font-weight: bold; }
+/* No boxes: figures stand on a soft shade that fades away upwards, so that the view stays open. */
+#shade { position: absolute; left: 0dp; right: 0dp; bottom: 0dp; height: 190dp; decorator: vertical-gradient(#05080c00 #05080cb8); }
+.fill.back { background-color: #ffb454; } .fill.lock { background-color: #6fd08c; }
+#speed_box { position: absolute; left: 50%; bottom: 30dp; width: 360dp; margin-left: -370dp; }
+#state_box { position: absolute; left: 50%; bottom: 30dp; width: 360dp; margin-left: 10dp; }
+.big { font-size: 50dp; color: #ffffff; margin-right: 8dp; }
+#speed_box .bar { margin: 6dp 0dp; }
+.vital { display: flex; align-items: center; margin-top: 7dp; font-size: 17dp; } .vital .k { width: 62dp; color: #8ea2b3; } .vital .bar { flex: 1; } .vital .v { width: 56dp; text-align: right; color: #eaf1f6; }
+.line { font-size: 17dp; color: #a9bac8; margin-top: 6dp; }
+#left_side { position: absolute; left: 30dp; bottom: 30dp; width: 420dp; }
+#arms_box { margin-bottom: 14dp; font-size: 18dp; } #arms_box .bar { width: 260dp; height: 4dp; margin: 4dp 0dp 8dp 0dp; } #arms_box .fill { height: 4dp; }
+#guns_box { font-size: 16dp; } #guns_box .row { padding: 2dp 0dp; } #guns_box .gun { width: 190dp; color: #eaf1f6; } #guns_box .state { white-space: nowrap; color: #8ea2b3; }
+#guns_box .bar { width: 64dp; height: 4dp; margin-right: 12dp; } #guns_box .fill { height: 4dp; }
+.off { opacity: 0.4; }
+#incoming { position: absolute; left: 0dp; right: 0dp; top: 26%; text-align: center; color: #ff6a55; font-size: 26dp; }
 #berth { position: absolute; left: 0dp; right: 0dp; top: 72%; text-align: center; color: #ffffff; }
+#hint { position: absolute; right: 30dp; bottom: 30dp; text-align: right; font-size: 16dp; color: #8ea2b3; }
 </style></head>
 <body data-model="hud" q-source="/ships/{ship}/panel" q-rate="30">
-<div class="panel" id="speed_box" data-if="d.mass_kg > 0">
-  <div><span class="big" id="speed">{{d.shown_mps}}</span> <span class="dim">m/s of {{d.limit_mps | round}}</span></div>
+<div id="shade" data-if="d.mass_kg > 0"></div>
+<div id="speed_box" data-if="d.mass_kg > 0">
+  <div><span class="big" id="speed">{{d.shown_mps}}</span><span class="dim">m/s of {{d.limit_mps | round}}</span></div>
   <div class="bar"><div class="fill" data-class-back="d.backwards" data-style-width="d.throttle_pct + '%'"></div></div>
-  <div class="dim"><span id="throttle">{{d.throttle}}</span><span data-if="d.fuel_pct > 0">, fuel {{d.fuel_pct | round}}%</span></div>
+  <div class="line"><span id="throttle">{{d.throttle}}</span><span data-if="d.fuel_pct > 0">  ·  fuel {{d.fuel_pct | round}}%</span></div>
 </div>
-<div class="panel" id="state_box" data-if="d.mass_kg > 0">
-  <div data-if="d.drift_cancel">Drift cancel on</div>
-  <div class="warn" data-if="!d.drift_cancel">Drift cancel off: you coast</div>
-  <div data-if="d.weapon != ''">{{d.weapon}}</div>
-  <div class="dim" data-if="d.weapon != '' && d.adjust">Fire adjustment on</div>
-  <div class="warn" data-if="d.weapon != '' && !d.adjust">Fire adjustment off</div>
-  <div data-if="d.locked">Locked: {{d.target}}</div>
-  <div class="dim">Shield {{d.shield_pct | round}}%, hull {{d.hull_pct | round}}%</div>
-  <div class="dim">{{d.accel_mps2 | round}} m/s², turning {{d.turn_dps | round}}°/s</div>
-  <div class="dim" data-if="!d.short">Engines {{d.alive}} of {{d.engine_count}}</div>
-  <div class="warn" data-if="d.short">Engines {{d.alive}} of {{d.engine_count}}, at their limit</div>
+<div id="state_box" data-if="d.mass_kg > 0">
+  <div class="vital"><div class="k">Shield</div><div class="bar"><div class="fill shield" data-style-width="d.shield_pct + '%'"></div></div><div class="v">{{d.shield_pct | round}}%</div></div>
+  <div class="vital"><div class="k">Hull</div><div class="bar"><div class="fill" data-class-low="d.hull_pct < 35" data-style-width="d.hull_pct + '%'"></div></div><div class="v">{{d.hull_pct | round}}%</div></div>
+  <div class="line" data-if="d.weapon != ''">{{d.weapon}}<span data-if="d.locked">  ·  {{d.target}} locked</span><span class="warn" data-if="!d.adjust">  ·  no fire adjustment</span></div>
+  <div class="line warn" data-if="!d.drift_cancel">Drift cancel off: you coast</div>
+  <div class="line" data-class-warn="d.short">Engines {{d.alive}} of {{d.engine_count}}<span data-if="d.short">, at their limit</span>  ·  turning {{d.turn_dps | round}}°/s</div>
 </div>
 <div id="left_side">
-<div class="panel" id="arms_box" data-if="d.mass_kg > 0 && (d.rounds != '' || d.tubes != '' || d.bay != '')">
+<div id="arms_box" data-if="d.mass_kg > 0 && (d.rounds != '' || d.tubes != '' || d.bay != '')">
   <div data-if="d.rounds != ''" data-class-warn="d.rounds_low">{{d.rounds}}</div>
   <div class="bar" data-if="d.rounds != ''"><div class="fill" data-class-low="d.rounds_low" data-style-width="d.rounds_pct + '%'"></div></div>
   <div data-if="d.tubes != ''">{{d.tubes}}</div>
@@ -48,7 +41,7 @@
   <div class="dim" data-if="d.tubes != ''" data-class-good="d.tubes_ready">{{d.tubes_state}}</div>
   <div data-if="d.bay != ''">{{d.bay}}</div>
 </div>
-<div class="panel" id="guns_box" data-if="d.mass_kg > 0 && d.guns.size > 0">
+<div id="guns_box" data-if="d.mass_kg > 0 && d.guns.size > 0">
   <div class="row" data-for="g : d.guns" data-class-off="!g.chosen">
     <div class="gun">{{g.name}}</div><div class="bar"><div class="fill" data-style-width="g.load_pct + '%'"></div></div><div class="state">{{g.on}} of {{g.all}} on, range {{g.range_found_pct | round}}%</div>
   </div>
@@ -57,5 +50,5 @@
 </div>
 <div id="incoming" data-if="d.mass_kg > 0 && d.incoming != ''">{{d.incoming}}</div>
 <div id="berth" data-if="d.mass_kg > 0 && d.berth != ''">{{d.berth}}</div>
-<div id="hint">F1 shows all keys</div>
+<div id="hint">Tab: command  ·  F1: keys</div>
 </body></rml>

@@ -1,66 +1,36 @@
 <rml><head><title>Battle</title><link type="text/rcss" href="../base.rcss"/>
 <style>
-#setup { left: 24dp; top: 24dp; width: 470dp; }
-#fleet { right: 24dp; top: 24dp; width: 720dp; }
-#controls { left: 50%; bottom: 24dp; width: 1080dp; margin-left: -540dp; display: flex; align-items: center; padding: 12dp; }
-#controls button { flex: 1; margin: 0dp 5dp; padding: 7dp 0dp; }
-h2 { display: block; font-size: 21dp; color: #8ea3b5; margin: 12dp 0dp 4dp 0dp; }
-.tabs { display: flex; } .tabs button { flex: 1; margin-right: 5dp; padding: 4dp 0dp; font-size: 21dp; }
-button.pick { display: block; text-align: left; margin: 3dp 0dp; padding: 5dp 12dp; background-color: #14212d; border-color: #14212d; }
-button.pick:hover { background-color: #2f5069; }
-button.on, button.pick.on { background-color: #2d6da3; border-color: #58b7ff; }
-button.go { background-color: #2c6b45; border-color: #58c98a; }
-button.go:hover { background-color: #38875a; }
-#add { display: block; margin-top: 14dp; padding: 9dp 0dp; font-weight: bold; }
-.types { overflow-y: auto; max-height: 392dp; }
-.dot { display: inline-block; width: 14dp; height: 14dp; border-radius: 7dp; margin-right: 10dp; vertical-align: middle; }
-.scenes { overflow-y: auto; max-height: 150dp; }
-.ships { overflow-y: auto; max-height: 960dp; }
-.ship { display: flex; align-items: center; padding: 4dp 0dp; border-bottom: 1dp #1b2a38; font-size: 20dp; }
-.ship button { font-size: 19dp; padding: 3dp 9dp; margin-left: 5dp; }
-.who { width: 235dp; } .what { font-size: 17dp; color: #8ea3b5; } .state { width: 110dp; text-align: right; margin-right: 6dp; font-size: 18dp; }
-.stance { width: 84dp; } .lost { opacity: 0.45; } .tally { display: inline-block; margin-right: 22dp; }
+#setup { left: 24dp; top: 80dp; width: 372dp; }
+.types { overflow-y: auto; max-height: 470dp; }
+.type { display: flex; align-items: center; padding: 3dp 10dp; margin-bottom: 2dp; background-color: #ffffff07; text-align: left; border-left: 3dp transparent; }
+.type:hover { background-color: #ffffff17; }
+.type.on { background-color: #2b7fc04d; border-left-color: #4fb4ff; }
+.type img { width: 88dp; height: 36dp; margin-right: 12dp; image-color: #9fc4e2; }
+.type .t { font-size: 18dp; color: #eaf1f6; } .type .c { font-size: 16dp; color: #7d90a1; }
+.teams { display: flex; } .teams button { flex: 1; margin-right: 2dp; padding: 7dp 0dp; font-size: 17dp; } .teams .dot { margin-right: 7dp; }
+#add { display: block; margin-top: 16dp; padding: 11dp 0dp; font-size: 22dp; }
+.scenes { overflow-y: auto; max-height: 138dp; } .scenes button.pick { font-size: 17dp; padding: 5dp 12dp; }
+.foot { margin-top: 12dp; }
+#begin { position: absolute; left: 50%; top: 84dp; width: 300dp; margin-left: -150dp; padding: 13dp 0dp; font-size: 24dp; pointer-events: auto; }
 </style></head>
 <body data-model="battle" q-source="/battle" q-rate="5">
 <div class="panel" id="setup" data-if="d.open">
-  <h1>Add ships</h1>
-  <div class="types"><button class="pick" data-for="t : d.types" data-class-on="t.on" data-attr-id="'type_' + t.id" cmd="battle.choose" data-attr-arg-type="t.id">{{t.name}} <span class="dim">{{t.class}}</span></button></div>
+  <h2 style="margin-top: 0dp;">Ship</h2>
+  <div class="types"><button class="type" data-for="t : d.types" data-class-on="t.on" data-attr-id="'type_' + t.id" cmd="battle.choose" data-attr-arg-type="t.id"><img data-attr-src="'ship:' + t.id"/><div><div class="t">{{t.name}}</div><div class="c">{{t.class}}</div></div></button></div>
   <h2>Team</h2>
-  <div><button class="pick" data-for="t : d.teams" data-class-on="t.on" data-attr-id="'team_' + t.id" cmd="battle.choose" data-attr-arg-side="t.id"><span class="dot" data-style-background-color="t.colour"></span>{{t.name}}</button></div>
-  <h2>Its pilot is</h2>
+  <div class="teams"><button data-for="t : d.teams" data-class-on="t.on" data-attr-id="'team_' + t.id" cmd="battle.choose" data-attr-arg-side="t.id"><span class="dot" data-style-background-color="t.colour"></span>{{t.short}}</button></div>
+  <h2>Pilot</h2>
   <div class="tabs"><button data-for="s : d.stances" data-class-on="s.on" data-attr-id="'stance_' + s.id" cmd="battle.choose" data-attr-arg-stance="s.id">{{s.name}}</button></div>
   <h2>How many</h2>
   <div class="tabs"><button data-for="c : d.counts" data-class-on="c.on" data-attr-id="'count_' + c.n" cmd="battle.choose" data-attr-arg-count="c.n">{{c.n}}</button></div>
   <h2>Distance between the teams</h2>
   <div class="tabs"><button data-for="c : d.distances" data-class-on="c.on" data-attr-id="'apart_' + c.m" cmd="battle.choose" data-attr-arg-apart_m="c.m">{{c.name}}</button></div>
-  <button class="go" id="add" cmd="battle.add">Add</button>
+  <button class="on" id="add" cmd="battle.add">Add</button>
   <h2>Or load a scene</h2>
   <div class="scenes"><button class="pick" data-for="s : d.scenes" data-class-on="s.on" data-attr-id="'scene_' + s.id" cmd="scene.load" data-attr-arg-name="s.id">{{s.name}}</button></div>
+  <div class="tabs foot"><button id="save_scene" cmd="scene.save" arg-name="my_battle">Save</button><button class="danger" id="clear" cmd="battle.clear">Clear all</button></div>
+  <div class="dim small" data-if="d.note != ''">{{d.note}}</div>
 </div>
-<div class="panel" id="fleet" data-if="d.open">
-  <h1>Ships {{d.total}}</h1>
-  <div class="row"><span class="tally" data-for="t : d.teams"><span class="dot" data-style-background-color="t.colour"></span>{{t.ships}}</span></div>
-  <div class="ships">
-    <div class="ship" data-for="s : d.ships" data-class-lost="s.lost">
-      <span class="dot" data-style-background-color="s.colour"></span>
-      <div class="who">{{s.id}}<div class="what">{{s.doing}}</div></div>
-      <div class="state">{{s.state}}<div class="what">{{s.shield}}</div></div>
-      <button data-attr-id="'side_' + s.id" cmd="battle.next_side" data-attr-arg-ship="s.path">Team</button>
-      <button class="stance" data-attr-id="'mind_' + s.id" cmd="battle.next_stance" data-attr-arg-ship="s.path">{{s.stance}}</button>
-      <button data-attr-id="'watch_' + s.id" cmd="battle.watch" data-attr-arg-ship="s.path">Watch</button>
-      <button data-if="s.can_fly" data-attr-id="'fly_' + s.id" cmd="battle.fly" data-attr-arg-ship="s.path">Fly</button>
-      <button class="danger" data-attr-id="'remove_' + s.id" cmd="ship.despawn" data-attr-arg-ship="s.path">Remove</button>
-    </div>
-  </div>
-  <div class="dim" data-if="d.more > 0">and {{d.more}} more</div>
-  <div class="dim" data-if="d.total == 0">Nothing here yet. Choose a ship on the left and press Add.</div>
-</div>
-<div class="panel" id="controls" data-if="d.open">
-  <button class="go" id="start" cmd="battle.start"><span data-if="d.running">Hold</span><span data-if="!d.running">Start</span></button>
-  <button id="restart" cmd="battle.restart" data-if="d.started">Back to start</button>
-  <button id="show_all" cmd="battle.show_all">Show all</button>
-  <button id="save_scene" cmd="scene.save" arg-name="my_battle">Save</button>
-  <button class="danger" id="clear" cmd="battle.clear">Clear</button>
-  <button id="close_battle" cmd="battle.open" arg-toggle="true">Close (F9)</button>
-</div>
+<button class="go" id="begin" data-if="d.open && d.total > 0 && !d.running" cmd="battle.start"><span data-if="!d.fighting">Start battle</span><span data-if="d.fighting">Go on</span></button>
+<button id="restart" class="panel" style="left: 50%; top: 148dp; width: 300dp; margin-left: -150dp; padding: 8dp 0dp; font-size: 18dp;" data-if="d.open && d.fighting" cmd="battle.restart">Back to the start</button>
 </body></rml>

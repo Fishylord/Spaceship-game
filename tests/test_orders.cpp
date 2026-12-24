@@ -1,5 +1,6 @@
 // Orders of a commander, and what each side sees.
 #include "access/loop.h"
+#include "engine/command.h"
 #include "tests/shared.h"
 
 #include <doctest/doctest.h>
@@ -192,6 +193,53 @@ TEST_CASE("orders and contacts are saved, and go on the same way") {
         two.ticks(300);
         CHECK(two.world.hash().total == again.world.hash().total);
     }
+}
+
+TEST_CASE("the pointer finds its place on the plane, and a drag its direction") {
+    const DVec3 eye{0, 1000, 0};
+    const DVec3 at = Commander::on_plane(eye, normalized(DVec3{0, -1, -1}), 200, 1e5);
+    CHECK(at.y == 200);
+    CHECK(at.z == doctest::Approx(-800));
+    // At the horizon and above it the place stays at the farthest distance instead of jumping behind the eye.
+    for (const double up : {-1e-6, 0.0, 0.5}) {
+        const DVec3 far = Commander::on_plane(eye, normalized(DVec3{1, up, 0}), 200, 5000);
+        CHECK(far.x == doctest::Approx(5000));
+        CHECK(far.y == 200);
+    }
+    CHECK(Commander::on_plane({0, -500, 0}, normalized(DVec3{0, 1, -1}), 0, 1e5).z == doctest::Approx(-500));  // from below
+    CHECK(Commander::yaw_to({}, {0, 0, -10}) == doctest::Approx(0));
+    CHECK(Commander::yaw_to({}, {10, 0, 0}) == doctest::Approx(90));
+    CHECK(Commander::nice_name("/ships/isd_imperial_2") == "Star Destroyer 2");
+    CHECK(Commander::nice_name("/ships/x_wing_11") == "X-wing 11");
+    CHECK(Commander::nice_name("/ships/red_1") == "Red 1");
+    CHECK(Commander::nice_name("/ships/tie_4") == "TIE 4");
+}
+
+TEST_CASE("a commander's picture has no ship that his side does not see, and says what is known of it") {
+    Fleet f;
+    SceneFeed feed(f.access);
+    f.ship("x_wing_t65b", "me", "a", {}, "none");
+    f.ship("tie_ln", "near", "b", {0, 0, -6000}, "none");
+    f.ship("tie_ln", "weak", "b", {60000, 0, 0}, "none");
+    f.ship("tie_ln", "far", "b", {-90000, 0, 0}, "none");
+    f.ticks(20);
+    feed.begin_frame(1);
+    CHECK(feed.scene().ships.size() == 4);
+    feed.see_as("a");
+    f.ticks(20);
+    feed.begin_frame(2);
+    const Scene& s = feed.scene();
+    CHECK(s.ships.size() == 2);
+    CHECK(s.find("/ships/near") != nullptr);
+    CHECK(s.find("/ships/far") == nullptr);
+    REQUIRE(s.contacts.size() == 1);
+    CHECK(s.contacts[0].type == nullptr);  // only a signal: neither its type nor its name
+    CHECK(s.contacts[0].name.empty());
+    CHECK(s.contacts[0].error_m > 1000);
+    feed.see_as("");
+    f.ticks(1);
+    feed.begin_frame(3);
+    CHECK(feed.scene().ships.size() == 4);
 }
 
 TEST_CASE("orders that make no sense are refused with a reason") {

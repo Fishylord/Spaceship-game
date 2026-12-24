@@ -2,6 +2,7 @@
 // with the camera, the keys and the screens.
 #pragma once
 #include "engine/battles.h"
+#include "engine/command.h"
 #include "engine/graph.h"
 #include "engine/image.h"
 #include "engine/input.h"
@@ -21,6 +22,7 @@ public:
     Input& input() { return input_; }
     Ui& ui() { return ui_; }
     Battles& battles() { return battles_; }
+    Commander& commander() { return commander_; }
     Sounds& sounds() { return sounds_; }
     std::optional<Image> take_picture(u32 width, u32 height, bool ui, const View& view);
 
@@ -36,6 +38,7 @@ private:
     void add_scene(Graph& graph, Tex target, const View& view, bool viewer, std::vector<Flame>& flames);
     double missile_lag(const SceneMissile& m) const;
     void add_ships(const View& view, const SceneShip* shown, float height_px, float tan_x, float tan_y, std::vector<Draw>& draws);
+    void add_holograms(const View& view, float height_px, float tan_y);
     void add_marks(const View& view, float height_px, float tan_x, float tan_y);
     void add_lamps(const View& view, const SceneShip* shown, const std::vector<Flame>& flames);
     void add_effects(const View& view, std::vector<Flame>& flames);
@@ -56,6 +59,9 @@ private:
     Meshes meshes_;
     Viewer viewer_;
     Battles battles_;
+    Commander commander_;
+    std::vector<Draw> holograms_;                            // where the commander would put ships
+    bool had_hud_ = false, commanding_ = false;
     Sounds sounds_;
     nvrhi::BufferHandle part_buffer_;                        // what the viewer colours: boxes in the ship's frame
     std::vector<PartBox> part_boxes_;

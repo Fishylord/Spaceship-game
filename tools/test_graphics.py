@@ -180,11 +180,39 @@ try:
     for cmd, args in (("battle.open", {}), ("battle.clear", {}), ("battle.choose", {"type": "x_wing_t65b", "side": "rebel", "stance": "hostile", "count": 15}), ("battle.add", {}),
                       ("battle.choose", {"type": "yt1300_falcon", "side": "empire", "stance": "hostile", "count": 15}), ("battle.add", {}), ("battle.start", {}), ("sim.set_speed", {"factor": 8})): run(cmd, args)
     seen = set()
+    check("starting the fight puts the set-up away and leaves the view from above", wait(lambda: value("/ui")["screens"] == ["command"] and value("/camera")["mode"] == "command")[0], (value("/ui")["screens"], value("/camera")["mode"]))
     def dodged():
         seen.update(s["doing"].split(" ")[0] for s in value("/battle")["ships"])
         return "dodging" in seen
     check("30 fighters fight while the battle screen lists them", wait(dodged, 15)[0], seen)
-    for cmd, args in (("sim.set_speed", {"factor": 1}), ("battle.clear", {}), ("ui.close", {"screen": "battle"})): run(cmd, args)
+    for cmd, args in (("sim.set_speed", {"factor": 1}), ("battle.clear", {})): run(cmd, args)
+    # Orders with the mouse: choose, place with a direction, add to the route from a height, attack; then through the eyes of one side.
+    for name, kind, side, forward in (("cap", "isd_imperial_1", "empire", 0), ("foe", "mc_cruiser", "rebel", 30000)):
+        run("ship.spawn", {"type": kind, "id": name, "side": side, "at": {"right_m": 0, "up_m": 0, "fwd_m": forward}})
+    run("sim.pause", {"paused": False})
+    look = lambda name: run("command.look", {"ship": f"/ships/{name}", "away_m": 5000, "yaw_deg": 0, "pitch_deg": -60})
+    mouse = lambda x, y, button="none", act="move": run("command.mouse", {"x": x, "y": y, "button": button, "act": act})
+    key = lambda name, on=1: run("input.inject", {"input": f"key:{name}", "value": on, "ticks": 36000})
+    kinds = lambda: [o["kind"] for o in value("/orders")]
+    wait(lambda: value("/battle")["total"] == 2); time.sleep(0.6)  # clearing the battle moves the camera a moment later
+    look("cap"); mouse(0.5, 0.5, "left", "click")
+    chosen, _ = wait(lambda: value("/command")["one"]["name"] == "Cap")
+    mouse(0.6, 0.5); mouse(0.6, 0.5, "right", "press"); mouse(0.7, 0.5)
+    glow = picture(); mouse(0.7, 0.5, "right", "release")
+    first, _ = wait(lambda: value("/orders"))
+    check("a click chooses, the right button places and turns", chosen and first and first[0]["faces"] and abs(first[0]["face"]["yaw_deg"] - 90) < 2, first)
+    key("lctrl"); key("m"); mouse(0.6, 0.6); key("lshift"); mouse(0.6, 0.4); key("lshift", 0); mouse(0.6, 0.4, "left", "click"); key("lctrl", 0); key("m", 0); key("esc"); key("esc", 0)
+    route, _ = wait(lambda: len(value("/orders")) == 2)
+    check("Ctrl adds to the route, and Shift sets the height", route and value("/orders")[1]["at"]["up_m"] > 300, value("/orders"))
+    look("foe"); mouse(0.5, 0.5, "right", "click")
+    check("the right button on an enemy attacks", wait(lambda: kinds() == ["attack"])[0], value("/orders"))
+    run("command.set_view", {"side": "empire"})
+    limited, _ = wait(lambda: len(value("/command")["fleets"]) == 2 and "hull" not in (run("command.select", {"ships": "/ships/foe"}) and value("/command")["one"]))
+    check("a commander sees an enemy from outside only, and cannot fly it", limited and not run("control.take", {"paths": "/ships/foe"})["ok"], value("/command")["one"])
+    run("ship.set_kinematics", {"ship": "/ships/foe", "at": {"right_m": 0, "up_m": 0, "fwd_m": 400000}})
+    check("what is too far away leaves the picture", wait(lambda: len(value("/command")["fleets"]) == 1 and value("/command")["contacts"])[0], value("/command")["fleets"])
+    check("the panels of the command view have no mistakes", not value("/ui")["errors"], value("/ui")["errors"])
+    for cmd, args in (("command.set_view", {"side": ""}), ("battle.clear", {}), ("command.open", {"toggle": True})): run(cmd, args)
     picture(); time.sleep(1)  # so that the numbers include every size of picture taken so far
     memory = value("/render/stats/memory")
     for _ in range(40): picture()

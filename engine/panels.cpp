@@ -18,6 +18,7 @@ Panels::Panels(Gpu& gpu, Shaders& shaders, Access& access) : gpu_(gpu), shaders_
     io.BackendRendererName = "ssg_nvrhi";
     const fs::path font = "C:/Windows/Fonts/segoeui.ttf";
     if (fs::exists(font)) io.Fonts->AddFontFromFileTTF(font.string().c_str(), 18);
+    if (const fs::path nicer = "C:/Windows/Fonts/bahnschrift.ttf"; fs::exists(nicer)) lettering_ = io.Fonts->AddFontFromFileTTF(nicer.string().c_str(), 18);
     ImGui::StyleColorsDark();
     auto& s = ImGui::GetStyle();
     s.WindowRounding = 4;
@@ -91,12 +92,20 @@ void Panels::path(const std::vector<std::pair<float, float>>& points, u32 colour
     for (const auto& [x, y] : points) p.emplace_back(x, y);
     ImGui::GetBackgroundDrawList()->AddPolyline(p.data(), int(p.size()), colour, closed ? ImDrawFlags_Closed : 0, width);
 }
-void Panels::label(float x, float y, const std::string& text, u32 colour) {
-    const ImVec2 size = ImGui::CalcTextSize(text.c_str());
-    auto* d = ImGui::GetBackgroundDrawList();
-    d->AddText({x - size.x * 0.5f + 1, y + 1}, colour & 0xff000000u, text.c_str());
-    d->AddText({x - size.x * 0.5f, y}, colour, text.c_str());
+void Panels::shape(const std::vector<std::pair<float, float>>& points, u32 colour) {
+    std::vector<ImVec2> p;
+    for (const auto& [x, y] : points) p.emplace_back(x, y);
+    ImGui::GetBackgroundDrawList()->AddConcavePolyFilled(p.data(), int(p.size()), colour);
 }
+void Panels::text(float x, float y, const std::string& text, u32 colour, float size, float middle) {
+    ImFont* font = lettering_ ? static_cast<ImFont*>(lettering_) : ImGui::GetFont();
+    const ImVec2 wide = font->CalcTextSizeA(size, 1e6f, 0, text.c_str());
+    auto* d = ImGui::GetBackgroundDrawList();
+    const ImVec2 at{std::round(x - wide.x * middle), std::round(y)};
+    d->AddText(font, size, {at.x + 1, at.y + 1}, (colour >> 24) * 3 / 4 << 24, text.c_str());
+    d->AddText(font, size, at, colour, text.c_str());
+}
+void Panels::label(float x, float y, const std::string& text_, u32 colour) { text(x, y, text_, colour, 18, 0.5f); }
 
 // Everything about one ship's engines, straight from the simulation's own copy, with kill buttons.
 void Panels::ship_window(const Scene& scene, const std::string& path) {

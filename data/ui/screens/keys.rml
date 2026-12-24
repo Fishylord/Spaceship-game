@@ -1,8 +1,8 @@
 <rml><head><title>Keys</title><link type="text/rcss" href="../base.rcss"/>
 <style>
-#keys { left: 50%; top: 6%; width: 1120dp; margin-left: -560dp; }
-.columns { display: flex; } .column { flex: 1; margin-right: 20dp; } .key { flex: 0 0 190dp; color: #58b7ff; }
-.title { font-weight: bold; margin-top: 12dp; padding-bottom: 3dp; border-bottom: 1dp #2d465a; }
+#keys { left: 50%; top: 6%; width: 1240dp; margin-left: -620dp; max-height: 86%; overflow-y: auto; font-size: 18dp; }
+.columns { display: flex; } .column { flex: 1; margin-right: 20dp; } .key { flex: 0 0 190dp; color: #4fb4ff; }
+.title { color: #f2f7fb; margin-top: 12dp; padding-bottom: 3dp; border-bottom: 1dp #ffffff14; }
 </style></head>
 <body data-model="keys" q-source="/input/bindings" q-rate="2">
 <div class="panel" id="keys">

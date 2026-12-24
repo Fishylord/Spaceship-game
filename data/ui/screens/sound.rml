@@ -3,13 +3,12 @@
 #sound { left: 50%; top: 12%; width: 620dp; margin-left: -310dp; }
 .name { flex: 0 0 230dp; } .bar { flex: 1; margin: 0dp 12dp; } .percent { flex: 0 0 64dp; text-align: right; }
 .row button { flex: 0 0 44dp; padding: 3dp 0dp; }
-.modes { display: flex; margin-top: 14dp; } .modes button { flex: 1; margin-right: 6dp; padding: 6dp 0dp; }
-button.on { background-color: #2d6da3; border-color: #58b7ff; }
+.modes { display: flex; margin-top: 14dp; } .modes button { flex: 1; margin-right: 2dp; padding: 7dp 0dp; }
 #mute { display: block; margin-top: 14dp; padding: 8dp 0dp; }
 </style></head>
 <body data-model="sound" q-source="/audio" q-rate="8">
 <div class="panel" id="sound">
-  <h1>Sound <span class="dim">F2 closes this, M turns it off</span></h1>
+  <h1>Sound <span class="dim">F2 closes this, F3 turns it off</span></h1>
   <div class="row" data-for="b : d.buses">
     <div class="name">{{b.name}}</div>
     <button data-attr-id="'less_' + b.id" cmd="audio.set_mix" data-attr-arg-bus="b.id" data-attr-arg-gain_frac="b.less">-</button>

@@ -1,18 +1,32 @@
-body { font-family: "Segoe UI"; font-size: 24dp; color: #dbe6f0; width: 100%; height: 100%; pointer-events: none; }
-div, p, h1 { display: block; }
-.panel { position: absolute; background-color: #0a121ce0; border: 1dp #2d465a; border-radius: 6dp; padding: 18dp; pointer-events: auto; }
-h1 { font-size: 28dp; font-weight: bold; margin-bottom: 10dp; }
-.dim { color: #8ea3b5; }
+/* The look every screen shares: dark glass without frames, one accent colour, small quiet headings, and figures that stand out. */
+body { font-family: "Bahnschrift"; font-size: 21dp; color: #d8e2ea; width: 100%; height: 100%; pointer-events: none; }
+div, p, h1, h2 { display: block; }
+.panel { position: absolute; background-color: #090e14e0; padding: 18dp 20dp; pointer-events: auto; }
+h1 { font-size: 27dp; margin-bottom: 10dp; color: #f2f7fb; }
+h2 { font-size: 16dp; color: #7d90a1; margin: 18dp 0dp 7dp 0dp; text-transform: uppercase; letter-spacing: 1.5dp; }
+.dim { color: #7d90a1; }
+.small { font-size: 17dp; }
+.icon { font-family: "Segoe Fluent Icons"; }
 .row { display: flex; align-items: center; padding: 3dp 0dp; }
-.bar { height: 14dp; background-color: #1b2a38; }
-.fill { height: 14dp; background-color: #58b7ff; }
-button { display: inline-block; padding: 3dp 14dp; background-color: #22384a; border: 1dp #3d5f7a; border-radius: 4dp; text-align: center; }
-button:hover { background-color: #2f5069; }
-button:active { background-color: #42708f; }
-button.danger { border-color: #a4583d; background-color: #40251d; }
-button.danger:hover { background-color: #6b3626; }
-.warn { color: #ffb347; }
-scrollbarvertical { width: 10dp; margin-left: 10dp; }
-scrollbarvertical slidertrack { background-color: #16222e; }
-scrollbarvertical sliderbar { background-color: #3d5f7a; border-radius: 4dp; min-height: 30dp; }
+.grow { flex: 1; }
+.bar { height: 6dp; background-color: #ffffff17; }
+.fill { height: 6dp; background-color: #d8e2ea; }
+.fill.shield { background-color: #4fb4ff; }
+.fill.low { background-color: #ff6a55; }
+button { display: inline-block; padding: 6dp 14dp; background-color: #ffffff0f; text-align: center; transition: background-color 0.1s; }
+button:hover { background-color: #ffffff24; color: #ffffff; }
+button:active { background-color: #4fb4ff66; }
+button.on, button.pick.on { background-color: #2b7fc0; color: #ffffff; }
+button.go { background-color: #2f8f5b; color: #ffffff; }
+button.go:hover { background-color: #3aac6e; }
+button.danger:hover { background-color: #a8402f; }
+button.pick { display: block; text-align: left; margin: 2dp 0dp; padding: 7dp 12dp; background-color: #ffffff08; }
+button.pick:hover { background-color: #ffffff1c; }
+.tabs { display: flex; } .tabs button { flex: 1; margin-right: 2dp; padding: 7dp 0dp; font-size: 18dp; }
+.dot { display: inline-block; width: 11dp; height: 11dp; margin-right: 10dp; }
+.good { color: #6fd08c; } .warn { color: #ffb454; } .bad { color: #ff6a55; }
+scrollbarvertical { width: 5dp; margin-left: 6dp; }
+scrollbarvertical slidertrack { background-color: #ffffff0a; }
+scrollbarvertical sliderbar { background-color: #ffffff30; min-height: 30dp; }
+scrollbarvertical sliderbar:hover { background-color: #ffffff60; }
 scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0dp; height: 0dp; }
