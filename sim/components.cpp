@@ -342,7 +342,7 @@ std::deque<ComponentDef> build() {
         auto& t = add<Pilot>(all, "Pilot", "Who flies the ship when the player does not.");
         t.field("stance", &Pilot::stance).one_of({"none", "neutral", "hostile", "passive"}).doc("neutral: fights only those who hit it. passive: runs away and shoots back");
         t.field("manned", &Pilot::manned).doc("The player has the controls");
-        t.field("doing", &Pilot::doing).one_of({"waiting", "closing", "attacking", "breaking_off", "fleeing", "looking_back", "dodging", "landing"});
+        t.field("doing", &Pilot::doing).one_of({"waiting", "closing", "attacking", "breaking_off", "fleeing", "looking_back", "dodging", "landing", "moving", "holding", "searching"});
         t.field("foe", &Pilot::foe).doc("Whom it fights or runs from");
         t.field("hit_by", &Pilot::hit_by);
         t.field("angry_at", &Pilot::angry_at).doc("The side that hit it");
@@ -361,6 +361,11 @@ std::deque<ComponentDef> build() {
         t.field("spot", &Pilot::spot).in("m").doc("Where on it, in the foe's frame");
         t.field("spot_run", &Pilot::spot_run).is_derived();
         t.field("missile_wait_s", &Pilot::missile_wait_s).doc("Until it sends off more missiles");
+        t.field("duty", &Pilot::duty).one_of({"hunt", "guard", "hold"}).doc("hunt: goes after any enemy. guard: fights near its post (home) and comes back. hold: stays there and only shoots");
+        t.field("fire", &Pilot::fire).one_of({"free", "answer", "hold"}).doc("answer: shoots only at a side that hit it. hold: only at missiles");
+        t.field("post_m", &Pilot::post_m).in("m").doc("How far round its post it guards; 0: the usual distance");
+        t.field("post_faces", &Pilot::post_faces);
+        t.field("post_rot", &Pilot::post_rot).doc("How it lies at its post, if post_faces");
         t.check_complete<Pilot>();
     }
     return all;
@@ -400,6 +405,43 @@ const TypeDef& net_cell_type() {
         t.field("solid", &NetCell::solid).doc("Stops shots. A broken patch does not, until it has grown back far enough");
         t.field("quiet_s", &NetCell::quiet_s);
         t.check_complete<NetCell>();
+        return t;
+    }();
+    return type;
+}
+
+const TypeDef& order_type() {
+    static const TypeDef type = [] {
+        TypeDef t = describe<Order>("Order", "What a commander told a ship to do.");
+        t.field("id", &Order::id);
+        t.field("ship", &Order::ship);
+        t.field("target", &Order::target);
+        t.field("kind", &Order::kind).one_of({"move", "attack", "protect"});
+        t.field("at", &Order::at).in("m").doc("Where to go; for protect the place beside the target, in its frame");
+        t.field("faces", &Order::faces);
+        t.field("face", &Order::face).doc("How to lie there, if faces");
+        t.field("radius_m", &Order::radius_m).in("m").doc("The area to guard from there on; 0: none");
+        t.field("pace_mps", &Order::pace_mps).in("mps").doc("No faster than this; 0: its own speed");
+        t.field("lost_s", &Order::lost_s).doc("How long nobody has seen the target");
+        t.field("done", &Order::done).is_derived();
+        t.check_complete<Order>();
+        return t;
+    }();
+    return type;
+}
+
+const TypeDef& contact_type() {
+    static const TypeDef type = [] {
+        TypeDef t = describe<Contact>("Contact", "What one side knows of a ship of another.");
+        t.field("side", &Contact::side).doc("Who knows it");
+        t.field("ship", &Contact::ship);
+        t.field("now", &Contact::now).one_of({"none", "signal", "track", "known"}).doc("signal: something is about there. track: seen, but not what it is. known: type and name");
+        t.field("best", &Contact::best).one_of({"none", "signal", "track", "known"}).doc("What was found out before");
+        t.field("at", &Contact::at).in("m").doc("Where it is, or was last seen");
+        t.field("velocity", &Contact::velocity_mps).in("mps");
+        t.field("error_m", &Contact::error_m).in("m").doc("How far off that may be");
+        t.field("age_s", &Contact::age_s).doc("Since it was last seen");
+        t.check_complete<Contact>();
         return t;
     }();
     return type;

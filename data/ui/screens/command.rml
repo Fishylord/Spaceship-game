@@ -1,0 +1,160 @@
+<rml><head><title>Command</title><link type="text/rcss" href="../base.rcss"/>
+<style>
+#top { position: absolute; left: 0dp; right: 0dp; top: 0dp; height: 58dp; decorator: vertical-gradient(#05080ce6 #05080c00); }
+.seg { position: absolute; top: 14dp; display: flex; pointer-events: auto; background-color: #090e14c8; }
+.seg button { padding: 8dp 16dp; background-color: transparent; font-size: 18dp; }
+.seg button:hover { background-color: #ffffff1f; }
+.seg button.on { background-color: #ffffff20; color: #ffffff; border-bottom: 2dp #4fb4ff; }
+#role { left: 24dp; } #role .who { padding: 5dp 16dp 5dp 14dp; border-left: 4dp #e4edf5; } #role .who .r { font-size: 18dp; color: #ffffff; } #role .who .w { font-size: 15dp; color: #a9bac8; }
+#role button { padding: 13dp 16dp; }
+#chooser { left: 24dp; top: 80dp; width: 420dp; padding: 18dp 20dp; z-index: 5; }
+#chooser .way { font-size: 21dp; color: #ffffff; margin-top: 14dp; } #chooser .why { font-size: 16dp; color: #a9bac8; margin: 3dp 0dp 8dp 0dp; }
+#chooser button { display: block; text-align: left; margin-bottom: 2dp; padding: 9dp 14dp; background-color: #ffffff0c; } #chooser button:hover { background-color: #ffffff22; } #chooser button.on { background-color: #2b7fc0; }
+#right_top { right: 24dp; }
+#time { left: 50%; margin-left: -235dp; width: 470dp; }
+#time.short { width: 160dp; margin-left: -80dp; }
+#time button { flex: 1; padding: 8dp 0dp; }
+#clock { width: 92dp; text-align: center; padding: 8dp 0dp; font-size: 20dp; color: #f2f7fb; }
+#time button.held { background-color: #ffb454; color: #1a1206; }
+.icon { font-size: 18dp; vertical-align: middle; }
+
+#fleet { left: 24dp; top: 80dp; width: 312dp; max-height: 78%; padding: 14dp 14dp; overflow-y: auto; }
+#fleet.aside { left: auto; right: 24dp; }
+.team { display: flex; align-items: center; margin: 4dp 0dp 8dp 0dp; font-size: 18dp; color: #f2f7fb; }
+.team .n { color: #7d90a1; }
+.fleet { margin-bottom: 14dp; }
+.ship { display: block; padding: 7dp 10dp 8dp 10dp; margin-bottom: 2dp; background-color: #ffffff07; border-left: 3dp transparent; text-align: left; }
+.ship:hover { background-color: #ffffff17; }
+.ship.on { background-color: #2b7fc04d; border-left-color: #4fb4ff; }
+.ship .line { display: flex; } .ship .label { flex: 1; color: #eaf1f6; font-size: 19dp; } .ship .count { color: #9fb3c4; font-size: 18dp; }
+.ship .note { font-size: 17dp; color: #8496a6; }
+.ship .bars { margin-top: 5dp; } .ship .bar { height: 3dp; margin-top: 2dp; } .ship .fill { height: 3dp; }
+
+#details { right: 24dp; top: 80dp; width: 372dp; padding: 0dp; }
+#details .pad { padding: 16dp 20dp 18dp 20dp; }
+.head { padding: 14dp 20dp 12dp 20dp; decorator: vertical-gradient(#1a2a3a99 #1a2a3a00); }
+.head img { display: block; width: 332dp; height: 135dp; image-color: #9fc4e2; }
+.name { font-size: 28dp; color: #ffffff; }
+.sub { font-size: 16dp; color: #8ea2b3; }
+.vital { display: flex; align-items: center; margin-top: 7dp; font-size: 16dp; } .vital .k { width: 58dp; color: #8ea2b3; } .vital .bar { flex: 1; } .vital .v { width: 52dp; text-align: right; color: #eaf1f6; }
+.figures { display: flex; margin-top: 16dp; }
+.figure { flex: 1; } .figure .big { font-size: 30dp; color: #ffffff; } .figure .k { font-size: 16dp; color: #7d90a1; }
+.fact { display: flex; font-size: 17dp; padding: 2dp 0dp; } .fact .k { flex: 1; color: #8ea2b3; }
+.state { margin-top: 12dp; font-size: 18dp; }
+.craft .bar { height: 9dp; display: flex; margin: 4dp 0dp 6dp 0dp; } .craft .fill { height: 9dp; } .craft .out { background-color: #4fb4ff; }
+.craft .legend { display: flex; font-size: 16dp; color: #a9bac8; } .craft .legend div { flex: 1; }
+.bay { display: flex; font-size: 17dp; color: #8ea2b3; padding: 2dp 0dp; } .bay .w { flex: 1; margin-right: 12dp; }
+.todo { display: flex; align-items: center; font-size: 17dp; padding: 2dp 0dp; }
+.kind { display: flex; align-items: center; padding: 4dp 0dp; } .kind img { width: 98dp; height: 40dp; image-color: #9fc4e2; margin-right: 12dp; } .kind .c { color: #ffffff; width: 60dp; text-align: right; }
+
+#orders { position: absolute; left: 50%; bottom: 26dp; width: 1040dp; margin-left: -520dp; pointer-events: auto; background-color: #090e14e0; display: flex; }
+#orders button { background-color: transparent; padding: 10dp 0dp 9dp 0dp; font-size: 16dp; color: #c4d2dd; }
+#orders button:hover { background-color: #ffffff1a; color: #ffffff; }
+#orders .tool { flex: 1; } #orders .tool .icon { display: block; font-size: 25dp; margin-bottom: 3dp; color: #eaf1f6; }
+#orders .tool .key { color: #60727f; }
+#orders button.on { background-color: #2b7fc0; color: #ffffff; } #orders button.on .key { color: #cfe6f8; }
+.block { width: 178dp; padding: 7dp 0dp 6dp 0dp; border-left: 1dp #ffffff14; } .block.wide { width: 236dp; }
+.block .t { font-size: 15dp; color: #7d90a1; text-align: center; text-transform: uppercase; letter-spacing: 1.2dp; margin-bottom: 4dp; }
+.block .grid { display: flex; flex-wrap: wrap; } .block .grid button { width: 50%; padding: 3dp 0dp 4dp 0dp; font-size: 16dp; } .block.wide .grid button { width: 33.3%; }
+#hint { position: absolute; left: 0dp; right: 0dp; bottom: 132dp; text-align: center; font-size: 19dp; color: #ffe0a8; }
+#note { position: absolute; left: 0dp; right: 0dp; bottom: 166dp; text-align: center; font-size: 22dp; color: #ffffff; }
+#empty { position: absolute; left: 0dp; right: 0dp; bottom: 34dp; text-align: center; font-size: 17dp; color: #8ea2b3; }
+</style></head>
+<body data-model="command" q-source="/command" q-rate="12">
+<div id="top" data-if="d.open"></div>
+<div class="seg" id="role" data-if="d.open && !d.setup">
+  <div class="who" data-style-border-left-color="d.role_colour"><div class="r">{{d.role}}</div><div class="w">{{d.role_note}}</div></div>
+  <button id="switch" data-class-on="d.switching" cmd="command.set_role">Switch</button>
+</div>
+<div class="panel" id="chooser" data-if="d.open && d.switching">
+  <div class="name">Switch command</div>
+  <div class="way">Spectator command</div>
+  <div class="why">See and order every ship, set up battles, change the speed of time. For watching fights.</div>
+  <button id="role_spectator" data-class-on="!d.player" cmd="command.set_role" arg-role="spectator">Command everything</button>
+  <div class="way">Player command</div>
+  <div class="why">Play for one team: only its ships and what they find.</div>
+  <button data-for="v : d.roles" data-class-on="v.on" data-attr-id="'role_' + v.id" cmd="command.set_role" arg-role="player" data-attr-arg-side="v.id"><span class="dot" data-style-background-color="v.colour"></span>Play for {{v.name}}</button>
+</div>
+<div class="seg" id="time" data-class-short="d.player" data-if="d.open">
+  <div id="clock">{{d.clock}}</div>
+  <button id="pause" data-class-held="d.paused" cmd="battle.start"><span class="icon"><span data-if="d.paused">&#xE768;</span><span data-if="!d.paused">&#xE769;</span></span></button>
+  <button data-for="s : d.speeds" data-class-on="s.on" data-attr-id="'speed_' + s.f" cmd="sim.set_speed" data-attr-arg-factor="s.f">{{s.name}}</button>
+</div>
+<div class="seg" id="right_top" data-if="d.open">
+  <button id="set_up" data-if="!d.player" data-class-on="d.setup" cmd="battle.open" arg-toggle="true">Set up battle</button>
+  <button id="ranges" data-class-on="d.ranges" cmd="command.tell" arg-what="ranges">Gun range</button>
+  <button id="see_all" cmd="command.show_all">Show all</button>
+  <button id="show_keys" cmd="ui.open" arg-screen="keys" arg-toggle="true">Keys</button>
+  <button id="leave" cmd="command.open" arg-toggle="true">Back (Tab)</button>
+</div>
+
+<div class="panel" id="fleet" data-class-aside="d.setup" data-if="d.open && !d.switching && (!d.setup || d.count == 0)">
+  <div class="fleet" data-for="f : d.fleets">
+    <div class="team"><span class="dot" data-style-background-color="f.colour"></span><span class="grow">{{f.name}}</span><span class="n">{{f.ships}}</span></div>
+    <button class="ship" data-for="r : f.rows" data-class-on="r.on" data-attr-id="'row_' + r.id" cmd="command.select" data-attr-arg-row="r.id">
+      <div class="line"><div class="label">{{r.label}}</div><div class="count">{{r.count}}</div></div>
+      <div class="note" data-if="r.trouble == ''">{{r.note}}</div>
+      <div class="note warn" data-if="r.trouble != ''">{{r.trouble}}</div>
+      <div class="bars" data-if="r.ours">
+        <div class="bar" data-if="r.shielded"><div class="fill shield" data-style-width="r.shield + '%'"></div></div>
+        <div class="bar"><div class="fill" data-class-low="r.hull < 35" data-style-width="r.hull + '%'"></div></div>
+      </div>
+    </button>
+  </div>
+  <div class="fleet" data-if="d.contacts.size > 0">
+    <div class="team dim">Out of sight</div>
+    <div class="ship" data-for="c : d.contacts"><div class="label">{{c.label}}</div><div class="note">{{c.note}}</div></div>
+  </div>
+</div>
+
+<div class="panel" id="details" data-if="d.open && d.count == 1 && d.one.name != ''">
+  <div class="head">
+    <img data-attr-src="d.one.picture"/>
+    <div class="name">{{d.one.name}}</div>
+    <div class="sub"><span class="dot" data-style-background-color="d.one.colour"></span>{{d.one.type}}</div>
+    <div class="vital" data-if="d.one.ours && d.one.shielded"><div class="k">Shield</div><div class="bar"><div class="fill shield" data-style-width="d.one.shield + '%'"></div></div><div class="v">{{d.one.shield}}%</div></div>
+    <div class="vital" data-if="d.one.ours"><div class="k">Hull</div><div class="bar"><div class="fill" data-class-low="d.one.hull < 35" data-style-width="d.one.hull + '%'"></div></div><div class="v">{{d.one.hull}}%</div></div>
+    <div class="state" data-if="!d.one.ours">{{d.one.condition}}</div>
+  </div>
+  <div class="pad">
+    <div class="figures" style="margin-top: 0dp;">
+      <div class="figure"><div class="big" id="one_speed">{{d.one.speed}}</div><div class="k">m/s <span data-if="d.one.limit != ''">of {{d.one.limit}}</span></div></div>
+      <div class="figure"><div class="big" id="one_heading">{{d.one.heading}}°</div><div class="k">bow {{d.one.climb}}°</div></div>
+      <div class="figure"><div class="big">{{d.one.height}}</div><div class="k">height, m</div></div>
+    </div>
+    <div class="state">{{d.one.doing}}</div>
+    <div class="state warn" style="margin-top: 2dp;" data-if="d.one.trouble != ''">{{d.one.trouble}}</div>
+    <div data-if="d.one.orders.size > 0"><h2>Orders</h2><div class="todo" data-for="o : d.one.orders"><span class="dot" data-style-background-color="o.colour"></span>{{o.text}}</div></div>
+    <div data-if="d.one.arms.size > 0"><h2>Weapons</h2><div class="fact" data-for="a : d.one.arms"><div class="k">{{a.k}}</div><div>{{a.v}}</div></div></div>
+    <div class="craft" data-if="d.one.has_bays">
+      <h2>Fighters</h2>
+      <div class="bar"><div class="fill" data-style-width="d.one.craft_in_pct + '%'"></div><div class="fill out" data-style-width="d.one.craft_out_pct + '%'"></div></div>
+      <div class="legend"><div>{{d.one.craft_in}} aboard</div><div style="color: #4fb4ff;">{{d.one.craft_out}} out</div><div class="dim">{{d.one.craft_gone}} lost</div></div>
+      <div style="margin-top: 6dp;"><div class="bay" data-for="b : d.one.bays"><div class="w">{{b.name}}, {{b.craft}}</div><div>{{b.in}} + {{b.out}}  {{b.state}}</div></div></div>
+      <div class="tabs" style="margin-top: 8dp;"><button id="launch" cmd="command.tell" arg-what="launch">Launch</button><button id="recall" cmd="command.tell" arg-what="recall">Recall</button><button id="doors" data-if="d.one.has_doors" cmd="command.tell" arg-what="doors">Doors</button></div>
+    </div>
+    <div class="tabs" style="margin-top: 16dp;"><button id="follow" data-class-on="d.one.following" cmd="command.tell" arg-what="follow">Follow (F)</button><button id="fly" data-if="d.one.ours && !d.one.lost" cmd="command.tell" arg-what="fly">Fly (Enter)</button></div>
+  </div>
+</div>
+<div class="panel" id="group" style="right: 24dp; top: 80dp; width: 332dp;" data-if="d.open && d.count > 1">
+  <h1>{{d.count}} ships</h1>
+  <div class="kind" data-for="k : d.many"><img data-attr-src="k.picture"/><div class="grow">{{k.name}}<div class="bar" style="margin-top: 5dp; height: 3dp;"><div class="fill" style="height: 3dp;" data-class-low="k.hull < 35" data-style-width="k.hull + '%'"></div></div></div><div class="c">×{{k.count}}</div></div>
+</div>
+
+<div id="note" data-if="d.open && d.note != ''">{{d.note}}</div>
+<div id="hint" data-if="d.open && d.hint != ''">{{d.hint}}</div>
+<div id="empty" data-if="d.open && d.led == 0">Click a ship or draw a box round several  ·  right button: move, attack, protect  ·  WASD, middle button and wheel: camera</div>
+<div id="orders" data-if="d.open && d.led > 0">
+  <button class="tool" id="tool_move" data-class-on="d.tool == 'move'" cmd="command.set_tool" arg-tool="move"><span class="icon">&#xE7C2;</span>Move <span class="key">M</span></button>
+  <button class="tool" id="tool_zone" data-class-on="d.tool == 'zone'" cmd="command.set_tool" arg-tool="zone"><span class="icon">&#xE81D;</span>Area <span class="key">G</span></button>
+  <button class="tool" id="tool_attack" data-class-on="d.tool == 'attack'" cmd="command.set_tool" arg-tool="attack"><span class="icon">&#xF272;</span>Attack <span class="key">T</span></button>
+  <button class="tool" id="tool_protect" data-class-on="d.tool == 'protect'" cmd="command.set_tool" arg-tool="protect"><span class="icon">&#xEA18;</span>Protect <span class="key">B</span></button>
+  <button class="tool" id="stop" cmd="command.tell" arg-what="stop"><span class="icon">&#xE71A;</span>Stop <span class="key">X</span></button>
+  <div class="block wide" data-if="d.setup"><div class="t">Team</div><div class="grid"><button style="width: 50%;" data-for="x : d.teams" data-class-on="x.on" data-attr-id="'side_' + x.id" cmd="command.tell" arg-what="side" data-attr-arg-value="x.id"><span class="dot" style="margin-right: 6dp;" data-style-background-color="x.colour"></span>{{x.name}}</button></div></div>
+  <div class="block" data-if="d.setup"><div class="t">Pilot</div><div class="grid"><button data-for="x : d.pilots" data-class-on="x.on" data-attr-id="'pilot_' + x.id" cmd="command.tell" arg-what="stance" data-attr-arg-value="x.id">{{x.name}}</button></div></div>
+  <button class="tool danger" id="remove" data-if="d.setup" cmd="command.tell" arg-what="remove"><span class="icon">&#xE74D;</span>Remove</button>
+  <div class="block" data-if="!d.setup"><div class="t">Behaviour</div><div class="grid"><button data-for="x : d.duties" data-class-on="x.on" data-attr-id="'duty_' + x.id" cmd="command.tell" arg-what="duty" data-attr-arg-value="x.id">{{x.name}}</button></div></div>
+  <div class="block" data-if="!d.setup"><div class="t">Fire</div><div class="grid"><button data-for="x : d.fires" data-class-on="x.on" data-attr-id="'fire_' + x.id" cmd="command.tell" arg-what="fire" data-attr-arg-value="x.id">{{x.name}}</button></div></div>
+  <div class="block wide" data-if="d.led > 1 && !d.setup"><div class="t">Formation</div><div class="grid"><button data-for="x : d.formations" data-class-on="x.on" data-attr-id="'form_' + x.id" cmd="command.tell" arg-what="formation" data-attr-arg-value="x.id">{{x.name}}</button></div></div>
+</div>
+</body></rml>

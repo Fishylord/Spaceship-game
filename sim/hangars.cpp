@@ -261,6 +261,7 @@ void run_hangars(World& w) {
         tx.edit<Ship>(id) = side;
         fit_out(tx, id, type->second);
         tx.edit<Pilot>(id).stance = stance;
+        if (captain && !captain->manned) tx.edit<Pilot>(id).fire = captain->fire;
         Berth& b = tx.edit<Berth>(id);
         b.home = {o.carrier};
         b.hangar = {o.id};

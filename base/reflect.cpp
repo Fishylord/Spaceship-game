@@ -168,6 +168,13 @@ std::optional<Error> read_field(const FieldDef& f, const Json& v, void* object, 
             break;
         }
         case FieldType::String:
+            if (v.is_string() && !f.names.empty() && std::ranges::find(f.names, v.get<std::string>()) == f.names.end()) {
+                std::string every;
+                for (const auto& n : f.names) every += (every.empty() ? "" : ", ") + n;
+                Error b = bad(f, "one of " + every, v);
+                b.did_you_mean = closest(v.get<std::string>(), f.names);
+                return b;
+            }
             if (!v.is_string()) return bad(f, "text", v);
             *static_cast<std::string*>(p) = v.get<std::string>();
             break;

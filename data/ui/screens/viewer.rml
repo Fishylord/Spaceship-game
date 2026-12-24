@@ -2,18 +2,14 @@
 <style>
 #ships { left: 24dp; top: 24dp; width: 330dp; max-height: 92%; overflow-y: auto; }
 #parts { right: 24dp; top: 24dp; width: 520dp; bottom: 24dp; }
-#modes { left: 50%; bottom: 24dp; width: 1010dp; margin-left: -505dp; display: flex; align-items: center; padding: 12dp; }
-#modes button { flex: 1; margin: 0dp 5dp; padding: 7dp 0dp; }
-button.pick { display: block; text-align: left; margin: 3dp 0dp; padding: 6dp 12dp; background-color: #14212d; border-color: #14212d; }
-button.pick:hover { background-color: #2f5069; }
-button.on, button.pick.on { background-color: #2d6da3; border-color: #58b7ff; }
-.tabs { display: flex; margin-bottom: 10dp; } .tabs button { flex: 1; margin-right: 6dp; padding: 4dp 0dp; font-size: 21dp; }
+#modes { left: 50%; bottom: 24dp; width: 1010dp; margin-left: -505dp; display: flex; align-items: center; padding: 6dp; }
+#modes button { flex: 1; margin: 0dp 1dp; padding: 9dp 0dp; }
+.tabs { margin-bottom: 10dp; }
 .list { overflow-y: auto; height: 560dp; }
-.dot { display: inline-block; width: 16dp; height: 16dp; border-radius: 8dp; margin-right: 12dp; vertical-align: middle; }
-.k { flex: 0 0 165dp; color: #8ea3b5; } .v { flex: 1; }
-.facts { margin-top: 14dp; padding-top: 10dp; border-top: 1dp #2d465a; font-size: 21dp; }
+.k { flex: 0 0 165dp; color: #7d90a1; } .v { flex: 1; }
+.facts { margin-top: 14dp; padding-top: 10dp; border-top: 1dp #ffffff14; font-size: 21dp; }
 .facts .k { flex: 0 0 135dp; }
-.about { margin-top: 12dp; padding-top: 10dp; border-top: 1dp #2d465a; }
+.about { margin-top: 12dp; padding-top: 10dp; border-top: 1dp #ffffff14; }
 .row { align-items: flex-start; }
 </style></head>
 <body data-model="viewer" q-source="/viewer" q-rate="15">

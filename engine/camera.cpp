@@ -5,7 +5,7 @@ namespace {
 struct SetMode { CameraMode mode{}; std::string anchor; };
 struct SetView { std::optional<DVec3> position; std::string anchor; DVec3 offset; std::optional<Quat> look; std::string look_at; float fov_deg = 70; };
 struct SetOption { std::string name; float value{}; };
-const std::vector<std::string> kModes{"chase", "cockpit", "free", "fixed"};
+const std::vector<std::string> kModes{"chase", "cockpit", "free", "fixed", "command"};
 }  // namespace
 
 Quat facing(Vec3 forward, Vec3 up) {
@@ -35,7 +35,7 @@ Camera::Camera(Access& access, SceneFeed& feed) : feed_(feed) {
     };
     {
         auto c = access.commands.add<SetMode>("camera.set_mode", K::Session, "Changes how the player's camera moves.");
-        c.arg("mode", &SetMode::mode).need().one_of(kModes).doc("chase, cockpit, free, or fixed to stay where it is");
+        c.arg("mode", &SetMode::mode).need().one_of(kModes).doc("chase, cockpit, free, or fixed to stay where it is. For the command view use command.open");
         c.arg("anchor", &SetMode::anchor).doc("Path of the ship to follow; empty keeps the present one");
         c.example({{"mode", "chase"}}).see({"/camera"}).on_host();
         c.check([ship_or_fail](Context&, const SetMode& a) { return ship_or_fail(a.anchor, "anchor"); });
@@ -150,6 +150,7 @@ void Camera::update(double dt, std::optional<Vec3> aim) {
         view_.fov_deg = fov_deg;
         return;
     }
+    if (mode == CameraMode::Command) { view_ = command_; return; }
     if (mode == CameraMode::Fixed && fixed_) {
         view_ = *fixed_;
         if (const SceneShip* a = scene.find(fixed_anchor_)) view_.pos = feed_.pose(*a, a->path == ship).pos + fixed_offset_;

@@ -159,7 +159,7 @@ TEST_CASE("hostile ships attack, neutral ones only answer, passive ones run and 
 
 TEST_CASE("the player takes the controls from a pilot and gives them back") {
     Fight f;
-    const u64 a = f.ship("x_wing_t65b", "a", "rebel", {}, "hostile"), b = f.ship("tie_ln", "b", "empire", {0, 0, -9000});
+    const u64 a = f.ship("x_wing_t65b", "a", "rebel", {}, "hostile"), b = f.ship("tie_ln", "b", "empire", {0, 0, -4000});
     f.ticks(60);
     CHECK(f.pilot(a).foe.id == b);
     f.run("pilot.set_manned", {{"ship", "/ships/a"}, {"on", true}});
@@ -234,7 +234,7 @@ TEST_CASE("pilots never go for wrecks or for ships that are lost") {
 
 TEST_CASE("the battle screen has words for everything a pilot can do") {
     const auto& names = component_of<Pilot>().type.find("doing")->names;
-    REQUIRE(names.size() == size_t(Doing::Landing) + 1);
+    REQUIRE(names.size() == size_t(Doing::Searching) + 1);
     for (size_t i = 0; i < names.size(); ++i) { CAPTURE(names[i]); CHECK(std::string_view(doing_text(Doing(i))) != ""); }
 }
 

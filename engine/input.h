@@ -17,6 +17,9 @@ public:
     void lose_focus();                                       // lets go of everything held
     void update(double dt);                                  // once a frame: turns held keys and mouse movement into commands
 
+    void leave();                                            // gives the ship back to its pilot
+    std::function<void(const std::string&, const Json&)> command_key;  // what a key means in the command view
+    std::set<std::string> holding;                           // the specials whose keys are held now, in the command view
     std::string ship;                                        // the one being flown: a path, or empty
     bool watching = false;                                   // flies none, on purpose: pilots fly them all
     std::optional<Vec3> aim;                                 // where the player points, in system axes
@@ -49,6 +52,8 @@ private:
     Camera& camera_;
     Json bindings_, actions_;
     std::atomic<bool> reload_{true};
+    void show_keys();                                        // publishes the key menu, for the keys that work now
+    std::string shown_for_;
     std::vector<std::string> problems_;
     std::map<std::string, Held> held_;
     std::map<std::string, double> repeat_at_;

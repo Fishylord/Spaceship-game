@@ -2,13 +2,13 @@
 <style>
 #inspector { left: 24dp; top: 24dp; width: 640dp; max-height: 86%; overflow-y: auto; }
 .name { width: 170dp; } .bar { flex: 1; margin: 0dp 12dp; } .num { width: 90dp; text-align: right; margin-right: 12dp; white-space: nowrap; }
-.source { font-size: 20dp; color: #8ea3b5; white-space: nowrap; }
-.group { margin-top: 14dp; border-bottom: 1dp #2d465a; }
-.dead .fill { background-color: #a4583d; }
-.dead .name { color: #a4583d; }
+.source { font-size: 20dp; color: #7d90a1; white-space: nowrap; }
+.group { margin-top: 14dp; border-bottom: 1dp #ffffff14; }
+.dead .fill { background-color: #ff6a55; }
+.dead .name { color: #ff6a55; }
 .thrusters { font-size: 20dp; }
-.reverse .fill { background-color: #ffb347; }
-.swing { width: 95dp; color: #8ea3b5; }
+.reverse .fill { background-color: #ffb454; }
+.swing { width: 95dp; color: #7d90a1; }
 </style></head>
 <body data-model="inspector" q-source="/ships/{ship}/panel" q-rate="10">
 <div class="panel" id="inspector" data-if="d.mass_kg > 0">

@@ -32,7 +32,7 @@ The first real game: X-wings against TIEs, with weapons, shields, damage and sou
 ## Tasks
 
 <!-- steps:start -->
-11 of 51 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+19 of 56 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
 
 ### Engine
 
@@ -71,7 +71,7 @@ The first real game: X-wings against TIEs, with weapons, shields, damage and sou
   - [x] Stock, launch, tractor beam, service, recall, loss.
   - [x] Doors, hatch, order by key.
 - [Sensors](../02-simulation/ship-systems/sensors.md)
-  - [ ] Perfect tracks behind the `Track` interface, so weapons never read true state.
+  - [x] What each side sees, by range and size; guns, pilots and orders use only that.
 - [Fire adjustment](../02-simulation/weapons/fire-adjustment.md)
   - [x] Choosing targets by key. Built in M2.
   - [ ] Power and sensor damage make the area larger.
@@ -95,9 +95,10 @@ The first real game: X-wings against TIEs, with weapons, shields, damage and sou
   - [ ] Decision records, the explain query, duel metrics.
   - [ ] Scenario matrix in the headless runner with mirroring and seeds.
 - [Formations](../04-control/fleet/formations.md)
+  - [x] Simple places for a group order: keep, line, wedge, wall, column, spaced by size.
   - [ ] Virtual frame, `wedge` and `finger_four`, wingmen holding slots behind a player.
 - [Orders](../04-control/fleet/orders.md)
-  - [ ] Order records, queue, `move`, `attack`, `hold`, reject reasons.
+  - [x] Order records, queue, move, area, attack, protect, behaviour, fire rules.
 - [Squadrons and drones](../04-control/fleet/squadrons-and-drones.md)
   - [ ] Pairs, wingman behaviour, quick commands.
 - [Camera](../04-control/piloting/camera.md)
@@ -106,6 +107,7 @@ The first real game: X-wings against TIEs, with weapons, shields, damage and sou
   - [ ] targeting, lead marker, power and shield keys, boost.
 - [Input and bindings](../04-control/piloting/input-and-bindings.md)
   - [ ] full Fighter table, schemes, gamepad.
+  - [x] The command view has its own keys, and the key menu shows only the keys of the present view.
 - [Taking and releasing control](../04-control/taking-and-releasing-control.md)
   - [ ] `ControlAuthority` stack, `take`, `release`, blend.
   - [ ] adopt-state rules and situation card.
@@ -114,9 +116,14 @@ The first real game: X-wings against TIEs, with weapons, shields, damage and sou
 - [Time control](../04-control/time-control.md)
   - [ ] snapshot rings, rewind, auto-slow.
   - [ ] branches and rewind bar.
+- [Battle screen and scenes](../04-control/ui/battle-screen.md)
+  - [x] Drawer over the command view, ships placed by hand.
 - [HUD](../04-control/ui/hud.md)
-  - [ ] reticle, lead, bracket, speed, shields, hull, off-screen arrows, alerts.
+  - [x] reticle, lead, bracket, speed, shields, hull, off-screen arrows, alerts.
   - [ ] situation card and wing state.
+- [Tactical view](../04-control/ui/tactical-view.md)
+  - [x] Command view, plane, stems, signs, selection, groups, gun ranges, fleet list, views.
+  - [x] Holograms with height, free direction and roll; routes, areas, attack, protect.
 - [UI framework](../04-control/ui/ui-framework.md)
   - [ ] marker renderer, `ui.set_value`, `ui.drag`. Query and command binding, `/ui/tree` and `ui.click` were built in M1; markers are drawn with ImGui until then.
 

@@ -11,7 +11,7 @@ struct View {  // everything drawing needs
     std::string hide;    // a ship whose cockpit we sit in
 };
 
-enum class CameraMode : u8 { Chase, Cockpit, Free, Fixed };
+enum class CameraMode : u8 { Chase, Cockpit, Free, Fixed, Command };  // Command: over the battle, moved by engine/command.h
 
 class Camera {
 public:
@@ -27,6 +27,7 @@ public:
     void look(float right, float up) { free_yaw_ += right; free_pitch_ = std::clamp(free_pitch_ + up, -89.f, 89.f); }  // degrees, in free mode or while looking around
     void go_to(DVec3 place, Vec3 forward);            // free mode, from there
     void move(Vec3 own_axes_m);                       // free mode
+    void command(const View& v) { command_ = v; }     // where the command view looks from
     void look_around(bool on) {
         if (orbit_ && on != looking_) { if (on) { kept_[0] = free_yaw_; kept_[1] = free_pitch_; } else { free_yaw_ = kept_[0]; free_pitch_ = kept_[1]; } }
         else if (looking_ && !on) free_yaw_ = free_pitch_ = 0;
@@ -57,6 +58,7 @@ private:
     bool sighted_ = false;
     double spot_m_ = 8000;           // how far away what the reticle lies on is
     bool looking_ = false, orbit_ = false;
+    View command_;
     std::optional<View> fixed_;
     std::string fixed_anchor_;
     DVec3 fixed_offset_;

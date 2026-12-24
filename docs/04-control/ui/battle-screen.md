@@ -1,7 +1,7 @@
 ---
 title: Battle screen and scenes
 area: 04-control/ui
-milestones: [M2, M6]
+milestones: [M2, M3]
 depends_on: [04-control/ui/ui-framework.md, 04-control/ai/battle-pilots.md]
 status: draft
 ---
@@ -16,13 +16,15 @@ status: draft
 
 ### The screen
 
-Opening it holds the game. Closing it, or starting to fly a ship, lets time run again.
+It is a drawer over the [command view](tactical-view.md), and opening it holds the game.
 
-- **Left: add ships.** Type, team, what its pilot is (hostile, neutral, passive, nobody), how many, and how far the teams are apart. `Add` places them. Below are the scenes that can be loaded.
-- **Right: the ships.** Team colour, what each is doing and whom it fights, hull and shield. `Team` moves it to the next team, the stance button goes through the stances, `Watch` brings the camera to it, `Fly` puts you in it, `Remove` takes it away. Lost ships go to the end of the list.
-- **Bottom.** `Start` or `Hold`, `Back to start`, `Show all`, `Save`, `Clear`, `Close`.
+- **Drawer.** Ship, team, pilot, how many, distance between the teams, `Add`, and the scenes that can be loaded.
+- **Placing.** Chosen ships are moved and pointed as holograms, exactly like giving orders, but they stand there at once. The bar below also changes their team and pilot, or removes them.
+- **Start.** `Start battle` puts the drawer away and leaves the command view. `F9` brings it back, then also with `Back to the start`.
 
-While you only watch, the mouse turns the camera and the wheel zooms. Nobody sits at any helm then.
+![set-up](../../images/battle-screen/2026-12-24%20set-up.png)
+
+*2026-12-24: setting up a battle.*
 
 ### Where ships go
 
@@ -30,7 +32,7 @@ The first two teams face each other, the next two come in from the sides. New sh
 
 ### Starting and going back
 
-`Start` remembers every ship as it stands: type, name, team, stance, place, direction. `Back to start` removes everything and builds that again, undamaged and with the clock held. Changes made after the start are forgotten.
+`Start` remembers every ship as it stands: type, name, team, stance, place, direction, behaviour, orders. `Back to start` removes everything and builds that again, undamaged and with the clock held. Changes made after the start are forgotten.
 
 ### Scene files
 
@@ -111,7 +113,7 @@ In `tests/test_pilots.cpp`.
 ## Build steps
 
 1. [x] M2: Screen, teams, scenes, start and back, watching, markers in team colours.
-2. M6: Placing ships by hand on the [tactical view](tactical-view.md).
+2. [x] M3: Drawer over the [command view](tactical-view.md), ships placed by hand.
 
 ## Sources
 

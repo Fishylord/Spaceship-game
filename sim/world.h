@@ -37,6 +37,8 @@ public:
     float air = 0;              // how thick the air is: 0 in space, 1 at sea level. So far only missiles feel it
     std::vector<NetCell> net;   // worn and broken patches of shields, in the order they were first worn
     std::vector<Scar> scars;    // what hits have left on hulls, grouped by ship
+    std::vector<Order> orders;  // what commanders told ships to do, in the order given
+    std::vector<Contact> contacts;  // what each side knows of the others, by side and ship
     std::vector<Flash> flashes; // what the last tick's hits and bursts look like; not part of the state
 
     // Entities are known outside by a stable id that is never reused.
@@ -65,6 +67,10 @@ public:
         return net_table_.find(net, ship, side, q, r, layer);
     }
 
+    const Contact* contact(std::string_view side, u64 ship) const;  // null: it knows nothing of it
+    Sight sees(std::string_view side, u64 ship) const { const Contact* c = contact(side, ship); return c ? c->now : Sight::None; }
+    const Order* order_of(u64 ship) const { for (const Order& o : orders) if (o.ship.id == ship) return &o; return nullptr; }  // the one it carries out
+    void give(Order o) { o.id = next_shot_++; orders.push_back(o); }
     void launch(Shot shot) { shot.id = next_shot_++; shots.push_back(shot); }
     void send_off(Missile m) { m.id = next_shot_++; missiles.push_back(std::move(m)); }
     const Missile* missile(u64 id) const { const auto it = std::ranges::lower_bound(missiles, id, {}, &Missile::id); return it != missiles.end() && it->id == id ? &*it : nullptr; }
@@ -85,6 +91,8 @@ private:
     friend class Battle;
     friend void run_pilots(World& world, Jobs& jobs);
     friend void run_hangars(World& world);
+    friend void run_sight(World& world);
+    friend void run_orders(World& world);
     void revive(u64 id);
     void erase(u64 id);
     void index(u64 id);
@@ -106,6 +114,11 @@ private:
     std::unique_ptr<Contacts> contacts_;  // holds no state between ticks
 };
 
+void run_sight(World& world);               // who sees whom, a few times a second
+void run_orders(World& world);              // takes away what is done; before the pilots
+// Where the ships of a group go so that none is in another's way: `at` is where they are now, `face` which way the group will look.
+enum class Formation : u8 { Keep, Line, Wedge, Wall, Column };
+std::vector<DVec3> formation_places(Formation how, std::span<const float> radii, std::span<const DVec3> at, DVec3 centre, DQuat face);
 void run_pilots(World& world, Jobs& jobs);  // ships that fly themselves; before movement, once a tick
 void run_hangars(World& world);             // starting, landing and making ready; at the end of the tick
 // The opening of a hangar and the way out of it, in system axes; nothing if it is lost.

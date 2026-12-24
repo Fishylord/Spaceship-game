@@ -509,8 +509,12 @@ void Battle::shoot() {
         if (it == sides.end()) sides.push_back(side);
         by_id.emplace(b.rig->id, u32(seen.size() - 1));
     }
+    seen_by_.clear();  // whom each side sees, by place in bodies_
+    for (const std::string_view side : sides) seen_by_.try_emplace(std::string(side), std::vector<u8>(bodies_.size()));
+    for (const Contact& c : w_.contacts) if (c.now >= Sight::Track) if (const auto it = by_id.find(c.ship.id); it != by_id.end()) if (const auto by = seen_by_.find(c.side); by != seen_by_.end()) by->second[it->second] = 1;
     for (u32 mine = 0; mine < bodies_.size(); ++mine) {
         const Body& me = bodies_[mine];
+        const std::vector<u8>& known = seen_by_.find(sides[seen[mine].side])->second;
         FireControl* fc = w_.reg.try_get<FireControl>(me.rig->e);
         if (!fc) continue;
         const bool armed = me.rig->guns.empty() && !me.rig->turrets.empty() && me.type->armed();
@@ -546,7 +550,7 @@ void Battle::shoot() {
         const double range = weapon->range_m * a.range_factor;
         auto consider = [&](u32 i, bool held) {
             const Seen& o = seen[i];
-            if (o.side == seen[mine].side || o.dead) return;
+            if (o.side == seen[mine].side || o.dead || !known[i]) return;
             const DVec3 d = o.at - seen[mine].at;
             const double far2 = dot(d, d), most = range + o.radius;
             if (far2 > most * most || far2 < 1) return;
@@ -853,8 +857,9 @@ void Battle::run_turrets(const Body& me, FireControl& fc, const Body* target, co
     const std::string& side = w_.reg.get<Ship>(me.rig->e).side;
     const Hull* hull = w_.reg.try_get<Hull>(me.rig->e);
     if (hull && hull->destroyed) return;
+    const std::vector<u8>& known = seen_by_.find(side)->second;
     const Pilot* pilot = w_.reg.try_get<Pilot>(me.rig->e);
-    const bool only_answers = pilot && !pilot->manned && (pilot->stance == Stance::Neutral || pilot->stance == Stance::Passive);  // shoots only at those who shot first
+    const bool only_answers = pilot && !pilot->manned && (pilot->stance == Stance::Neutral || pilot->stance == Stance::Passive || pilot->fire == FireRule::Answer), spares = pilot && !pilot->manned && pilot->fire == FireRule::Hold;  // shoots only at those who shot first
     const u64 every = std::max<u64>(1, u64(rules.turrets.choose_s / kDt)), often = std::max<u64>(1, u64(rules.turrets.section_s / std::max(0.01f, rules.turrets.choose_s)));
     const float crowd = std::max(0.1f, rules.missiles.crowd);
     // The hull under the reticle is what the pilot shoots at, whichever target is locked.
@@ -907,12 +912,12 @@ void Battle::run_turrets(const Body& me, FireControl& fc, const Body* target, co
                 if (t.missile) --on_missile[t.missile]; else if (before) --on_ship[before];
                 t.target = {};
                 t.missile = 0;
-                for (const Body& o : bodies_) {
+                if (!spares) for (const Body& o : bodies_) {
                     if (o.rig == me.rig || w_.reg.get<Hull>(o.rig->e).destroyed) continue;
                     if (const std::string& other = w_.reg.get<Ship>(o.rig->e).side; other == side || (only_answers && (pilot->angry_s <= 0 || other != pilot->angry_at))) continue;
                     const DVec3 d = o.move->at1 - me.move->at1 - pivot;
                     const double gap = length(d) - o.type->radius_m * 0.5;
-                    if (gap > weapon->range_m) continue;
+                    if (gap > weapon->range_m || !known[size_t(&o - bodies_.data())]) continue;
                     // The nearest one, but a gun does not waste itself on something it will hardly ever hit. The pilot's locked target comes first.
                     const double wide = std::max(1.0, gap) * (weapon->spread_deg * kRad + tilt_error), chance = std::min(1.0, o.type->radius_m * o.type->radius_m * 0.25 / (wide * wide));
                     // Light guns look for fighters and missiles first, heavy ones for great ships: see "roles" in data/weapons.json.

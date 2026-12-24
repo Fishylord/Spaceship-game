@@ -93,7 +93,7 @@ Input::Input(Access& access, SceneFeed& scenes, Camera& camera) : access_(access
     }
     {
         auto c = access_.commands.add<Bind>("input.bind", K::Session, "Binds a key to an action until the game ends. Edit data/input/standard.json to keep it.");
-        c.arg("context", &Bind::context).need().doc("global, fighter or free");
+        c.arg("context", &Bind::context).need().doc("global, fighter, free or command");
         c.arg("input", &Bind::input).need().doc("Such as key:w");
         c.arg("action", &Bind::action).need().doc("A name in data/input/actions.json");
         c.arg("replace", &Bind::replace).doc("Take the key even if it does something else");
@@ -144,6 +144,7 @@ Input::Input(Access& access, SceneFeed& scenes, Camera& camera) : access_(access
                 r.error->did_you_mean = closest(a.paths[0], all);
                 return r;
             }
+            if (const std::string& eyes = feed_.scene().eyes; !eyes.empty() && s->side != eyes) return fail("precondition_failed", "Only ships of your own side can be flown. In spectator command every ship can: command.set_role with role spectator.", "paths");
             return s->can_fly ? ok() : fail("precondition_failed", std::format("{} has no engines or handling in its ship file yet.", s->type->name), "paths");
         });
         c.apply([this](Context&, const Take& a) {
@@ -153,7 +154,7 @@ Input::Input(Access& access, SceneFeed& scenes, Camera& camera) : access_(access
             send_ship("pilot.set_manned", {{"on", true}}, 0);
             aim.reset();
             watching = false;
-            if (camera_.mode == CameraMode::Free || camera_.mode == CameraMode::Fixed) camera_.mode = CameraMode::Chase;
+            if (camera_.mode == CameraMode::Free || camera_.mode == CameraMode::Fixed || camera_.mode == CameraMode::Command) camera_.mode = CameraMode::Chase;
             return ok({{"flying", ship}});
         });
     }
@@ -161,12 +162,8 @@ Input::Input(Access& access, SceneFeed& scenes, Camera& camera) : access_(access
         auto c = access_.commands.add<Watch>("control.release", K::Session, "Gives the ship back to its pilot. The player flies none and the camera is free.");
         c.example(Json::object()).see({"/input", "/camera"}).on_host();
         c.apply([this](Context&, const Watch&) {
-            lose_focus();
-            let_go_of_ship();
-            ship.clear();
-            aim.reset();
-            watching = true;
-            if (camera_.mode != CameraMode::Free) camera_.toggle_free();
+            leave();
+            if (camera_.mode != CameraMode::Free && camera_.mode != CameraMode::Command) camera_.toggle_free();
             return ok();
         });
     }
@@ -186,6 +183,11 @@ void Input::load() {
     if (wrong.empty() || bindings_.is_null()) { bindings_ = b; actions_ = a; }  // a mistake keeps the last good keys
     if (!bindings_.is_object()) bindings_ = Json::object();
     if (!actions_.is_object()) actions_ = Json::object();
+    show_keys();
+}
+
+void Input::show_keys() {
+    shown_for_ = context();
     Json shown = Json::object();
     std::map<std::string, std::vector<std::string>> keys_of;  // by action
     const Json contexts = bindings_.value("contexts", Json::object());
@@ -197,15 +199,20 @@ void Input::load() {
             if (const auto n = nicer.find(key); n != nicer.end() && input != "mouse:left" && input != "mouse:right") key = n->second;
             else if (input.starts_with("mouse:")) key = input == "mouse:left" || input == "mouse:right" ? key + " mouse button" : "Mouse " + key;
             key[0] = char(std::toupper(key[0]));
-            keys_of[action.get<std::string>()].push_back(key);
+            if (context == "global" || context == shown_for_) keys_of[action.get<std::string>()].push_back(key);
             shown[context].push_back({{"key", key}, {"input", input}, {"action", action}, {"help", actions_.value(action.get<std::string>(), Json::object()).value("help", "")}});
         }
     // The key menu: groups in the order they first appear in actions.json, in two columns of about the same height.
     std::vector<Json> groups;
     size_t rows = 0, so_far = 0;
+    if (shown_for_ == "command") {  // what the mouse does there is not bound to anything
+        groups.push_back({{"title", "Mouse"}, {"rows", {{{"key", "Left"}, {"help", "Choose a ship; twice: all of its kind; drag: a box round several"}}, {{"key", "Right"}, {"help", "Move there, attack an enemy, or protect a friend"}},
+            {{"key", "Right, held"}, {"help", "Move there, and drag to say which way they lie"}}, {{"key", "Middle, held"}, {"help", "Turn the view"}}, {{"key", "Wheel"}, {"help", "Closer or farther"}}}}});
+        rows += 7;
+    }
     for (const auto& [name, action] : actions_.items()) {
         const auto k = keys_of.find(name);
-        if (k == keys_of.end() || !action.is_object()) continue;
+        if (k == keys_of.end() || !action.is_object() || name.starts_with("command_group_")) continue;
         const std::string title = action.value("group", "Other");
         auto g = std::ranges::find_if(groups, [&](const Json& o) { return o["title"] == title; });
         if (g == groups.end()) { groups.push_back({{"title", title}, {"rows", Json::array()}}); g = groups.end() - 1; rows += 2; }
@@ -223,7 +230,7 @@ void Input::load() {
     access_.publish("/input/bindings", std::move(shown));
 }
 
-std::string Input::context() const { return camera_.mode == CameraMode::Free ? "free" : kFlightContext; }
+std::string Input::context() const { return camera_.mode == CameraMode::Free ? "free" : camera_.mode == CameraMode::Command ? "command" : kFlightContext; }
 
 std::string Input::action_of(const std::string& input) const {
     const auto contexts = bindings_.find("contexts");
@@ -296,6 +303,14 @@ void Input::let_go_of_ship() {
     sent_s_ = -1;  // so that the new ship's own settings are read
 }
 
+void Input::leave() {
+    lose_focus();
+    let_go_of_ship();
+    ship.clear();
+    aim.reset();
+    watching = true;
+}
+
 void Input::watch(const std::string& path) {
     if (!ship.empty()) { let_go_of_ship(); ship.clear(); aim.reset(); }
     watching = true;
@@ -314,13 +329,16 @@ void Input::set_throttle(float v, double time_s) {
 void Input::act(const std::string& name, const Json& a, double time_s) {
     const std::string cmd = a.value("cmd", ""), special = a.value("special", "");
     const Scene& scene = feed_.scene();
-    if (special == "pause") send(cmd, {{"paused", !scene.paused}}, time_s);
+    if (!scene.eyes.empty() && (cmd == "battle.open" || (cmd.starts_with("sim.") && special != "pause"))) { if (command_key) command_key("command_locked", a); }  // a player plays: no set-up, normal time
+    else if (special.starts_with("command_")) { if (command_key) command_key(special, a); }
+    else if (special == "free_mouse" && camera_.mode == CameraMode::Command) { if (command_key) command_key("command_cancel", a); }
+    else if (special == "pause") send(cmd, {{"paused", !scene.paused}}, time_s);
     else if (special == "free_mouse") mouse_free = !mouse_free;
     else if (special == "developer_panels") { developer_panels = !developer_panels; mouse_free = developer_panels; }
     else if (special == "free_camera") camera_.toggle_free();
     else if (special == "next_ship") {
         std::vector<std::string> all;
-        for (const auto& s : scene.ships) if (s.can_fly) all.push_back(s.path);
+        for (const auto& s : scene.ships) if (s.can_fly && (scene.eyes.empty() || s.side == scene.eyes)) all.push_back(s.path);
         if (all.empty()) return;
         const auto at = std::ranges::find(all, ship);
         send(cmd, {{"paths", at == all.end() || at + 1 == all.end() ? all.front() : *(at + 1)}}, time_s);
@@ -427,6 +445,7 @@ void Input::point_turrets(const SceneShip& s) {
 
 void Input::update(double dt) {
     if (reload_) load();
+    if (shown_for_ != context()) show_keys();
     const Scene& scene = feed_.scene();
     const double now = seconds_since_start();
     std::erase_if(held_, [&](const auto& h) { return h.second.injected && double(scene.tick) >= h.second.until_tick; });
@@ -450,6 +469,14 @@ void Input::update(double dt) {
         if (a->contains("special")) doing.insert((*a)["special"].get<std::string>());
         if (a->contains("rate")) rate += (*a)["rate"].value("value", 0.f);
         if (a->contains("repeat_s") && scene.paused && now >= repeat_at_[name]) { repeat_at_[name] = now + a->value("repeat_s", 0.1); send(a->value("cmd", ""), (*a)["args"], now); }
+    }
+
+    holding.clear();
+    if (camera_.mode == CameraMode::Command) {
+        holding = std::move(doing);
+        mouse_x_ = mouse_y_ = 0;
+        access_.publish("/input", {{"context", context()}, {"flying", ship}, {"mouse_free", mouse_free}, {"problems", problems_}});
+        return;
     }
 
     if (const bool fire = doing.contains("fire"); fire != firing_)
@@ -479,7 +506,7 @@ void Input::update(double dt) {
             if (const SceneShip* o = scene.find(camera_.ship); o && camera_.mode == CameraMode::Chase) { camera_.orbit(true, forward_of(o->rot1)); camera_.look(turn_right, turn_up); }
             return;
         }
-        for (const auto& o : scene.ships) if (o.can_fly && !o.destroyed) { s = &o; ship = camera_.ship = o.path; aim.reset(); throttle_ = o.helm.throttle; break; }
+        for (const auto& o : scene.ships) if (o.can_fly && !o.destroyed && (scene.eyes.empty() || o.side == scene.eyes)) { s = &o; ship = camera_.ship = o.path; aim.reset(); throttle_ = o.helm.throttle; break; }
         if (!s) return;
     }
     // Ships that fly themselves have to know which one the player has. Without any, looking on must not change the simulation.

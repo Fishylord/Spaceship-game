@@ -68,6 +68,7 @@ Battles::Battles(Access& access, SceneFeed& feed, Input& input, Camera& camera) 
                 held_ = false;
                 return ok({{"open", false}});
             }
+            if (!feed_.scene().eyes.empty()) return fail("precondition_failed", "A player cannot change the battle. Switch to spectator command first: command.set_role with role spectator.");
             if (!on) {
                 on = true;
                 note_.clear();
@@ -75,7 +76,7 @@ Battles::Battles(Access& access, SceneFeed& feed, Input& input, Camera& camera) 
                 if (held_) quiet("sim.pause", {{"paused", true}});
                 next_ = 0;
                 quiet("ui.open", {{"screen", "battle"}});
-                if (!input_.watching) quiet("control.release", Json::object());
+                if (opened) opened();
                 input_.mouse_free = true;
             }
             return ok({{"open", true}});
@@ -192,8 +193,9 @@ Battles::Battles(Access& access, SceneFeed& feed, Input& input, Camera& camera) 
         c.example(Json::object()).see({"/battle"}).on_host();
         c.apply([this, quiet](Context&, const None&) {
             const bool paused = feed_.scene().paused;
-            if (paused && start_.is_null()) start_ = as_commands();
+            if (paused && !begun_) { start_ = as_commands(); begun_ = true; }
             quiet("sim.pause", {{"paused", !paused}});
+            if (paused && on) { on = held_ = false; quiet("ui.close", {{"screen", "battle"}}); }  // the panels of the set-up make room for the fight
             next_ = 0;
             return ok({{"running", paused}});
         });
@@ -203,7 +205,8 @@ Battles::Battles(Access& access, SceneFeed& feed, Input& input, Camera& camera) 
         c.example(Json::object()).on_host();
         c.apply([this](Context&, const None&) {
             if (start_.is_null()) return fail("precondition_failed", "Nothing has been started yet.");
-            build(start_, Json::array(), false);
+            auto [edits, orders] = sort_out({{"commands", start_}}, access_.commands);
+            build(std::move(edits), std::move(orders), false);
             return ok();
         });
     }
@@ -266,6 +269,7 @@ void Battles::send(const std::string& cmd, Json args, std::function<void(const J
 // Takes everything away and builds something else, as one step.
 void Battles::build(Json edits, Json orders, bool fresh) {
     if (fresh) { start_ = nullptr; scene_name_.clear(); }
+    begun_ = false;
     if (!input_.watching) send("control.release", Json::object());
     send("sim.pause", {{"paused", true}});
     Json items = Json::array({{{"cmd", "ship.despawn_all"}, {"args", Json::object()}}});
@@ -276,19 +280,44 @@ void Battles::build(Json edits, Json orders, bool fresh) {
     next_ = 0;
 }
 
+namespace {
+Json face_json(Quat q) {
+    const Vec3 f = forward_of(q), r = rotate(q, {1, 0, 0}), u = rotate(q, {0, 1, 0});
+    return {{"yaw_deg", std::atan2(f.x, -f.z) / kRadPerDeg}, {"pitch_deg", std::asin(std::clamp(f.y, -1.f, 1.f)) / kRadPerDeg}, {"roll_deg", -std::atan2(r.y, u.y) / kRadPerDeg}};
+}
+}  // namespace
+
 Json Battles::as_commands() const {
     Json all = Json::array();
     for (const SceneShip& s : feed_.scene().ships) {
         if (s.wreck || s.destroyed) continue;
         all.push_back({{"cmd", "ship.spawn"}, {"args", {{"type", s.type->id}, {"id", short_name(s.path)}, {"side", s.side}, {"stance", kStanceIds[size_t(s.stance)]}, {"at", place_json(s.pos1)}, {"face", {{"yaw_deg", 0}}},
                                                        {"velocity", {{"right_mps", s.velocity.x}, {"up_mps", s.velocity.y}, {"fwd_mps", -s.velocity.z}}}}}});
-        const Vec3 f = forward_of(s.rot1), r = rotate(s.rot1, {1, 0, 0}), u = rotate(s.rot1, {0, 1, 0});
-        all.back()["args"]["face"] = {{"yaw_deg", std::atan2(f.x, -f.z) / kRadPerDeg}, {"pitch_deg", std::asin(std::clamp(f.y, -1.f, 1.f)) / kRadPerDeg}, {"roll_deg", -std::atan2(r.y, u.y) / kRadPerDeg}};
+        all.back()["args"]["face"] = face_json(s.rot1);
+    }
+    // What they were told, after all of them are there.
+    for (const SceneShip& s : feed_.scene().ships) {
+        if (s.wreck || s.destroyed) continue;
+        if (s.fire_rule != FireRule::Free) all.push_back({{"cmd", "order.set_fire"}, {"args", {{"ships", s.path}, {"fire", s.fire_rule == FireRule::Answer ? "answer" : "hold"}}}});
+        if (s.duty != Duty::Hunt) all.push_back({{"cmd", "order.set_duty"}, {"args", {{"ships", s.path}, {"duty", s.duty == Duty::Guard ? "guard" : "hold"}}}});
+        for (const SceneOrder& o : s.orders) {
+            const SceneShip* t = feed_.scene().find(o.target);
+            if (o.kind != OrderKind::Move && !t) continue;
+            Json args = {{"ships", s.path}, {"queue", true}};
+            if (o.kind != OrderKind::Move) args["target"] = t->path;
+            else {
+                args["at"] = place_json(o.at);
+                if (o.radius_m > 0) args["radius_m"] = o.radius_m;
+                if (o.faces) args["face"] = face_json(o.face);
+            }
+            all.push_back({{"cmd", o.kind == OrderKind::Move ? "order.move" : o.kind == OrderKind::Attack ? "order.attack" : "order.protect"}, {"args", std::move(args)}});
+        }
     }
     return all;
 }
 
 void Battles::show_all() {
+    if (frame_all && frame_all()) return;
     DVec3 low{1e300, 1e300, 1e300}, high{-1e300, -1e300, -1e300};
     for (const SceneShip& s : feed_.scene().ships) {
         if (s.wreck) continue;
@@ -338,6 +367,9 @@ const char* doing_text(Doing doing) {
         case Doing::Fleeing: return "running from";
         case Doing::LookingBack: return "shooting back at";
         case Doing::Dodging: return "dodging a missile";
+        case Doing::Moving: return "on its way";
+        case Doing::Holding: return "in position";
+        case Doing::Searching: return "searching";
         case Doing::Landing: return "flying home";
     }
     return "";
@@ -348,9 +380,12 @@ void Battles::update() {
     if (reload_) load();
     const Scene& scene = feed_.scene();
     if (look_s_ > 0 && seconds_since_start() > look_s_) { look_s_ = -1; if (input_.watching) show_all(); }
-    if (!on || seconds_since_start() < next_ || !scene.catalog) return;
+    if ((!on && camera_.mode != CameraMode::Command) || seconds_since_start() < next_ || !scene.catalog) return;
     next_ = seconds_since_start() + 0.25;
-    Json j = {{"open", on}, {"type", type_}, {"side", side_}, {"stance", stance_}, {"count", count_}, {"apart_m", apart_m_}, {"scene", scene_name_}, {"note", note_}, {"running", !scene.paused}, {"started", !start_.is_null()}};
+    Json j = {{"open", on}, {"type", type_}, {"side", side_}, {"stance", stance_}, {"count", count_}, {"apart_m", apart_m_}, {"scene", scene_name_}, {"note", note_}, {"running", !scene.paused}, {"started", !start_.is_null()}, {"fighting", begun_}};
+    const std::string mine = role ? role() : "";
+    j["roles"] = Json::array({{{"side", ""}, {"role", "spectator"}, {"name", "Spectator"}, {"on", mine.empty()}}});
+    for (const Team& t : teams_) if (std::ranges::any_of(scene.ships, [&](const SceneShip& s) { return s.side == t.id && !s.wreck; })) j["roles"].push_back({{"side", t.id}, {"role", "player"}, {"name", "Play " + t.name.substr(0, t.name.find(' '))}, {"on", mine == t.id}});
     j["types"] = Json::array();
     for (const auto& [id, t] : scene.catalog->ships) {
         const ShipClass* c = scene.catalog->rules.ship_class(t.ship_class);
@@ -361,7 +396,7 @@ void Battles::update() {
     for (const SceneShip& s : scene.ships) if (!s.wreck) { order.push_back(&s); auto& n = tally[s.side]; ++n[1]; n[0] += !s.destroyed; }
     std::ranges::stable_sort(order, [&](const SceneShip* a, const SceneShip* b) { return std::tuple(a->destroyed, team_index(a->side), -a->type->radius_m) < std::tuple(b->destroyed, team_index(b->side), -b->type->radius_m); });
     j["teams"] = Json::array();
-    for (const Team& t : teams_) j["teams"].push_back({{"id", t.id}, {"name", t.name}, {"colour", t.colour}, {"on", t.id == side_}, {"ships", tally.contains(t.id) ? std::format("{} of {}", tally[t.id][0], tally[t.id][1]) : "none"}});
+    for (const Team& t : teams_) j["teams"].push_back({{"id", t.id}, {"name", t.name}, {"short", t.name.substr(0, t.name.find(' '))}, {"colour", t.colour}, {"on", t.id == side_}, {"ships", tally.contains(t.id) ? std::format("{} of {}", tally[t.id][0], tally[t.id][1]) : "none"}});
     j["stances"] = Json::array();
     for (const std::string& s : kStances) { const size_t k = size_t(std::ranges::find(kStanceIds, s) - std::begin(kStanceIds)); j["stances"].push_back({{"id", s}, {"name", kStanceNames[k]}, {"on", s == stance_}}); }
     j["counts"] = Json::array();

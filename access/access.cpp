@@ -18,6 +18,7 @@ Access::Access(World& w, Jobs& j) : world(w), jobs(j) {
     register_ship_commands(commands);
     register_helm_commands(commands);
     register_weapon_commands(commands);
+    register_order_commands(commands);
     register_core_commands();
     provide("/data/ships", [this](std::string_view rest) -> std::optional<Json> {
         Json all = Json::object();
@@ -41,6 +42,16 @@ Access::Access(World& w, Jobs& j) : world(w), jobs(j) {
                            {"distance_m", at ? Json(std::round(length(at->pos_m - m.pos_m))) : Json(nullptr)}, {"fuel_s", std::round(m.fuel_s * 10) / 10}, {"age_s", std::round(m.age * kTickSeconds * 10) / 10}, {"hp", m.hp},
                            {"at", {{"right_m", std::round(m.pos_m.x)}, {"up_m", std::round(m.pos_m.y)}, {"fwd_m", std::round(-m.pos_m.z)}}}});
         }
+        return all;
+    });
+    provide("/orders", [this](std::string_view) -> std::optional<Json> {
+        Json all = Json::array();
+        for (const Order& o : world.orders) all.push_back(to_json(order_type(), &o, &world, JsonMode::People));
+        return all;
+    });
+    provide("/contacts", [this](std::string_view side) -> std::optional<Json> {  // /contacts/rebel: what that side knows
+        Json all = Json::array();
+        for (const Contact& c : world.contacts) if (side.empty() || c.side == side) all.push_back(to_json(contact_type(), &c, &world, JsonMode::People));
         return all;
     });
     provide("/engine/log", [](std::string_view) -> std::optional<Json> { return Json(log_tail(50)); });

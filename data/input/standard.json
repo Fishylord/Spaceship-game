@@ -2,7 +2,7 @@
   "note": "Which key does what. Saved changes apply at once. Actions are in actions.json.",
   "contexts": {
     "global": {
-      "key:esc": "free_mouse", "key:f1": "show_keys", "key:f2": "sound", "key:m": "mute", "key:f8": "ship_viewer", "key:f9": "battle", "key:f5": "inspector", "key:f6": "free_camera", "key:f7": "next_ship", "key:f12": "developer_panels",
+      "key:esc": "free_mouse", "key:f1": "show_keys", "key:f2": "sound", "key:f3": "mute", "key:tab": "command_view", "key:f8": "ship_viewer", "key:f9": "battle", "key:f5": "inspector", "key:f6": "free_camera", "key:f7": "next_ship", "key:f12": "developer_panels",
       "key:p": "pause", "key:period": "step", "key:minus": "slower", "key:equals": "faster", "key:backslash": "normal_speed"
     },
     "fighter": {
@@ -15,6 +15,13 @@
       "mouse:move": "look", "mouse:wheel": "camera_speed",
       "key:w": "camera_forward", "key:s": "camera_back", "key:a": "camera_left", "key:d": "camera_right",
       "key:space": "camera_up", "key:lctrl": "camera_down", "key:lshift": "camera_fast"
+    },
+    "command": {
+      "key:w": "camera_forward", "key:s": "camera_back", "key:a": "camera_left", "key:d": "camera_right", "key:up": "camera_forward", "key:down": "camera_back", "key:left": "camera_left", "key:right": "camera_right",
+      "key:q": "command_turn_left", "key:e": "command_turn_right", "key:f": "command_follow", "key:space": "pause",
+      "key:lshift": "command_add", "key:lctrl": "command_queue", "key:r": "command_raise", "key:c": "command_lower",
+      "key:m": "command_move", "key:g": "command_zone", "key:t": "command_attack", "key:b": "command_protect", "key:x": "command_stop", "key:v": "command_ranges", "key:h": "command_hide", "key:enter": "command_fly", "key:z": "command_all",
+      "key:1": "command_group_1", "key:2": "command_group_2", "key:3": "command_group_3", "key:4": "command_group_4", "key:5": "command_group_5", "key:6": "command_group_6", "key:7": "command_group_7", "key:8": "command_group_8", "key:9": "command_group_9"
     }
   },
   "speed": {"first_per_s": 0.2, "most_per_s": 1.0, "build_s": 1.2, "wait_at_zero_s": 0.4},

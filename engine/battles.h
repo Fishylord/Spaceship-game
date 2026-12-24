@@ -11,12 +11,17 @@ class Battles {
 public:
     Battles(Access& access, SceneFeed& feed, Input& input, Camera& camera);  // adds the battle and scene commands
     bool on = false;
+    std::function<std::string()> role;  // the side the player will play for; empty: spectator
+    std::function<void()> opened;        // shows the battle from above
+    std::function<bool()> frame_all;     // moves that view so that every ship is in it; false: it is not open
+    bool arranging() const { return on && !begun_ && feed_.scene().paused; }  // the fight has not begun: ships can be put anywhere
     void update();  // once a frame: looks after what was asked for and sends the screen its values
     void files_changed() { reload_ = true; }  // any thread
     u32 colour_of(const std::string& side) const;  // 0xAABBGGRR, for markers
     std::string name_of(const std::string& side) const;
 
     struct Team { std::string id, name, colour; };
+    const std::vector<Team>& teams() const { return teams_; }
     // Places for some more ships of one type: rows on their team's side of the middle, clear of everything that is there.
     struct Spot { DVec3 at; float radius; };
     static std::vector<DVec3> places(const std::vector<Spot>& taken, int team, u32 count, float radius, double apart_m);
@@ -40,6 +45,7 @@ private:
     std::string type_ = "x_wing_t65b", side_ = "rebel", stance_ = "hostile", scene_name_, note_;
     u32 count_ = 1;
     double apart_m_ = 6000, next_ = 0;
+    bool begun_ = false;
     bool held_ = false;          // opening the screen stopped the game
     Json start_;                 // how it was when the fight began
     double look_s_ = -1;         // when to move the camera to show everything; below 0: not
