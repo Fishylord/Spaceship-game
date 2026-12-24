@@ -220,7 +220,8 @@ try:
     click("pilot_passive"); minds, _ = wait(lambda: sum(r["mind"] == "Passive" and r["child"] for f in value("/command")["fleets"] for r in f["rows"]) == 2)
     key("delete"); key("delete", 0); gone, _ = wait(lambda: not row("Wing 1") and not row("Wing 3") and row("Wing 2"))
     click("row_" + row("Wing 2")); click("row_" + row("Wing 2")); kept = bool(row("Wing 2"))
-    click("remove_" + row("Wing 2")); single, _ = wait(lambda: not row("Wing 2"))
+    last = row("Wing 2")  # the list may still be closing up under the pointer, and the buttons show only on the row pointed at
+    wait(lambda: run("ui.click", {"element": "row_" + last})["ok"] and run("ui.click", {"element": "remove_" + last})["ok"], 3); single, _ = wait(lambda: not row("Wing 2"))
     click("row_" + row("Wing 4")); key("delete"); key("delete", 0); wait(lambda: value("/battle")["total"] == 2)
     check("pilots and removing go for what is chosen, and the buttons of a row for that row", minds and gone and kept and single, (minds, gone, kept, single))
     run("command.select", {"ships": "/ships/cap"})
