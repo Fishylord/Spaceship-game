@@ -5,8 +5,14 @@
 .seg button { padding: 8dp 16dp; background-color: transparent; font-size: 18dp; }
 .seg button:hover { background-color: #ffffff1f; }
 .seg button.on { background-color: #ffffff20; color: #ffffff; border-bottom: 2dp #4fb4ff; }
-#views { left: 24dp; } #right_top { right: 24dp; }
+#role { left: 24dp; } #role .who { padding: 5dp 16dp 5dp 14dp; border-left: 4dp #e4edf5; } #role .who .r { font-size: 18dp; color: #ffffff; } #role .who .w { font-size: 15dp; color: #a9bac8; }
+#role button { padding: 13dp 16dp; }
+#chooser { left: 24dp; top: 80dp; width: 420dp; padding: 18dp 20dp; z-index: 5; }
+#chooser .way { font-size: 21dp; color: #ffffff; margin-top: 14dp; } #chooser .why { font-size: 16dp; color: #a9bac8; margin: 3dp 0dp 8dp 0dp; }
+#chooser button { display: block; text-align: left; margin-bottom: 2dp; padding: 9dp 14dp; background-color: #ffffff0c; } #chooser button:hover { background-color: #ffffff22; } #chooser button.on { background-color: #2b7fc0; }
+#right_top { right: 24dp; }
 #time { left: 50%; margin-left: -235dp; width: 470dp; }
+#time.short { width: 160dp; margin-left: -80dp; }
 #time button { flex: 1; padding: 8dp 0dp; }
 #clock { width: 92dp; text-align: center; padding: 8dp 0dp; font-size: 20dp; color: #f2f7fb; }
 #time button.held { background-color: #ffb454; color: #1a1206; }
@@ -37,7 +43,7 @@
 .state { margin-top: 12dp; font-size: 18dp; }
 .craft .bar { height: 9dp; display: flex; margin: 4dp 0dp 6dp 0dp; } .craft .fill { height: 9dp; } .craft .out { background-color: #4fb4ff; }
 .craft .legend { display: flex; font-size: 16dp; color: #a9bac8; } .craft .legend div { flex: 1; }
-.bay { display: flex; font-size: 17dp; color: #8ea2b3; padding: 2dp 0dp; } .bay .w { flex: 1; }
+.bay { display: flex; font-size: 17dp; color: #8ea2b3; padding: 2dp 0dp; } .bay .w { flex: 1; margin-right: 12dp; }
 .todo { display: flex; align-items: center; font-size: 17dp; padding: 2dp 0dp; }
 .kind { display: flex; align-items: center; padding: 4dp 0dp; } .kind img { width: 98dp; height: 40dp; image-color: #9fc4e2; margin-right: 12dp; } .kind .c { color: #ffffff; width: 60dp; text-align: right; }
 
@@ -56,23 +62,33 @@
 </style></head>
 <body data-model="command" q-source="/command" q-rate="12">
 <div id="top" data-if="d.open"></div>
-<div class="seg" id="views" data-if="d.open">
-  <button data-for="v : d.views" data-class-on="v.on" data-attr-id="'view_' + v.id" cmd="command.set_view" data-attr-arg-side="v.id"><span class="dot" data-style-background-color="v.colour"></span>{{v.name}}</button>
+<div class="seg" id="role" data-if="d.open && !d.setup">
+  <div class="who" data-style-border-left-color="d.role_colour"><div class="r">{{d.role}}</div><div class="w">{{d.role_note}}</div></div>
+  <button id="switch" data-class-on="d.switching" cmd="command.set_role">Switch</button>
 </div>
-<div class="seg" id="time" data-if="d.open">
+<div class="panel" id="chooser" data-if="d.open && d.switching">
+  <div class="name">Switch command</div>
+  <div class="way">Spectator command</div>
+  <div class="why">See and order every ship, set up battles, change the speed of time. For watching fights.</div>
+  <button id="role_spectator" data-class-on="!d.player" cmd="command.set_role" arg-role="spectator">Command everything</button>
+  <div class="way">Player command</div>
+  <div class="why">Play for one team: only its ships and what they find.</div>
+  <button data-for="v : d.roles" data-class-on="v.on" data-attr-id="'role_' + v.id" cmd="command.set_role" arg-role="player" data-attr-arg-side="v.id"><span class="dot" data-style-background-color="v.colour"></span>Play for {{v.name}}</button>
+</div>
+<div class="seg" id="time" data-class-short="d.player" data-if="d.open">
   <div id="clock">{{d.clock}}</div>
   <button id="pause" data-class-held="d.paused" cmd="battle.start"><span class="icon"><span data-if="d.paused">&#xE768;</span><span data-if="!d.paused">&#xE769;</span></span></button>
   <button data-for="s : d.speeds" data-class-on="s.on" data-attr-id="'speed_' + s.f" cmd="sim.set_speed" data-attr-arg-factor="s.f">{{s.name}}</button>
 </div>
 <div class="seg" id="right_top" data-if="d.open">
-  <button id="set_up" data-class-on="d.setup" cmd="battle.open" arg-toggle="true">Set up battle</button>
+  <button id="set_up" data-if="!d.player" data-class-on="d.setup" cmd="battle.open" arg-toggle="true">Set up battle</button>
   <button id="ranges" data-class-on="d.ranges" cmd="command.tell" arg-what="ranges">Gun range</button>
   <button id="see_all" cmd="command.show_all">Show all</button>
   <button id="show_keys" cmd="ui.open" arg-screen="keys" arg-toggle="true">Keys</button>
   <button id="leave" cmd="command.open" arg-toggle="true">Back (Tab)</button>
 </div>
 
-<div class="panel" id="fleet" data-class-aside="d.setup" data-if="d.open && (!d.setup || d.count == 0)">
+<div class="panel" id="fleet" data-class-aside="d.setup" data-if="d.open && !d.switching && (!d.setup || d.count == 0)">
   <div class="fleet" data-for="f : d.fleets">
     <div class="team"><span class="dot" data-style-background-color="f.colour"></span><span class="grow">{{f.name}}</span><span class="n">{{f.ships}}</span></div>
     <button class="ship" data-for="r : f.rows" data-class-on="r.on" data-attr-id="'row_' + r.id" cmd="command.select" data-attr-arg-row="r.id">

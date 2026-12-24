@@ -11,6 +11,7 @@ class Battles {
 public:
     Battles(Access& access, SceneFeed& feed, Input& input, Camera& camera);  // adds the battle and scene commands
     bool on = false;
+    std::function<std::string()> role;  // the side the player will play for; empty: spectator
     std::function<void()> opened;        // shows the battle from above
     std::function<bool()> frame_all;     // moves that view so that every ship is in it; false: it is not open
     bool arranging() const { return on && !begun_ && feed_.scene().paused; }  // the fight has not begun: ships can be put anywhere

@@ -144,7 +144,7 @@ Input::Input(Access& access, SceneFeed& scenes, Camera& camera) : access_(access
                 r.error->did_you_mean = closest(a.paths[0], all);
                 return r;
             }
-            if (const std::string& eyes = feed_.scene().eyes; !eyes.empty() && s->side != eyes) return fail("precondition_failed", "Only ships of your own side can be flown. As a spectator every ship can: command.set_view with side \"\".", "paths");
+            if (const std::string& eyes = feed_.scene().eyes; !eyes.empty() && s->side != eyes) return fail("precondition_failed", "Only ships of your own side can be flown. In spectator command every ship can: command.set_role with role spectator.", "paths");
             return s->can_fly ? ok() : fail("precondition_failed", std::format("{} has no engines or handling in its ship file yet.", s->type->name), "paths");
         });
         c.apply([this](Context&, const Take& a) {
@@ -329,7 +329,8 @@ void Input::set_throttle(float v, double time_s) {
 void Input::act(const std::string& name, const Json& a, double time_s) {
     const std::string cmd = a.value("cmd", ""), special = a.value("special", "");
     const Scene& scene = feed_.scene();
-    if (special.starts_with("command_")) { if (command_key) command_key(special, a); }
+    if (!scene.eyes.empty() && (cmd == "battle.open" || (cmd.starts_with("sim.") && special != "pause"))) { if (command_key) command_key("command_locked", a); }  // a player plays: no set-up, normal time
+    else if (special.starts_with("command_")) { if (command_key) command_key(special, a); }
     else if (special == "free_mouse" && camera_.mode == CameraMode::Command) { if (command_key) command_key("command_cancel", a); }
     else if (special == "pause") send(cmd, {{"paused", !scene.paused}}, time_s);
     else if (special == "free_mouse") mouse_free = !mouse_free;

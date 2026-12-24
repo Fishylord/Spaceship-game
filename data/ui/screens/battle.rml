@@ -1,7 +1,7 @@
 <rml><head><title>Battle</title><link type="text/rcss" href="../base.rcss"/>
 <style>
 #setup { left: 24dp; top: 80dp; width: 372dp; }
-.types { overflow-y: auto; max-height: 470dp; }
+.types { overflow-y: auto; max-height: 410dp; }
 .type { display: flex; align-items: center; padding: 3dp 10dp; margin-bottom: 2dp; background-color: #ffffff07; text-align: left; border-left: 3dp transparent; }
 .type:hover { background-color: #ffffff17; }
 .type.on { background-color: #2b7fc04d; border-left-color: #4fb4ff; }
@@ -26,6 +26,8 @@
   <h2>Distance between the teams</h2>
   <div class="tabs"><button data-for="c : d.distances" data-class-on="c.on" data-attr-id="'apart_' + c.m" cmd="battle.choose" data-attr-arg-apart_m="c.m">{{c.name}}</button></div>
   <button class="on" id="add" cmd="battle.add">Add</button>
+  <h2>You command as</h2>
+  <div class="tabs"><button data-for="r : d.roles" data-class-on="r.on" data-attr-id="'as_' + r.side" cmd="command.set_role" data-attr-arg-role="r.role" data-attr-arg-side="r.side">{{r.name}}</button></div>
   <h2>Or load a scene</h2>
   <div class="scenes"><button class="pick" data-for="s : d.scenes" data-class-on="s.on" data-attr-id="'scene_' + s.id" cmd="scene.load" data-attr-arg-name="s.id">{{s.name}}</button></div>
   <div class="tabs foot"><button id="save_scene" cmd="scene.save" arg-name="my_battle">Save</button><button class="danger" id="clear" cmd="battle.clear">Clear all</button></div>

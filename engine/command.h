@@ -55,7 +55,8 @@ private:
     std::string task_of(const SceneShip& s) const;
     std::string doing_of(const SceneShip& s) const;
     std::string trouble_of(const SceneShip& s) const;
-    bool may_order(const SceneShip& s) const { return side_.empty() || s.side == side_; }
+    bool may_order(const SceneShip& s) const { return eyes().empty() || s.side == eyes(); }
+    std::string eyes() const { return battles_.on ? "" : side_; }  // the side a player plays for; empty: spectator, who sees and orders everything
     std::vector<const SceneShip*> chosen() const;          // that still exist
     std::vector<const SceneShip*> led() const;             // of those, the ones that take orders: all of one side
     const SceneShip* under(float x, float y) const;
@@ -73,6 +74,7 @@ private:
     Camera& camera_;
     Battles& battles_;
     std::string side_, was_flying_;
+    bool switching_ = false;                               // the choice of the role is on the screen
     std::map<std::string, u32> known_;                     // the sides that have had ships here
     std::vector<u64> chosen_;
     std::map<int, std::vector<u64>> groups_;

@@ -68,6 +68,7 @@ Battles::Battles(Access& access, SceneFeed& feed, Input& input, Camera& camera) 
                 held_ = false;
                 return ok({{"open", false}});
             }
+            if (!feed_.scene().eyes.empty()) return fail("precondition_failed", "A player cannot change the battle. Switch to spectator command first: command.set_role with role spectator.");
             if (!on) {
                 on = true;
                 note_.clear();
@@ -382,6 +383,9 @@ void Battles::update() {
     if ((!on && camera_.mode != CameraMode::Command) || seconds_since_start() < next_ || !scene.catalog) return;
     next_ = seconds_since_start() + 0.25;
     Json j = {{"open", on}, {"type", type_}, {"side", side_}, {"stance", stance_}, {"count", count_}, {"apart_m", apart_m_}, {"scene", scene_name_}, {"note", note_}, {"running", !scene.paused}, {"started", !start_.is_null()}, {"fighting", begun_}};
+    const std::string mine = role ? role() : "";
+    j["roles"] = Json::array({{{"side", ""}, {"role", "spectator"}, {"name", "Spectator"}, {"on", mine.empty()}}});
+    for (const Team& t : teams_) if (std::ranges::any_of(scene.ships, [&](const SceneShip& s) { return s.side == t.id && !s.wreck; })) j["roles"].push_back({{"side", t.id}, {"role", "player"}, {"name", "Play " + t.name.substr(0, t.name.find(' '))}, {"on", mine == t.id}});
     j["types"] = Json::array();
     for (const auto& [id, t] : scene.catalog->ships) {
         const ShipClass* c = scene.catalog->rules.ship_class(t.ship_class);

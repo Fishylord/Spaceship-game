@@ -8,13 +8,13 @@ status: draft
 
 ## Summary
 
-`Tab` opens the command view: the real scene from above, with a plane and stems that make depth readable. You choose ships, place them as blue holograms with a height and any direction in space, and set how they behave. You look as a spectator, who sees everything, or as one side, which sees its own ships and what they detect.
+`Tab` opens the command view: the real scene from above, with a plane and stems that make depth readable. You choose ships, place them as blue holograms with a height and any direction in space, and set how they behave. In spectator command you see and control everything; in player command you play for one team.
 
 ## Design
 
 ### Screen (built)
 
-- **Top.** Left: spectator or a side. Middle: clock, pause and speed. Right: set up battle, gun ranges, show all, keys, back.
+- **Top.** Left: spectator or player command, and `Switch`. Middle: clock, pause and speed. Right: set up battle, gun ranges, show all, keys, back.
 - **Left.** The fleets. Great ships have a row each; fighters of a type share one.
 - **Right.** The chosen ship: picture, shield, hull, speed, heading, bow angle, height, what it does, weapons, and fighters aboard, out and lost with `Launch`, `Recall` and `Doors`. For several ships, a list by type.
 - **Bottom.** Orders, behaviour, fire rule and, for groups, formation.
@@ -32,15 +32,23 @@ Pressing, dragging and letting go does steps 2 to 4 at once. The right button is
 
 Far away or outside the ball the direction is level, so a plain compass direction needs no care.
 
-### Spectator and player view (built)
+### Spectator command and player command (built)
 
-| | Spectator | One side |
+Two separate ways to command. Changing from one to the other is a step of its own: `Switch` at the top left, then a choice; or before a battle, under "You command as" in the [set-up](battle-screen.md).
+
+| | Spectator command | Player command |
 | --- | --- | --- |
-| Ships | All | Own ones, and what [sensors](../../02-simulation/ship-systems/sensors.md) find |
+| For | Watching fights and simulations | Playing for one team |
+| Ships seen | All | Own ones, and what [sensors](../../02-simulation/ship-systems/sensors.md) find |
 | Enemy details | Everything | Type, course, speed, rough condition |
-| Orders | To every ship | Own side only |
-| Follow with the camera | Any | Any that is seen |
-| Fly | Any | Own side only |
+| Orders and flying | Every ship | Own team only |
+| Following with the camera | Any | Any that is seen |
+| Setting up battles | Yes | No |
+| Speed of time | 1/20 to 16 times | Normal, and pause |
+
+![player command](../../images/tactical-view/2026-12-24%20player%20command.png)
+
+*2026-12-24: playing for the Rebel Alliance, with the choice open.*
 
 A weak signal is a question mark in the circle where it may be. A ship that was lost leaves an empty sign for 45 s.
 
@@ -107,7 +115,7 @@ Toggle by class, side, ordnance, debris, stale tracks. Contacts sort by threat o
 | Command | Arguments | Effect |
 | --- | --- | --- |
 | `command.open` | `toggle` | Opens the command view, or goes back |
-| `command.set_view` | `side` | Whose eyes; empty is the spectator |
+| `command.set_role` | `role`, `side` | Spectator or player command; without arguments shows the choice |
 | `command.select` | `ships`, `row`, `add` | Chooses ships |
 | `command.set_tool` | `tool` | Move, area, attack, protect or none |
 | `command.tell` | `what`, `value` | Behaviour, fire rule, formation, hangars, stop, fly, follow; team, pilot and remove before the start |
