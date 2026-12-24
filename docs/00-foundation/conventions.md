@@ -60,6 +60,7 @@ Ids are lowercase with underscores and never change: `isd_01`, `red_squadron`, `
 | `sensor` | Scans, tracks, target lists | 02-simulation/ship-systems |
 | `viewer` | The ship viewer | 04-control/ui |
 | `battle`, `scene` | Battle screen, scene files | 04-control/ui |
+| `command` | Command view: choosing ships, placing, whose eyes | 04-control/ui |
 | `pilot` | Ships that fly themselves | 04-control/ai |
 | `weapon` | Fire, target, groups, fire modes | 02-simulation/weapons |
 | `shield`, `damage` | Facings, layers, repair, test damage | 02-simulation/defence-damage |

@@ -12,6 +12,22 @@ Nothing knows a target's true state except physics. Sensors turn signatures into
 
 ## Design
 
+### Built in M3
+
+Six times a second each side finds out what it sees. The range follows the sizes of both ships and how fast the other one goes:
+
+```text
+r = 53 km · (own radius / 10 m)^0.08 · (its radius / 10 m)^0.08 · (0.9 at rest to 1 at full speed)
+```
+
+| Pair | Range |
+| --- | --- |
+| Fighter and fighter | 51 km |
+| Fighter and Star Destroyer | 75 km |
+| Two Star Destroyers | 111 km |
+
+Battles start 6 to 20 km apart, so nothing is hidden there. The range only keeps teams from shooting at each other's starting places. Hulls hide nothing. Within 0.7 of the range type and course are known; up to 1.5 times the range there is a weak signal with a rough place. A lost ship is remembered for 45 s. A side shares all it sees, and guns, pilots and orders use only that. The values are in `data/weapons.json` under `sight`. The rest of this document is the plan for M4 and later.
+
 ### Signatures
 
 Each ship has:
@@ -135,7 +151,7 @@ R4: about 120 observers and 200 targets including torpedoes, 24,000 pairs at 10 
 
 ## Build steps
 
-1. M3: Perfect tracks behind the `Track` interface, so weapons never read true state.
+1. [x] M3: What each side sees, by range and size; guns, pilots and orders use only that.
 2. M4: Signatures, ranges, noise, filter, quality levels.
 3. M6: Datalink, designation, jamming.
 4. M7: Asteroid and planet occlusion.

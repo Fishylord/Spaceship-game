@@ -25,10 +25,10 @@ Rules: no global binding uses a modifier. Fighter and Free camera use `LShift` a
 | Input | Action | Goes to |
 | --- | --- | --- |
 | `Esc` | Back, close, menu | `ui` |
-| `Tab` | Toggle tactical view and your seat | `camera`, `ui` |
+| `Tab` | [Command view](../ui/tactical-view.md) and back to your seat; `F1` lists its keys there | `command` |
 | `F1` | Key menu: every key, in groups | `ui` |
 | `F2` | [Sound](../../01-engine/audio.md): how loud everything is | `ui` |
-| `M` | Sound off or on | `audio` |
+| `F3` | Sound off or on | `audio` |
 | `F2` | Return to your seat | `camera` |
 | `F3` | Tactical view | `ui` |
 | `F4` | Planning view | `ui` |
@@ -36,7 +36,7 @@ Rules: no global binding uses a modifier. Fighter and Free camera use `LShift` a
 | `F6` | Free camera | `camera` |
 | `F7` | Next ship you can fly (later: next fighter in squadron) | `control` |
 | `F8` | Ship viewer | `viewer.open` |
-| `F9` | Rewind bar | `ui`, `sim` |
+| `F9` | Set up a battle | `battle` |
 | `F10` | Replay viewer | `sim` |
 | `F12` | Developer panels | `ui` |
 | `P` | Pause | `sim.pause` |
@@ -338,8 +338,9 @@ Under 0.1 ms per frame in any scene. No per-entity work.
 1. [x] M1: actions, bindings files, keyboard and mouse, aim-to-point.
 2. [x] M1: `input.inject` and lint.
 3. M3: full Fighter table, schemes, gamepad.
-4. M5: Capital and Tactical tables.
-5. M6: Planning table; HOTAS capture screen.
+4. [x] M3: The command view has its own keys, and the key menu shows only the keys of the present view.
+5. M5: Capital table.
+6. M6: Planning table; HOTAS capture screen.
 
 ## Sources
 

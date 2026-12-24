@@ -31,7 +31,7 @@ You command fleets: formations and facings, orders, a plan drawn before the figh
 ## Tasks
 
 <!-- steps:start -->
-0 of 53 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+0 of 51 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
 
 ### Engine
 
@@ -102,16 +102,13 @@ You command fleets: formations and facings, orders, a plan drawn before the figh
   - [ ] hand-back instructions as orders; jump list.
 - [Time control](../04-control/time-control.md)
   - [ ] replay viewer; world copies for plan rollouts.
-- [Battle screen and scenes](../04-control/ui/battle-screen.md)
-  - [ ] Placing ships by hand on the tactical view.
 - [Planning view](../04-control/ui/planning-view.md)
   - [ ] timeline and rows from the plan model, playhead, instant ghosts.
   - [ ] drag editing, links, warnings.
   - [ ] rollout playback, spread trails and event marks.
   - [ ] live editing, drift display.
 - [Tactical view](../04-control/ui/tactical-view.md)
-  - [ ] drag orders with facing, height and roll; ghosts.
-  - [ ] predicted paths, arcs, threat overlay, groups.
+  - [ ] Predicted paths, arcs, threat overlay, orders to parts of a ship.
 - [UI framework](../04-control/ui/ui-framework.md)
   - [ ] layers and filters, themes, scaling, golden images.
 

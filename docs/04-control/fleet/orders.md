@@ -14,6 +14,10 @@ An order is typed data in a queue on a fleet, group or ship, with a condition to
 
 ## Design
 
+### Built in M3
+
+Each ship has a route of up to 32 orders: move (to a place, or guarding an area round it, with or without a direction), attack, protect. An attack fails after 60 s without seeing the target. Beside its orders a ship has a **behaviour** (hunt, guard, hold, avoid) and a **fire rule** (at will, if hit, hold fire); fighters take their carrier's rule. The commands are `order.move`, `order.attack`, `order.protect`, `order.stop`, `order.set_duty` and `order.set_fire`; the paths `/orders` and `/contacts/<side>`; the events `order.given`, `order.completed`, `order.failed`. Tests are in `tests/test_orders.cpp`. Everything below is the plan for M6.
+
 ### Organisation
 
 A fleet holds groups; a group holds ships or other groups (up to the formation depth of 3). A squadron is a group of small craft ([squadrons](squadrons-and-drones.md)). Every ship is in exactly one group. An order to a fleet or group stays on that object, so a ship joining later picks it up.
@@ -163,6 +167,10 @@ struct OrderQueue { OrderId active; small_vector<OrderId, 4> pending; };
 | `order.dock` | scope, carrier | Dock or land |
 | `order.regroup` | scope, point or leader | Re-form |
 | `order.set_rules` | scope, rules | Set rules of engagement |
+| `order.protect` | ships, target | Stay beside a ship and fight what comes near |
+| `order.stop` | ships | Take all orders back |
+| `order.set_duty` | ships, duty | hunt, guard, hold or avoid |
+| `order.set_fire` | ships, rule | free, answer or hold |
 | `order.cancel` | order id, or scope and all | Cancel |
 | `order.reorder` | scope, order ids | Change queue order |
 | `order.preview` | any order as data | Return path, ETA and arcs without issuing |
@@ -174,6 +182,7 @@ struct OrderQueue { OrderId active; small_vector<OrderId, 4> pending; };
 | `/orders/<id>` | All fields, progress, ETA, `doing` |
 | `/ships/<id>/orders` | Active and queued orders |
 | `/fleets/<id>` | Groups, strength, current order |
+| `order.given` | ship, kind |
 | `order.accepted`, `order.rejected` | order, scope, issuer, reason |
 | `order.started`, `order.suspended` | order, cause |
 | `order.completed`, `order.failed` | order, reason, time taken |
@@ -195,7 +204,7 @@ Scene R4. Budget 0.05 ms a tick average, estimate. Orders are evaluated at 10 Hz
 
 ## Build steps
 
-1. M3: Order records, queue, `move`, `attack`, `hold`, reject reasons.
+1. [x] M3: Order records, queue, move, area, attack, protect, behaviour, fire rules.
 2. M6: Groups and fleets, expansion to child orders.
 3. M6: `escort`, `screen`, `patrol`, `regroup`, `retreat`, `dock`, rules of engagement.
 4. M6: Conditions, suspension, `order.preview`, progress queries.

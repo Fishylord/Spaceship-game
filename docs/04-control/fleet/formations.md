@@ -219,12 +219,13 @@ Scene R4 (114 ships). Budget 0.05 ms a tick, estimate: frame updates and slot ta
 
 ## Build steps
 
-1. M3: Virtual frame, `wedge` and `finger_four`, wingmen holding slots behind a player.
-2. M6: File format, spacing rule, generators for all named shapes.
-3. M6: Role buckets and Hungarian assignment with the separation test.
-4. M6: Orientation rules and the four turn modes.
-5. M6: Avoidance shares, loss policies, nesting.
-6. M6: `formation.save` from a live group; editor in the planning view.
+1. [x] M3: Simple places for a group order: keep, line, wedge, wall, column, spaced by size.
+2. M3: Virtual frame, `wedge` and `finger_four`, wingmen holding slots behind a player.
+3. M6: File format, spacing rule, generators for all named shapes.
+4. M6: Role buckets and Hungarian assignment with the separation test.
+5. M6: Orientation rules and the four turn modes.
+6. M6: Avoidance shares, loss policies, nesting.
+7. M6: `formation.save` from a live group; editor in the planning view.
 
 ## Open questions
 

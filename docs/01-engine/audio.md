@@ -31,7 +31,7 @@ Audio uses our own small mixer on **WASAPI**, the sound system of Windows, with 
 - **Alerts:** missile coming (faster as it comes nearer), locked, lock lost, shield side down, shield torn, hull below 35%, part lost, guns empty, own missile struck, hangar.
 - **Pause, ship viewer, minimised window:** silent, except alerts.
 
-The player opens the sound screen with `F2` and turns sound off with `M`. The choices are kept in `runs/settings/sound.json`. Tests and games without a window are silent: they make no samples until something asks to play or record.
+The player opens the sound screen with `F2` and turns sound off with `F3`. The choices are kept in `runs/settings/sound.json`. Tests and games without a window are silent: they make no samples until something asks to play or record.
 
 The rest of this chapter also holds the plan for later: air, sonic booms, radio, music.
 

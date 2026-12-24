@@ -31,7 +31,7 @@ The full Imperial Star Destroyer: 135 guns, 7 engines, shield domes, hangars and
 ## Tasks
 
 <!-- steps:start -->
-1 of 49 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
+1 of 48 done. Generated from the Build steps in each document by `python tools/check_docs.py --write`. Mark a step done there, not here.
 
 ### Engine
 
@@ -114,14 +114,13 @@ The full Imperial Star Destroyer: 135 guns, 7 engines, shield domes, hangars and
   - [ ] broadside, protect side, keep range.
   - [ ] damage priority panel.
 - [Input and bindings](../04-control/piloting/input-and-bindings.md)
-  - [ ] Capital and Tactical tables.
+  - [ ] Capital table.
 - [HUD](../04-control/ui/hud.md)
   - [ ] capital layout, merging, HUD levels.
 - [Ship inspector](../04-control/ui/ship-inspector.md)
   - [ ] exploded view and overlays for the Star Destroyer.
 - [Tactical view](../04-control/ui/tactical-view.md)
-  - [ ] tactical camera, icons, stems, plane, selection.
-  - [ ] velocity, ranges, filters, contact list.
+  - [ ] Filters, contact list by threat, box rule.
 
 ### Content
 

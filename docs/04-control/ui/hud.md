@@ -41,6 +41,20 @@ The HUD shows what needs action now, near the centre, and everything else at the
 
 The [bridge layout](../piloting/flying-capital-ships.md#bridge-screen): top line heading, roll and speed with time to reach; bottom strip shields, weapon groups, damage list and threat timers; 3D view above with ghost, salvo tracks and turret pips.
 
+### Other ships (built)
+
+Letters have one size at every distance: 14 px for a name, 12.5 px below it for the distance, at 1080 lines.
+
+- A ship too small to see has a small sign: a filled diamond for others, a ring for your own side. Fighters close together share one with their number.
+- Great ships have a name in a light tint of their team's colour. Fighters show a distance within 2.5 km, and a name when you aim near them.
+- A label takes the first free side of its ship and stays there. It never covers another label or the reticle.
+- Your target has corners, thin bars for shield and hull, and an arrow with its distance when it is outside the picture.
+- Distances have two figures: 490 m, 7.4 km, 13 km.
+
+![range markers](../../images/hud/2026-12-24%20range%20markers.png)
+
+*2026-12-24: from a corvette, the Venator is locked.*
+
 ### Turrets: one ring (built)
 
 On a ship with turrets one ring round the reticle shows all of them. It has a part for each kind of gun, the biggest first, clockwise from the top. With 135 turrets, a ring for each one hid the target.
@@ -144,7 +158,7 @@ R4: up to 300 markers in one instanced draw; 0.3 ms CPU and 0.2 ms GPU (estimate
 ## Build steps
 
 1. [x] M2: turret ring, reload, weapon list, lock corners, gunsight.
-2. M3: reticle, lead, bracket, speed, shields, hull, off-screen arrows, alerts.
+2. [x] M3: reticle, lead, bracket, speed, shields, hull, off-screen arrows, alerts.
 3. M3: situation card and wing state.
 4. M4: part schematic and message log.
 5. M5: capital layout, merging, HUD levels.
@@ -152,4 +166,5 @@ R4: up to 300 markers in one instanced draw; 0.3 ms CPU and 0.2 ms GPU (estimate
 ## Sources
 
 - [World of Warships: gunnery and aiming](https://wiki.wargaming.net/en/Ship:Gunnery_and_Aiming): marks for turrets, locking a target. Ideas only.
+- Names only where they matter, in two lines: [EVE Online overview](https://www.eveonline.com/news/view/new-default-overview-in-testing); edge arrows with a distance: [Star Citizen players' notes](https://robertsspaceindustries.com/spectrum/community/SC/forum/4/thread/hud-improvements-to-increase-situational-awareness) (search excerpts only).
 - The rest of the layout follows common space-sim practice (from memory).
